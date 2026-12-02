@@ -19,6 +19,10 @@ through Flathub. Internal: findings and decisions, not user documentation. Last 
 | [spikes/06-data-coverage-table.md](spikes/06-data-coverage-table.md) | The same, item by item. |
 | [spikes/07-engine-modules.md](spikes/07-engine-modules.md) | Do the engines build as Flatpak modules, and can a patch set make Mlucas report reliably? |
 
+The brief for the designer of the interface is
+[../design/interface-brief.md](../design/interface-brief.md): every feature, the data that
+exists, the states and what GTK can draw.
+
 The tools behind the spikes are in [`spikes/`](../../../spikes) at the top of the repository,
 one directory per spike with its own README. Their raw results are outside the repository, in
 `~/.cache/gst-spike` on the development machine.
@@ -42,10 +46,26 @@ one directory per spike with its own README. Their raw results are outside the r
   application is released and they have proved themselves there; a public application that
   depends on them makes the request easier to justify. (2026-12-02)
 
-Proposed and not yet confirmed:
-
-- **Drop stress-ng.** Mlucas AVX2 on all threads is the cooling test.
-- **Flatpak permissions**: none, plus `--filesystem=/run/udev:ro` for the memory modules.
+- **No stress-ng.** Mlucas AVX2 on all threads is the cooling test. (2026-12-02)
+- **Flatpak permissions**: the display sockets, `--filesystem=/run/udev:ro` for the memory
+  modules and `--talk-name=org.kde.StatusNotifierWatcher` for the tray icon. Nothing else: no
+  `org.freedesktop.Flatpak`, no `/sys`, no network, no devices. (2026-12-02)
+- **First release, features** (2026-12-02):
+  - A test continues after an error so that every failing core is found; stopping at the
+    first error is an option.
+  - Sequences of tests built by the user are in.
+  - A history of past runs is in.
+  - Memory timings and XMP profiles decoded from SPD are in, where the kernel exposes the
+    SPD.
+  - A run continues in the background when the window is closed, with a tray icon, as GX52
+    does (Background portal and `ksni`).
+  - Benchmarks are postponed. Something to compare hardware with is wanted later.
+- **Limits read from sensors are checked before use.** Drivers report nonsense: 65261.8 °C on
+  an NVMe sensor, 0 °C as maximum and critical value on the DIMM sensors of the development
+  machine. A limit counts only when it is plausible for its kind. The stop at a temperature
+  is on by default only where the CPU sensor carries a plausible limit (Intel); elsewhere
+  the user sets a value, and without one the CPU's own protection is all there is.
+  (2026-12-02)
 
 ## The engine modules and the patch set for Mlucas
 
@@ -107,8 +127,10 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 - Recognising the temperature limit on AMD, where the kernel exposes neither the limit nor a
   throttle counter.
 - Distributions outside the Debian family, DDR5 with SPD, AVX-512, ARM.
+- The tray icon and the Background portal are verified on GNOME through GX52, not on KDE
+  Plasma.
 
 ## Next
 
-1. A prototype of the interface.
+1. A prototype of the interface, designed from the brief with the Adwaita design system.
 2. The architecture of the application.

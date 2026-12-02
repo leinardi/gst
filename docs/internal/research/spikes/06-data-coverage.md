@@ -147,6 +147,30 @@ Recorded so that they are not found twice. The table of every item on every mach
 - systemd-oomd stayed silent in every run at the default size. On the laptop without swap it
   logs at start that it cannot use memory pressure fully.
 
+## SPD of DDR5 modules
+
+Added on 2026-12-02. Desk research from the kernel sources (read at v7.0 and later), not
+measured: no machine here has a bound `spd5118` driver.
+
+- **When the driver is bound, DDR5 SPD is readable without privileges**, as for DDR4:
+  `/sys/bus/i2c/devices/*-005[0-7]/eeprom`, where the sibling file `name` reads `spd5118`.
+  1024 bytes, mode 0444, the same in every version since the driver appeared in 6.11. The
+  temperature of the module is on the hwmon device below it.
+- **Whether it is bound is the unreliable part.** The kernel creates the device from the DMI
+  memory entries, on Intel (`i2c-i801`) and on AMD (`i2c-piix4`, port 0) since 6.11. It does
+  not when the firmware sets "SPD Write Disable", which the driver needs to switch pages: the
+  kernel logs `SPD Write Disable is set`. That gating is in mainline from 7.4 and in Ubuntu's
+  7.0 kernel already, and it is the likely reason laptop 1 shows nothing. Other cases:
+  soldered LPDDR5 without a hub, more than 8 slots, a muxed bus, 16-bit addressing left on.
+- **Nothing can be done without root** when the driver is not bound.
+- **Expect** it on self-built desktops with kernel 6.11 or later, and often not on laptops
+  and office machines. A read can also fail beyond the first 128 bytes; treat that as
+  "not available".
+- **Layout**: JEDEC JESD400-5, free with registration. XMP 3.0 and EXPO are in bytes 640 to
+  1023 and are known from implementations, not from published specifications. References:
+  memtest86+ (`system/spd.c`, base and XMP 3.0) and the Rust crate `spdr` (DDR5 with XMP and
+  EXPO). `decode-dimms` of i2c-tools does not decode DDR5.
+
 ## Engines on the other machines
 
 The binaries built on the desktop were copied as they were.
