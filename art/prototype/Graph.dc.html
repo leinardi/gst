@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GST graph</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="gst.css">
+<script src="ds/adw/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root gs-placeholder-art" style="width: 1080px; font-family: var(--font-sans); color: var(--dimmed-fg-color)">
+    <p class="title-3">Graph over time</p>
+    <p class="body">Stacked panels on one time axis: temperature with its limit, clock, power and pinned sensors. Shaded phases, marks for errors and throttling, a readout under the pointer and an overview strip for long runs. Drawn with live data inside Main.</p>
+  </div>
+</sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<div class="gs-graph">
+  <sc-if value="{{g.hasBar}}" hint-placeholder-val="{{ true }}">
+    <div class="gs-gbar">
+      <span class="heading gs-grow">{{g.title}}</span>
+      <sc-if value="{{g.hasFollow}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Button" label="Back to Now" on-click="{{g.onFollow}}"></x-import></sc-if>
+      <sc-if value="{{g.hasRanges}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.ToggleGroup" items="{{g.ranges}}" selected="{{g.rangeSel}}" on-select="{{g.onRange}}" label="Time shown"></x-import></sc-if>
+    </div>
+  </sc-if>
+  <svg viewBox="{{g.viewBox}}" role="img" aria-label="{{g.aria}}" onMouseMove="{{g.onMove}}" onMouseLeave="{{g.onLeave}}">
+    <sc-if value="{{g.hasOv}}" hint-placeholder-val="{{ false }}">
+      <text class="gs-gtxt is-end" x="{{g.ov.lx}}" y="{{g.ov.ly}}">Run</text>
+      <rect class="gs-gframe" x="{{g.ov.fx}}" y="{{g.ov.y}}" width="{{g.ov.fw}}" height="{{g.ov.h}}" rx="4"></rect>
+      <path class="gs-gov" d="{{g.ov.d}}"></path>
+      <rect class="gs-gwin" x="{{g.ov.x}}" y="{{g.ov.y}}" width="{{g.ov.w}}" height="{{g.ov.h}}" rx="3"></rect>
+      <rect class="gs-gov-hit" x="{{g.ov.fx}}" y="{{g.ov.y}}" width="{{g.ov.fw}}" height="{{g.ov.h}}" onClick="{{g.onOv}}"></rect>
+    </sc-if>
+    <sc-for list="{{g.bands}}" as="b" hint-placeholder-count="0">
+      <rect class="{{b.cls}}" x="{{b.x}}" y="{{b.y}}" width="{{b.w}}" height="{{b.h}}"></rect>
+      <text class="gs-gtxt is-mid" x="{{b.lx}}" y="{{b.ly}}">{{b.label}}</text>
+    </sc-for>
+    <sc-for list="{{g.panels}}" as="p" hint-placeholder-count="3">
+      <text class="gs-gtitle" x="{{p.tx}}" y="{{p.ty}}">{{p.title}}</text>
+      <rect class="gs-gframe" x="{{p.fx}}" y="{{p.fy}}" width="{{p.fw}}" height="{{p.fh}}"></rect>
+      <sc-for list="{{p.ylabels}}" as="yl" hint-placeholder-count="2"><text class="gs-gtxt is-end" x="{{p.lx}}" y="{{yl.y}}">{{yl.t}}</text></sc-for>
+      <sc-if value="{{p.hasNote}}" hint-placeholder-val="{{ false }}"><sc-for list="{{p.noteLines}}" as="nl" hint-placeholder-count="1"><text class="gs-gnote" x="{{nl.x}}" y="{{nl.y}}">{{nl.t}}</text></sc-for></sc-if>
+      <sc-if value="{{p.hasLimit}}" hint-placeholder-val="{{ false }}">
+        <line class="gs-glimit" x1="{{p.lim.x1}}" x2="{{p.lim.x2}}" y1="{{p.lim.y}}" y2="{{p.lim.y}}"></line>
+        <text class="gs-glimit-t" x="{{p.lim.tx}}" y="{{p.lim.ty}}">{{p.lim.label}}</text>
+      </sc-if>
+      <sc-for list="{{p.lines}}" as="ln" hint-placeholder-count="1"><path class="{{ln.cls}}" d="{{ln.d}}"></path></sc-for>
+    </sc-for>
+    <sc-for list="{{g.marks}}" as="mk" hint-placeholder-count="0">
+      <line class="{{mk.cls}}" x1="{{mk.x}}" x2="{{mk.x}}" y1="{{mk.y1}}" y2="{{mk.y2}}"></line>
+      <circle class="{{mk.dcls}}" cx="{{mk.x}}" cy="{{mk.cy}}" r="4"><title>{{mk.label}}</title></circle>
+    </sc-for>
+    <line class="gs-gaxis" x1="{{g.axisX1}}" x2="{{g.axisX2}}" y1="{{g.axisY}}" y2="{{g.axisY}}"></line>
+    <sc-for list="{{g.ticks}}" as="tk" hint-placeholder-count="5"><text class="gs-gtxt is-mid" x="{{tk.x}}" y="{{tk.y}}">{{tk.label}}</text></sc-for>
+    <sc-if value="{{g.hasHover}}" hint-placeholder-val="{{ false }}"><line class="gs-ghover" x1="{{g.hover.x}}" x2="{{g.hover.x}}" y1="{{g.hover.y1}}" y2="{{g.hover.y2}}"></line></sc-if>
+  </svg>
+  <sc-if value="{{g.hasReadout}}" hint-placeholder-val="{{ false }}">
+    <div class="gs-readout" style="{{g.readout.style}}" aria-hidden="true">
+      <b>{{g.readout.title}}</b>
+      <sc-for list="{{g.readout.rows}}" as="x" hint-placeholder-count="3"><div class="gs-readout-row"><span>{{x.label}}</span><b>{{x.value}}</b></div></sc-for>
+    </div>
+  </sc-if>
+  <sc-if value="{{g.hasCaption}}" hint-placeholder-val="{{ false }}"><p class="caption gs-dim">{{g.caption}}</p></sc-if>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"g":{"editor":null},"$preview":{"width":1080,"height":420}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var g = this.props.g;
+    return { g: g || { panels: [], bands: [], marks: [], ticks: [] }, has: !!g, empty: !g };
+  }
+}
+</script>
+</body>
+</html>

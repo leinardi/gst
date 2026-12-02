@@ -21,7 +21,8 @@ through Flathub. Internal: findings and decisions, not user documentation. Last 
 
 The brief for the designer of the interface is
 [../design/interface-brief.md](../design/interface-brief.md): every feature, the data that
-exists, the states and what GTK can draw.
+exists, the states and what GTK can draw. The prototype designed from it is in
+[`art/prototype`](../../../art/prototype), with the design notes in `Notes.dc.html`.
 
 The tools behind the spikes are in [`spikes/`](../../../spikes) at the top of the repository,
 one directory per spike with its own README. Their raw results are outside the repository, in
@@ -91,8 +92,9 @@ What the application has to know:
 ## Interface
 
 Designed as an interactive prototype from the [brief](../design/interface-brief.md), with the
-Adwaita design system, and reviewed in three rounds on 2026-12-02. The prototype is to be
-exported into the repository once it is final. What the review settled beyond the brief:
+Adwaita design system, and reviewed in three rounds on 2026-12-02. The final prototype is
+exported to [`art/prototype`](../../../art/prototype); its README says how to view it. What
+the review settled beyond the brief:
 
 - **Structure**: four views (Test, Sensors, Hardware, History). While a test runs, and after
   it ends, the Test view is the run. Tests are called All Cores, Core by Core, Processor
@@ -168,5 +170,4 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 
 ## Next
 
-1. A prototype of the interface, designed from the brief with the Adwaita design system.
-2. The architecture of the application.
+1. The architecture of the application.

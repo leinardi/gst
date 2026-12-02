@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GST design notes</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="gst.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+.nt{box-sizing:border-box;width:900px;padding:48px 56px 56px;background:var(--window-bg-color);color:var(--window-fg-color);font-family:var(--font-sans);display:flex;flex-direction:column;gap:26px}
+.nt h1{margin:0;font-size:26.55px;font-weight:800}
+.nt h2{margin:8px 0 0;font-size:19.95px;font-weight:800}
+.nt p{margin:0;font-size:14.67px;line-height:1.5}
+.nt ol,.nt ul{margin:0;padding-inline-start:22px;display:flex;flex-direction:column;gap:10px;font-size:14.67px;line-height:1.5}
+.nt b{font-weight:700}
+.nt .dim{color:var(--dimmed-fg-color)}
+.nt table{border-collapse:collapse;font-size:13.5px;line-height:1.45}
+.nt th{text-align:start;font-weight:700;color:var(--dimmed-fg-color);font-size:12.03px;padding:6px 10px 6px 0;border-bottom:1px solid var(--border-color)}
+.nt td{vertical-align:top;padding:8px 10px 8px 0;border-bottom:1px solid var(--border-color)}
+.nt td:first-child{font-weight:700;width:190px}
+.nt td:last-child{width:120px;color:var(--dimmed-fg-color)}
+</style>
+</helmet>
+<div class="nt">
+  <div style="display: flex; flex-direction: column; gap: 8px">
+    <h1>Design notes</h1>
+    <p class="dim">The design of GST as the prototype shows it. The prototype is the artboard “GST, interactive prototype”: the window on the left, the review controls on the right, which switch between the five machines and the states of the brief.</p>
+  </div>
+
+  <h2>Structure</h2>
+  <ul>
+    <li><b>Four views</b> in a view switcher in the header bar, a bottom bar when narrow: <b>Test</b>, <b>Sensors</b>, <b>Hardware</b>, <b>History</b>. Setting up a test, editing a sequence and opening a past result push a page.</li>
+    <li><b>Test</b> leads with one button for the quick check, then the tests and the sequences. While a test runs, and after it ends, the view becomes the run: verdict, logical CPUs, package, memory, a graph over time, errors and events. The other views show a banner while a test runs.</li>
+    <li><b>Tests</b>: All Cores, Core by Core, Processor Diagnostic, Memory, Cooling, Processor and Memory. All Cores, Core by Core, Cooling and the processor part of Processor and Memory run on Mlucas; Processor Diagnostic on OpenDCDiag; Memory on GST’s own engine.</li>
+    <li><b>Sequences</b>: Quick Check and Overnight are built in and can be duplicated, not changed. The user’s own sequences can be created, edited, reordered by dragging, duplicated and deleted.</li>
+    <li><b>Memory pattern tests</b>, in order: Own address, Mirror copy, Random data, Jumps, Block sequential, Moving inversions, Walking bits, Hold.</li>
+    <li><b>Verdicts</b> are a word, a shape and a colour: Passed (check), Failed (cross), Stopped (square), Aborted (exclamation mark), Interrupted (broken line).</li>
+    <li><b>States of a logical CPU</b>: Not yet tested (dashed outline, no shape), Waiting (ring), Running (triangle), Passed (check), Failed (cross on the error colour), Skipped (dash on a hatched cell), Not part of this test (diagonal slash, dimmed), No errors before the stop (a plain cell, no shape). When choosing CPUs: Selected (check) and Not selected (dashed outline).</li>
+  </ul>
+
+  <h2>Rules a screen does not show by itself</h2>
+  <ul>
+    <li><b>Throttling.</b> The word appears only where the processor counts it (machines B and C). Elsewhere the package card shows “Clock against its peak”, at its peak or below it, for All Cores, Cooling, and Processor and Memory only, and names no cause. The cause is named only in the cooling result, tagged “inferred” where it is.</li>
+    <li><b>Temperature bar.</b> Drawn only up to a real limit: the processor’s own (“Limit 100°”) or the stop the user set (“Stop at 90°”). With no limit there is no bar, only the value and a sentence that no limit is reported.</li>
+    <li><b>Derived power.</b> GST never derives power by itself; it reads “Not measured” until the user chooses one current and one voltage sensor of the board in a dialog. Battery sensors are never offered, and no setup is offered where a real power sensor exists. The setup is found where power is missing: the package card, the Processor card of the Sensors view, and Preferences › Data › Sensors. Once set up, power is tagged “Derived”, names both inputs, and is a sensor of its own in a “Derived” group.</li>
+    <li><b>Errors.</b> Each processor error is named by the CPU and core it ran on; a run with an error is failed, whatever happens after it. Memory errors give the address and bits, never a module. A safety stop ends a run as aborted, which is not a hardware fault.</li>
+    <li><b>From 24 cores up</b>, the cells of the CPU map drop their value and keep their state shape; the value is in the tooltip.</li>
+    <li><b>Narrow window.</b> Tables become two columns, the sensor or run and its value or verdict, with the rest under the name. Card headers stack their title above their switches.</li>
+    <li><b>Closing the window during a test.</b> With a tray and background running allowed, the window hides, the test goes on, one notification says so, and the tray menu shows or stops it. Without a tray, or with background running denied, a dialog offers to keep the window open or to stop the test and close. Preferences can make GST always ask, or always stop.</li>
+  </ul>
+
+  <h2>Elements that are not stock components</h2>
+  <p class="dim">The derived power setup is a stock dialog with combo rows. Everything else is a libadwaita or GTK widget as the design system has it: header bar, view switcher and bar, navigation view, preferences groups and rows, combo, spin, switch and expander rows, buttons, toggle groups, progress bar, spinner, banner, toast, dialogs, preferences, shortcuts and about dialogs, status pages and cards (the <b>card</b> style class).</p>
+  <table>
+    <tr><th>Element</th><th>What it draws</th><th>Cost</th></tr>
+    <tr><td>CPU map</td><td>One cell per logical CPU, grouped in boxes by core, by shared cache and by package. A cell shows a state shape, the CPU number and a value (clock, temperature, self-tests or load). A clickable variant chooses CPUs or cores to skip. Kind (P/E), preference rank and core temperature in the core box. A small variant for 64 cores and more.</td><td>Cheap to medium: a grid of cells, or a GridView per group</td></tr>
+    <tr><td>State glyphs</td><td>Nine 12 px shapes for the states: triangle, check, cross, square, exclamation, ring, dash, diagonal slash (not part of this test), broken line, plus a clock for preparing.</td><td>Symbolic icons</td></tr>
+    <tr><td>State pill</td><td>A glyph and a word on a tinted rounded rectangle, for verdicts and the running state.</td><td>Cheap</td></tr>
+    <tr><td>Verdict badge</td><td>A 56 px circle in the semantic colour with the verdict’s glyph.</td><td>Cheap</td></tr>
+    <tr><td>Graph over time</td><td>Stacked panels on one time axis (temperature with its limit line, clock with mean and highest, power, pinned sensors), shaded phases (core turns, memory rounds, sequence steps) with labels, marks for errors and throttling, a readout under the pointer, an overview strip of the whole run with the visible window, and a range switch. Panels with no data say why in the panel.</td><td>More work: readout and overview strip</td></tr>
+    <tr><td>Sparkline</td><td>The last 5 minutes of a pinned sensor, in a row.</td><td>Cheap</td></tr>
+    <tr><td>Temperature bar</td><td>The package temperature on a scale from 20 °C to a real limit, the processor’s or the user’s stop, marked at its end. Not drawn when there is no limit.</td><td>Cheap: a level bar with a marker</td></tr>
+    <tr><td>Limit cards</td><td>The cooling result as three cards, the one that applies outlined, checked and tagged, with “inferred” where it is.</td><td>Cheap: cards with style classes</td></tr>
+    <tr><td>Bit histogram</td><td>64 bars below the detail rows of a memory error, bit 63 on the left; wrong positions in the error colour with their count and bit number.</td><td>Cheap</td></tr>
+    <tr><td>Slot diagram</td><td>Memory slots, filled or empty, with size, type and name.</td><td>Cheap</td></tr>
+    <tr><td>Sensor and history tables</td><td>Multi-column tables with aligned monospace values; history columns sort. Pin toggle and menu per row.</td><td>ColumnView</td></tr>
+    <tr><td>Steps strip</td><td>The steps of a sequence as pills, with their state shapes.</td><td>Cheap: a wrap box of pills</td></tr>
+    <tr><td>Event log</td><td>Rows of time, glyph and text, newest first, with “show all”.</td><td>ListView</td></tr>
+    <tr><td>Sequence steps</td><td>Rows with a drag handle, number, icon, summary and a menu; drag and drop to reorder.</td><td>ListBox with drag and drop</td></tr>
+    <tr><td>Result text preview</td><td>The text a result is shared as, in a monospace framed view.</td><td>TextView</td></tr>
+    <tr><td>Icons</td><td>Application icon; symbolic icons for the tests (chip, cores, memory, thermometer, list, fan, chip and memory, lightning) and the four tray states.</td><td>Artwork</td></tr>
+  </table>
+  <p class="dim">Prototype only, not part of GST: the review controls, the drawn top bar with its tray menu and notification bubbles, and the dashed box that stands for a closed window.</p>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":2400}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

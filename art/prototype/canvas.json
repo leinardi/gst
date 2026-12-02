@@ -1,0 +1,76 @@
+{
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-12-02T20:10:07Z"
+ },
+ "title": "GST prototype",
+ "launch": {
+  "view": "focused",
+  "file": "Main.dc.html"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1716,
+   "h": 920,
+   "title": "GST — interactive prototype",
+   "is_interactive": true
+  },
+  "Notes.dc.html": {
+   "x": 1796,
+   "y": 0,
+   "w": 900,
+   "h": 2400,
+   "title": "Design notes"
+  },
+  "RunView.dc.html": {
+   "x": 0,
+   "y": 1263,
+   "w": 1180,
+   "h": 900,
+   "title": "Run view (component of Main)"
+  },
+  "CpuMap.dc.html": {
+   "x": 0,
+   "y": 2283,
+   "w": 760,
+   "h": 320,
+   "title": "CPU map (component of Main)"
+  },
+  "Graph.dc.html": {
+   "x": 0,
+   "y": 2723,
+   "w": 1080,
+   "h": 420,
+   "title": "Graph over time (component of Main)"
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "Notes.dc.html",
+  "RunView.dc.html",
+  "CpuMap.dc.html",
+  "Graph.dc.html"
+ ],
+ "notes": {
+  "components": {
+   "x": 0,
+   "y": 1000,
+   "text": "Components drawn with live data inside Main",
+   "kind": "title1",
+   "maxW": 1716
+  }
+ },
+ "designSystems": [
+  {
+   "title": "Adwaita Design System",
+   "namespace": "adw",
+   "artifact": "https://claude.ai/artifact/PGx7ga7fDxeqyXTEZbV3Z2",
+   "version": "1795115354-8302",
+   "copiedAt": "2026-12-02T20:10:07Z"
+  }
+ ]
+}

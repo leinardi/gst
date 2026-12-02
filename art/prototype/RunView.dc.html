@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GST run view</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="gst.css">
+<script src="ds/adw/components/bundle.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-1.js"></script>
+<script src="ds/adw/components/icons/adwaita-51-symbolic-2.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root gs-placeholder-art" style="width: 1180px; font-family: var(--font-sans); color: var(--dimmed-fg-color)">
+    <p class="title-3">Run view</p>
+    <p class="body">The live view of a test and the full result of a run. It is drawn with live data inside Main, in the Test view and in a result opened from the History.</p>
+  </div>
+</sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<div class="{{rv.rootCls}}">
+  <sc-if value="{{rv.isLive}}" hint-placeholder-val="{{ true }}">
+    <section class="card gs-runhead" aria-label="Run">
+      <div class="gs-runhead-main">
+        <div class="gs-runhead-title">
+          <h2 class="title-3" style="margin: 0">{{rv.head.title}}</h2>
+          <span class="{{rv.head.pillCls}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{rv.head.gcls}}" d="{{rv.head.gd}}"></path></svg>{{rv.head.pillText}}</span>
+        </div>
+        <span class="caption gs-dim">{{rv.head.detail}}</span>
+        <p class="body" role="status">{{rv.head.sub}}</p>
+      </div>
+      <div class="gs-progress">
+        <div class="gs-progress-lbl"><span class="gs-num">{{rv.head.pg.left}}</span><span class="gs-num gs-dim">{{rv.head.pg.right}}</span></div>
+        <sc-if value="{{rv.head.progressShow}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.ProgressBar" value="{{rv.head.progressValue}}" label="Progress of the run"></x-import></sc-if>
+      </div>
+      <div class="gs-runhead-act">
+        <sc-if value="{{rv.head.showStop}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Stop" shape="pill" on-click="{{rv.head.onStop}}"></x-import></sc-if>
+        <sc-if value="{{rv.head.stopping}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Spinner" size="16" label="Stopping"></x-import><x-import component-from-global-scope="Adw.Button" label="Stopping…" shape="pill" disabled="{{yes}}"></x-import></sc-if>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{rv.isDone}}" hint-placeholder-val="{{ false }}">
+    <section class="card gs-verdict" aria-label="Verdict">
+      <div class="{{rv.verdict.cls}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{rv.verdict.gcls}}" d="{{rv.verdict.gd}}"></path></svg></div>
+      <div class="gs-verdict-body">
+        <span class="caption gs-dim">{{rv.head.title}} · {{rv.head.detail}} · {{rv.head.sub}}</span>
+        <h2 class="title-1" style="margin: 0">{{rv.verdict.title}}</h2>
+        <p class="body">{{rv.verdict.text}}</p>
+        <sc-if value="{{rv.verdict.hasNote}}" hint-placeholder-val="{{ true }}"><p class="caption gs-dim">{{rv.verdict.note}}</p></sc-if>
+        <div class="gs-verdict-acts">
+          <sc-if value="{{rv.verdict.inTest}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Done" shape="pill" variant="suggested" on-click="{{rv.verdict.onDone}}"></x-import></sc-if>
+          <x-import component-from-global-scope="Adw.Button" label="Run Again" shape="pill" on-click="{{rv.verdict.onAgain}}"></x-import>
+          <x-import component-from-global-scope="Adw.Button" label="Share…" shape="pill" on-click="{{rv.verdict.onExport}}"></x-import>
+        </div>
+      </div>
+    </section>
+  </sc-if>
+
+  <sc-if value="{{rv.steps.show}}" hint-placeholder-val="{{ false }}">
+    <div class="gs-steps" aria-label="Steps of the sequence">
+      <sc-for list="{{rv.steps.items}}" as="x" hint-placeholder-count="2"><span class="{{x.cls}}" title="{{x.sub}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{x.gcls}}" d="{{x.gd}}"></path></svg><b>{{x.label}}</b></span></sc-for>
+    </div>
+  </sc-if>
+
+  <sc-if value="{{rv.cool.show}}" hint-placeholder-val="{{ false }}">
+    <section class="card gs-card" aria-label="Cooling result">
+      <div class="gs-card-head"><div class="gs-card-title"><span class="heading">What Holds This Processor Back</span><span class="caption gs-dim">Under full load a processor reaches one of three limits within seconds, so the result names the limit, not a maximum temperature.</span></div></div>
+      <div class="gs-limits">
+        <sc-for list="{{rv.cool.limits}}" as="l" hint-placeholder-count="3">
+          <div class="{{l.cls}}">
+            <span class="heading"><sc-if value="{{l.on}}" hint-placeholder-val="{{ false }}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{l.gcls}}" d="{{l.gd}}"></path></svg></sc-if>{{l.title}}</span>
+            <span>{{l.text}}</span>
+            <sc-if value="{{l.on}}" hint-placeholder-val="{{ false }}"><span class="gs-limit-tag">{{l.tag}}</span></sc-if>
+          </div>
+        </sc-for>
+      </div>
+      <p class="body">{{rv.cool.text}}</p>
+      <sc-if value="{{rv.cool.inferred}}" hint-placeholder-val="{{ false }}"><div class="gs-note"><span><x-import component-from-global-scope="Adw.Icon" name="dialog-information"></x-import></span><span>{{rv.cool.inferredText}}</span></div></sc-if>
+      <x-import component-from-global-scope="Adw.BoxedList">
+        <sc-for list="{{rv.cool.rows}}" as="x" hint-placeholder-count="6"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+      </x-import>
+    </section>
+  </sc-if>
+
+  <div class="gs-run">
+    <div class="gs-col" style="gap: 18px">
+      <section class="card gs-card" aria-label="{{rv.mapTitle}}">
+        <div class="gs-card-head">
+          <div class="gs-card-title"><span class="heading">{{rv.mapTitle}}</span><span class="caption gs-dim">{{rv.mapSub}}</span></div>
+          <sc-if value="{{rv.showValueSwitch}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.ToggleGroup" items="{{rv.valueItems}}" selected="{{rv.valueSel}}" on-select="{{rv.onValue}}" label="Value shown for each logical CPU" can-shrink="{{yes}}"></x-import></sc-if>
+        </div>
+        <dc-import name="CpuMap" map="{{rv.map}}" hint-size="100%,260px"></dc-import>
+      </section>
+      <sc-if value="{{rv.mem.show}}" hint-placeholder-val="{{ false }}">
+        <section class="card gs-card" aria-label="Memory test">
+          <span class="heading">Memory Test</span>
+          <sc-if value="{{rv.mem.prep}}" hint-placeholder-val="{{ false }}">
+            <div class="gs-col" style="gap: 8px"><span class="body">{{rv.mem.prepText}}</span><x-import component-from-global-scope="Adw.ProgressBar" value="{{rv.mem.prepValue}}" label="Memory taken so far"></x-import></div>
+          </sc-if>
+          <div class="gs-stats">
+            <sc-for list="{{rv.mem.rows}}" as="m" hint-placeholder-count="6"><div class="gs-stat"><span class="caption gs-dim">{{m.label}}</span><span class="gs-mid">{{m.value}}</span><span class="caption gs-dim">{{m.sub}}</span></div></sc-for>
+          </div>
+        </section>
+      </sc-if>
+    </div>
+    <div class="gs-side">
+      <section class="card gs-card" aria-label="{{rv.pkg.title}}">
+        <span class="heading">{{rv.pkg.title}}</span>
+        <div class="gs-stat">
+          <span class="caption gs-dim">Temperature</span>
+          <span class="gs-big">{{rv.pkg.temp}}</span>
+          <span class="caption gs-dim">{{rv.pkg.tempLbl}}</span>
+          <sc-if value="{{rv.pkg.hasGauge}}" hint-placeholder-val="{{ true }}">
+            <div class="gs-gauge" aria-hidden="true"><span class="{{rv.pkg.fillCls}}" style="{{rv.pkg.fill}}"></span><sc-if value="{{rv.pkg.hasMark}}" hint-placeholder-val="{{ false }}"><span class="gs-gauge-mark" style="{{rv.pkg.mark}}"></span></sc-if></div>
+            <div class="gs-gauge-scale" aria-hidden="true"><span>{{rv.pkg.scaleLo}}</span><span>{{rv.pkg.scaleHi}}</span></div>
+          </sc-if>
+          <sc-if value="{{rv.pkg.hasLimitText}}" hint-placeholder-val="{{ true }}"><p class="caption">{{rv.pkg.limitText}}</p></sc-if>
+        </div>
+        <div class="gs-stats">
+          <div class="gs-stat is-wide"><span class="caption gs-dim">Clock</span><span class="gs-mid">{{rv.pkg.clock}}</span><span class="caption gs-dim">{{rv.pkg.clockLbl}}</span></div>
+          <sc-if value="{{rv.pkg.showPeak}}" hint-placeholder-val="{{ false }}"><div class="gs-stat is-wide"><span class="caption gs-dim">Clock against its peak</span><span class="gs-mid">{{rv.pkg.peak}}</span><span class="caption gs-dim">{{rv.pkg.peakLbl}}</span></div></sc-if>
+          <div class="gs-stat is-wide"><span class="caption gs-dim">Power<sc-if value="{{rv.pkg.hasPowerTag}}" hint-placeholder-val="{{ false }}"><span class="gs-tag">{{rv.pkg.powerTag}}</span></sc-if></span><span class="gs-mid">{{rv.pkg.power}}</span><span class="caption gs-dim">{{rv.pkg.powerLbl}}</span>
+            <sc-if value="{{rv.pkg.canSetup}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 6px"><x-import component-from-global-scope="Adw.Button" label="{{rv.pkg.setupLabel}}" on-click="{{rv.pkg.onSetup}}"></x-import></div></sc-if>
+          </div>
+          <sc-if value="{{rv.pkg.showThr}}" hint-placeholder-val="{{ false }}"><div class="gs-stat is-wide"><span class="caption gs-dim">Throttling</span><span class="gs-mid">{{rv.pkg.throttle}}</span><span class="caption gs-dim">{{rv.pkg.throttleLbl}}</span></div></sc-if>
+        </div>
+      </section>
+      <sc-if value="{{rv.pinned.show}}" hint-placeholder-val="{{ true }}">
+        <section class="card gs-card" aria-label="Pinned sensors">
+          <div class="gs-card-head"><div class="gs-card-title"><span class="heading">Pinned Sensors</span><span class="caption gs-dim">{{rv.pinned.caption}}</span></div></div>
+          <sc-if value="{{rv.pinned.empty}}" hint-placeholder-val="{{ false }}"><p class="caption gs-dim">Pin sensors in the Sensors view to keep them in view here.</p></sc-if>
+          <div class="gs-plist">
+            <sc-for list="{{rv.pinned.rows}}" as="p" hint-placeholder-count="2">
+              <div class="gs-prow"><div class="gs-sname"><span>{{p.label}}</span><span class="caption gs-dim">{{p.sub}}</span></div><svg viewBox="0 0 64 20" aria-hidden="true"><path class="gs-spark" d="{{p.d}}"></path></svg><span class="gs-pv">{{p.value}}</span></div>
+            </sc-for>
+          </div>
+        </section>
+      </sc-if>
+      <sc-if value="{{rv.noSensors}}" hint-placeholder-val="{{ false }}">
+        <div class="gs-note"><span><x-import component-from-global-scope="Adw.Icon" name="dialog-information"></x-import></span><span>This machine has no sensors: no temperature, clock or power to show. The test still checks every result.</span></div>
+      </sc-if>
+    </div>
+
+    <section class="card gs-card gs-span" aria-label="Over time">
+      <dc-import name="Graph" g="{{rv.graph}}" hint-size="100%,380px"></dc-import>
+    </section>
+
+    <section class="gs-col" aria-label="Errors">
+      <span class="heading">Errors</span>
+      <sc-if value="{{rv.errors.none}}" hint-placeholder-val="{{ true }}">
+        <div class="card gs-card"><div class="gs-row"><x-import component-from-global-scope="Adw.Icon" name="object-select"></x-import><p class="body">{{rv.errors.noneText}}</p></div></div>
+      </sc-if>
+      <sc-if value="{{rv.errors.has}}" hint-placeholder-val="{{ false }}">
+        <sc-for list="{{rv.errors.items}}" as="e" hint-placeholder-count="2">
+          <div class="gs-erritem">
+            <x-import component-from-global-scope="Adw.BoxedList">
+              <x-import component-from-global-scope="Adw.ActionRow" title="{{e.title}}" subtitle="{{e.sub}}" icon="dialog-error" activatable="{{yes}}" on-activate="{{e.onToggle}}" suffix="{{e.suffix}}"></x-import>
+              <sc-if value="{{e.expanded}}" hint-placeholder-val="{{ false }}">
+                <sc-for list="{{e.rows}}" as="x" hint-placeholder-count="6"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+              </sc-if>
+            </x-import>
+            <sc-if value="{{e.hasHist}}" hint-placeholder-val="{{ false }}">
+              <div class="card gs-histcard">
+                <span class="caption-heading">How often each of the 64 bit positions was wrong</span>
+                <svg viewBox="{{e.hist.viewBox}}" role="img" aria-label="{{e.hist.aria}}">
+                  <line class="gs-gaxis" x1="0" x2="{{e.hist.W}}" y1="{{e.hist.baseY}}" y2="{{e.hist.baseY}}"></line>
+                  <sc-for list="{{e.hist.bars}}" as="b" hint-placeholder-count="64"><rect class="{{b.cls}}" x="{{b.x}}" y="{{b.y}}" width="{{b.w}}" height="{{b.h}}" rx="1"><title>{{b.tip}}</title></rect></sc-for>
+                  <sc-for list="{{e.hist.marks}}" as="m" hint-placeholder-count="1"><text class="gs-hcount" x="{{m.x}}" y="{{m.cy}}">{{m.count}}</text><text class="gs-hlabel" x="{{m.x}}" y="{{m.ly}}">{{m.label}}</text></sc-for>
+                  <sc-for list="{{e.hist.ticks}}" as="tk" hint-placeholder-count="5"><text class="{{tk.cls}}" x="{{tk.tx}}" y="{{tk.y}}">{{tk.t}}</text></sc-for>
+                </svg>
+                <div class="gs-hist-axis" aria-hidden="true"><span>Bit 63</span><span>Bit 0</span></div>
+              </div>
+            </sc-if>
+          </div>
+        </sc-for>
+      </sc-if>
+    </section>
+
+    <section class="gs-col" aria-label="Events">
+      <span class="heading">Events</span>
+      <div class="card gs-card" style="padding: 6px 14px; gap: 4px">
+        <div class="gs-events">
+          <sc-for list="{{rv.events.items}}" as="v" hint-placeholder-count="5"><div class="{{v.cls}}"><span class="gs-ev-t">{{v.time}}</span><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{v.gcls}}" d="{{v.gd}}"></path></svg><span>{{v.text}}</span></div></sc-for>
+        </div>
+        <sc-if value="{{rv.events.more}}" hint-placeholder-val="{{ false }}"><div class="gs-center"><x-import component-from-global-scope="Adw.Button" label="{{rv.events.moreLabel}}" variant="flat" on-click="{{rv.events.onMore}}"></x-import></div></sc-if>
+      </div>
+    </section>
+
+    <sc-if value="{{rv.stats.show}}" hint-placeholder-val="{{ false }}">
+      <section class="gs-col gs-span" aria-label="Sensors during the run">
+        <span class="heading">Sensors During the Run</span>
+        <div class="card gs-table">
+          <div class="gs-tr is-head gs-stgrid"><span>Sensor</span><span class="gs-td-end">Minimum</span><span class="gs-td-end">Average</span><span class="gs-td-end">Maximum</span></div>
+          <sc-for list="{{rv.stats.rows}}" as="x" hint-placeholder-count="5">
+            <div class="gs-tr gs-stgrid"><div class="gs-sname"><span>{{x.name}}</span><span class="caption gs-dim">{{x.sub}}</span></div><span class="gs-val">{{x.min}}</span><span class="gs-val">{{x.avg}}</span><span class="gs-val">{{x.max}}</span></div>
+          </sc-for>
+        </div>
+      </section>
+    </sc-if>
+    <sc-if value="{{rv.params.show}}" hint-placeholder-val="{{ false }}">
+      <div class="gs-col gs-span" style="gap: 24px">
+        <x-import component-from-global-scope="Adw.PreferencesGroup" title="Parameters">
+          <sc-for list="{{rv.params.rows}}" as="x" hint-placeholder-count="3"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+        </x-import>
+        <x-import component-from-global-scope="Adw.PreferencesGroup" title="Hardware and Versions" description="A snapshot taken when the run started.">
+          <sc-for list="{{rv.snapshot.rows}}" as="x" hint-placeholder-count="5"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+        </x-import>
+      </div>
+    </sc-if>
+  </div>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"rv":{"editor":null},"$preview":{"width":1180,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var rv = this.props.rv;
+    return { rv: rv || {}, has: !!rv, empty: !rv, yes: true };
+  }
+}
+</script>
+</body>
+</html>

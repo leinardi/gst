@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>GST CPU map</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="ds/adw/tokens.css">
+<link rel="stylesheet" href="ds/adw/components/bundle.css">
+<link rel="stylesheet" href="gst.css">
+<script src="ds/adw/components/bundle.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<style>
+body{margin:0}
+</style>
+</helmet>
+<sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+  <div class="adw-root gs-placeholder-art" style="width: 760px; font-family: var(--font-sans); color: var(--dimmed-fg-color)">
+    <p class="title-3">CPU map</p>
+    <p class="body">One cell per logical CPU, grouped by core, by the cache a group of cores shares, and by package. Each cell shows a state as a shape and a value. Drawn with live data inside Main.</p>
+  </div>
+</sc-if>
+<sc-if value="{{has}}" hint-placeholder-val="{{ true }}">
+<div class="{{m.cls}}">
+  <sc-for list="{{m.pkgs}}" as="p" hint-placeholder-count="1">
+    <div class="gs-pkg">
+      <sc-if value="{{m.showPkgHead}}" hint-placeholder-val="{{ false }}"><div class="gs-pkg-head"><span class="caption-heading">{{p.title}}</span><span class="caption gs-dim">{{p.sub}}</span></div></sc-if>
+      <div class="gs-groups">
+        <sc-for list="{{p.groups}}" as="g" hint-placeholder-count="2">
+          <div class="gs-grp">
+            <div class="gs-grp-head"><span class="caption-heading">{{g.title}}</span><span class="caption gs-dim">{{g.sub}}</span></div>
+            <div class="gs-cores" style="{{g.coresStyle}}">
+              <sc-for list="{{g.cores}}" as="c" hint-placeholder-count="8">
+                <div class="gs-core" title="{{c.tip}}">
+                  <div class="gs-core-head"><b>{{c.name}}</b><sc-if value="{{c.hasKind}}" hint-placeholder-val="{{ false }}"><span class="gs-kind">{{c.kind}}</span></sc-if><sc-if value="{{c.hasRank}}" hint-placeholder-val="{{ false }}"><span class="gs-rank">{{c.rank}}</span></sc-if><sc-if value="{{c.hasTemp}}" hint-placeholder-val="{{ false }}"><span class="gs-ct">{{c.temp}}</span></sc-if></div>
+                  <sc-for list="{{c.cells}}" as="x" hint-placeholder-count="2">
+                    <sc-if value="{{x.div}}" hint-placeholder-val="{{ true }}"><div class="{{x.cls}}" role="img" aria-label="{{x.tip}}" title="{{x.tip}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{x.gcls}}" d="{{x.gd}}"></path></svg><span class="gs-tn">{{x.n}}</span><span class="gs-tv">{{x.v}}</span></div></sc-if>
+                    <sc-if value="{{x.btn}}" hint-placeholder-val="{{ false }}"><button class="{{x.cls}}" aria-label="{{x.tip}}" aria-pressed="{{x.pressed}}" title="{{x.tip}}" onClick="{{x.onClick}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{x.gcls}}" d="{{x.gd}}"></path></svg><span class="gs-tn">{{x.n}}</span><span class="gs-tv">{{x.v}}</span></button></sc-if>
+                  </sc-for>
+                </div>
+              </sc-for>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-for>
+  <sc-if value="{{m.hasLegend}}" hint-placeholder-val="{{ false }}">
+    <div class="gs-legend" aria-label="Legend"><sc-for list="{{m.legend}}" as="l" hint-placeholder-count="4"><span><span class="{{l.cls}}"><svg viewBox="0 0 12 12" aria-hidden="true"><path class="{{l.gcls}}" d="{{l.gd}}"></path></svg></span>{{l.label}}</span></sc-for></div>
+  </sc-if>
+  <sc-if value="{{m.hasNote}}" hint-placeholder-val="{{ false }}"><p class="gs-map-note">{{m.note}}</p></sc-if>
+</div>
+</sc-if>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"map":{"editor":null},"$preview":{"width":760,"height":320}}'>
+class Component extends DCLogic {
+  renderVals() {
+    var m = this.props.map;
+    return { m: m || { cls: 'gs-map', pkgs: [], legend: [] }, has: !!m, empty: !m };
+  }
+}
+</script>
+</body>
+</html>

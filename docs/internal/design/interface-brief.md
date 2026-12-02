@@ -5,6 +5,10 @@ for a designer who has the Adwaita design system and nothing else: not the sourc
 research behind it. Everything the design has to know about the application, its data and its
 technical limits is in this document.
 
+The prototype designed from this brief is in [`art/prototype`](../../../art/prototype). What its
+review settled beyond the brief is recorded under "Interface" in the
+[research index](../research/README.md).
+
 ## 1. What is asked for
 
 An interactive prototype of the whole application, built with the Adwaita design system: one page
