@@ -18,8 +18,9 @@ report its result in a way a program can rely on?
 - A verdict needs no table of expected results. The earlier plan to ship the expected number
   of accepted radix sets per FFT length is obsolete.
 - Three things came up that were not expected: looping the self-tests fails on a healthy CPU
-  unless the residue shift is fixed, OpenDCDiag aborts at start with Flatpak's default
-  compiler flags, and a hang is still possible, so the application keeps its watchdog.
+  unless the residue shift is fixed (a known bug in Mlucas and a limit of its self-test),
+  OpenDCDiag aborts at start with Flatpak's default compiler flags, and a hang is still
+  possible, so the application keeps its watchdog.
 
 ## The modules
 
@@ -55,7 +56,11 @@ report its result in a way a program can rely on?
    ***`. It replaces `malloc` with a wrapper that clears `malloc_usable_size()` bytes of every
    block, which is more than the size that was asked for, and level 3 checks against that
    size. Level 2, which OpenDCDiag sets itself, does not. The first allocation comes from
-   the C++ runtime, so not even `--version` works. This is worth reporting to OpenDCDiag.
+   the C++ runtime, so not even `--version` works. A 15-line program with the same wrapper
+   confirms it: built in the SDK with level 2 it runs, with level 3 it aborts with the same
+   message. glibc documents that `malloc_usable_size` and level 3 do not go together, so
+   upstream may see this as a matter of build flags; it only shows where a distribution
+   forces level 3 on.
 3. **Eigen** has to be installed with CMake, because OpenDCDiag looks for it with pkg-config;
    copying the headers is not enough. Boost is found by its headers alone.
 4. **Boost is a 171 MB download** for three header families. It is the common way on Flathub
@@ -134,10 +139,25 @@ self-tests are reproducible. In a loop the shifts keep changing, and on this hea
 - at 8K the 48th pass aborts with an assertion (`Input a[j] noninteger`),
 - at 16K the 16th pass halts with a fatal round-off error.
 
-Both happen at the same pass every time, so they are properties of those shift values, not of
-the hardware. With `-shift 0` every pass is the same computation: 300 passes at 8K and 100 at
-16K gave identical results, and 24 control trials of 30 s were clean. The application always
-passes `-shift 0`. Both effects are worth reporting to Mlucas.
+Both happen at the same pass every time, and both were reproduced with the unpatched Mlucas of
+the pinned commit in a fresh process, so they come neither from the hardware nor from the
+patches:
+
+- **The assertion is a known bug in Mlucas.** `Mlucas -fft 8 -iters 100 -radset 0 -shift 56`
+  aborts, in the SSE2 and the AVX2 build. At 8K every shift from 43 to 63 does (1 to 42 and
+  64 to 140 do not); at 16K, 32K, 64K and 128K shifts 56 and 57 do. Upstream has an open pull
+  request, [#389](https://github.com/primesearch/Mlucas/pull/389), that describes the same
+  message and the same ranges: a seed shifted into one particular word is weighted twice. It
+  was not merged when this was written, and it was not tried here.
+- **The round-off error is a limit, not a bug.** `Mlucas -fft 16 -iters 1000 -radset 1 -shift
+  296426` reaches an error of 0.5 at iteration 223 in the AVX2 build and halts. The SSE2 build
+  reaches 0.4375 at the same iteration and finishes with the correct residue. The self-test
+  uses the largest exponent the FFT length allows, so there is no margin, and the shift
+  decides on which side a radix set falls.
+
+With `-shift 0` every pass is the same computation: 300 passes at 8K and 100 at 16K gave
+identical results, and 24 control trials of 30 s were clean. The application always passes
+`-shift 0`. That also keeps it clear of the assertion until the fix is in a commit we pin.
 
 ## Validation by fault injection
 
@@ -195,8 +215,9 @@ with `threadpool: pthread_cond_wait failed`, in the sandbox too.
 
 ## Not done
 
-- **Nothing was sent upstream.** The patches, the two shift findings for Mlucas and the
-  `_FORTIFY_SOURCE=3` finding for OpenDCDiag are ready to be reported.
+- **Nothing was sent upstream**, by decision until the first release. What there is to send:
+  the four patches for Mlucas, and a note to OpenDCDiag about `_FORTIFY_SOURCE=3`. The
+  assertion with some residue shifts is already known to Mlucas.
 - **ARM**: the Mlucas module has an `asimd` build for aarch64, which was not built or run.
 - **AVX-512** at run time, and OpenDCDiag on a CPU older than Haswell.
 - **A Flathub build**: the manifest was built locally with flatpak-builder 1.4.8 only.

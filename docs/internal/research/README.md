@@ -70,8 +70,9 @@ What the application has to know:
   available. The engine layer should stay pluggable.
 - Which memory test finds real errors first: no failing memory was available.
 - OpenDCDiag kept running after a failure although `-F` was given.
-- To send upstream after the first release: the Mlucas patches, the residue shifts that fail
-  in a loop (8K and 16K), and OpenDCDiag's abort with `_FORTIFY_SOURCE=3`.
+- To send upstream after the first release: the Mlucas patches, and a note to OpenDCDiag
+  about its abort with `_FORTIFY_SOURCE=3`. The assertion with some residue shifts is known
+  to Mlucas (open pull request 389); check whether it is merged when the pin is next moved.
 - The ARM build of Mlucas and the AVX-512 binary at run time are untested.
 - Memory engine: filling paced by memory pressure, stopping within a pass, chaining patterns
   as "verify, then write the next".
