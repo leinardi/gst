@@ -1,0 +1,20 @@
+[package]
+name = "ram-engine-spike"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.98"
+license = "GPL-3.0-or-later"
+publish = false
+description = "Prototype of a native in-OS memory test engine (spike, not part of the application)"
+
+[[bin]]
+name = "ramspike"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"
+# Only for the comparison backend (--backend crate).
+memtest = "0.4"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
