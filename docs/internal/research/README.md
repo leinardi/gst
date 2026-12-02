@@ -36,9 +36,11 @@ one directory per spike with its own README. Their raw results are outside the r
 - **Memory engine**: our own code in Rust. The `memtest` crate is a reference for the
   patterns, not a dependency. Validation by fault injection. (2026-12-02)
 - **No per-model tables** and no undocumented registers, anywhere.
-- **Upstream contributions wait for the first release.** The Mlucas patches stay in our
-  manifest until the application is released and they have proved themselves there; a public
-  application that depends on them makes the request easier to justify. (2026-12-02)
+- **Upstream contributions**: bugs are reported as they are found, see
+  [Upstream reports](#upstream-reports). New features wait for the first release: the Mlucas
+  patches for the exit status, `-loop` and `-report` stay in our manifest until the
+  application is released and they have proved themselves there; a public application that
+  depends on them makes the request easier to justify. (2026-12-02)
 
 Proposed and not yet confirmed:
 
@@ -66,14 +68,39 @@ What the application has to know:
 - Mlucas ships as three binaries (SSE2, AVX2, AVX-512) and OpenDCDiag needs a Haswell-class
   CPU; the application chooses from the CPU flags at run time.
 
+## Upstream reports
+
+Bugs found by the spikes and reported to the engine projects. State as of 2026-12-02; nothing
+has been answered or reviewed yet.
+
+| Project | Item | About | State |
+| --- | --- | --- | --- |
+| Mlucas | [issue 398](https://github.com/primesearch/Mlucas/issues/398) | A failed `pthread_cond_wait` makes Mlucas hang | Open, ours |
+| Mlucas | [pull request 399](https://github.com/primesearch/Mlucas/pull/399) | The fix for 398: the change of our patch 0001 | Open, ours, awaiting review |
+| Mlucas | [pull request 389](https://github.com/primesearch/Mlucas/pull/389) | Fix for the assertion `Input a[j] noninteger` with some residue shifts | Open since 2026-11-01, not ours; [our comment](https://github.com/primesearch/Mlucas/pull/389#issuecomment-7354954809) confirms the fix and asks what is missing |
+| OpenDCDiag | [issue 514](https://github.com/opendcdiag/opendcdiag/issues/514) | Abort with "buffer overflow detected" | Open since 2024, not ours; [our comment](https://github.com/opendcdiag/opendcdiag/issues/514#issuecomment-7354352263) gives the cause, `_FORTIFY_SOURCE=3` |
+| OpenDCDiag | [pull request 1348](https://github.com/opendcdiag/opendcdiag/pull/1348) | The fix for 514: plain prototypes for the `__libc_*` allocators | Open, ours, awaiting review |
+
+What changes for us when they are merged and the pinned commit is moved past them:
+
+- Pull request 399: drop patch 0001 from the Mlucas module.
+- Pull request 389: the assertion is gone. Keep `-shift 0` with `-loop` all the same, because
+  the fatal round-off at 16K with some shifts is a limit of the self-test and not part of
+  that fix.
+- Pull request 1348: try the OpenDCDiag module without `cflags-override`, so that it builds
+  with Flatpak's flags like any other module.
+
+Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a network error on
+32-bit), which may be what holds it back.
+
 ## Open
 
 - How sensitive Mlucas is on a marginal CPU compared with Prime95: no failing core was
   available. The engine layer should stay pluggable.
 - Which memory test finds real errors first: no failing memory was available.
-- To send upstream after the first release: the Mlucas patches, and a note to OpenDCDiag
-  about its abort with `_FORTIFY_SOURCE=3`. The assertion with some residue shifts is known
-  to Mlucas (open pull request 389); check whether it is merged when the pin is next moved.
+- To send upstream after the first release: the Mlucas patches 0002 to 0004 (exit status,
+  `-loop`, `-report`).
+- The upstream reports above: check their state whenever a pinned commit is moved.
 - The ARM build of Mlucas and the AVX-512 binary at run time are untested.
 - Memory engine: filling paced by memory pressure, stopping within a pass, chaining patterns
   as "verify, then write the next".

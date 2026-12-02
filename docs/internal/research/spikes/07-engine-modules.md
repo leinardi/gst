@@ -158,7 +158,8 @@ patches:
   64 to 140 do not); at 16K, 32K, 64K and 128K shifts 56 and 57 do. Upstream has an open pull
   request, [#389](https://github.com/primesearch/Mlucas/pull/389), that describes the same
   message and the same ranges: a seed shifted into one particular word is weighted twice. It
-  was not merged when this was written, and it was not tried here.
+  was not merged when this was written. It was tried afterwards: with it, every shift listed
+  here passes in both builds.
 - **The round-off error is a limit, not a bug.** `Mlucas -fft 16 -iters 1000 -radset 1 -shift
   296426` reaches an error of 0.5 at iteration 223 in the AVX2 build and halts. The SSE2 build
   reaches 0.4375 at the same iteration and finishes with the correct residue. The self-test
@@ -225,12 +226,14 @@ with `threadpool: pthread_cond_wait failed`, in the sandbox too.
 
 ## Not done
 
-- **Nothing was sent upstream**, by decision until the first release. What there is to send:
-  the four patches for Mlucas, and a note to OpenDCDiag about `_FORTIFY_SOURCE=3`. The
-  assertion with some residue shifts is already known to Mlucas.
+- **Nothing was sent upstream during the spike.** The bugs were reported afterwards (the hang
+  with patch 0001 as its fix, and the abort of OpenDCDiag); the
+  [index](../README.md#upstream-reports) tracks them. The other three patches for Mlucas
+  wait for the first release.
 - **ARM**: the Mlucas module has an `asimd` build for aarch64, which was not built or run.
 - **AVX-512** at run time, and OpenDCDiag on a CPU older than Haswell.
 - **A Flathub build**: the manifest was built locally with flatpak-builder 1.4.8 only.
-- A source fix for OpenDCDiag's `malloc` wrapper; the build flags are a workaround.
+- A source fix for OpenDCDiag's `malloc` wrapper within the spike; the build flags are a
+  workaround. A fix was proposed upstream afterwards, see the index.
 - The sensitivity of Mlucas on a marginal CPU compared with Prime95 is unchanged by this
   spike: no failing core is available.
