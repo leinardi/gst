@@ -10,6 +10,7 @@ through Flathub. Internal: findings and decisions, not user documentation. Last 
 | --- | --- |
 | [00-desk-research.md](00-desk-research.md) | What do similar tools do, what does the sandbox allow, which ideas are worth taking? |
 | [01-engine-survey.md](01-engine-survey.md) | Which engines verify a CPU and test memory, and can a privileged helper work in Flatpak? |
+| [02-gx52-reference.md](02-gx52-reference.md) | How did GX52 do the same reboot, what is copied from it, what is done differently? |
 | [spikes/01-cpu-engines-baseline.md](spikes/01-cpu-engines-baseline.md) | Do Mlucas and OpenDCDiag build and run per core in the sandbox? |
 | [spikes/02-cpu-engines-unstable.md](spikes/02-cpu-engines-unstable.md) | Do they find an unstable core? (No core could be made to fail.) |
 | [spikes/03-cpu-fault-injection.md](spikes/03-cpu-fault-injection.md) | Do the CPU engines report a wrong bit, how, and how fast? |
@@ -23,6 +24,9 @@ The brief for the designer of the interface is
 [../design/interface-brief.md](../design/interface-brief.md): every feature, the data that
 exists, the states and what GTK can draw. The prototype designed from it is in
 [`art/prototype`](../../../art/prototype), with the design notes in `Notes.dc.html`.
+
+What is built from all this is described in [../../architecture.md](../../architecture.md), and
+the order of the work in [../roadmap.md](../roadmap.md).
 
 The tools behind the spikes are in [`spikes/`](../../../spikes) at the top of the repository,
 one directory per spike with its own README. Their raw results are outside the repository, in
@@ -47,10 +51,26 @@ one directory per spike with its own README. Their raw results are outside the r
   application is released and they have proved themselves there; a public application that
   depends on them makes the request easier to justify. (2026-12-02)
 
+- **The reboot follows GX52's**, see [02-gx52-reference.md](02-gx52-reference.md): the same
+  application ID, `com.leinardi.gst`; versions `0.99.x` on the Flathub beta branch, then
+  `1.0.0`; the same tooling and release path. The name shown to users may still change, and
+  has to be decided before the first beta. Nothing is imported from 0.7, whose database held
+  only settings. (2026-12-02)
+- **Architectures**: x86-64 and aarch64. The ARM build is tested in CI on a native runner and
+  once by hand on a Raspberry Pi 3. OpenDCDiag stays x86-64 only. (2026-12-02)
+- **The licence of Mlucas is GPL-2.0-or-later.** 214 of its source files say "version 2 of
+  the License, or (at your option) any later version", and Debian records the package so.
+  The `LICENSE` file with the text of version 3 and the "GPLv2" in its README are both
+  within that. A few files are under other terms that go with it: `getRealTime.c`
+  (CC-BY-3.0), `rng_isaac.*` (public domain), `threadpool.*` (BSD-3-clause and GPL). GST names
+  it as GPL-2.0-or-later, installs its licence files, and offers its patches under the same
+  terms. Mlucas runs as a separate program. (2026-12-02)
 - **No stress-ng.** Mlucas AVX2 on all threads is the cooling test. (2026-12-02)
-- **Flatpak permissions**: the display sockets, `--filesystem=/run/udev:ro` for the memory
-  modules and `--talk-name=org.kde.StatusNotifierWatcher` for the tray icon. Nothing else: no
-  `org.freedesktop.Flatpak`, no `/sys`, no network, no devices. (2026-12-02)
+- **Flatpak permissions**: the display sockets, `--device=dri`, `--filesystem=/run/udev:ro` for
+  the memory modules and `--talk-name=org.kde.StatusNotifierWatcher` for the tray icon.
+  Nothing else: no `org.freedesktop.Flatpak`, no `/sys`, no network. `--device=dri` was added
+  when the architecture was written: without it GTK 4 draws in software, on the processor
+  under test. The spikes ran no GTK in the sandbox, so they could not show it. (2026-12-02)
 - **First release, features** (2026-12-02):
   - A test continues after an error so that every failing core is found; stopping at the
     first error is an option.
@@ -122,8 +142,7 @@ the review settled beyond the brief:
   sequential, Moving inversions, Walking bits and Hold.
 - **The engines are named** in the versions row and credited in the About dialog: Mlucas as a
   snapshot (`v21.0.2-598-gde5f779`) with our changes, OpenDCDiag by its commit, since it has
-  no version number. To settle before a release: the source files of Mlucas say GPL version 2
-  or later, its `LICENSE` file is the text of version 3.
+  no version number.
 - Not in the first version: deleting several runs at once.
 
 ## Upstream reports
@@ -159,7 +178,8 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 - To send upstream after the first release: the Mlucas patches 0002 to 0004 (exit status,
   `-loop`, `-report`).
 - The upstream reports above: check their state whenever a pinned commit is moved.
-- The ARM build of Mlucas and the AVX-512 binary at run time are untested.
+- The ARM build of Mlucas is untested until the first CI run of M0 in the
+  [roadmap](../roadmap.md). The AVX-512 binary at run time stays untested: no machine has it.
 - Memory engine: filling paced by memory pressure, stopping within a pass, chaining patterns
   as "verify, then write the next".
 - Recognising the temperature limit on AMD, where the kernel exposes neither the limit nor a
@@ -170,4 +190,5 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 
 ## Next
 
-1. The architecture of the application.
+1. `docs/internal/ui.md`: the specification of every view, written from the prototype.
+2. The detailed plan of the first milestones in the [roadmap](../roadmap.md).

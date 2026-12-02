@@ -1,0 +1,428 @@
+# Architecture
+
+How the Rust rewrite of GST is put together: the crates, the processes and threads, where state
+lives, what is stored, and how it is tested. It follows GX52 where the two applications are alike;
+[the reference note](internal/research/02-gx52-reference.md) says what is copied and what differs.
+The facts about engines, sensors and the sandbox come from the
+[research](internal/research/README.md); the interface comes from the [prototype](../art/prototype).
+
+A task that changes what this document says changes the document in the same commit.
+
+## Overview
+
+GST runs test engines as child processes, watches the machine while they run, and turns what they
+report into a verdict.
+
+```text
+                     +--------------------------------------------+
+                     |  gst (GTK 4, libadwaita)                   |
+                     |  views, tray, notifications, settings      |
+                     +------^----------------------+--------------+
+                 events     |                      |  commands
+                     +------+----------------------v--------------+
+                     |  engine: plan, supervisor, verdict,        |
+                     |  safety stops, run record                  |
+                     +---^-----------^-------------^--------------+
+            samples      |           | pipes       | pipes
+   +---------------------+--+   +----+--------+  +-+-------------+  +-------------+
+   | machine: topology,     |   | mlucas-*    |  | gst-ramtest   |  | opendcdiag  |
+   | sensors, counters,     |   | one per     |  | one process,  |  | one process |
+   | memory modules         |   | logical CPU |  | many threads  |  |             |
+   +------------------------+   +-------------+  +---------------+  +-------------+
+```
+
+Everything below the top box has no GTK in it and runs a complete test without a window.
+
+## Workspace
+
+One Cargo workspace, edition 2024, licence GPL-3.0-or-later, lints from `[workspace.lints]` as in
+GX52.
+
+| Member | Kind | Purpose | May depend on |
+| --- | --- | --- | --- |
+| `.` (`gst`) | binary | The application: GTK, libadwaita, tray, portals | everything below |
+| `engine/` | library | Tests, sequences, engine drivers, supervisor, verdicts, safety stops, cooling analysis, run records | `machine` |
+| `machine/` | library | Reads the machine: topology, CPU features, sensors, counters, memory modules, SPD, firmware names | nothing of ours |
+| `ramtest/` | binary `gst-ramtest` | The memory test worker | nothing of ours |
+| `meta/` | tests | Tests of the repository itself, as in GX52 | nothing of ours |
+
+Rules the compiler enforces through these boundaries:
+
+- `machine`, `engine` and `ramtest` do not depend on GLib or GTK.
+- `machine` starts no process and writes nothing. It only reads, below a root directory it is given.
+- `ramtest` is the only member that may contain `unsafe` freely: it maps memory and reads it back in
+  ways the compiler must not optimise away. Every block states its safety argument. One more
+  `unsafe` is allowed, in `engine`, see [Starting and ending
+  processes](#starting-and-ending-processes).
+
+Mlucas and OpenDCDiag are not Cargo members. They are modules of the Flatpak manifest, built from
+pinned commits ([spike 5](internal/research/spikes/07-engine-modules.md)).
+
+## Names
+
+The application ID is `com.leinardi.gst` and does not change; development builds append `.Devel`.
+The name shown to users may still change, so it appears in few places: the desktop file, the
+metainfo, the About dialog and the translatable strings that contain it.
+
+- Binary `gst`, gettext domain `gst`, configuration directory `gst` (`gst-devel` for development
+  builds), as in 0.7.
+- **GObject type names do not start with `Gst`.** That prefix belongs to GStreamer, which GTK can
+  load for media. The types use the prefix `Stress`: `StressApplication`, `StressWindow`,
+  `StressCpuMap`.
+- The engines are named to the user as they are: Mlucas by the version of its snapshot and
+  OpenDCDiag by its commit, since it has no version number, in the Hardware view and the About
+  dialog. Mlucas is GPL-2.0-or-later (its source files say so, and Debian records it so; the GPL 3
+  text in its `LICENSE` file is within "or later"), OpenDCDiag is Apache-2.0. Both run as separate
+  programs.
+
+## The `machine` crate
+
+Everything GST knows about the computer, read without privileges from `/sys`, `/proc` and
+`/run/udev`. Every reader takes a `Root`, the directory that stands for `/`, so that a recorded tree
+is as good as a live one. That is the seam for tests and for the demo mode.
+
+| Module | Reads | Notes |
+| --- | --- | --- |
+| `topology` | `/sys/devices/system/cpu` | Logical CPUs, cores, packages, shared caches. Kinds of cores from `cpu_core` and `cpu_atom`, else by highest clock. Preference ranking where the kernel has one |
+| `features` | `/proc/cpuinfo`, `cpu/vulnerabilities` | Name, family, model, stepping, microcode, flags, the state of the kernel's mitigations. Chooses the Mlucas build (SSE2, AVX2, AVX-512, ASIMD) and says whether OpenDCDiag can run (x86-64 with AVX2, FMA and BMI2) |
+| `clock` | `cpufreq` | Clock per logical CPU: `cpuinfo_avg_freq` where it exists, else `scaling_cur_freq` averaged; driver, governor, limits |
+| `load` | `/proc/stat` | Utilisation per logical CPU |
+| `sensors` | `/sys/class/hwmon` | Every device and channel, with label, value and limits |
+| `counters` | `thermal_throttle`, `/proc/interrupts`, EDAC, machine-check | Throttling and hardware errors the kernel counted |
+| `power` | `power_supply`, powercap | On mains or battery; configured power limits where they are readable |
+| `memory` | `/proc/meminfo`, `/proc/pressure`, the udev database, SPD EEPROM files | Totals, swap, pressure; one entry per slot; what a module declares about itself |
+| `spd` | bytes from `memory` | Decoder for DDR4 and DDR5 SPD, XMP and EXPO; pure functions over a byte slice |
+| `system` | `/sys/class/dmi/id`, `os-release`, `/proc/version`, `/sys` | Vendor, product, board, firmware, kernel, distribution; graphics cards and drives by name. In a Flatpak the distribution is read from `/run/host/os-release`, since `/etc/os-release` is the runtime's |
+
+What the research settled for this crate:
+
+- **Absent is a value.** Every item is an `Option` or a list that can be empty, with the reason
+  where one is known ("needs administrator rights", "no such sensor", "not exposed for these
+  modules"). A file that exists and fails to read (`ENODATA`) is "no value now", not an error.
+- **A sensor has a stable identity**: driver name, device path below `/sys/devices` and channel,
+  never the `hwmonN` number, which changes between boots. Names, pins and hidden flags given by the
+  user are keyed by it.
+- **Limits are checked before they are used.** A limit counts only when it is plausible for its kind
+  and lies above the current value's sane range; a discarded limit is kept with its value so that
+  the interface can show it as discarded.
+- **No tables of models.** Nothing in this crate maps a CPU or board to a property. Power is
+  whatever a sensor reports as power; a product of current and voltage exists only as a sensor the
+  user defined.
+- **Serial numbers** are read but marked as private; they leave the crate only through an explicit
+  call.
+
+A `Sampler` reads the changing values once a second: clocks, load, sensors, counters, memory
+pressure, power source. A sensor that is slow to read is read less often rather than delaying the
+others.
+
+`Statistics` is a plain value fed with samples: for every sensor the minimum, maximum and average
+since the last reset, and the last five minutes for a sparkline. It exists with or without a test.
+
+## The `engine` crate
+
+### Tests, plans and sequences
+
+A `Test` is one of six kinds with its options: All Cores, Core by Core, Processor Diagnostic,
+Memory, Cooling, Processor and Memory. A `Sequence` is an ordered list of tests with durations, a
+repeat count and what to do when a step fails; Quick Check and Overnight are built in.
+
+A test and the `machine` snapshot give a `Plan`: which engine processes run on which logical CPUs,
+in which order and for how long. Planning is a pure function, so "core by core, one thread per core,
+preferred cores first, on a CPU with two kinds of cores" is a unit test. A plan also says when a
+test cannot run, and why: the diagnostic without AVX2, the cooling test without a CPU temperature
+sensor.
+
+### Engine drivers
+
+Each driver knows how to start one engine, how to read what it reports, and how to map that to
+common events: progress, error, ended.
+
+| Driver | Process | Reports through | An error is |
+| --- | --- | --- | --- |
+| Mlucas | One per logical CPU under test: `mlucas-<build> <sizes> -iters 1000 -cpu N -shift 0 -loop 0 -report <fifo>`, in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
+| OpenDCDiag | One, with `--cpuset` and `--retest-on-failure=0` | Its YAML log on a pipe | a test with `result: fail`, with the logical CPU and, for wrong data, expected and actual values |
+| Memory | `gst-ramtest`, one process | JSON lines on its standard output | an `error` event: address (both addresses for a copy test), expected, actual, bits, second read, test, thread |
+
+- Mlucas text output goes to a small ring buffer kept for diagnosis; its start-up text is on
+  standard output and never parsed.
+- `-shift 0` is always passed with `-loop`. Other shifts fail on a healthy CPU.
+- A round-off rejection (`"status":"roundoff"`) is not an error.
+- The cooling test and the processor half of Processor and Memory are Mlucas plans: every logical
+  CPU, small sizes for heat, large sizes next to the memory test.
+- What an engine prints is untrusted input, see [Untrusted input](#untrusted-input).
+
+### The supervisor
+
+One supervisor thread per run owns the engine processes. It starts them as the plan says, reads all
+their pipes on one thread (no thread per child: a machine can have 256 logical CPUs), applies the
+watchdog, takes the samples of the `Sampler`, applies the safety stops, writes the run record, and
+sends `RunEvent`s to whoever listens.
+
+- **Watchdog**: per process, the time since its last report line against a bound derived from the
+  size of its computation. It looks at reports, never at CPU use ([spike
+  5](internal/research/spikes/07-engine-modules.md)).
+- **Continue after an error** is the default: a Mlucas process that failed is restarted on its CPU
+  unless "stop at the first error" is set; the CPU stays failed.
+- **Stopping** is a state of its own. The supervisor asks, waits a bounded time, then kills; a
+  killed worker is never an error.
+- **Time** comes from an injected monotonic clock and wall clock. Reading the time directly is
+  banned by clippy, as in GX52.
+
+### Starting and ending processes
+
+- Engines are found in the package's `libexec` directory, a build constant. A development build
+  outside Flatpak can point to another directory through an environment variable; an engine that is
+  not found makes its tests unavailable, with that reason.
+- Every child gets its own process group and working directory below a temporary directory of the
+  run.
+- **Children must not outlive the application.** In Flatpak the sandbox sees to it. Outside, a child
+  that writes to a pipe nobody reads dies at its next report; for the one that hangs, the child asks
+  the kernel to kill it when its parent dies (`PR_SET_PDEATHSIG`). That needs a `pre_exec` hook,
+  which is the single `unsafe` in this crate. The kernel ties the signal to the thread that started
+  the child, here the supervisor thread, which lives exactly as long as its run.
+
+### Verdicts and state
+
+`RunState` is a plain value, changed only by `RunState::apply(&RunEvent)`. It holds the phase, the
+state of every logical CPU, the errors, the events and the verdict; for a sequence, the steps with a
+verdict each and one overall.
+
+- Verdicts: Passed, Failed, Stopped, Aborted, Interrupted. A run with an error is Failed whatever
+  happens after it. A safety stop gives Aborted. Interrupted is never produced by a live run; it is
+  what a record without an end becomes.
+- States of a logical CPU: not yet tested, waiting, running, passed, failed, skipped, not part of
+  this test, no errors before the stop.
+- Error kinds: wrong result, crash, hang, diagnostic failure, memory error, reported by the kernel.
+  Each carries the logical CPU or address, the time into the test, and the temperature and clock at
+  that moment.
+- Throttling is an event, not an error, and exists only where the kernel counts it: "the CPU
+  throttled for 14 s".
+
+The same function serves three users: the supervisor, to know the verdict; the application, to show
+a run; and the history, which opens a past run by replaying its record. A past result and a live one
+are the same data in the same widgets.
+
+### Safety stops and warnings
+
+Pure functions over samples: a temperature at or above the limit in force (the sensor's own, where
+plausible, or the user's), a laptop that went to battery, memory that ran short (which the worker
+reports itself). Each ends the run as Aborted with its reason. The checks before a start (power
+saver, battery, a busy CPU, little free memory) are the same kind of function and only warn.
+
+### The cooling result
+
+A pure function over the recorded series decides which limit held the CPU: temperature, power or
+clock. It uses the limit and the throttle counters where the kernel has them; otherwise it infers
+from behaviour (the temperature stopped rising while the clock fell) and says so. "Settled" is
+decided on the slowest sensor the user chose. Its test data are recorded series. Those of [spike
+3](internal/research/spikes/05-cpu-heat.md) are 60 to 90 seconds long, too short for a slow sensor
+to settle, so full-length runs are recorded for it when the test is built.
+
+### The run record
+
+Written by the supervisor while the test runs, so that a run records itself with the window closed
+and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/gst/runs/`:
+
+| File | Content | Written |
+| --- | --- | --- |
+| `run.json` | Test or sequence with its options, the hardware snapshot, versions, start time | Once, at the start |
+| `journal.jsonl` | `RunEvent`s, one per line: phases, steps of a sequence, turns of cores, errors, throttling, safety stops, and a progress checkpoint every few seconds | Appended; flushed to disk at every error and at every checkpoint |
+| `samples.csv` | One line per second, columns declared in the first line | Appended; flushed every few seconds |
+| `result.json` | Verdict, per step for a sequence, and the summary shown in the history list | Once, at the end |
+
+A directory without `result.json` that no live run owns is an interrupted run: its journal says what
+was running when it ended. Progress is recorded as checkpoints, not per report, so that eight hours
+on 32 CPUs stay a few megabytes.
+
+## The memory worker
+
+`gst-ramtest` grows out of the prototype of [spike 2](internal/research/spikes/04-ram-engine.md):
+one anonymous mapping, eight pattern tests in short rounds.
+
+- **Size**: by default what is available less a reserve (a tenth of the memory, at least 1 GiB in
+  the spike; the lower bound has to shrink on a machine with little memory). **Threads**: one per
+  core by default, as the spike concluded; the prototype's default is capped at 16, which `ui.md`
+  settles.
+- A separate process, so that it is what the kernel kills first when memory runs out
+  (`oom_score_adj` at its highest), and so that the application can kill it.
+- It takes its memory in steps and lets memory pressure pace the filling; then it samples swap and
+  pressure several times a second, compares them with the level before the test, and backs off fast.
+- It checks for a stop request every few mebibytes, not once per pass.
+- It locks what the limit allows and says how much; it asks for huge pages and says whether it got
+  them. It depends on neither.
+- Tests verify a word just before writing the next value where the pattern allows it.
+- Protocol: JSON lines on standard output (`started`, `progress`, `error`, `done`), commands as
+  lines on standard input, exit status 0 passed, 1 errors, 2 could not start, 3 stopped for swap or
+  pressure.
+- Details for the first few hundred errors; counts and the histogram of bit positions for all.
+
+It is validated as in the spike: a flip at every checkpoint in the unit tests, and flips from
+outside through `/proc/PID/mem`.
+
+## Processes, threads and data flow
+
+No tokio. The main thread runs the GLib main context; everything else is threads and `async-io`, as
+in GX52.
+
+| Thread | Lives | Does |
+| --- | --- | --- |
+| Main | always | GTK, the application state, the sensor statistics, all decisions about windows, tray and notifications |
+| `sampler` | always | `machine::Sampler`, once a second |
+| `run` | during a run | The supervisor: processes, watchdog, safety stops, record |
+| tray | while a tray host exists | `ksni`'s own executor |
+| blocking pool | on demand | `gio::spawn_blocking` for files: history, export, sequences |
+
+- Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
+  loop. The main thread sends commands (`Stop`) over `std::sync::mpsc`, which never blocks it.
+- The `sampler` feeds two listeners: the main thread, for the Sensors view, and the supervisor of a
+  run, for its stops and its record.
+- Everything asynchronous carries the generation of the run it belongs to. Events of an earlier run
+  are dropped.
+- The main thread reads no file in `/sys` and starts no process.
+- With the window hidden the application updates the tray and nothing else; the run does not depend
+  on it.
+
+## State in the application
+
+`StressApplication` owns the state: the machine snapshot, the latest sample and the sensor
+statistics, the `RunState` of the current run, the sequences, the sensor settings, the history
+index.
+
+- **Lists are models.** Sensors, logical CPUs, events, errors, history entries, sequences and their
+  steps are GObjects in `gio::ListStore`s, updated by a minimal splice so that rows keep focus, and
+  bound to rows through properties. This is where GST leaves GX52's refresh-everything pattern,
+  because of the number of values that change every second.
+- **Drawn widgets take a value.** The CPU map, the graph, sparklines, the bit histogram and the
+  temperature bar each have one setter that takes a plain struct and queues a redraw.
+- **Widgets change state through actions and methods of the application**, never by reaching into
+  each other.
+- **At most one update a second** reaches the widgets from samples; errors and changes of phase
+  arrive at once.
+
+## Interface
+
+Blueprint files compiled to composite templates, one per window, page, dialog and custom widget. The
+structure is the prototype's: a view switcher with Test, Sensors, Hardware and History; pushed pages
+for setting up a test, editing a sequence and opening a past result; while a test runs and after it
+ends, the Test view is the run.
+
+The elements that are not stock widgets, from the design notes of the prototype:
+
+| Element | Built as |
+| --- | --- |
+| CPU map | A custom widget per cell (state shape, number, value) in boxes per core, cache group and package; a selectable variant for choosing CPUs. From 24 cores up cells drop their value |
+| Graph over time | One custom widget drawing stacked panels with `GtkSnapshot`: series reduced to the pixels shown, shaded phases, marks, a readout under the pointer, an overview strip |
+| Sparkline, temperature bar, bit histogram, slot diagram | Small custom widgets, each drawing one value |
+| State glyphs, verdict badge, state pill, limit cards, steps strip | Symbolic icons and style classes on stock widgets |
+| Sensor and history tables | `GtkColumnView` over the list models; two columns when narrow |
+| Event log, sequence steps | `GtkListView`; `GtkListBox` with drag and drop |
+
+A verdict or a state is never told by colour alone: it is a word, a shape and a colour.
+
+The complete specification of every view is `internal/ui.md`, to be written from the prototype
+before the interface milestones.
+
+## Persistence
+
+| What | Where | Format |
+| --- | --- | --- |
+| Window state and preferences (units, safety stops, what happens at an error and when the window closes, notifications, how long history is kept, privacy of exports) | GSettings, schema `com.leinardi.gst` (its own for `.Devel`) | keys |
+| The user's sequences | `$XDG_CONFIG_HOME/gst/sequences/`, one file each | TOML |
+| Sensor names, hidden and pinned sensors, derived sensors | `$XDG_CONFIG_HOME/gst/sensors.toml` | TOML |
+| Runs | `$XDG_DATA_HOME/gst/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
+
+- Files are written by atomic replace, off the main thread, and read with a size cap.
+- A file that does not parse is kept, reported once, and ignored; it is never overwritten by a
+  default.
+- Formats carry a version number from the first release.
+- Nothing is imported from 0.7. Its `gst.db` held only settings and is neither read nor deleted.
+- Exports (text for a forum, JSON) are built from a run record and leave out serial numbers and the
+  host name unless the user asks.
+
+## Desktop integration
+
+As GX52, with what a test adds:
+
+- **Single instance** through `GApplication`; a second start presents the window. `--hidden` starts
+  without one.
+- **During a run** the application holds itself, inhibits suspend and idle, and asks the Background
+  portal (`ashpd`) for the right to run without a window.
+- **Closing the window during a run**: with a tray host and the right to run in the background the
+  window is destroyed and the run goes on; otherwise a dialog offers to keep the window or stop the
+  test. Preferences can make it always ask or always stop.
+- **Tray**: `ksni`, a model behind a mutex, the menu rebuilt on request: show or hide first, the
+  state of the run in one line, stop, recent tests, quit. The icon changes shape with the state.
+  GX52's tray modules are taken over with their workarounds.
+- **Notifications**: `gio::Notification` for the end of a run, the first error, a safety stop, and
+  once when the window hides and the test goes on, with buttons bound to application actions.
+- **Power saver**: the system bus is not reachable in the sandbox, so `power-profiles-daemon` cannot
+  be asked. `GPowerProfileMonitor` goes through a portal and should work; that is not verified yet.
+  The power source comes from `machine`.
+
+## Untrusted input
+
+Text from an engine, a file in the configuration directory, an SPD EEPROM and a sensor file are all
+input that can be wrong.
+
+- Parsers are strict about what they use and ignore what they do not know. Sizes are capped. No
+  parser panics; the lints deny `unwrap` and `expect` outside tests.
+- A line from an engine that does not parse is logged once and counted; it never becomes a verdict.
+  Only the documented signals do: a `failed` line, an exit status, a signal, silence.
+- Numbers from sensors are checked for plausibility before they are compared with anything.
+- Strings from firmware are shown as text, never as markup.
+
+## Errors and logging
+
+- `thiserror` enums in every crate; no `anyhow`.
+- `tracing` to standard error, filter from `RUST_LOG`, logged once where an error is handled and
+  never per sample.
+- What reaches the user: a toast for something that happened, a banner for a condition that lasts, a
+  dialog when a decision is needed, a status page when a view has nothing to show and can say why.
+- A problem with an engine is a result of the run (Aborted, with the reason), not an error dialog.
+
+## Sandbox, modules and architectures
+
+- **Permissions**: the display sockets, `--device=dri` so that GTK draws with the GPU and not with
+  the processor under test, `--filesystem=/run/udev:ro`,
+  `--talk-name=org.kde.StatusNotifierWatcher`. Nothing else.
+- **Licences**: the licence files of both engines are installed with the application.
+- **Modules**: `mlucas` (three builds on x86-64, one on aarch64) with the patch set, `opendcdiag`
+  with its build dependencies (x86-64 only), then the application. Both engines override Flatpak's
+  compiler flags.
+- **Architectures**: x86-64 and aarch64. On aarch64 the Processor Diagnostic is unavailable and says
+  why. The aarch64 build is tested in CI on a native runner, which builds the Flatpak and runs a
+  short self-test of the bundled Mlucas (on x86-64 also a short run of OpenDCDiag), and once by hand
+  on a Raspberry Pi 3.
+- Outside Flatpak the application runs the same way when the engines are installed next to it; that
+  is how it is developed, not a supported way to ship it.
+
+## Testing
+
+| What | How |
+| --- | --- |
+| `machine` | Recorded trees of the five machines the research measured (a desktop, two laptops, two servers) as fixtures; every reader runs against each. A capture tool records a tree and strips serial numbers |
+| `machine::spd` | Byte images of real modules and the published examples |
+| Planning, verdicts, safety stops, cooling result | Unit tests of pure functions; recorded series |
+| Supervisor | Fake engines: small test programs that follow a script (pass, fail, exit, crash, hang, ignore a stop), run by the real supervisor with a fake clock |
+| `gst-ramtest` | Flips at every checkpoint; from outside with the injector of the spike |
+| Real engines | A short self-test in the Flatpak build on both architectures; the fault-injection campaigns of the spikes as a manual target |
+| Run records | Replay of recorded journals; a record cut off at every line gives Interrupted and never fails to load |
+| Application logic | Tests without a display: GSettings with the memory backend, list models, the tray model |
+| Interface | A development-only demo mode: machines and scripted runs behind the real interface. Its machines are the five of the brief, A to E: three are recordings, the 128-thread workstation and the virtual machine are trees built by hand, since nobody measured one. It is what the review controls of the prototype are, and it makes the screenshots |
+| The repository | The `meta` crate |
+
+Two development-only entry points run before GTK starts, as in GX52: the demo mode, and a harness
+that runs a test from the command line and prints its events.
+
+## Decided during implementation
+
+Left open on purpose, each settled by the first task that needs it:
+
+- The report channel of Mlucas. A FIFO needs no descriptor passed to the child; the spike tested an
+  inherited descriptor in the sandbox and names the FIFO only as possible.
+- How the supervisor waits on many pipes and children at once. `async-io` is already in the tree;
+  the test is 256 fake engines.
+- The parser for OpenDCDiag's YAML log.
+- The bound of the watchdog per computation size.
+- Whether a cell of the CPU map is a widget of its own on machines with hundreds of CPUs, or the map
+  draws itself.
