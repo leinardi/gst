@@ -1,0 +1,11 @@
+{
+    "id": "com.leinardi.gst.EngineSpike",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "51",
+    "sdk": "org.gnome.Sdk",
+    "command": "mlucas-sse2",
+    "modules": [
+        "modules/mlucas.json",
+        "modules/opendcdiag.json"
+    ]
+}

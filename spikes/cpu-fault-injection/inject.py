@@ -334,7 +334,10 @@ def main() -> None:
     parser.add_argument("--tools", type=Path, default=cache / "cpu" / "tools", help="tools directory prepared by run.sh")
     parser.add_argument("--out", type=Path, default=cache / "fault-injection")
     parser.add_argument("--engine-sh", type=Path, default=here.parent / "cpu-engine-validation" / "engine.sh")
+    parser.add_argument("--exe", action="append", default=[],
+                        help="another executable name to treat as the engine (repeatable)")
     args = parser.parse_args()
+    ENGINE_EXES.update(args.exe)
     if not args.engine_sh.is_file() or not args.tools.is_dir():
         sys.exit("inject.py: engine.sh or the tools directory is missing; run ../cpu-engine-validation/run.sh --prepare-only")
 
