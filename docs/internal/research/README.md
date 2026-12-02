@@ -88,6 +88,42 @@ What the application has to know:
 - Mlucas ships as three binaries (SSE2, AVX2, AVX-512) and OpenDCDiag needs a Haswell-class
   CPU; the application chooses from the CPU flags at run time.
 
+## Interface
+
+Designed as an interactive prototype from the [brief](../design/interface-brief.md), with the
+Adwaita design system, and reviewed in three rounds on 2026-12-02. The prototype is to be
+exported into the repository once it is final. What the review settled beyond the brief:
+
+- **Structure**: four views (Test, Sensors, Hardware, History). While a test runs, and after
+  it ends, the Test view is the run. Tests are called All Cores, Core by Core, Processor
+  Diagnostic, Memory, Cooling, and Processor and Memory; Quick Check and Overnight are
+  built-in sequences.
+- **States of a logical CPU** gained two: "No errors before the stop" for a run that did not
+  complete, and "Not part of this test" for second threads in a core-by-core run with one
+  thread per core. A run that died with the machine has the verdict "Interrupted".
+- **The word "throttling" appears only where the kernel counts it.** Elsewhere the live view
+  states a fact, the clock against its peak, and only for loads that use every core at a
+  constant rate: All Cores, Cooling, and Processor and Memory. The cause is named in the
+  result of the cooling test alone, tagged as inferred.
+- **Power is never derived by the application.** Which board sensors belong to the CPU's
+  regulator is knowledge about a board. The user can define a derived sensor from one current
+  and one voltage sensor; it is a row of its own, tagged as derived. Battery sensors are not
+  offered: their product is the whole laptop, and only while it discharges.
+- **A temperature bar is drawn only up to a real limit**, the sensor's or the user's. A
+  discarded limit is shown as discarded, with its value.
+- **Safety settings are global** and repeated on each test page; no overrides per test.
+- **The cooling test needs a CPU temperature sensor**, as the diagnostic needs AVX2.
+- **Identical sensors without labels** (the DIMM sensors) are not assigned to slots by
+  guessing; the user renames them. Matching them through the serial number in the SPD is an
+  idea to check.
+- **The memory tests are called** Own address, Mirror copy, Random data, Jumps, Block
+  sequential, Moving inversions, Walking bits and Hold.
+- **The engines are named** in the versions row and credited in the About dialog: Mlucas as a
+  snapshot (`v21.0.2-598-gde5f779`) with our changes, OpenDCDiag by its commit, since it has
+  no version number. To settle before a release: the source files of Mlucas say GPL version 2
+  or later, its `LICENSE` file is the text of version 3.
+- Not in the first version: deleting several runs at once.
+
 ## Upstream reports
 
 Bugs found by the spikes and reported to the engine projects. State as of 2026-12-02; nothing
