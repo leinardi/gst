@@ -17,6 +17,7 @@ through Flathub. Internal: findings and decisions, not user documentation. Last 
 | [spikes/05-cpu-heat.md](spikes/05-cpu-heat.md) | Which load heats a CPU most, and what should a cooling test report? |
 | [spikes/06-data-coverage.md](spikes/06-data-coverage.md) | What can be read without privileges, on five machines, host and sandbox? |
 | [spikes/06-data-coverage-table.md](spikes/06-data-coverage-table.md) | The same, item by item. |
+| [spikes/07-engine-modules.md](spikes/07-engine-modules.md) | Do the engines build as Flatpak modules, and can a patch set make Mlucas report reliably? |
 
 The tools behind the spikes are in [`spikes/`](../../../spikes) at the top of the repository,
 one directory per spike with its own README. Their raw results are outside the repository, in
@@ -41,12 +42,24 @@ Proposed and not yet confirmed:
 - **Drop stress-ng.** Mlucas AVX2 on all threads is the cooling test.
 - **Flatpak permissions**: none, plus `--filesystem=/run/udev:ro` for the memory modules.
 
-## What the patch set for Mlucas has to cover
+## The engine modules and the patch set for Mlucas
 
-Found in spikes 1 to 4: an exit status that reflects the result (it is always 0), output a
-program can read, the hang after a fault (`pthread_cond_wait`), and running self-tests in a
-loop without restarting the process. The expected counts of accepted radix sets per FFT
-length are shipped with the application; they are identical on three CPUs.
+Done in spike 5, in [`spikes/engine-modules`](../../../spikes/engine-modules): a manifest that
+builds both engines in the GNOME 51 SDK with no permissions (14.6 MB installed), and four
+patches against the pinned Mlucas commit: an exit status that reflects the result, a report
+as JSON lines (`-report`), self-tests in a loop without restarting (`-loop`), and an abort
+instead of a hang when `pthread_cond_wait` fails.
+
+What the application has to know:
+
+- **Verdict**: a radix set that is halted or gives a wrong residue has failed. One that is
+  only rejected for its round-off error has not. No table of expected results is needed.
+- **Always pass `-shift 0` with `-loop`**; other residue shifts fail on a healthy CPU.
+- **A watchdog on progress is still required**: one injected fault hung the patched engine.
+- Both modules build with their own compiler flags, not Flatpak's. OpenDCDiag aborts at
+  start with `_FORTIFY_SOURCE=3`.
+- Mlucas ships as three binaries (SSE2, AVX2, AVX-512) and OpenDCDiag needs a Haswell-class
+  CPU; the application chooses from the CPU flags at run time.
 
 ## Open
 
@@ -54,6 +67,9 @@ length are shipped with the application; they are identical on three CPUs.
   available. The engine layer should stay pluggable.
 - Which memory test finds real errors first: no failing memory was available.
 - OpenDCDiag kept running after a failure although `-F` was given.
+- Nothing has been sent upstream yet: the Mlucas patches, the residue shifts that fail in a
+  loop (8K and 16K), and OpenDCDiag's abort with `_FORTIFY_SOURCE=3`.
+- The ARM build of Mlucas and the AVX-512 binary at run time are untested.
 - Memory engine: filling paced by memory pressure, stopping within a pass, chaining patterns
   as "verify, then write the next".
 - Recognising the temperature limit on AMD, where the kernel exposes neither the limit nor a
@@ -62,6 +78,6 @@ length are shipped with the application; they are identical on three CPUs.
 
 ## Next
 
-1. Mlucas and OpenDCDiag as Flatpak modules, with the patch set.
-2. A prototype of the interface.
-3. The architecture of the application.
+1. A prototype of the interface.
+2. The architecture of the application.
+3. Offering the patch set to Mlucas, once it has been used by the prototype.
