@@ -61,6 +61,8 @@ What the application has to know:
 - **A watchdog on progress is still required**: one injected fault hung the patched engine.
 - Both modules build with their own compiler flags, not Flatpak's. OpenDCDiag aborts at
   start with `_FORTIFY_SOURCE=3`.
+- OpenDCDiag retests a failed test before `-F` stops it; `--retest-on-failure=0` stops it at
+  once.
 - Mlucas ships as three binaries (SSE2, AVX2, AVX-512) and OpenDCDiag needs a Haswell-class
   CPU; the application chooses from the CPU flags at run time.
 
@@ -69,7 +71,6 @@ What the application has to know:
 - How sensitive Mlucas is on a marginal CPU compared with Prime95: no failing core was
   available. The engine layer should stay pluggable.
 - Which memory test finds real errors first: no failing memory was available.
-- OpenDCDiag kept running after a failure although `-F` was given.
 - To send upstream after the first release: the Mlucas patches, and a note to OpenDCDiag
   about its abort with `_FORTIFY_SOURCE=3`. The assertion with some residue shifts is known
   to Mlucas (open pull request 389); check whether it is merged when the pin is next moved.

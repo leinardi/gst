@@ -66,6 +66,16 @@ report its result in a way a program can rely on?
 4. **Boost is a 171 MB download** for three header families. It is the common way on Flathub
    and only costs build time.
 
+### OpenDCDiag and `-F`
+
+Spike 1c saw OpenDCDiag run on after a failure although `-F` (stop at the first failure) was
+given. That is not a bug. After a failure it runs the same test again, by default many times,
+and stops when those runs are done: in a trial of spike 1c, one failed run of
+`eigen_gemm_float_dynamic_square` is followed by 20 runs of it that pass. With
+`--retest-on-failure=0` and a test that always fails, it stops after 48 ms; without the
+option, after 0.16 s and 11 failed runs. The application can choose: stop at once, or keep
+the retests, which tell a fault that repeats from one that does not.
+
 ### Limits of OpenDCDiag
 
 - x86-64 only in this manifest (`only-arches`).
@@ -221,7 +231,6 @@ with `threadpool: pthread_cond_wait failed`, in the sandbox too.
 - **ARM**: the Mlucas module has an `asimd` build for aarch64, which was not built or run.
 - **AVX-512** at run time, and OpenDCDiag on a CPU older than Haswell.
 - **A Flathub build**: the manifest was built locally with flatpak-builder 1.4.8 only.
-- Why OpenDCDiag kept running after a failure with `-F` (spike 1c) is still open. The
-  application stops it itself.
+- A source fix for OpenDCDiag's `malloc` wrapper; the build flags are a workaround.
 - The sensitivity of Mlucas on a marginal CPU compared with Prime95 is unchanged by this
   spike: no failing core is available.

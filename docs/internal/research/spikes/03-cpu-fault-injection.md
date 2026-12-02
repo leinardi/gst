@@ -116,8 +116,10 @@ expected: a thread that waits or copies memory holds no intermediate result in t
 8. **OpenDCDiag kept running after a failure** although `-F` (stop after the first failure) was
    given: the failure was in the log about 6 s into one run, and the process ended at its 20 s
    limit. The 13 to 18 s "delays" measured for it are therefore the remaining run time, not the
-   time to report. Why `-F` had no effect was not investigated. One trial also overran its time
-   limit and had to be killed.
+   time to report. Why `-F` had no effect was not investigated at the time. It is the retest
+   of a failed test, which `--retest-on-failure=0` turns off: see
+   [spike 5](07-engine-modules.md). One trial also overran its time limit and had to be
+   killed.
 
 ## Consequences for the application
 
