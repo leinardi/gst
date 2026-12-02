@@ -36,6 +36,9 @@ one directory per spike with its own README. Their raw results are outside the r
 - **Memory engine**: our own code in Rust. The `memtest` crate is a reference for the
   patterns, not a dependency. Validation by fault injection. (2026-12-02)
 - **No per-model tables** and no undocumented registers, anywhere.
+- **Upstream contributions wait for the first release.** The Mlucas patches stay in our
+  manifest until the application is released and they have proved themselves there; a public
+  application that depends on them makes the request easier to justify. (2026-12-02)
 
 Proposed and not yet confirmed:
 
@@ -67,8 +70,8 @@ What the application has to know:
   available. The engine layer should stay pluggable.
 - Which memory test finds real errors first: no failing memory was available.
 - OpenDCDiag kept running after a failure although `-F` was given.
-- Nothing has been sent upstream yet: the Mlucas patches, the residue shifts that fail in a
-  loop (8K and 16K), and OpenDCDiag's abort with `_FORTIFY_SOURCE=3`.
+- To send upstream after the first release: the Mlucas patches, the residue shifts that fail
+  in a loop (8K and 16K), and OpenDCDiag's abort with `_FORTIFY_SOURCE=3`.
 - The ARM build of Mlucas and the AVX-512 binary at run time are untested.
 - Memory engine: filling paced by memory pressure, stopping within a pass, chaining patterns
   as "verify, then write the next".
@@ -80,4 +83,3 @@ What the application has to know:
 
 1. A prototype of the interface.
 2. The architecture of the application.
-3. Offering the patch set to Mlucas, once it has been used by the prototype.
