@@ -16,6 +16,7 @@ SDK, with the patch set for Mlucas, and checks the result in the sandbox. Findin
 | `build.sh` | Builds everything and installs it for the current user |
 | `test/engine-patched.sh` | Runs the patched Mlucas and judges it by exit status and report only; drives the fault injection |
 | `test/condfail.c` | Preload library that makes one `pthread_cond_wait` fail |
+| `test/fortify-usable-size.cpp` | OpenDCDiag's `malloc` wrapper in 15 lines: runs with `_FORTIFY_SOURCE=2`, aborts with 3 |
 
 ## Build and run
 
