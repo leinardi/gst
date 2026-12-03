@@ -32,6 +32,7 @@ mod reading;
 pub mod recording;
 pub mod redact;
 mod root;
+pub mod sensors;
 mod snapshot;
 mod spd;
 #[cfg(feature = "test-util")]

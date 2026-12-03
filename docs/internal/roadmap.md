@@ -189,6 +189,13 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
    labels, plausibility of the limits with the discarded limits kept, power only from sensors. Done
    when: DW, plus the identity survives renumbered `hwmonN` directories in a test tree, and an
    implausible limit is reported as discarded, with its value.
+   **Done** on 2026-12-04: `machine::sensors` in the snapshot. A channel's identity is the driver,
+   the device its `device` link leads to (else the directory above `hwmon/hwmonN`) and the
+   channel; values outside the range of their kind are no value, and limits outside the range of
+   limits of their kind are kept with the reason they do not count (the `-273.15 °C` minimum of an
+   NVMe drive, a 255 °C placeholder); a value at or past its limit never discards the limit. Power
+   is read from `powerN` only, `_average` where there is no `_input`, as on the integrated graphics
+   of the Ryzen NAS (`PPT`).
 5. **(code) Memory**: `meminfo`, pressure, the modules from the udev database, the SPD files. Done
    when: DW, plus a tree with populated and empty slots gives one entry per slot, and absent SPD
    files give the reason "not exposed for these modules".
