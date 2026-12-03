@@ -32,7 +32,8 @@
                 "../patches/mlucas/0001-threadpool-stop-the-program-when-a-wait-on-a-conditi.patch",
                 "../patches/mlucas/0002-Mlucas-exit-with-a-nonzero-status-when-a-self-test-f.patch",
                 "../patches/mlucas/0003-Mlucas-add-loop-to-repeat-the-self-tests-in-one-proc.patch",
-                "../patches/mlucas/0004-Mlucas-add-report-to-write-self-test-results-as-JSON.patch"
+                "../patches/mlucas/0004-Mlucas-add-report-to-write-self-test-results-as-JSON.patch",
+                "../patches/mlucas/0005-Mlucas-shorten-the-radix-32-DWT-weights-chain-on-ARMv8.patch"
             ]
         }
     ]

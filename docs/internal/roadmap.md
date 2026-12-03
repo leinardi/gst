@@ -373,7 +373,7 @@ are the things to watch.
 
 ## After `1.0.0`
 
-- The Mlucas patches 0002 to 0004 offered upstream.
+- The Mlucas patches 0002 to 0005 offered upstream.
 - Benchmarks, to compare hardware.
 - Deleting several runs at once.
 - Matching unlabelled memory sensors to slots through the serial number in the SPD.
