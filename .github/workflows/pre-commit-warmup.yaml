@@ -2,11 +2,12 @@ name: Pre-commit Cache Warm-up
 
 # Keeps a trunk cache of the pre-commit hook environments for pull requests to restore: the
 # pre-commit-all job in ci.yaml and the reviewdog jobs read it under the same key
-# (pre-commit|<OS>|<hash of .pre-commit-config.yaml>). The weekly schedule is eviction insurance:
-# GitHub evicts a cache nobody restored for 7 days. Adapted from gx52 at 92687b6 (same author and
-# licence). The trunk is rust-rewrite until 1.0.0. GitHub runs a schedule only from the
-# default branch's file, and the default branch is master, the legacy application, until then: the
-# weekly run needs a copy there (a By hand step of M0 in docs/internal/roadmap.md).
+# (pre-commit|<OS>|<resolved Python>|<hash of .pre-commit-config.yaml>). The weekly schedule is
+# eviction insurance: GitHub evicts a cache nobody restored for 7 days. Adapted from gx52 at
+# 92687b6 (same author and licence). The trunk is rust-rewrite until 1.0.0. GitHub runs a schedule
+# only from the default branch's file, and the default branch is master, the legacy application,
+# until then: a stub of the same name there dispatches this file on rust-rewrite every week, so the
+# cache is built from the trunk's configuration and saved in its scope.
 on:
   push:
     branches:

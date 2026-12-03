@@ -8,10 +8,9 @@ name: Scheduled scan
 # issue is opened): fix it on the trunk.
 #
 # GitHub runs a schedule only from the default branch, with that branch's file and commit. Until
-# 1.0.0 the trunk is rust-rewrite and the default branch master, the legacy application, so the
-# weekly run needs a copy there that checks out rust-rewrite (a By hand step of M0 in
-# docs/internal/roadmap.md). GitHub also offers workflow_dispatch only for a workflow the default
-# branch has.
+# 1.0.0 the trunk is rust-rewrite and the default branch master, the legacy application, so a stub
+# of the same name there dispatches this file on rust-rewrite every week (GitHub also offers
+# workflow_dispatch only for a workflow the default branch has).
 on:
   schedule:
     # Mondays, 06:23 UTC: off the hour, when scheduled runs pile up.
