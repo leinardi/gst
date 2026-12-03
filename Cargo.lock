@@ -504,6 +504,8 @@ dependencies = [
  "gettext-rs",
  "gtk4",
  "libadwaita",
+ "machine",
+ "serde_json",
  "tracing",
  "tracing-subscriber",
 ]
