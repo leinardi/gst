@@ -5,3 +5,9 @@ option(
     value: 'default',
     description: 'The build profile. "development" adds a .Devel app id suffix and builds in debug mode.',
 )
+option(
+    'engine_selftest',
+    type: 'boolean',
+    value: false,
+    description: 'Register the engine self-test with meson test. It runs the engines installed in libexecdir, so only a build that has them (the Devel Flatpak) sets it.',
+)

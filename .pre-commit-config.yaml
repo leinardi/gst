@@ -3,8 +3,6 @@
 # commit-msg as well as pre-commit, so that `make pre-commit-install` installs
 # the conventional-commit check too.
 #
-# Each hook arrives with what it checks: the Flatpak manifest linter with the manifests (M0 task 4).
-#
 # The desktop, metainfo and GSettings schema validators are not hooks: the files are templated per
 # build profile, so meson test validates the generated ones (make meson-test, part of make verify).
 default_install_hook_types: [pre-commit, commit-msg]
@@ -37,11 +35,12 @@ repos:
       - id: check-merge-conflict
       # Fixtures are byte-for-byte captures (engine output, sysfs files, SPD
       # dumps), and a formatter that tidies them makes them prove something
-      # other than what was captured.
+      # other than what was captured. Patches carry their context lines as
+      # they are, trailing spaces included, or they no longer apply.
       - id: end-of-file-fixer
-        exclude: (^|/)testdata/
+        exclude: (^|/)testdata/|\.patch$
       - id: trailing-whitespace
-        exclude: (^|/)testdata/
+        exclude: (^|/)testdata/|\.patch$
       - id: check-yaml
       - id: check-json
       - id: check-toml
@@ -178,6 +177,17 @@ repos:
         entry: meson format --check-diff
         language: system
         files: '(^|/)meson\.build$|^meson\.options$'
+      # Both Flatpak manifests, through the org.flatpak.Builder Flatpak (Flathub's linter). The
+      # stable manifest lists the generated build-aux/cargo-sources.json, which the make target
+      # regenerates first when Cargo.lock is newer (network required). CI skips it in the
+      # pre-commit job and runs the same target in the Flatpak job (M0 task 5), where the tools are.
+      - id: flatpak-builder-lint
+        name: flatpak-builder-lint manifest
+        entry: make flatpak-lint-manifest
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: '^build-aux/(com\.leinardi\.gst(\.Devel)?\.json|modules/.*\.json)$'
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:

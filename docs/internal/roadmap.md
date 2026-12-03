@@ -111,7 +111,13 @@ The skeleton that becomes `0.99.0`.
    without a display of its own (`GDK_BACKEND` on a nested or virtual compositor, whichever the CI
    image allows), wait for the window to map, quit through the action, expect exit status 0. Done
    when: DW, plus the Devel Flatpak builds locally and shows the window, and the self-test and the
-   smoke test pass.
+   smoke test pass. **Done** on 2026-12-03 on the development machine (Ryzen 9 5950X):
+   `make flatpak-build` passes `meson test` with the strict self-test (`mlucas-sse2`,
+   `mlucas-avx2` and OpenDCDiag pass; no AVX-512 here), `make smoke-test` passes on the fresh
+   bundle, and `make flatpak-build-stable` builds offline from a clean state with the binaries and
+   both engine licences in place. The smoke test runs on a private D-Bus without service
+   activation and its own runtime directory: a first version let the private session start a
+   document portal that unmounted the user's `/run/user/<uid>/doc`.
 5. **(code) `ci.yaml`** from GX52: all its jobs, the Flatpak matrix on native x86-64 and aarch64
    runners with the engine modules cached, and the `meta` workflow tests. The smoke test of task 4
    runs on the bundle built for each architecture. Done when: DW, plus CI is green on a pull request

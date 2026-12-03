@@ -1,0 +1,51 @@
+{
+    "id": "com.leinardi.gst",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "51",
+    "sdk": "org.gnome.Sdk",
+    "sdk-extensions": [
+        "org.freedesktop.Sdk.Extension.rust-stable"
+    ],
+    "command": "gst",
+    "finish-args": [
+        "--share=ipc",
+        "--socket=fallback-x11",
+        "--socket=wayland",
+        "--device=dri",
+        "--filesystem=/run/udev:ro",
+        "--talk-name=org.kde.StatusNotifierWatcher"
+    ],
+    "build-options": {
+        "append-path": "/usr/lib/sdk/rust-stable/bin"
+    },
+    "modules": [
+        "modules/mlucas.json",
+        "modules/opendcdiag.json",
+        {
+            "name": "gst",
+            "buildsystem": "meson",
+            "builddir": true,
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": "..",
+                    "skip": [
+                        "_build",
+                        "_flatpak",
+                        "target",
+                        "spikes",
+                        "flatpak",
+                        ".flatpak-builder"
+                    ]
+                },
+                "cargo-sources.json",
+                {
+                    "type": "inline",
+                    "dest": ".cargo",
+                    "dest-filename": "config.toml",
+                    "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n"
+                }
+            ]
+        }
+    ]
+}

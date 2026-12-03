@@ -38,6 +38,9 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
   for the prettier hook.
 - [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) for the dependency checks
   (`cargo install --locked cargo-deny`).
+- For the Flatpak builds: `flatpak` with the `org.flatpak.Builder` Flatpak from Flathub; for
+  `make cargo-sources` also `uv`; for `make smoke-test` also `weston`
+  (`sudo apt install weston`).
 
 ## Building and running
 
@@ -48,7 +51,13 @@ Flatpak it installs next to the stable application.
 make meson-setup     # once: meson setup _build -Dprofile=development
 make meson-compile   # build with Meson
 make meson-run       # run uninstalled, with the compiled resources and schema
+make flatpak-install # build the Devel Flatpak with the engines and install it for the user
+flatpak run com.leinardi.gst.Devel
 ```
+
+The Devel Flatpak build runs `meson test` inside the SDK, including a short self-test of the
+bundled engines on the first CPU of the build's affinity mask; `make smoke-test` launches the
+bundle on a headless weston and quits it.
 
 `make help` lists every target. The workspace is described in
 [docs/architecture.md](docs/architecture.md).

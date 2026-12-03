@@ -1,0 +1,92 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+Date: Wed, 2 Dec 2026 18:32:20 +0100
+Subject: [PATCH] threadpool: stop the program when a wait on a condition
+ variable fails
+
+When pthread_cond_wait() returned an error, the worker thread printed a message
+and returned, and the two callers in the task functions returned -1, which no
+caller checks. The pool was then one worker short or a task was never run, and
+the main thread waited forever for the tasks to complete: the program hung
+without using any CPU.
+
+This was seen with fault injection (a general-purpose register of a thread
+corrupted while it was inside libc), which models what an unstable CPU can do.
+A hang is the worst outcome for a stability test, as a program driving Mlucas
+can only detect it with a timeout.
+
+Report the error and abort instead. The error code is the return value of the
+pthread function, which does not set errno, so perror() printed "Success".
+---
+ src/threadpool.c | 38 ++++++++++++++------------------------
+ 1 file changed, 14 insertions(+), 24 deletions(-)
+
+diff --git a/src/threadpool.c b/src/threadpool.c
+index 827fa92..890f918 100644
+--- a/src/threadpool.c
++++ b/src/threadpool.c
+@@ -76,6 +76,17 @@
+ 
+ #ifdef MULTITHREAD	// Wrap contents of this file in flag (set via platform.h at compile time) ensuring no code built in unthreaded mode
+ 
++	/* A failed wait leaves the pool one worker short or a task unfinished, and its caller waiting for
++	work that never completes. Nothing can be done about that here, so report the error code (pthread
++	functions return it and do not set errno) and stop the program. */
++	static void threadpool_check(const char *what, int err)
++	{
++		if (err) {
++			fprintf(stderr, "threadpool: %s failed: %s\n", what, strerror(err));
++			abort();
++		}
++	}
++
+ 	#define THREAD_POOL_DEBUG	0
+ 
+ 	#if THREAD_POOL_DEBUG
+@@ -227,14 +238,7 @@
+ 
+ 		while (threadpool_queue_is_empty(&(pool->tasks_queue)) && !pool->stop_flag) {
+ 			/* Block until a new task arrives. */
+-			if (pthread_cond_wait(&(pool->new_tasks_cond),&(pool->mutex))) {
+-				perror("pthread_cond_wait: ");
+-				if (pthread_mutex_unlock(&(pool->mutex))) {
+-					perror("pthread_mutex_unlock: ");
+-				}
+-
+-				return NULL;
+-			}
++			threadpool_check("pthread_cond_wait", pthread_cond_wait(&(pool->new_tasks_cond),&(pool->mutex)));
+ 		}
+ 
+ 		if (pool->stop_flag) {
+@@ -818,14 +822,7 @@
+ 			}
+ 
+ 			/* blocking is set to 1, wait until free_tasks queue has a task to obtain. */
+-			if (pthread_cond_wait(&(pool->free_tasks_cond),&(pool->free_tasks_mutex))) {
+-				perror("pthread_cond_wait: ");
+-				if (pthread_mutex_unlock(&(pool->free_tasks_mutex))) {
+-					perror("pthread_mutex_unlock: ");
+-				}
+-
+-				return -1;
+-			}
++			threadpool_check("pthread_cond_wait", pthread_cond_wait(&(pool->free_tasks_cond),&(pool->free_tasks_mutex)));
+ 		}
+ 
+ 		/* Obtain an empty task. */
+@@ -899,14 +896,7 @@
+ 			}
+ 
+ 			/* blocking is set to 1, wait until free_tasks queue is full */
+-			if (pthread_cond_wait(&(pool->tasks_done_cond),&(pool->free_tasks_mutex))) {
+-				perror("pthread_cond_wait: ");
+-				if (pthread_mutex_unlock(&(pool->free_tasks_mutex))) {
+-					perror("pthread_mutex_unlock: ");
+-				}
+-
+-				return -1;
+-			}
++			threadpool_check("pthread_cond_wait", pthread_cond_wait(&(pool->tasks_done_cond),&(pool->free_tasks_mutex)));
+ 		}
+ 
+ 		if (pthread_mutex_unlock(&(pool->free_tasks_mutex))) {

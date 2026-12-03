@@ -43,6 +43,8 @@ build/
 # --- Flatpak ---
 .flatpak-builder/
 /_flatpak/
+# Generated from Cargo.lock for the offline stable build (make cargo-sources).
+/build-aux/cargo-sources.json
 /flatpak-build/
 /repo/
 *.flatpak

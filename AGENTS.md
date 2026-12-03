@@ -20,8 +20,9 @@ engines report into verdicts; `machine/` reads the machine; `ramtest/` is the me
 `gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
 templates, a GResource bundle, a GSettings schema and gettext; so far it shows an empty window, and
-`engine`, `machine` and `ramtest` are stubs. The Flatpak manifests arrive with the next task of
-M0, and this file grows with them.
+`engine`, `machine` and `ramtest` are stubs. The Flatpak manifests are in `build-aux/`: the
+Devel and the stable one, both with the engine modules (`build-aux/modules/`, Mlucas with the
+patches in `build-aux/patches/mlucas/`, OpenDCDiag on x86-64), which install into `/app/libexec`.
 
 ## Common commands
 
@@ -46,12 +47,23 @@ make meson-compile # build the Devel app (com.leinardi.gst.Devel) with Meson
 make meson-test    # meson test: cargo test of gst, engine, machine, ramtest; desktop, metainfo, schema
 make meson-run     # meson devenv -C _build ./src/gst: run uninstalled
 make meson-install # meson install -C _build
+
+make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (meson test: engine self-test)
+make flatpak-install  # the same, installed for the user: flatpak run com.leinardi.gst.Devel
+make flatpak-bundle   # _flatpak/com.leinardi.gst.Devel.flatpak
+make smoke-test    # flatpak-bundle, then launch it on a headless weston: window mapped, app.quit, exit 0
+make flatpak-build-stable  # the stable manifest offline from a clean state, then its binaries and licences
+make flatpak-lint-manifest # flatpak-builder-lint on both manifests (also a pre-commit hook)
+make flatpak-lint-repo     # flatpak-builder-lint on _flatpak/repo
+make cargo-sources # regenerate build-aux/cargo-sources.json from Cargo.lock (network required)
 ```
 
 The application and the Meson targets need the GTK 4 and libadwaita development files on the host,
 at the versions the crate features require (GNOME 50: GTK 4.22, libadwaita 1.9), plus Meson,
 `blueprint-compiler` and the two validators `meson setup` refuses to run without
-(`desktop-file-validate`, `appstreamcli`); CONTRIBUTING.md has the install command.
+(`desktop-file-validate`, `appstreamcli`); CONTRIBUTING.md has the install command. The Flatpak
+targets need `flatpak` with the `org.flatpak.Builder` Flatpak from Flathub; `cargo-sources` needs
+`uv` and `curl`; `smoke-test` needs `weston` and `dbus-run-session`.
 
 The Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/` on first run. To
 refresh: `make mk-common-update`. Repo-local targets go in their own `.mk/<fragment>.mk`, listed in
@@ -131,7 +143,11 @@ Run before considering an edit done. `make check` applies to every row.
 | a `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml` | `make verify`, `make rust-deny` (network) |
 | `**/*.blp`, `meson.build`, `meson.options`, `src/meson.build`, `data/**`, `po/**` | `make meson-test`, `cargo test --locked -p meta --test translations`, `make check` (blueprint and meson format hooks); `make meson-run` when the change is visible |
 | `meson.build`, `data/com.leinardi.gst.metainfo.xml.in.in` (the version) | `cargo test --locked -p meta --test version` |
-| `.mk/meson.mk`, `.mk/verify.mk` | `make help`, and the targets the edit touched |
+| `build-aux/*.json`, `build-aux/modules/**`, `build-aux/patches/**` | `make flatpak-lint-manifest`, `make flatpak-build` (engine self-test, strict), `make smoke-test`, `make flatpak-build-stable` |
+| `tests/engine-selftest.sh`, `tests/meson.build` | `make flatpak-build` (it runs only there) |
+| `scripts/smoke-test.sh` | `make smoke-test` |
+| `scripts/check-flatpak-app.sh` | `make flatpak-build-stable` |
+| `.mk/meson.mk`, `.mk/verify.mk`, `.mk/flatpak.mk` | `make help`, and the targets the edit touched |
 | `meta/**` | `make verify` |
 | `scripts/check-license-headers.sh` | `cargo test --locked -p meta --test license_headers` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --locked -p meta` (vacuous flags, whole-tree hooks, the exclude lists), `make help` |

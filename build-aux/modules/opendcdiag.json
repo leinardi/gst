@@ -1,0 +1,29 @@
+{
+    "name": "opendcdiag",
+    "buildsystem": "meson",
+    "only-arches": [
+        "x86_64"
+    ],
+    "build-options": {
+        "cflags": "-g",
+        "cflags-override": true,
+        "cxxflags": "-g",
+        "cxxflags-override": true
+    },
+    "config-opts": [
+        "--buildtype=release",
+        "--bindir=libexec",
+        "-Dselftests=false"
+    ],
+    "modules": [
+        "boost-headers.json",
+        "eigen.json"
+    ],
+    "sources": [
+        {
+            "type": "git",
+            "url": "https://github.com/opendcdiag/opendcdiag.git",
+            "commit": "f428e9a0108f1b7b13595b02d7c180f655ab98f7"
+        }
+    ]
+}
