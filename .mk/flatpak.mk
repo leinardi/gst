@@ -32,6 +32,10 @@ FLATPAK ?= flatpak
 FLATPAK_BUILDER ?= $(FLATPAK) run org.flatpak.Builder
 FLATPAK_BUILDER_LINT ?= $(FLATPAK) run --command=flatpak-builder-lint org.flatpak.Builder
 UV ?= uv
+# The installation flatpak-builder installs the build dependencies into and reads them from. CI
+# passes --system: its container ships the GNOME SDK in the system installation, which a --user
+# build does not see.
+FLATPAK_INSTALLATION ?= --user
 
 FLATPAK_DEVEL_ID := com.leinardi.gst.Devel
 FLATPAK_STABLE_ID := com.leinardi.gst
@@ -42,7 +46,7 @@ FLATPAK_ARCH ?= $(shell uname -m)
 FLATPAK_DIR ?= _flatpak
 FLATPAK_REPO := $(FLATPAK_DIR)/repo
 FLATPAK_BUNDLE := $(FLATPAK_DIR)/$(FLATPAK_DEVEL_ID).flatpak
-FLATPAK_BUILDER_ARGS := --user --force-clean --disable-rofiles-fuse --ccache \
+FLATPAK_BUILDER_ARGS := $(FLATPAK_INSTALLATION) --force-clean --disable-rofiles-fuse --ccache \
     --install-deps-from=flathub --repo=$(FLATPAK_REPO)
 
 # flatpak-cargo-generator.py from flatpak-builder-tools, pinned by commit and checked by digest
@@ -96,7 +100,7 @@ FLATPAK_STABLE_BUILD := $(FLATPAK_DIR)/stable-build
 .PHONY: flatpak-build-stable
 flatpak-build-stable: $(CARGO_SOURCES) ## Build the stable manifest offline from a clean state, then check its binaries and licences
 	rm -rf $(FLATPAK_STABLE_STATE)
-	$(FLATPAK_BUILDER) --user --force-clean --disable-rofiles-fuse --install-deps-from=flathub \
+	$(FLATPAK_BUILDER) $(FLATPAK_INSTALLATION) --force-clean --disable-rofiles-fuse --install-deps-from=flathub \
 	    --state-dir=$(FLATPAK_STABLE_STATE) $(FLATPAK_STABLE_BUILD) $(FLATPAK_STABLE_MANIFEST)
 	scripts/check-flatpak-app.sh $(FLATPAK_STABLE_BUILD) $(FLATPAK_STABLE_ID) $(FLATPAK_ARCH)
 

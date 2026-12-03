@@ -16,21 +16,22 @@
 // Adapted from swarm-device-access/meta/tests/toolchain.rs at 4cd31c4, originally
 // Apache-2.0-licensed, Copyright (c) 2026 Roberto Leinardi
 
-//! The repository's tooling pins: one exact Rust release across rust-toolchain.toml and the
-//! workspace's `rust-version` (the CI toolchain steps join with the workflows, M0 task 5); the
-//! whole-tree hooks running once; and no meta-test that skips on a missing tool. `vacuous_flags.rs`
+//! The repository's tooling pins: one exact Rust release across rust-toolchain.toml, the
+//! workspace's `rust-version` and every CI toolchain step; the whole-tree hooks running once; and no meta-test that skips on a missing tool. `vacuous_flags.rs`
 //! checks the rest of the gates.
 //!
 //! The Rust release is the one of the `org.freedesktop.Sdk.Extension.rust-stable` extension the
 //! Flatpak builds use (docs/architecture.md): Cargo refuses a `rust-version` newer than its
 //! `rustc`. Every rule has its negative control.
 
+use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
 use meta::repo;
 use regex::Regex;
 use serde_yaml_ng::Value;
 
+const RUST_TOOLCHAIN_ACTION: &str = "dtolnay/rust-toolchain";
 const PRE_COMMIT_CONFIG: &str = ".pre-commit-config.yaml";
 
 fn regex(pattern: &str) -> Regex {
@@ -45,8 +46,8 @@ static RUST_VERSION: LazyLock<Regex> = LazyLock::new(|| regex(r#"(?m)^rust-versi
 static EXACT_RUST: LazyLock<Regex> = LazyLock::new(|| regex(r"^\d+\.\d+\.\d+$"));
 
 /// One exact Rust release, patch included, is shared by rust-toolchain.toml's channel and the
-/// workspace's rust-version, so the toolchain a developer and a hook build with is one compiler.
-/// The CI toolchain steps join the rule with the workflows (M0 task 5).
+/// workspace's rust-version, so the toolchain a developer and a hook build with is one compiler;
+/// [`ci_toolchain_steps_install_the_pin`] holds CI to the same release.
 #[test]
 fn rust_pins_name_one_release() {
     let problems = rust_pin_problems(
@@ -112,6 +113,241 @@ fn rust_pin_rules() {
             "{name} was accepted"
         );
     }
+}
+
+/// One step, in a workflow or a composite action, that uses an action.
+#[derive(Debug)]
+struct ActionStep {
+    file: String,
+    /// The `uses:` value without its `@ref`.
+    action: String,
+    with: BTreeMap<String, String>,
+}
+
+/// Every mapping with a `uses:` key anywhere in the document: job steps, composite action steps
+/// and reusable workflow calls alike.
+fn parse_action_steps(file: &str, content: &str) -> Vec<ActionStep> {
+    fn walk(file: &str, node: &Value, steps: &mut Vec<ActionStep>) {
+        match node {
+            Value::Mapping(mapping) => {
+                if let Some(Value::String(uses)) = mapping.get("uses") {
+                    let action = uses
+                        .split_once('@')
+                        .map_or(uses.as_str(), |(action, _)| action);
+                    let with = mapping
+                        .get("with")
+                        .and_then(Value::as_mapping)
+                        .map(|inputs| {
+                            inputs
+                                .iter()
+                                .filter_map(|(key, value)| {
+                                    let value = match value {
+                                        Value::String(text) => text.clone(),
+                                        Value::Number(number) => number.to_string(),
+                                        Value::Bool(flag) => flag.to_string(),
+                                        Value::Null
+                                        | Value::Sequence(_)
+                                        | Value::Mapping(_)
+                                        | Value::Tagged(_) => return None,
+                                    };
+                                    Some((key.as_str()?.to_owned(), value))
+                                })
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    steps.push(ActionStep {
+                        file: file.to_owned(),
+                        action: action.to_owned(),
+                        with,
+                    });
+                }
+                for value in mapping.values() {
+                    walk(file, value, steps);
+                }
+            }
+            Value::Sequence(sequence) => {
+                for value in sequence {
+                    walk(file, value, steps);
+                }
+            }
+            Value::Null
+            | Value::Bool(_)
+            | Value::Number(_)
+            | Value::String(_)
+            | Value::Tagged(_) => {}
+        }
+    }
+
+    let document: Value =
+        serde_yaml_ng::from_str(content).unwrap_or_else(|error| panic!("parse {file}: {error}"));
+    let mut steps = Vec::new();
+    walk(file, &document, &mut steps);
+    steps
+}
+
+/// Every YAML file under .github, the workflows and the composite actions alike.
+fn github_yaml() -> Vec<String> {
+    let files = repo::files_under(".github", &[".yaml", ".yml"]);
+    assert!(
+        !files.is_empty(),
+        "no YAML files under .github; the checks would see nothing"
+    );
+    files
+}
+
+fn github_steps() -> Vec<ActionStep> {
+    github_yaml()
+        .iter()
+        .flat_map(|file| parse_action_steps(file, &repo::read(file)))
+        .collect()
+}
+
+/// The Rust rule: every toolchain step installs exactly `want`.
+fn rust_step_problems(steps: &[ActionStep], want: &str) -> Vec<String> {
+    steps
+        .iter()
+        .filter(|step| step.action == RUST_TOOLCHAIN_ACTION)
+        .filter_map(|step| {
+            let installed = step.with.get("toolchain").map_or("", String::as_str);
+            (installed != want).then(|| {
+                format!(
+                    "{}: {} installs toolchain {installed:?}; it must be {want}, the release of \
+                     rust-toolchain.toml",
+                    step.file, step.action
+                )
+            })
+        })
+        .collect()
+}
+
+/// Every CI step that installs Rust (the bare-runner jobs of ci.yaml; the Flatpak jobs use the
+/// SDK extension's Rust, which `sdk_rust_is_held_to_the_pin` holds to the pin) installs the release of rust-toolchain.toml, so the
+/// toolchain CI builds with is the one a developer and a hook build with.
+#[test]
+fn ci_toolchain_steps_install_the_pin() {
+    let toolchain = repo::read("rust-toolchain.toml");
+    let want = RUST_CHANNEL
+        .captures(&toolchain)
+        .map(|captures| captures[1].to_owned())
+        .filter(|channel| EXACT_RUST.is_match(channel))
+        .unwrap_or_else(|| {
+            panic!("rust-toolchain.toml names no exact release (channel = \"X.Y.Z\")")
+        });
+    let steps = github_steps();
+    assert!(
+        steps
+            .iter()
+            .any(|step| step.action == RUST_TOOLCHAIN_ACTION),
+        "no {RUST_TOOLCHAIN_ACTION} step under .github; the check would see nothing"
+    );
+    let problems = rust_step_problems(&steps, &want);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
+/// The CI job whose Rust is the GNOME SDK extension's, not a toolchain step's.
+const SDK_JOB: &str = "sdk-checks";
+
+/// The shell of the `run` steps of `job` in a workflow.
+fn job_runs(workflow: &str, job: &str) -> Vec<String> {
+    let document: Value = serde_yaml_ng::from_str(workflow)
+        .unwrap_or_else(|error| panic!("parse the CI workflow: {error}"));
+    document
+        .get("jobs")
+        .and_then(|jobs| jobs.get(job))
+        .and_then(|job| job.get("steps"))
+        .and_then(Value::as_sequence)
+        .map(|steps| {
+            steps
+                .iter()
+                .filter_map(|step| step.get("run")?.as_str())
+                .map(str::to_owned)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// Whether the sdk-checks job of `workflow` compares the extension's `rustc --version` with the
+/// channel of rust-toolchain.toml and fails when they differ.
+fn sdk_rust_check_present(workflow: &str) -> bool {
+    let runs = job_runs(workflow, SDK_JOB);
+    let lines: Vec<&str> = runs
+        .iter()
+        .flat_map(|run| run.lines())
+        .map(str::trim)
+        .collect();
+    let reads_pin = lines
+        .iter()
+        .any(|line| line.starts_with("want=") && line.contains("rust-toolchain.toml"));
+    let reads_rustc = lines
+        .iter()
+        .any(|line| line.starts_with("have=") && line.contains("rustc --version"));
+    let compares = lines
+        .iter()
+        .any(|line| line.contains(r#"[ "$have" != "$want" ]"#));
+    reads_pin && reads_rustc && compares
+}
+
+/// The Flatpak jobs and sdk-checks build with the Rust of the SDK extension, which no toolchain
+/// step installs and Flathub updates within its branch. sdk-checks holds it to the pin, so a new
+/// extension release fails CI with a message to move the pin instead of drifting from the hooks.
+#[test]
+fn sdk_rust_is_held_to_the_pin() {
+    assert!(
+        sdk_rust_check_present(&repo::read(".github/workflows/ci.yaml")),
+        "the {SDK_JOB} job of ci.yaml does not compare the SDK's rustc with rust-toolchain.toml"
+    );
+}
+
+/// The negative control of the SDK Rust check: a workflow without the pin, without the compiler's
+/// version, or without the comparison is refused.
+#[test]
+fn sdk_rust_check_rules() {
+    let workflow = repo::read(".github/workflows/ci.yaml");
+    assert!(
+        sdk_rust_check_present(&workflow),
+        "the sample is the workflow itself"
+    );
+    for (name, from, to) in [
+        ("no pin", "want=", "pin="),
+        ("no rustc", "have=", "found="),
+        ("no comparison", r#"[ "$have" != "$want" ]"#, "false"),
+        ("another job", "  sdk-checks:", "  sdk-other:"),
+    ] {
+        let broken = workflow.replacen(from, to, 1);
+        assert_ne!(broken, workflow, "{name}: the workflow has no {from:?}");
+        assert!(!sdk_rust_check_present(&broken), "{name} was accepted");
+    }
+}
+
+/// The negative control of the Rust toolchain step rule: another
+/// release, a channel, a release without its patch, and no toolchain at all.
+#[test]
+fn rust_step_rules() {
+    let steps = parse_action_steps(
+        "sample.yaml",
+        r#"jobs:
+  ok:
+    steps:
+      - uses: dtolnay/rust-toolchain@0123456789abcdef0123456789abcdef01234567 # master
+        with:
+          toolchain: 1.98.1
+  bad:
+    steps:
+      - uses: dtolnay/rust-toolchain@0123456789abcdef0123456789abcdef01234567
+        with:
+          toolchain: 1.98.0
+      - uses: dtolnay/rust-toolchain@0123456789abcdef0123456789abcdef01234567
+        with:
+          toolchain: stable
+      - uses: dtolnay/rust-toolchain@0123456789abcdef0123456789abcdef01234567
+        with:
+          toolchain: "1.98"
+      - uses: dtolnay/rust-toolchain@0123456789abcdef0123456789abcdef01234567
+"#,
+    );
+    assert_eq!(steps.len(), 5, "{steps:?}");
+    let problems = rust_step_problems(&steps, "1.98.1");
+    assert_eq!(problems.len(), 4, "{problems:#?}");
 }
 
 /// The readings the Rust line rests on: a channel or a release without its patch is not an

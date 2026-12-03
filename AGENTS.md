@@ -23,6 +23,9 @@ templates, a GResource bundle, a GSettings schema and gettext; so far it shows a
 `engine`, `machine` and `ramtest` are stubs. The Flatpak manifests are in `build-aux/`: the
 Devel and the stable one, both with the engine modules (`build-aux/modules/`, Mlucas with the
 patches in `build-aux/patches/mlucas/`, OpenDCDiag on x86-64), which install into `/app/libexec`.
+CI is `.github/workflows/ci.yaml`: pre-commit on every file, the meta-tests, cargo-deny, the
+Devel Flatpak with `meson test` and the smoke test on x86-64 and aarch64, the stable build, and
+the checks that need the GNOME SDK; its `ci-result` job is the one required check.
 
 ## Common commands
 
@@ -151,7 +154,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `meta/**` | `make verify` |
 | `scripts/check-license-headers.sh` | `cargo test --locked -p meta --test license_headers` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --locked -p meta` (vacuous flags, whole-tree hooks, the exclude lists), `make help` |
-| `.github/**` | `make check` (actionlint, yamllint, prettier), `cargo test --locked -p meta --test vacuous_flags` |
+| `.github/**` | `make check` (actionlint, yamllint, prettier), `cargo test --locked -p meta --test vacuous_flags --test ci_gates --test toolchain` |
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml`, `.prettierrc.json`, `.prettierignore`, `checkmake.ini`, `.editorconfig` | `make check` |
 | `.claude/settings.json` | `make check` (check-json); run its hook once by editing a `.rs` file in Claude Code |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |

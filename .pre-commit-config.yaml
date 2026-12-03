@@ -146,7 +146,7 @@ repos:
       # Dependency-change check, and nothing more: it fires when the dependency graph changes,
       # needs the network for the advisory database, and catches a bad upgrade at the moment it is
       # made. It does not catch an advisory published against a crate nobody touched since: CI
-      # runs the same check on every pull request (M0 task 5).
+      # runs the same check on every pull request (the deny job of ci.yaml).
       - id: cargo-deny
         name: cargo deny
         entry: cargo deny --workspace check
@@ -164,7 +164,8 @@ repos:
         types_or: [rust, cargo, cargo-lock]
   # The GNOME side of the build: Blueprint templates and Meson files, each in its tool's canonical
   # format. Both run the tools on PATH (the GNOME SDK ships them, and so do the distributions);
-  # CI runs them inside the SDK build shell (M0 task 5), so the versions match the runtime.
+  # CI runs them inside the GNOME SDK (the sdk-checks job of ci.yaml), so the versions match the
+  # runtime.
   - repo: local
     hooks:
       - id: blueprint-format
@@ -180,7 +181,7 @@ repos:
       # Both Flatpak manifests, through the org.flatpak.Builder Flatpak (Flathub's linter). The
       # stable manifest lists the generated build-aux/cargo-sources.json, which the make target
       # regenerates first when Cargo.lock is newer (network required). CI skips it in the
-      # pre-commit job and runs the same target in the Flatpak job (M0 task 5), where the tools are.
+      # pre-commit job and runs the same target in the flatpak job of ci.yaml, where the tools are.
       - id: flatpak-builder-lint
         name: flatpak-builder-lint manifest
         entry: make flatpak-lint-manifest
