@@ -1,0 +1,32 @@
+name: Pre-commit Cache Warm-up
+
+# A stub until 1.0.0, when rust-rewrite becomes the default branch and this file is replaced by
+# its own. GitHub runs a schedule, and offers workflow_dispatch, only for a workflow file of the
+# default branch, which is still master, the legacy application. This stub dispatches the file of
+# the same name on rust-rewrite, which does the work: it warms the pre-commit cache
+# from the trunk's configuration, in the trunk's cache scope, which its pull requests restore.
+on:
+  schedule:
+    - cron: "37 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.ref }}"
+  cancel-in-progress: true
+
+permissions: {}
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # actions: write lets the GITHUB_TOKEN dispatch a workflow; a dispatch is the one event that
+    # token may start.
+    permissions:
+      actions: write
+
+    steps:
+      - name: Dispatch pre-commit-warmup.yaml on rust-rewrite
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run pre-commit-warmup.yaml --repo "${GITHUB_REPOSITORY}" --ref rust-rewrite
