@@ -17,9 +17,11 @@ in `gst/`, unbuilt and outside the hooks, until M8 removes them. What to build i
 Layout ([architecture.md, "Workspace"](docs/architecture.md#workspace)): a Cargo workspace whose
 root package `gst` in `src/` is the application; `engine/` runs the tests and turns what the
 engines report into verdicts; `machine/` reads the machine; `ramtest/` is the memory test worker
-`gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). All but `meta` are stubs
-so far. The Meson build and the Flatpak manifests arrive with the next tasks of M0, and this file
-grows with them.
+`gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
+by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
+templates, a GResource bundle, a GSettings schema and gettext; so far it shows an empty window, and
+`engine`, `machine` and `ramtest` are stubs. The Flatpak manifests arrive with the next task of
+M0, and this file grows with them.
 
 ## Common commands
 
@@ -33,11 +35,23 @@ make rust-fmt-check  # cargo fmt --all --check
 make rust-doc      # cargo doc --workspace --all-features --no-deps --locked, warnings as errors
 make rust-deny     # cargo deny --workspace check (network required)
 make audit-deps    # cargo deny --workspace check advisories (network required)
+make verify        # verify-rust and meson-test: every check a change has to pass
 make check         # pre-commit on all files: the authoritative local gate
 make check-stage   # pre-commit on staging area only
 make pre-commit-install  # install the pre-commit and commit-msg hooks
 make help          # every target with its one-line description
+
+make meson-setup   # meson setup _build -Dprofile=development (once; Meson reconfigures itself)
+make meson-compile # build the Devel app (com.leinardi.gst.Devel) with Meson
+make meson-test    # meson test: cargo test of gst, engine, machine, ramtest; desktop, metainfo, schema
+make meson-run     # meson devenv -C _build ./src/gst: run uninstalled
+make meson-install # meson install -C _build
 ```
+
+The application and the Meson targets need the GTK 4 and libadwaita development files on the host,
+at the versions the crate features require (GNOME 50: GTK 4.22, libadwaita 1.9), plus Meson,
+`blueprint-compiler` and the two validators `meson setup` refuses to run without
+(`desktop-file-validate`, `appstreamcli`); CONTRIBUTING.md has the install command.
 
 The Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/` on first run. To
 refresh: `make mk-common-update`. Repo-local targets go in their own `.mk/<fragment>.mk`, listed in
@@ -113,9 +127,12 @@ Run before considering an edit done. `make check` applies to every row.
 
 | You edited | Run |
 | --- | --- |
-| `**/*.rs`, `clippy.toml`, `rustfmt.toml` | `make verify-rust`, then `make check-stage` |
-| a `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml` | `make verify-rust`, `make rust-deny` (network) |
-| `meta/**` | `make verify-rust` |
+| `**/*.rs`, `clippy.toml`, `rustfmt.toml` | `make verify`, then `make check-stage` |
+| a `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml` | `make verify`, `make rust-deny` (network) |
+| `**/*.blp`, `meson.build`, `meson.options`, `src/meson.build`, `data/**`, `po/**` | `make meson-test`, `cargo test --locked -p meta --test translations`, `make check` (blueprint and meson format hooks); `make meson-run` when the change is visible |
+| `meson.build`, `data/com.leinardi.gst.metainfo.xml.in.in` (the version) | `cargo test --locked -p meta --test version` |
+| `.mk/meson.mk`, `.mk/verify.mk` | `make help`, and the targets the edit touched |
+| `meta/**` | `make verify` |
 | `scripts/check-license-headers.sh` | `cargo test --locked -p meta --test license_headers` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --locked -p meta` (vacuous flags, whole-tree hooks, the exclude lists), `make help` |
 | `.github/**` | `make check` (actionlint, yamllint, prettier), `cargo test --locked -p meta --test vacuous_flags` |

@@ -96,7 +96,10 @@ The skeleton that becomes `0.99.0`.
    GSettings with the keys of the window state, GResource, the three icons, `po/` with the domain
    `gst`, an empty `AdwApplicationWindow` from Blueprint. Done when: DW, plus `meson setup`,
    `meson compile` and `meson test` pass on the host, the data files validate, and the empty window
-   is shown.
+   is shown. **Done** on 2026-12-03: `make verify` and `make check` pass, `meson test` validates the
+   desktop file, the metainfo and the schema, and `make meson-run` on a headless weston logs
+   "window mapped", shows the empty Devel window in a screenshot and exits 0 on `app.quit`. The
+   legacy icon was a sheet of five sizes; both icons are cropped to its 256 px frame.
 4. **(code) Flatpak manifests with the engines**: the Devel and the stable manifest. The engine
    modules and the patches 0001 to 0004 move from `spikes/engine-modules` to `build-aux/` (the spike
    folder stays as the record). Mlucas is built for SSE2, AVX2 and AVX-512 on x86-64 and for ASIMD

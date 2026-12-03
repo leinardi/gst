@@ -76,6 +76,18 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[dependencies]
+# Keep the version features in sync with the dependency() checks in meson.build and the
+# runtime-version of the Flatpak manifests (build-aux/). Required: GNOME 50 (GTK 4.22, libadwaita
+# 1.9, what Ubuntu 26.04 ships); built and tested on the GNOME 51 runtime. adw's gtk_v4_* feature
+# matters too: without gtk_v4_10, adw widgets do not implement gtk::Accessible in Rust.
+gtk = { package = "gtk4", version = "0.11", features = ["gnome_50"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_9", "gtk_v4_22"] }
+# Named after its library (gettextrs), so cargo-machete matches it to the code that uses it.
+gettextrs = { package = "gettext-rs", version = "0.8", features = ["gettext-system"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
 [lints]
 workspace = true
 

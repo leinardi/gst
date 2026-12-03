@@ -93,8 +93,7 @@ EXEMPT_PATHS=(
 #   - the legacy Python application and its tooling, removed in M8;
 #   - the flatpak submodule (the Flathub repository) and the spikes, kept as the record;
 #   - the exported interface prototype;
-#   - the legacy Markdown that M5 and M8 rewrite;
-#   - the retired build files, deleted by M0 task 3.
+#   - the legacy Markdown that M5 and M8 rewrite.
 EXCLUDED_PREFIXES=(
 	"gst/"
 	".pycharm/"
@@ -111,10 +110,6 @@ EXCLUDED_PATHS=(
 	"README.md"
 	"CHANGELOG.md"
 	"RELEASING.md"
-	"build.sh"
-	"run.sh"
-	"scripts/make_local_manifest.py"
-	"scripts/meson_post_install.py"
 )
 
 # The shared make fragments, read from the Makefile so the list cannot drift from what the

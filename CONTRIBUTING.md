@@ -22,6 +22,15 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
 
 ## Prerequisites
 
+- Linux with GTK 4 and libadwaita at the versions GNOME 50 ships (GTK 4.22, libadwaita 1.9), Meson,
+  `blueprint-compiler` and the two validators `meson setup` refuses to run without
+  (`desktop-file-validate`, `appstreamcli`). On Ubuntu 26.04:
+
+  ```bash
+  sudo apt install libgtk-4-dev libadwaita-1-dev blueprint-compiler meson desktop-file-utils \
+      appstream
+  ```
+
 - Rust through `rustup`: `rust-toolchain.toml` pins the release and its components.
 - [`pre-commit`](https://pre-commit.com/): install the hooks once with `make pre-commit-install`
   (it installs both the `pre-commit` and the `commit-msg` hook).
@@ -30,12 +39,24 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
 - [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) for the dependency checks
   (`cargo install --locked cargo-deny`).
 
-The prerequisites of the build (GTK 4, libadwaita, Meson, Flatpak) arrive with it.
+## Building and running
+
+The development build has the app ID `com.leinardi.gst.Devel` and keeps its own settings; as a
+Flatpak it installs next to the stable application.
+
+```bash
+make meson-setup     # once: meson setup _build -Dprofile=development
+make meson-compile   # build with Meson
+make meson-run       # run uninstalled, with the compiled resources and schema
+```
+
+`make help` lists every target. The workspace is described in
+[docs/architecture.md](docs/architecture.md).
 
 ## Checks
 
 ```bash
-make verify-rust  # build, rustfmt check, clippy -D warnings, tests (meta-tests included), rustdoc
+make verify       # build, rustfmt check, clippy -D warnings, tests, rustdoc, meson test
 make rust-deny    # cargo-deny: advisories, licences, bans, sources (network required)
 make check        # the full pre-commit suite, the authoritative local gate
 make check-stage  # the same on the staged files only

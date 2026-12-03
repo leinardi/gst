@@ -3,15 +3,16 @@
 # commit-msg as well as pre-commit, so that `make pre-commit-install` installs
 # the conventional-commit check too.
 #
-# Each hook arrives with what it checks: the Blueprint and Meson formatters with the Meson scaffold
-# (M0 task 3), the Flatpak manifest linter with the manifests (task 4).
+# Each hook arrives with what it checks: the Flatpak manifest linter with the manifests (M0 task 4).
+#
+# The desktop, metainfo and GSettings schema validators are not hooks: the files are templated per
+# build profile, so meson test validates the generated ones (make meson-test, part of make verify).
 default_install_hook_types: [pre-commit, commit-msg]
 
 # Outside the rewrite's rules until they go: the legacy Python application and its tooling (M8), the
-# flatpak submodule, the spikes (kept as the record), the exported interface prototype, the legacy
-# Markdown that M5 and M8 rewrite, and the retired build files that M0 task 3 deletes (build.sh fails
-# shellcheck). scripts/check-license-headers.sh lists files itself and carries the same list
-# (EXCLUDED_PREFIXES, EXCLUDED_PATHS): change both together.
+# flatpak submodule, the spikes (kept as the record), the exported interface prototype, and the
+# legacy Markdown that M5 and M8 rewrite. scripts/check-license-headers.sh lists files itself and
+# carries the same list (EXCLUDED_PREFIXES, EXCLUDED_PATHS): change both together.
 exclude: |
   (?x)^(
     gst/|
@@ -26,11 +27,7 @@ exclude: |
     flatpak$|
     README\.md$|
     CHANGELOG\.md$|
-    RELEASING\.md$|
-    build\.sh$|
-    run\.sh$|
-    scripts/make_local_manifest\.py$|
-    scripts/meson_post_install\.py$
+    RELEASING\.md$
   )
 
 repos:
@@ -166,6 +163,21 @@ repos:
     hooks:
       - id: cargo-machete
         types_or: [rust, cargo, cargo-lock]
+  # The GNOME side of the build: Blueprint templates and Meson files, each in its tool's canonical
+  # format. Both run the tools on PATH (the GNOME SDK ships them, and so do the distributions);
+  # CI runs them inside the SDK build shell (M0 task 5), so the versions match the runtime.
+  - repo: local
+    hooks:
+      - id: blueprint-format
+        name: blueprint format
+        entry: blueprint-compiler format
+        language: system
+        files: \.blp$
+      - id: meson-format
+        name: meson format
+        entry: meson format --check-diff
+        language: system
+        files: '(^|/)meson\.build$|^meson\.options$'
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:

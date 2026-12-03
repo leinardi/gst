@@ -387,7 +387,7 @@ fn exclusion_lists_disagreeing_are_found() {
 }
 
 /// The legacy and record trees the checker excludes (`EXCLUDED_PREFIXES`, `EXCLUDED_PATHS`) are skipped,
-/// and nothing else is: a path that only starts like an excluded one, or an excluded file name in
+/// and nothing else is: a path that only starts like an excluded one, or an excluded tree below
 /// another directory, is still governed.
 #[test]
 fn header_cases_for_the_excluded_paths() {
@@ -400,8 +400,6 @@ fn header_cases_for_the_excluded_paths() {
                 ("spikes/ram-engine/src/main.rs", "fn main() {}\n"),
                 ("gst/x.sh", no_header),
                 ("art/prototype/x.sh", no_header),
-                ("build.sh", no_header),
-                ("run.sh", no_header),
             ],
             true,
         ),
@@ -411,8 +409,8 @@ fn header_cases_for_the_excluded_paths() {
             false,
         ),
         case(
-            "an excluded file name in another directory",
-            &[("scripts/build.sh", no_header)],
+            "a file named like an excluded tree",
+            &[("gst.sh", no_header)],
             false,
         ),
         case(
