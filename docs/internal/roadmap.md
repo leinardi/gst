@@ -70,6 +70,10 @@ The skeleton that becomes `0.99.0`.
    skill with GST's trust boundaries (engine output, configuration files, SPD, sysfs);
    `CONTRIBUTING.md` rewritten, `SECURITY.md`. The Python tree is excluded from the hooks until
    M8. Done when: the bootstrap checks of this task pass, and `make help` lists the targets.
+   **Done** on 2026-12-03: `pre-commit run --all-files` passes, `make help` lists the six targets,
+   and the commit-msg hook accepts `build(tooling): ...` and refuses a message without a scope or
+   type. markdownlint's fixes renumbered the cross-section rules of [ui.md](ui.md), so that file
+   disables those rules instead.
 2. **(code) Workspace**: the five members (`gst`, `engine`, `machine`, `ramtest`, `meta`) as stubs,
    edition 2024, with `[workspace.lints]` (which needs the workspace); `unsafe_code` denied for the
    whole workspace, `ramtest` exempt (task 3 of M3 adds the one other exception). The `meta` tests:
