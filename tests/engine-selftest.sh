@@ -105,6 +105,9 @@ run_mlucas() {
 	if [[ $status -ne 0 ]]; then
 		fail "mlucas-$simd exited with status $status on CPU $cpu"
 		tail -n 20 "$dir/output.txt" >&2 || true
+		# The report names the radix set, its status and its error level, which the text tail
+		# may not reach.
+		cat "$dir/report.jsonl" >&2 || true
 		return 1
 	fi
 	if grep -q '"status":"failed"' "$dir/report.jsonl"; then
