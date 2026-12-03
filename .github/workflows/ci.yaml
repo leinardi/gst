@@ -1,0 +1,464 @@
+name: CI
+
+# Adapted from gx52/.github/workflows/ci.yaml at 92687b6 (same author and licence), itself adapted
+# from swarm-device-access/.github/workflows/ci.yaml at 4cd31c4cea79 (Apache-2.0, same author),
+# with the engine self-test, the launch smoke test and the stable build gate of GST. The
+# authoritative checks run on every pull request and every push to rust-rewrite, the trunk until
+# 1.0.0; the reviewdog jobs only annotate pull requests. ci-result is the one required check.
+on:
+  pull_request:
+  push:
+    branches:
+      - rust-rewrite
+  workflow_dispatch:
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}"
+  cancel-in-progress: true
+
+# Nothing by default: every job states the permissions it needs.
+permissions: {}
+
+jobs:
+  # The authoritative lint gate: every pre-commit hook over every file, on the bare runner. Skipped
+  # here, each because a dedicated job below runs it (meta/tests/ci_gates.rs keeps the two lists
+  # in step): the hooks that need GTK 4, libadwaita, blueprint-compiler or a Meson as new as the
+  # GNOME SDK's run in sdk-checks, cargo-test is split between flatpak (meson test) and meta,
+  # cargo-deny runs in deny (it needs the network), and flatpak-builder-lint in flatpak, where the
+  # linter is.
+  pre-commit-all:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # For the cargo-fmt and cargo-machete hooks and the language: system hooks that run cargo
+      # (docs links). The Rust cache is saved only on a pull request: on a push it would write
+      # the main cache scope.
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: 1.98.0
+          components: clippy, rustfmt
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.event_name == 'pull_request' }}
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.x"
+
+      - name: Install pre-commit
+        run: pip install --no-cache-dir pre-commit==4.6.2
+
+      # Restore only: pre-commit-warmup.yaml saves the entry on the trunk under the same key, the
+      # resolved Python included (the hook environments are virtualenvs bound to it).
+      - name: Restore the pre-commit cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit|${{ runner.os }}|${{ steps.python.outputs.python-version }}|${{ hashFiles('.pre-commit-config.yaml') }}
+
+      - name: Run every pre-commit hook on every file
+        env:
+          SKIP: cargo-clippy,cargo-test,cargo-deny,blueprint-format,meson-format,flatpak-builder-lint
+        run: pre-commit run --all-files --show-diff-on-failure
+
+      # pre-commit fails a hook that modifies a tracked file, which covers the auto-fixing hooks
+      # (markdownlint fix, prettier); this also fails on a file a hook creates, which its diff
+      # check does not see, so no fix can pass silently.
+      - name: Fail if a hook modified a file
+        run: |
+          git diff --exit-code
+          test -z "$(git status --porcelain)"
+
+  # The meta-tests, the half of the cargo-test hook that needs no GTK: they read the git checkout
+  # (git ls-files, scratch repositories), which a Flatpak build does not have. The cache is saved
+  # only on a pull request, as in pre-commit-all.
+  meta:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
+        with:
+          toolchain: 1.98.0
+
+      - name: Cache the Rust build
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          save-if: ${{ github.event_name == 'pull_request' }}
+
+      - name: Run the meta-tests
+        run: cargo test --locked -p meta
+
+  # cargo-deny over the whole workspace: advisories (the database needs the network), licences,
+  # bans and sources.
+  deny:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check dependencies with cargo-deny
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
+        with:
+          # The root is a package as well as the workspace, so without --workspace cargo-deny
+          # would check the application's graph only, not the other members.
+          arguments: --workspace
+          command: check
+
+  # The Devel Flatpak on both architectures, natively: the GNOME 51 SDK builds the engines and the
+  # application and runs meson test (cargo test of gst, engine, machine and ramtest, the GTK half
+  # of the cargo-test hook; desktop, metainfo and schema validation; and the engine self-test,
+  # strict through the manifest's test-args, so it fails when OpenDCDiag did not run and pass on
+  # x86-64 or mlucas-asimd did not on aarch64). The smoke test then launches the bundle just built
+  # on a headless weston, and flatpak-builder-lint checks both manifests. The image ships
+  # flatpak-builder, flatpak-builder-lint, uv, weston and dbus-run-session, so both run the same
+  # scripts and make targets as locally. With the cache on, the action passes --ccache and caches
+  # .flatpak-builder; the Devel build keeps cargo's home and target directory in its ccache
+  # directory (src/meson.build), so the dependencies are compiled once per key. The action saves
+  # only under a key it did not restore, so the key covers what invalidates the cache: the lock
+  # file and the toolchain, and the engine modules and their patches, so the engines are rebuilt
+  # only when they change.
+  # The action's --install-deps-from updates the runtimes the image ships; on overlayfs that
+  # update fails with "Invalid cross-device link" (renaming a directory of an image layer), and
+  # flatpak-builder then segfaults, on some runner hosts only. An anonymous volume on
+  # /var/lib/flatpak, which Docker fills from the image, keeps the installation off the overlay.
+  flatpak:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-26.04
+          - arch: aarch64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged --volume /var/lib/flatpak
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the Devel Flatpak and run meson test
+        uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
+        with:
+          manifest-path: build-aux/com.leinardi.gst.Devel.json
+          arch: ${{ matrix.arch }}
+          bundle: gst-devel-${{ matrix.arch }}.flatpak
+          run-tests: true
+          cache-key: flatpak-builder-${{ matrix.arch }}-${{ hashFiles('Cargo.lock', 'rust-toolchain.toml', 'build-aux/modules/**', 'build-aux/patches/**') }}
+
+      - name: Launch the bundle on a headless weston
+        run: scripts/smoke-test.sh gst-devel-${{ matrix.arch }}.flatpak
+
+      - name: Lint the Flatpak manifests
+        run: make flatpak-lint-manifest FLATPAK_BUILDER_LINT=flatpak-builder-lint
+
+  # The stable build gate of make flatpak-build-stable: the Flathub-style manifest, offline, from a
+  # clean state directory, then its binary, engines and licences checked. No self-test (the Devel
+  # jobs run it) and no cache, which is the point. The SDK is the image's, in the system
+  # installation, which a --user build does not see.
+  flatpak-stable:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 75
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged --volume /var/lib/flatpak
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the stable Flatpak offline and check it
+        run: make flatpak-build-stable FLATPAK_BUILDER=flatpak-builder FLATPAK_INSTALLATION=--system FLATPAK_ARCH=x86_64
+
+  # The checks that need the GNOME SDK, run in it directly: the runner's GTK is older than the
+  # runtime, and the image ships the SDK but not the Rust extension, the one thing installed here.
+  # Each command is the one of a hook pre-commit-all skips (cargo-clippy, blueprint-format,
+  # meson-format), plus the rustdoc gate of make verify; the tests of gst, engine, machine and
+  # ramtest run in the flatpak job's meson test. First, the extension's Rust must still be the
+  # release of rust-toolchain.toml: Flathub moves the extension to new Rust releases within its
+  # branch, and the Flatpak builds and these checks would then drift from the hooks unnoticed
+  # (meta/tests/toolchain.rs requires the check). Cargo's target directory and home are in the
+  # checkout, so they are cached between runs, keyed on the architecture, Cargo.lock and the
+  # toolchain pin.
+  sdk-checks:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # The extension of the Devel manifest; the SDK is the image's, left as it is.
+      - name: Install the Rust SDK extension
+        run: |
+          flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --noninteractive flathub org.freedesktop.Sdk.Extension.rust-stable//26.08
+
+      - name: Cache the Rust build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            target
+            .cargo-home
+          key: sdk-checks|${{ runner.arch }}|${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          restore-keys: |
+            sdk-checks|${{ runner.arch }}|
+
+      - name: Run the SDK checks
+        # The checkout directory belongs to the runner's user, and root in the sandbox has no
+        # capability to write to it, so the two writable directories are created out here, owned by
+        # the container's root, which is the sandbox's user.
+        run: |
+          mkdir -p target .cargo-home
+          flatpak run --devel --share=network --filesystem="${GITHUB_WORKSPACE}" \
+            --env=PATH=/usr/bin:/usr/lib/sdk/rust-stable/bin \
+            --env=CARGO_HOME="${GITHUB_WORKSPACE}/.cargo-home" \
+            --command=bash org.gnome.Sdk//51 -s "${GITHUB_WORKSPACE}" <<'CHECKS'
+          set -eux
+          cd "$1"
+          want=$(sed -n 's/^channel = "\(.*\)"$/\1/p' rust-toolchain.toml)
+          have=$(rustc --version | cut -d' ' -f2)
+          if [ -z "$want" ] || [ "$have" != "$want" ]; then
+            echo "::error::The SDK extension's Rust is '$have', rust-toolchain.toml pins '$want': move the pin (rust-toolchain.toml, rust-version, the CI toolchain steps)."
+            exit 1
+          fi
+          cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+          make rust-doc
+          blueprint-compiler format data
+          meson format --check-diff meson.options $(find . -name meson.build -not -path './_*' -not -path './.*' -not -path './target/*')
+          CHECKS
+
+  actionlint:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run actionlint via pre-commit + reviewdog
+        uses: leinardi/gha-pre-commit-reviewdog-actions/actionlint@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  pre-commit-hooks:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run pre-commit hooks + reviewdog diff
+        uses: leinardi/gha-pre-commit-reviewdog-actions/pre-commit-hooks@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          hooks: |
+            check-merge-conflict
+            end-of-file-fixer
+            trailing-whitespace
+            check-yaml
+            check-json
+            check-toml
+            check-xml
+            check-added-large-files
+
+  markdownlint:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run markdownlint-cli2 via pre-commit + reviewdog
+        uses: leinardi/gha-pre-commit-reviewdog-actions/markdownlint-cli2@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  shellcheck:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run shellcheck via pre-commit + reviewdog
+        uses: leinardi/gha-pre-commit-reviewdog-actions/shellcheck@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  yamllint:
+    # Reports inline PR review comments over a diff range; a manual dispatch has
+    # neither a pull request to comment on nor a base ref to diff against.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # reviewdog posts findings as pull request review comments
+    # (-reporter=github-pr-review), not as checks.
+    permissions:
+      contents: read
+      pull-requests: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Run yamllint via pre-commit + reviewdog
+        uses: leinardi/gha-pre-commit-reviewdog-actions/yamllint@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+  conventional-commits:
+    # The release version is derived from the commit types since the last tag,
+    # so a commit nobody can classify is a release nobody can version. The local
+    # commit-msg hook only runs where `make pre-commit-install` was run; this job
+    # is the check that no commit skips. It runs the repository's own
+    # conventional-pre-commit hook, so --force-scope applies here too, and it
+    # skips merge commits. Pull requests land as merge commits (AGENTS.md), so
+    # every commit counts and the pull-request title never becomes one.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-26.04
+    # The action takes no token and only prints annotations.
+    permissions:
+      contents: read
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Validate the commit messages
+        uses: leinardi/gha-pre-commit-reviewdog-actions/conventional-commits@77e6e852b85ad28aa05bba731fa11be3305a5dac # v2.0.0
+        with:
+          from-ref: ${{ github.event.pull_request.base.sha }}
+          to-ref: ${{ github.event.pull_request.head.sha }}
+
+  # The one required check that stands for the rest: GitHub counts a skipped required job as
+  # passing, so this job always runs and decides. On a pull request every needed job must succeed;
+  # on a push or a dispatch conventional-commits, which only runs on pull requests, is skipped and
+  # the others must succeed. The reviewdog jobs (actionlint, pre-commit-hooks, markdownlint,
+  # shellcheck, yamllint) only annotate and are not needed: pre-commit-all runs the same hooks on
+  # every file.
+  ci-result:
+    if: always()
+    needs:
+      - pre-commit-all
+      - meta
+      - deny
+      - flatpak
+      - flatpak-stable
+      - sdk-checks
+      - conventional-commits
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    permissions: {}
+
+    steps:
+      - name: Check the needed jobs
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          failed="$(jq -r --arg event "${EVENT}" '
+            to_entries[]
+            | select(.value.result != "success")
+            | select(
+                (
+                  $event != "pull_request"
+                  and .key == "conventional-commits"
+                  and .value.result == "skipped"
+                ) | not
+              )
+            | "\(.key): \(.value.result)"
+          ' <<<"${NEEDS}")"
+          if [[ -n "${failed}" ]]; then
+            echo "::error::Needed jobs did not succeed:"
+            echo "${failed}"
+            exit 1
+          fi
+          echo "Every needed job succeeded."

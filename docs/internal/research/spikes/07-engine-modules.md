@@ -179,13 +179,13 @@ and the report, never by the text.
 | Build | Mode | Trials | Detected | Crash | Masked | Hang |
 | --- | --- | --- | --- | --- | --- | --- |
 | AVX2 | control | 12 | 0 | 0 | 12 | 0 |
-| | simd | 60 | 20 | 0 | 40 | 0 |
-| | mem | 48 | 15 | 0 | 33 | 0 |
-| | gpr | 24 | 2 | 9 | 13 | 0 |
+|  | simd | 60 | 20 | 0 | 40 | 0 |
+|  | mem | 48 | 15 | 0 | 33 | 0 |
+|  | gpr | 24 | 2 | 9 | 13 | 0 |
 | SSE2 | control | 12 | 0 | 0 | 12 | 0 |
-| | simd | 60 | 20 | 2 | 38 | 0 |
-| | mem | 48 | 26 | 1 | 21 | 0 |
-| | gpr | 24 | 1 | 9 | 13 | 1 |
+|  | simd | 60 | 20 | 2 | 38 | 0 |
+|  | mem | 48 | 26 | 1 | 21 | 0 |
+|  | gpr | 24 | 1 | 9 | 13 | 1 |
 
 - **All 84 detections** came as exit status 1 together with a `failed` line: 72
   `ERR_ROUNDOFF`, 8 `ERR_INCORRECT_RES64`, 4 `ERR_CARRY`. No run had an error in its text

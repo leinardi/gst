@@ -137,7 +137,7 @@ words wait.
 to 0 or to 1 every 10 ms, like a cell that cannot hold the other value, until the engine
 reports it.
 
-| | Own tests (2 GiB) | `memtest` crate (256 MiB) |
+|  | Own tests (2 GiB) | `memtest` crate (256 MiB) |
 | --- | --- | --- |
 | Stuck bits | 200 | 60 |
 | Reported | 200 | 60 |

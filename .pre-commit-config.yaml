@@ -1,0 +1,209 @@
+# Adapted from swarm-device-access/.pre-commit-config.yaml at 4cd31c4cea79 (same author).
+#
+# commit-msg as well as pre-commit, so that `make pre-commit-install` installs
+# the conventional-commit check too.
+#
+# The desktop, metainfo and GSettings schema validators are not hooks: the files are templated per
+# build profile, so meson test validates the generated ones (make meson-test, part of make verify).
+default_install_hook_types: [pre-commit, commit-msg]
+
+# Outside the rewrite's rules until they go: the legacy Python application and its tooling (M8), the
+# flatpak submodule, the spikes (kept as the record), the exported interface prototype, and the
+# legacy Markdown that M5 and M8 rewrite. scripts/check-license-headers.sh lists files itself and
+# carries the same list (EXCLUDED_PREFIXES, EXCLUDED_PATHS): change both together.
+exclude: |
+  (?x)^(
+    gst/|
+    \.pycharm/|
+    \.gitlab/|
+    flatpak/|
+    spikes/|
+    art/prototype/|
+    requirements\.txt$|
+    mypy\.ini$|
+    pylintrc$|
+    flatpak$|
+    README\.md$|
+    CHANGELOG\.md$|
+    RELEASING\.md$
+  )
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      # Fixtures are byte-for-byte captures (engine output, sysfs files, SPD
+      # dumps), and a formatter that tidies them makes them prove something
+      # other than what was captured. Patches carry their context lines as
+      # they are, trailing spaces included, or they no longer apply.
+      - id: end-of-file-fixer
+        exclude: (^|/)testdata/|\.patch$
+      - id: trailing-whitespace
+        exclude: (^|/)testdata/|\.patch$
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-xml
+      - id: check-added-large-files
+  - repo: https://github.com/checkmake/checkmake.git
+    rev: v0.3.2
+    hooks:
+      - id: checkmake
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+        name: actionlint
+        files: ^\.github/workflows/.*\.(yml|yaml)$
+        args: ["-shellcheck", "shellcheck -S error"]
+      - id: actionlint
+        alias: actionlint-oneline
+        name: actionlint (one line per one error)
+        files: ^\.github/workflows/.*\.(yml|yaml)$
+        args: ["-oneline", "-shellcheck", "shellcheck -S error"]
+        stages: [manual]
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.24.2
+    hooks:
+      - id: markdownlint-cli2
+        additional_dependencies:
+          - markdownlint-rule-table-format@1.0.3
+  # Pinned rather than taken from the system, so a developer machine and CI run the same release.
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: ["-x"]
+      - id: shellcheck
+        alias: shellcheck-diff-output
+        name: shellcheck (diff output)
+        args: ["-f", "diff", "-x"]
+        stages: [manual]
+      - id: shellcheck
+        alias: shellcheck-json-output
+        name: shellcheck (json output)
+        args: ["-f", "json", "-x"]
+        stages: [manual]
+  - repo: local
+    hooks:
+      - id: prettier-yaml
+        name: prettier-yaml
+        entry: prettier
+        language: node
+        additional_dependencies: ["prettier@3.9.9"]
+        files: \.(yml|yaml)$
+        args: ["--write"]
+      # Every source file carries the GPL-3.0-or-later header (scripts/check-license-headers.sh
+      # says which files are governed). Reads the whole tree, so it always runs; pinned to one
+      # stage because always_run makes a hook eligible at every installed stage, and commit-msg is
+      # one of them.
+      - id: check-license-headers
+        name: license headers
+        entry: scripts/check-license-headers.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+  # The Rust workspace. Every command is workspace-wide, so every member is held to the same lints,
+  # and --locked, so Cargo.lock is what gets tested. The toolchain comes from rust-toolchain.toml.
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all --check
+        language: system
+        pass_filenames: false
+        files: '(\.rs$|^rustfmt\.toml$|^rust-toolchain\.toml$)'
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^clippy\.toml$|^rust-toolchain\.toml$)'
+      # Also on the files the meta-tests read: the hook configuration, the scripts, the Makefile and
+      # its fragments, and .github.
+      - id: cargo-test
+        name: cargo test
+        entry: cargo test --workspace --locked
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^\.pre-commit-config\.yaml$|^scripts/|^Makefile$|^\.mk/|^\.github/)'
+      # Every relative link and fragment in the tracked Markdown resolves (meta/tests/docs.rs).
+      # Offline and GTK-free, so CI can run it on a bare runner. Always runs: renaming a heading
+      # or deleting a file breaks links in Markdown nobody touched. Pinned to the pre-commit stage
+      # for the same reason as the whole-tree hooks above.
+      - id: docs-links
+        name: docs links
+        entry: cargo test --locked -p meta --test docs
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+      # Dependency-change check, and nothing more: it fires when the dependency graph changes,
+      # needs the network for the advisory database, and catches a bad upgrade at the moment it is
+      # made. It does not catch an advisory published against a crate nobody touched since: CI
+      # runs the same check on every pull request (the deny job of ci.yaml).
+      - id: cargo-deny
+        name: cargo deny
+        entry: cargo deny --workspace check
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: '((^|/)Cargo\.(toml|lock)$|^deny\.toml$)'
+  # Unused dependencies in every workspace member's Cargo.toml. Upstream triggers it on manifest
+  # changes only; deleting the last `use` of a crate in a .rs file is what usually makes a
+  # dependency unused, so Rust sources trigger it too.
+  - repo: https://github.com/bnjbvr/cargo-machete
+    rev: v0.10.1
+    hooks:
+      - id: cargo-machete
+        types_or: [rust, cargo, cargo-lock]
+  # The GNOME side of the build: Blueprint templates and Meson files, each in its tool's canonical
+  # format. Both run the tools on PATH (the GNOME SDK ships them, and so do the distributions);
+  # CI runs them inside the GNOME SDK (the sdk-checks job of ci.yaml), so the versions match the
+  # runtime.
+  - repo: local
+    hooks:
+      - id: blueprint-format
+        name: blueprint format
+        entry: blueprint-compiler format
+        language: system
+        files: \.blp$
+      - id: meson-format
+        name: meson format
+        entry: meson format --check-diff
+        language: system
+        files: '(^|/)meson\.build$|^meson\.options$'
+      # Both Flatpak manifests, through the org.flatpak.Builder Flatpak (Flathub's linter). The
+      # stable manifest lists the generated build-aux/cargo-sources.json, which the make target
+      # regenerates first when Cargo.lock is newer (network required). CI skips it in the
+      # pre-commit job and runs the same target in the flatpak job of ci.yaml, where the tools are.
+      - id: flatpak-builder-lint
+        name: flatpak-builder-lint manifest
+        entry: make flatpak-lint-manifest
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: '^build-aux/(com\.leinardi\.gst(\.Devel)?\.json|modules/.*\.json)$'
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+      - id: yamllint
+        alias: yamllint-parsable
+        name: "yamllint (parsable output)"
+        args: ["--format", "parsable"]
+        stages: [manual]
+  # From 1.0.0 on, the release version is derived from the commit types since the
+  # last tag, so a message nobody can classify is a release nobody can version.
+  # With --force-scope: every commit here names a scope, and AGENTS.md requires one.
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: ["--force-scope"]

@@ -1,0 +1,109 @@
+#
+# Copyright 2026 Roberto Leinardi.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# Adapted from swarm-device-access/Cargo.toml at 4cd31c4cea79, originally Apache-2.0-licensed,
+# Copyright (c) 2026 Roberto Leinardi.
+#
+# The workspace (docs/architecture.md, "Workspace"): the root package is the gst application (src/,
+# next to the Meson build); engine runs the tests and turns what the engines report into verdicts;
+# machine reads the machine; ramtest is the memory test worker, gst-ramtest; meta holds the
+# repository meta-tests. Only the root package may depend on GLib or GTK.
+
+[workspace]
+# Listed explicitly, never as a glob, so a new member is a reviewed change.
+members = [".", "engine", "machine", "ramtest", "meta"]
+# The spikes are a record, built on their own if at all.
+exclude = ["spikes"]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+# One exact Rust release, the one rust-toolchain.toml pins.
+rust-version = "1.98.0"
+license = "GPL-3.0-or-later"
+authors = ["Roberto Leinardi"]
+repository = "https://github.com/leinardi/gst"
+
+# The lint set lives here once. Every member opts in with `[lints] workspace = true` (a member does
+# not inherit it otherwise), and every clippy run is workspace-wide.
+[workspace.lints.rust]
+# deny, not forbid: only #[expect] can lift a denied lint. ramtest lifts it on the items that map and
+# read memory, and engine on the one hook that starts processes (docs/architecture.md, "Workspace");
+# each with its reason.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+# Only `#[expect(lint, reason = "...")]` may silence a lint: it fails once the lint stops firing,
+# and the reason is mandatory.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+# No panics outside tests; clippy.toml allows both in tests.
+unwrap_used = "deny"
+expect_used = "deny"
+# Output goes through tracing, or an explicit writeln! to a handle.
+print_stdout = "deny"
+print_stderr = "deny"
+# A match on an enum names every variant, so a new variant is a compile-time decision everywhere.
+wildcard_enum_match_arm = "deny"
+# Descriptive names; clippy's default allow-list applies.
+min_ident_chars = "deny"
+# Any ban added to clippy.toml is only enforced if the lint is.
+disallowed_methods = "deny"
+
+[package]
+name = "gst"
+# Unversioned until the release workflow sets one (M5 of docs/internal/roadmap.md).
+version = "0.0.0"
+description = "Stress-test the processor and the memory, and watch the machine meanwhile"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+# Keep the version features in sync with the dependency() checks in meson.build and the
+# runtime-version of the Flatpak manifests (build-aux/). Required: GNOME 50 (GTK 4.22, libadwaita
+# 1.9, what Ubuntu 26.04 ships); built and tested on the GNOME 51 runtime. adw's gtk_v4_* feature
+# matters too: without gtk_v4_10, adw widgets do not implement gtk::Accessible in Rust.
+gtk = { package = "gtk4", version = "0.11", features = ["gnome_50"] }
+adw = { package = "libadwaita", version = "0.9", features = ["v1_9", "gtk_v4_22"] }
+# Named after its library (gettextrs), so cargo-machete matches it to the code that uses it.
+gettextrs = { package = "gettext-rs", version = "0.8", features = ["gettext-system"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+
+[lints]
+workspace = true
+
+[profile.release]
+# flatpak-builder splits the debug info into the .Debug extension.
+debug = true
+lto = "thin"
+codegen-units = 1
+
+# Line tables only for the workspace: backtraces keep their files and lines, and the debug and
+# test binaries shrink to a fraction of their size.
+[profile.dev]
+debug = "line-tables-only"
+
+# Dependencies optimized in dev builds too, so a Devel build stays responsive; no debug info for
+# them.
+[profile.dev.package."*"]
+opt-level = 3
+debug = false

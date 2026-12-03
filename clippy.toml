@@ -1,0 +1,33 @@
+#
+# Copyright 2026 Roberto Leinardi.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+# Adapted from swarm-device-access/clippy.toml at 4cd31c4cea79, originally Apache-2.0-licensed,
+# Copyright (c) 2026 Roberto Leinardi.
+#
+# Applies to every workspace member: clippy reads the clippy.toml of the workspace root.
+
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+
+# Proper names the docs cite (a technology, a format, a tool, a device), never an identifier that
+# should be in backticks; ".." keeps clippy's default list. Only names a doc comment actually uses
+# and clippy's doc_markdown would otherwise flag belong here. Add a name in the change whose docs
+# need it.
+doc-valid-idents = [
+    "..",
+    # The library under GTK, named in the crate docs of the members that must not depend on it.
+    "GLib",
+]

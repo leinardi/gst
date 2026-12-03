@@ -43,7 +43,7 @@ Two values are the two passes.
 | stress-ng `--cpu` (all methods in turn) | 143 | 86.3 | 4061 |
 | OpenDCDiag | 98 | 81.5 | 4013 |
 | Memory engine, 8 GiB | 73 | 64.9 | 4183 |
-| Idle | 12 | 51.1 | |
+| Idle | 12 | 51.1 |  |
 
 Observations:
 

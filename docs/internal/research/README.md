@@ -176,11 +176,19 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 - How sensitive Mlucas is on a marginal CPU compared with Prime95: no failing core was
   available. The engine layer should stay pluggable.
 - Which memory test finds real errors first: no failing memory was available.
-- To send upstream after the first release: the Mlucas patches 0002 to 0004 (exit status,
-  `-loop`, `-report`).
+- To send upstream after the first release: the Mlucas patches 0002 to 0005 (exit status,
+  `-loop`, `-report`, the radix-32 weights chain on ARMv8).
 - The upstream reports above: check their state whenever a pinned commit is moved.
-- The ARM build of Mlucas is untested until the first CI run of M0 in the
-  [roadmap](../roadmap.md). The AVX-512 binary at run time stays untested: no machine has it.
+- The ARM build of Mlucas outside the 64K self-test. M0 found (2026-12-03) that the self-test
+  failed on every ARMv8 machine tried, GitHub's arm64 runners and qemu-aarch64 alike: the radix-32
+  carry ignored the request for its most accurate mode near the largest exponent of an FFT length.
+  Patch 0005 fixes it, and the self-test then has the roundoff of x86. Still open: the small
+  self-tests (`-s s`, 100 iterations, 256K to 1920K, measured before patch 0005) fail or warn on
+  16 of 127 radix sets on ARM and on none on x86, with the leading radices 20, 32, 40, 60, 128, 192,
+  320, 960 and 1024. All of them run at the largest exponent of their FFT length, where ARMv8 lacks
+  the accurate carry, so the FFT lengths, exponents and radix sets the stress test uses on ARM have
+  to allow for it.
+  The AVX-512 binary at run time stays untested: no machine has it.
 - Memory engine: filling paced by memory pressure, stopping within a pass, chaining patterns
   as "verify, then write the next".
 - Recognising the temperature limit on AMD, where the kernel exposes neither the limit nor a
@@ -191,4 +199,4 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 
 ## Next
 
-1. Task 1 of M0 in the [roadmap](../roadmap.md#m0-project-setup): the tooling from GX52.
+1. Task 1 of M1 in the [roadmap](../roadmap.md#m1-the-machine-crate): root and recording.

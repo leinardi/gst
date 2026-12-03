@@ -1,0 +1,62 @@
+{
+    "id": "com.leinardi.gst.Devel",
+    "runtime": "org.gnome.Platform",
+    "runtime-version": "51",
+    "sdk": "org.gnome.Sdk",
+    "sdk-extensions": [
+        "org.freedesktop.Sdk.Extension.rust-stable"
+    ],
+    "command": "gst",
+    "desktop-file-name-suffix": " (Devel)",
+    "finish-args": [
+        "--share=ipc",
+        "--socket=fallback-x11",
+        "--socket=wayland",
+        "--device=dri",
+        "--filesystem=/run/udev:ro",
+        "--talk-name=org.kde.StatusNotifierWatcher",
+        "--env=RUST_LOG=gst=debug",
+        "--env=RUST_BACKTRACE=1"
+    ],
+    "build-options": {
+        "append-path": "/usr/lib/sdk/rust-stable/bin",
+        "build-args": [
+            "--share=network"
+        ],
+        "test-args": [
+            "--share=network",
+            "--env=GST_ENGINE_SELFTEST_STRICT=1"
+        ],
+        "env": {
+            "RUSTFLAGS": "-C force-frame-pointers=yes"
+        }
+    },
+    "modules": [
+        "modules/mlucas.json",
+        "modules/opendcdiag.json",
+        {
+            "name": "gst",
+            "buildsystem": "meson",
+            "builddir": true,
+            "run-tests": true,
+            "config-opts": [
+                "-Dprofile=development",
+                "-Dengine_selftest=true"
+            ],
+            "sources": [
+                {
+                    "type": "dir",
+                    "path": "..",
+                    "skip": [
+                        "_build",
+                        "_flatpak",
+                        "target",
+                        "spikes",
+                        "flatpak",
+                        ".flatpak-builder"
+                    ]
+                }
+            ]
+        }
+    ]
+}

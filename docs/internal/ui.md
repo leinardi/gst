@@ -1,5 +1,12 @@
 # GST user interface
 
+<!-- The decision rules below are numbered across sections and cited by number ("rule 23"), so
+markdownlint's ol-prefix fix would renumber them; the groups of Preferences are bold lead-ins, like
+the ones followed by a description; the string templates mark optional parts with brackets, which
+the reference-link rule misreads; and URLs in quotes are string values, not links. -->
+<!-- markdownlint-disable-file ol-prefix no-emphasis-as-heading reference-links-images -->
+<!-- markdownlint-disable-file no-bare-urls -->
+
 The interface of the Rust rewrite: every view, page, dialog and state, with the libadwaita and GTK
 widgets behind them and every string a user sees. Written on 2026-12-03 from the final prototype,
 and updated the same day after the prototype was revised to show the decisions below in
@@ -320,7 +327,7 @@ body: a bulleted list, or an entry. Any response closes the dialog; only the res
 do more. (Main 361-368, 2331-2345, 2467)
 
 | Use | Heading | Body | Responses, in order | Default | Close |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | Stop a run | "Stop the Test?" | "The run ends as stopped, which is not a pass, even without errors. Stopping takes a few seconds." | "Keep Testing"; "Stop" (destructive) | "Keep Testing" | "Keep Testing" |
 | Start with warnings | "Start the Quick Check?" for the Quick Check, otherwise "Start “<name of the test or of the sequence>”?" | "Something may spoil the result:", or "Stop the running test first." while a run is live; then a bulleted list of the titles of the warnings | "Cancel"; "Start Anyway" (suggested, disabled while a run is live) | "Start Anyway", or "Cancel" while a run is live | "Cancel" |
 | Delete a sequence | "Delete “<name>”?" | "The sequence is removed. Results of runs that used it stay in the history." | "Cancel"; "Delete" (destructive) | "Cancel" | "Cancel" |
@@ -446,7 +453,7 @@ inside. Only a failure is drawn with the cross: each verdict of a finished run h
 (Main 589-599, 2429-2430)
 
 | State | Mark inside the chip | When |
-|---|---|---|
+| --- | --- | --- |
 | Idle | none | no run is shown in the Test view |
 | Running | a triangle pointing right | a run is live and has no error |
 | Error | a cross | a run is live and has an error; or the finished run still shown in the Test view failed |
@@ -494,7 +501,7 @@ selects the Test view and pops to the main page. "Stop Test" does the same and t
 "Stop the Test?". While the run is stopping, "Stop Test" is disabled. (Main 2443)
 
 | Notification | Sent when | Title | Body | Buttons |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | Background | the window hides during a run and the run goes on, on every path (closing the window, "Hide GST" in the tray, or "Keep Testing in the Background" in the alert); no preference turns it off | "GST Keeps Testing" | "<run title> goes on in the background. The GST icon in the top bar shows the window or stops the test." | "Show", "Stop Test" |
 | First error | the first error of a run is found, and the preference "First Error" is on | "Error Found on Core <core number>" for an error of a CPU; "Error Found" for a memory error or one reported by the kernel | "<short text of the error>. " then "The test stops." when the preference stops at the first error, else "The test goes on, to count every error." for a memory error, "The test continues, to find every failing core." for an error of a CPU, and "The test continues." for an error reported by the kernel | "Show" and "Stop Test"; only "Show" when the test stops |
 | End of a run | a run ends with any verdict but Aborted, and the preference "End of a Run" is on; this includes a run that had failed and was then ended by a safety stop | "Test Passed", "Test Stopped", "Test Failed: 1 Error" or "Test Failed: <n> Errors" | "<run title>. <text of the verdict>" | "Show" |
@@ -562,7 +569,7 @@ text, so it is never shown. (Main 2186)
 The window handles these keys. (Main 2374-2384)
 
 | Keys | Action |
-|---|---|
+| --- | --- |
 | Alt+1, Alt+2, Alt+3, Alt+4 | Select Test, Sensors, Hardware, History, and pop to the main page |
 | Ctrl+, | Open Preferences |
 | Ctrl+? | Open Keyboard Shortcuts |
@@ -899,7 +906,7 @@ The five machines of the prototype matter in this area as follows. They are revi
 the application.
 
 | Machine | Cores, logical CPUs | Reported temperature limit | Cores ranked by the system | Laptop | Other |
-|---|---|---|---|---|---|
+| --- | --- | --- | --- | --- | --- |
 | A | 16, 32 | none | yes | no | 34.2 GiB free of 64 |
 | B | 14 (6 performance with 2 threads, 8 efficiency), 20 | 100 °C | yes | yes | 58.3 GiB free of 64 |
 | C | 2, 4 | 100 °C | no | yes | 24.6 GiB free of 32 |
@@ -1003,7 +1010,7 @@ instead "Not available on this machine. {reason}" and the icon becomes "action-u
 (Main 907-930)
 
 | Title | Icon | Summary (subtitle of the row) | Engine |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | "All Cores" | "gst-cpu" (chip) | "Every logical CPU at once: the most load and heat. A result per logical CPU." | Mlucas |
 | "Core by Core" | "gst-cores" | "One core at a time, at its highest clock and voltage, where many undervolts fail." | Mlucas |
 | "Processor Diagnostic" | "gst-diag" (list) | "Many small tests of instruction groups: less heat, the most detailed error reports." | OpenDCDiag |
@@ -1081,7 +1088,7 @@ built-in
 ones; "Undervolt Check" is sample data of the prototype.
 
 | Name | Kind | Steps | Repetition | At a failed step |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | "Quick Check" | built in | All Cores for 10 minutes; Memory for 1 round | 1 | go on |
 | "Overnight" | built in | All Cores for 1 hour; Core by Core for 2 rounds with 3 minutes on each core; Memory for 4 rounds; Processor and Memory for 1 hour | 1 | go on |
 | "Undervolt Check" | the user's own | Core by Core for 1 round with 2 minutes on each core, order "Preferred cores first"; All Cores for 15 minutes with the computation size "Small"; Processor Diagnostic for 15 minutes (unavailable on E) | 2 | stop the sequence |
@@ -1129,7 +1136,7 @@ a test runs. It holds one AdwActionRow, not activatable, per condition that appl
 (Main 240-244, 1798-1807, 1892-1893):
 
 | Condition | Icon | Title | Subtitle |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | The power profile is Power Saver | "power-profile-power-saver" | "Power Saver mode is on" | "Clocks are held down, so the load is lighter than usual. Switch to Balanced or Performance in the system menu." |
 | The machine is a laptop and runs on battery | "battery-level-70" | "The laptop runs on battery" | "Laptops limit power on battery, so the result is not a fair one. Plug it in to test at full power." |
 | Other programs load the processor | "utilities-terminal" | "Something else is using the processor" | "38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down." The share and the two program names are fixed sample values. |
@@ -1175,7 +1182,7 @@ For every test but Cooling the group has the title "Duration" and no description
 Defaults (Main 931-940):
 
 | Test | "Run" | Estimate on A, B, C, D, E |
-|---|---|---|
+| --- | --- | --- |
 | All Cores | "For 1 hour" | "Takes about 1 h." on all |
 | Core by Core | "For a number of rounds", 1 round | "48 min", "42 min", "6 min", "3 h 12 min", "6 min" |
 | Processor Diagnostic | "For 15 minutes" | "Takes about 15 min." (unavailable on E) |
@@ -1335,8 +1342,8 @@ Content, in order:
 
 The two modes:
 
-| | From "Logical CPUs" | From "Cores to Skip" |
-|---|---|---|
+|  | From "Logical CPUs" | From "Cores to Skip" |
+| --- | --- | --- |
 | Title | "Logical CPUs" | "Cores to Skip" |
 | Status text | "Choose which logical CPUs take part. {n} of {N} selected." | "Click a core to skip it, or to test it again. {n} skipped.", or "… None skipped." |
 | A click on a cell | switches that logical CPU on or off | switches the whole core of that cell, with all its threads, between tested and skipped |
@@ -1634,7 +1641,7 @@ for a sequence, counting skipped steps, else the summary of the test. The start 
 11 min", "All Cores · 1 hour · Today 22:01 · ran 1 h".
 
 | Verdict | Glyph and colour | Title | Sentence | Note |
-|---|---|---|---|---|
+| --- | --- | --- | --- | --- |
 | pass | check, success | "Passed" | "No errors in {duration}[ over {n} step(s)].[ {skipped}]" | "No test can prove that a machine is stable. This one found no error in the time it ran." |
 | fail | cross, error | "Failed" | see below | "The memory test cannot tell which module holds a failing address." when a memory error exists, else "A run that has found an error is failed, whatever happens after it." |
 | stop | filled square, neutral | "Stopped" | "Stopped after {duration}, no errors so far." | "Not a pass: the test did not complete." |
@@ -1771,7 +1778,7 @@ ago", in the Memory test "CPU 0 · Core 0, first thread · Running · 4.31 GHz".
 #### States
 
 | State | Word | Shape and look |
-|---|---|---|
+| --- | --- | --- |
 | none | "Not yet tested" | no shape, dashed outline |
 | wait | "Waiting" | ring, neutral fill |
 | run | "Running" | filled triangle, accent tint |
@@ -2073,7 +2080,7 @@ starting a run and opening a result return it to the eight newest. (RunView 188-
 1623-1626, 2194, 2255)
 
 | Text | Glyph, colour |
-|---|---|
+| --- | --- |
 | "Started {run title}" | triangle |
 | "Core {n} finished its turn[ in round {r}]: no errors" | check, success |
 | "Core {n} finished its turn[ in round {r}]: error found" | cross, error |
@@ -2190,8 +2197,8 @@ the first error", shows no cooling result. (RunView 73-92; Main 1582-1599, 991, 
    follow the user's names. A "Power" value that is not measured on A is a placeholder in the style
    .gs-placeholder; the texts of B and C are drawn as values.
 
-| | A (temperature, inferred) | B (power) | C (power) | D (clock) |
-|---|---|---|---|---|
+|  | A (temperature, inferred) | B (power) | C (power) | D (clock) |
+| --- | --- | --- | --- | --- |
 | Sustained clock | "3.70 GHz" | "2.80 GHz performance, 2.00 GHz efficiency" | "2.40 to 2.70 GHz" | "3.30 GHz" |
 | Highest all-core clock seen | "4.05 GHz, in the first seconds" | "4.60 / 3.50 GHz in the first second" | "2.90 GHz in the first 30 s" | "3.30 GHz" |
 | Power | "Not measured: no power sensor, and no derived power set up", or with derived power "{W} W, derived: {inputs}" (the average of the last two minutes) | "Not measured. The limit is 45 W" | "Not measured. Limits 25 W, then 15 W" | "{W} W, {sensor name}", "{W} W, Processors" (the average of the last two minutes) |
@@ -2831,16 +2838,16 @@ An AdwPreferencesGroup titled "Processor" with these property rows:
 
 | Label | Value | When it cannot be read |
 | --- | --- | --- |
-| "Name" | The model name, "AMD Ryzen 9 5950X 16-Core Processor" | |
-| "Vendor and model" | "{vendor} · Family {f}, model {m}, stepping {s}", "AuthenticAMD · Family 25, model 33, stepping 0" | |
-| "Packages, cores and threads" | "1 package, 16 cores, 32 threads"; "2 packages, 64 cores, 128 threads" | |
-| "Kinds of cores" | "One kind of core" (A, C, D, E); "6 performance cores (2 threads each), 8 efficiency cores" (B) | |
+| "Name" | The model name, "AMD Ryzen 9 5950X 16-Core Processor" |  |
+| "Vendor and model" | "{vendor} · Family {f}, model {m}, stepping {s}", "AuthenticAMD · Family 25, model 33, stepping 0" |  |
+| "Packages, cores and threads" | "1 package, 16 cores, 32 threads"; "2 packages, 64 cores, 128 threads" |  |
+| "Kinds of cores" | "One kind of core" (A, C, D, E); "6 performance cores (2 threads each), 8 efficiency cores" (B) |  |
 | "Clock range, {kind in lower case}", one row per kind of core | "{low} to {high} GHz". A: "Clock range, all cores" = "0.58 to 5.09 GHz". B: "Clock range, performance cores" = "0.40 to 4.80 GHz" and "Clock range, efficiency cores" = "0.40 to 3.70 GHz". C: "0.40 to 3.40 GHz". D: "1.50 to 3.70 GHz" | A single row "Clock range" = "Not exposed in this virtual machine" (E) |
 | "Preference ranking of the cores" | A: "From 236 (cores 0 and 3) down to 166". B: "Performance cores first (70 to 66), efficiency cores 41" | "The system does not rank these cores" (C, D, E) |
 | "Microcode" | "0x0a201210" (A), "0x4123" (B), "0xf0" (C), "0x0a0011d5" (D) | "Not exposed in this virtual machine" (E) |
 | "Frequency driver and power mode" | "{driver} · {mode}", the mode being the system's current one ("Power Saver" while the review switch "Power Saver Mode" is on): "amd-pstate-epp · Balanced" (A), "intel_pstate · Balanced" (B, C), "acpi-cpufreq · Performance" (D) | "Not exposed in this virtual machine" (E) |
 | "Configured power limits" | "Long term 45 W" (B); "15 W long term, 25 W for the first 28 s" (C) | "Not readable on AMD processors" (A, D); "Not available in this virtual machine" (E) |
-| "Test variant on this processor" | "AVX2 workers" (A to D); without AVX2: "SSE2 workers. The diagnostic test needs AVX2." (E) | |
+| "Test variant on this processor" | "AVX2 workers" (A to D); without AVX2: "SSE2 workers. The diagnostic test needs AVX2." (E) |  |
 
 The phrases of the last column are in the placeholder style.
 
@@ -3796,4 +3803,3 @@ An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
   "Tctl" lines (Main 1650-1655, 1712).
 - The date in the toast "Saved as gst-result-<YYYY-MM-DD>.json" is the start date in UTC, which can
   differ from the local date shown everywhere else for runs started near midnight (Main 2470).
-

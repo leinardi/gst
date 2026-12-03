@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gresources>
+  <!-- The prefix is the base app path (no .Devel). It must match `resource-base-path`. -->
+  <gresource prefix="/com/leinardi/gst">
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
+  </gresource>
+</gresources>

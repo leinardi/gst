@@ -1,8 +1,8 @@
 # Spike 1b: CPU engines on an unstable core
 
-Status: closed without a failing core, 2026-12-02. Second half of the CPU engine validation; the stable baseline is in
-[01-cpu-engines-baseline.md](01-cpu-engines-baseline.md). Tooling and how to run it:
-[spikes/cpu-engine-validation](../../../../spikes/cpu-engine-validation/README.md).
+Status: closed without a failing core, 2026-12-02. Second half of the CPU engine validation; the
+stable baseline is in [01-cpu-engines-baseline.md](01-cpu-engines-baseline.md). Tooling and how to
+run it: [spikes/cpu-engine-validation](../../../../spikes/cpu-engine-validation/README.md).
 
 Question: do Mlucas and OpenDCDiag notice an unstable core, and how fast compared with mprime
 (Prime95)? The unstable condition is a negative Curve Optimizer offset set at run time on one

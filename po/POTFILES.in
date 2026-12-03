@@ -1,0 +1,5 @@
+# Files with translatable strings, one per line, sorted.
+data/com.leinardi.gst.desktop.in.in
+data/com.leinardi.gst.gschema.xml.in
+data/com.leinardi.gst.metainfo.xml.in.in
+data/resources/ui/window.blp

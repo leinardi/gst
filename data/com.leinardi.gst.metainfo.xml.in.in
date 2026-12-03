@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Copyright 2020 Roberto Leinardi -->
+<component type="desktop-application">
+  <id>@app-id@</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-or-later</project_license>
+  <name>GST</name>
+  <summary>Stress-test processor and memory</summary>
+  <description>
+    <p>GST tests whether the processor and the memory of a machine work correctly under load, and
+      watches its sensors meanwhile.</p>
+  </description>
+  <developer id="com.leinardi">
+    <name translate="no">Roberto Leinardi</name>
+  </developer>
+  <launchable type="desktop-id">@app-id@.desktop</launchable>
+  <translation type="gettext">@gettext-package@</translation>
+  <url type="homepage">https://github.com/leinardi/gst</url>
+  <url type="bugtracker">https://github.com/leinardi/gst/issues</url>
+  <url type="vcs-browser">https://github.com/leinardi/gst</url>
+  <update_contact>roberto@leinardi.com</update_contact>
+  <content_rating type="oars-1.1" />
+  <requires>
+    <display_length compare="ge">360</display_length>
+  </requires>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+    <control>touch</control>
+  </supports>
+  <!-- Newest first. The release workflow adds the entry for each new version (M5 of
+       docs/internal/roadmap.md); the 0.7.x and older entries are the legacy Python application's
+       history. -->
+  <releases>
+    <release version="0.7.7" date="2024-11-23">
+      <description translate="no">
+        <ul>
+          <li>Updated dependencies</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.7.6" date="2023-09-22">
+      <description translate="no">
+        <ul>
+          <li>Updated dependencies</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.7.5" date="2021-03-28">
+      <description translate="no">
+        <ul>
+          <li>Updated dependencies</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.7.4" date="2020-06-22">
+      <description translate="no">
+        <ul>
+          <li>Fixed #22: Disabled check for new App version on launch (it's now opt-in)</li>
+          <li>Updated dependencies</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.7.3" date="2020-05-30">
+      <description translate="no">
+        <ul>
+          <li>Fixed #20: Fixed info not showing properly on multi socket system</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.7.2" date="2020-04-09">
+      <description translate="no">
+        <ul>
+          <li>Updated dependencies</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.7.1" date="2020-02-02">
+      <description translate="no">
+        <ul>
+          <li>Fixed GST not starting with 2 columns for some users</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.7.0" date="2020-02-02">
+      <description translate="no">
+        <ul>
+          <li>Added emoji to sensor feature types (⚡, ️🌡, 💧,...)</li>
+          <li>Improved core usage indicator creation algorithm</li>
+          <li>Handling sensor chip subfeature not being readable</li>
+          <li>HWMON: displaying average value as current if current is not available</li>
+          <li>Added clarification text on how to read RAM info</li>
+          <li>Added check to verify if dmidecode is available on the host</li>
+          <li>Memory dropdown: pre-selecting the first installed module of RAM</li>
+          <li>Fix #5: Window doesn't fit on 1366x768</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.6.1" date="2020-01-26">
+      <description translate="no">
+        <ul>
+          <li>Fixed error when OEM specific DMI type is present on the dmidecode output</li>
+          <li>Fixed Hardware monitor values having up to 15 decimals for some users</li>
+          <li>Fixed Core usage LevelBar changing colors due to default offsets</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.6.0" date="2020-01-26">
+      <description translate="no">
+        <ul>
+          <li>Name changed to GtkStressTesting</li>
+        </ul>
+      </description>
+    </release>
+    <release version="0.5.0" date="2020-01-25">
+      <description translate="no">
+        <ul>
+          <li>Initial release</li>
+        </ul>
+      </description>
+    </release>
+  </releases>
+</component>

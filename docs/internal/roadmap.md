@@ -64,18 +64,29 @@ The skeleton that becomes `0.99.0`.
 
 1. **(code) Tooling from GX52**, at its current head: the Makefile and its `.mk` fragments;
    pre-commit with markdownlint, yamllint, the licence headers and Conventional Commits;
-   `[workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, and `rust-toolchain.toml`
-   pinned to the Rust of the GNOME 51 SDK extension; Dependabot, `CODEOWNERS`, the GitHub issue
+   `clippy.toml`, `rustfmt.toml`, `deny.toml`, and `rust-toolchain.toml` pinned to the Rust of the
+   GNOME 51 SDK extension; Dependabot, `CODEOWNERS`, the GitHub issue
    and pull request templates; `AGENTS.md` with its validation matrix; the `adversarial-review`
    skill with GST's trust boundaries (engine output, configuration files, SPD, sysfs);
    `CONTRIBUTING.md` rewritten, `SECURITY.md`. The Python tree is excluded from the hooks until
    M8. Done when: the bootstrap checks of this task pass, and `make help` lists the targets.
-2. **(code) Workspace**: the five members (`gst`, `engine`, `machine`, `ramtest`, `meta`) as
-   stubs, edition 2024; `unsafe_code` denied for the whole workspace, `ramtest` exempt (task 3 of
-   M3 adds the one other exception). The `meta` tests: one version source, licence headers, every
-   member opts into the workspace lints, the links of the documents, and the hook that runs that
-   last test; the version and workflow tests wait for tasks 3 and 5. Done when: the bootstrap
-   checks of this task pass, and a member without `[lints] workspace = true` fails `meta`.
+   **Done** on 2026-12-03: `pre-commit run --all-files` passes, `make help` lists the six targets,
+   and the commit-msg hook accepts `build(tooling): ...` and refuses a message without a scope or
+   type. markdownlint's fixes renumbered the cross-section rules of [ui.md](ui.md), so that file
+   disables those rules instead.
+2. **(code) Workspace**: the five members (`gst`, `engine`, `machine`, `ramtest`, `meta`) as stubs,
+   edition 2024, with `[workspace.lints]` (which needs the workspace); `unsafe_code` denied for the
+   whole workspace. Cargo cannot combine `[lints] workspace = true` with a member's own lint table,
+   so `ramtest` is exempted item by item: M2 task 1 adds `#[expect(unsafe_code, reason = ...)]` on
+   the items that need it (an unused `expect` fails, so the stub carries none), and task 3 of M3
+   adds the one other exception. The `meta` tests: one Rust release across the pins, licence
+   headers, every member opts into the workspace lints, the links of the documents, and the hook
+   that runs that last test; the version and workflow tests wait for tasks 3 and 5. Done when: the
+   bootstrap checks of this task pass, and a member without `[lints] workspace = true` fails `meta`.
+   **Done** on 2026-12-03: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+   `cargo test`, `cargo deny check` and `pre-commit run --all-files` pass, and `machine` stripped of
+   its opt-in fails `workspace_lints`. The `docs` test skips the files outside the hooks, and a
+   `meta` test keeps the two exclude lists equal.
 3. **(code) Meson scaffold** with the `gtk-rs-new-app` skill, and the `meta` version test across
    Cargo, Meson and the metainfo, whose three inputs first exist here. It **replaces** the Python
    build files: the root, `data/` and `bin/` Meson files, `build.sh`, `run.sh`, `scripts/*.py`, the
@@ -85,7 +96,10 @@ The skeleton that becomes `0.99.0`.
    GSettings with the keys of the window state, GResource, the three icons, `po/` with the domain
    `gst`, an empty `AdwApplicationWindow` from Blueprint. Done when: DW, plus `meson setup`,
    `meson compile` and `meson test` pass on the host, the data files validate, and the empty window
-   is shown.
+   is shown. **Done** on 2026-12-03: `make verify` and `make check` pass, `meson test` validates the
+   desktop file, the metainfo and the schema, and `make meson-run` on a headless weston logs
+   "window mapped", shows the empty Devel window in a screenshot and exits 0 on `app.quit`. The
+   legacy icon was a sheet of five sizes; both icons are cropped to its 256 px frame.
 4. **(code) Flatpak manifests with the engines**: the Devel and the stable manifest. The engine
    modules and the patches 0001 to 0004 move from `spikes/engine-modules` to `build-aux/` (the spike
    folder stays as the record). Mlucas is built for SSE2, AVX2 and AVX-512 on x86-64 and for ASIMD
@@ -97,22 +111,35 @@ The skeleton that becomes `0.99.0`.
    without a display of its own (`GDK_BACKEND` on a nested or virtual compositor, whichever the CI
    image allows), wait for the window to map, quit through the action, expect exit status 0. Done
    when: DW, plus the Devel Flatpak builds locally and shows the window, and the self-test and the
-   smoke test pass.
+   smoke test pass. **Done** on 2026-12-03 on the development machine (Ryzen 9 5950X):
+   `make flatpak-build` passes `meson test` with the strict self-test (`mlucas-sse2`,
+   `mlucas-avx2` and OpenDCDiag pass; no AVX-512 here), `make smoke-test` passes on the fresh
+   bundle, and `make flatpak-build-stable` builds offline from a clean state with the binaries and
+   both engine licences in place. The smoke test runs on a private D-Bus without service
+   activation and its own runtime directory: a first version let the private session start a
+   document portal that unmounted the user's `/run/user/<uid>/doc`.
 5. **(code) `ci.yaml`** from GX52: all its jobs, the Flatpak matrix on native x86-64 and aarch64
    runners with the engine modules cached, and the `meta` workflow tests. The smoke test of task 4
    runs on the bundle built for each architecture. Done when: DW, plus CI is green on a pull request
    into `rust-rewrite` on both architectures, smoke test included, and the open point about the ARM
    build in the [research index](research/README.md#open) is closed with the result. If no
    compositor works without a display on a runner, launching that architecture's CI artifact becomes
-   a "By hand" step of this milestone, and the milestone says so.
+   a "By hand" step of this milestone, and the milestone says so. **Done** on 2026-12-03: CI is
+   green on pull request #3 on both architectures, with the strict self-test and the smoke test in
+   each Flatpak job (weston runs in the CI image, so no By hand fallback), the offline stable build
+   and the SDK checks. The first aarch64 run failed the Mlucas self-test: on ARMv8 the radix-32
+   carry ignored Mlucas's request for its most accurate mode, and the radix set 32,8,8,16 halted at
+   a roundoff of 0.5 on every ARMv8 machine tried. Patch 0005 fixes it; the ARM open point of the
+   [research index](research/README.md#open) records the result and what is left.
 
 **Done when** the Devel Flatpak builds in CI on both architectures and shows an empty window, and
 the bundled Mlucas passes a short self-test on each (`asimd` on aarch64, which closes the open point
-about the ARM build), as does OpenDCDiag on x86-64.
+about the ARM build), as does OpenDCDiag on x86-64. **Done** on 2026-12-03 with task 5.
 
 **By hand**: stubs of the dispatch and scheduled workflows have to be on `master`, because GitHub
 registers those only from the default branch. That is a commit to `master`, to be approved when it
-comes up.
+comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the same name on
+`rust-rewrite`.
 
 ## M1: the `machine` crate
 
@@ -353,7 +380,7 @@ are the things to watch.
 
 ## After `1.0.0`
 
-- The Mlucas patches 0002 to 0004 offered upstream.
+- The Mlucas patches 0002 to 0005 offered upstream.
 - Benchmarks, to compare hardware.
 - Deleting several runs at once.
 - Matching unlabelled memory sensors to slots through the serial number in the SPD.

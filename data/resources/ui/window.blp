@@ -1,0 +1,13 @@
+using Gtk 4.0;
+using Adw 1;
+
+template $StressWindow: Adw.ApplicationWindow {
+  title: _("GST");
+  width-request: 360;
+  height-request: 294;
+
+  content: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+  };
+}
