@@ -5,20 +5,34 @@ The order of the work from the project setup to `1.0.0`. What to build is in
 [prototype](../../art/prototype); why is in the [research](research/README.md); how GX52 did the
 same is in the [reference note](research/02-gx52-reference.md).
 
-This document is at the level of milestones: what each delivers, in which order, and when it is
-done. The tasks of a milestone, each with its own "done when", are written into it when the
-implementation is planned, and dated results are appended as tasks finish, as in GX52.
+This document holds the order of the work and, for the milestones planned so far, their tasks.
+M0 to M3 are planned as ordered tasks, each with its own "done when"; M4 to M8 are still at the
+level of milestones and get their tasks when M3 ends (those of M4 from [ui.md](ui.md)). Dated
+results are appended to a task as it finishes, as in GX52.
 
 ## Rules for every code task
 
+A task marked **(code)** touches code, build files or CI. For each one:
+
 - **Before starting**: load the skills for Rust and for GTK (`rust-best-practices`,
   `gtk-rs-development`).
-- **Done when**, in addition to the task's own condition:
+- **Done when**, in addition to the task's own condition (written "DW, plus" below):
   - `make verify` and `make check` pass;
   - a review of the task's diff by a fresh agent has no open findings;
   - the commands that the validation matrix of `AGENTS.md` lists for the touched files have been
     run;
   - the documents say what the code does, [architecture.md](../architecture.md) included.
+- Every **(code)** task from M0 task 3 on says "DW, plus"; the shared conditions apply to it whether
+  or not its own condition repeats them.
+- **The shared conditions grow with M0.** Before the Meson build exists, `make verify` and
+  `make check` are replaced by what can run: in M0 task 1, `pre-commit run --all-files`; in M0
+  task 2, that plus `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+  `cargo test` and `cargo deny check`. These are the bootstrap checks. From M0 task 3 on, the
+  full conditions apply.
+- **A hook or a `meta` test lands with what it checks.** M0 task 1 brings only the hooks that need
+  nothing of ours (formatters, linters, licence headers, commit messages); the hook that checks the
+  links of the documents comes with `meta` in task 2; the version test across Cargo, Meson and the
+  metainfo with the scaffold in task 3; the workflow tests with `ci.yaml` in task 5.
 - Milestones are pull requests into `rust-rewrite`, merged with merge commits. Commits follow
   Conventional Commits with a scope.
 - Something that needs a person (a machine, a desktop, a decision) is listed under "By hand" in its
@@ -42,20 +56,55 @@ implementation is planned, and dated results are appended as tasks finish, as in
 
 - **`docs/internal/ui.md`**: done on 2026-12-03, the specification of every view, page, dialog and
   state, written from the final prototype.
-- **The detailed plan** of M0 to M3: tasks with their "done when", in this document.
+- **The detailed plan** of M0 to M3: done on 2026-12-03, the tasks below.
 
 ## M0: project setup
 
 The skeleton that becomes `0.99.0`.
 
-- The tooling of GX52: Makefile and fragments, pre-commit, lints, `rust-toolchain.toml` pinned to
-  the Flatpak SDK extension, `deny.toml`, Dependabot, `AGENTS.md`, `CONTRIBUTING.md`, `SECURITY.md`.
-- The workspace with its five members as stubs, and the `meta` tests.
-- The Meson, Blueprint, GResource, GSettings and gettext scaffold. It **replaces** the Python build
-  files: from here on `0.7.7` builds only from its tag. The Python sources stay, unbuilt, until M8.
-  The icons and the `0.7.x` release history move into the new metainfo.
-- Both Flatpak manifests, with the engine modules and the patch set from `spikes/engine-modules`.
-- `ci.yaml`: every check, and the Flatpak built and tested on x86-64 and aarch64 on native runners.
+1. **(code) Tooling from GX52**, at its current head: the Makefile and its `.mk` fragments;
+   pre-commit with markdownlint, yamllint, the licence headers and Conventional Commits;
+   `[workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, and `rust-toolchain.toml`
+   pinned to the Rust of the GNOME 51 SDK extension; Dependabot, `CODEOWNERS`, the GitHub issue
+   and pull request templates; `AGENTS.md` with its validation matrix; the `adversarial-review`
+   skill with GST's trust boundaries (engine output, configuration files, SPD, sysfs);
+   `CONTRIBUTING.md` rewritten, `SECURITY.md`. The Python tree is excluded from the hooks until
+   M8. Done when: the bootstrap checks of this task pass, and `make help` lists the targets.
+2. **(code) Workspace**: the five members (`gst`, `engine`, `machine`, `ramtest`, `meta`) as
+   stubs, edition 2024; `unsafe_code` denied for the whole workspace, `ramtest` exempt (task 3 of
+   M3 adds the one other exception). The `meta` tests: one version source, licence headers, every
+   member opts into the workspace lints, the links of the documents, and the hook that runs that
+   last test; the version and workflow tests wait for tasks 3 and 5. Done when: the bootstrap
+   checks of this task pass, and a member without `[lints] workspace = true` fails `meta`.
+3. **(code) Meson scaffold** with the `gtk-rs-new-app` skill, and the `meta` version test across
+   Cargo, Meson and the metainfo, whose three inputs first exist here. It **replaces** the Python
+   build files: the root, `data/` and `bin/` Meson files, `build.sh`, `run.sh`, `scripts/*.py`, the
+   old files of `data/` and the `.glade` files. From here on `0.7.7` builds only from its tag; the
+   Python sources stay, unbuilt, until M8. App ID `com.leinardi.gst` with the Devel profile,
+   `config.rs` from `option_env!`, the desktop file, the metainfo with the `0.7.x` release history,
+   GSettings with the keys of the window state, GResource, the three icons, `po/` with the domain
+   `gst`, an empty `AdwApplicationWindow` from Blueprint. Done when: DW, plus `meson setup`,
+   `meson compile` and `meson test` pass on the host, the data files validate, and the empty window
+   is shown.
+4. **(code) Flatpak manifests with the engines**: the Devel and the stable manifest. The engine
+   modules and the patches 0001 to 0004 move from `spikes/engine-modules` to `build-aux/` (the spike
+   folder stays as the record). Mlucas is built for SSE2, AVX2 and AVX-512 on x86-64 and for ASIMD
+   on aarch64, OpenDCDiag on x86-64 only, both with their override of the compiler flags, into
+   `libexec`, with their licences installed; the permissions are those of
+   [architecture.md](../architecture.md). An engine self-test run by `meson test` in the Devel
+   build: each Mlucas build the CPU can run, for a short `-loop` with `-shift 0` and `-report`, and
+   a short OpenDCDiag run with `--cpuset`. A launch smoke test of the installed bundle: start it
+   without a display of its own (`GDK_BACKEND` on a nested or virtual compositor, whichever the CI
+   image allows), wait for the window to map, quit through the action, expect exit status 0. Done
+   when: DW, plus the Devel Flatpak builds locally and shows the window, and the self-test and the
+   smoke test pass.
+5. **(code) `ci.yaml`** from GX52: all its jobs, the Flatpak matrix on native x86-64 and aarch64
+   runners with the engine modules cached, and the `meta` workflow tests. The smoke test of task 4
+   runs on the bundle built for each architecture. Done when: DW, plus CI is green on a pull request
+   into `rust-rewrite` on both architectures, smoke test included, and the open point about the ARM
+   build in the [research index](research/README.md#open) is closed with the result. If no
+   compositor works without a display on a runner, launching that architecture's CI artifact becomes
+   a "By hand" step of this milestone, and the milestone says so.
 
 **Done when** the Devel Flatpak builds in CI on both architectures and shows an empty window, and
 the bundled Mlucas passes a short self-test on each (`asimd` on aarch64, which closes the open point
@@ -67,49 +116,167 @@ comes up.
 
 ## M1: the `machine` crate
 
-- A capture tool that records the files the crate reads from a machine into a tree, without serial
-  numbers.
-- Topology, features, clocks, load, sensors with identity and checked limits, counters, power
-  source, memory totals and pressure, memory modules, firmware names, the sampler.
-- The SPD decoder for DDR4 and DDR5 with XMP and EXPO.
+1. **(code) Root and recording**: everything is read below a given root, with size caps; `ENODATA`
+   means no value now; `/run/host/os-release` in Flatpak. A recording root that logs and copies the
+   paths opened through it, with the redaction rules: serial numbers, the host name and UUIDs, in
+   text files, in the fields of the udev database and in the serial and date bytes of the SPD. The
+   harness gets its first command, `machine`, which prints the snapshot as JSON; with
+   `--record <dir>` it is the capture tool, writing the redacted copy of every file it read into a
+   tree. Done when: DW, plus a test reader run through the recording root over a synthetic tree,
+   then replayed from the recording, gives the same values, `machine --record` over a synthetic tree
+   writes a tree that replays to the same snapshot and holds none of its serial numbers, and
+   redaction tests cover a serial in a text file, a serial field of the udev database and the serial
+   bytes of an SPD image. The real captures wait for task 9: they need the readers of tasks 2 to 7.
+2. **(code) Topology and features**: CPUs, cores, packages, caches, core kinds (`cpu_core` and
+   `cpu_atom`, else the highest clock), the preference ranking, `/proc/cpuinfo` on x86-64 and
+   aarch64, the choice of the Mlucas build, whether OpenDCDiag is available, the mitigations. Done
+   when: DW, plus hand-built trees for a hybrid Intel CPU, an AMD CPU with two cache groups and an
+   aarch64 `cpuinfo` give the expected topology, core kinds, build choice and availability of the
+   diagnostic.
+3. **(code) Clock, load, counters, power source**: `cpuinfo_avg_freq`, else the average of
+   `scaling_cur_freq`; `/proc/stat`; `thermal_throttle`; interrupts; EDAC; machine checks;
+   `power_supply`; powercap. Done when: DW, plus two snapshots of a hand-built tree give the
+   expected load, and a missing or `ENODATA` file of each kind gives no value, with its reason.
+4. **(code) Sensors**: hwmon devices and channels, identity by driver, device path and channel,
+   labels, plausibility of the limits with the discarded limits kept, power only from sensors. Done
+   when: DW, plus the identity survives renumbered `hwmonN` directories in a test tree, and an
+   implausible limit is reported as discarded, with its value.
+5. **(code) Memory**: `meminfo`, pressure, the modules from the udev database, the SPD files. Done
+   when: DW, plus a tree with populated and empty slots gives one entry per slot, and absent SPD
+   files give the reason "not exposed for these modules".
+6. **(code) SPD decoder** for DDR4 and DDR5 with XMP and EXPO, as pure functions. Done when: DW,
+   plus real and published images decode to their documented values, and arbitrary bytes never make
+   it panic (property test).
+7. **(code) System**: DMI and firmware names, `os-release`, the kernel, graphics cards, drives. Done
+   when: DW, plus in a tree laid out as the sandbox sees it, the distribution comes from
+   `/run/host/os-release`, and the DMI fields that need root are absent with that reason.
+8. **(code) Sampler and statistics**: one sample a second, an injected clock with the clippy ban on
+   reading the time directly, slow sources read less often, minimum, maximum, average and the last
+   five minutes. Done when: DW, plus a source that takes 3 s does not delay the others in a test.
+9. **(code) Captures**: the five machines recorded with the recording root now that every reader
+   exists, plus an aarch64 tree from a CI job (the Raspberry Pi 3 later). Done when: DW, plus each
+   recording replays to the sanitised snapshot taken in the same capture run (not to a fresh live
+   read, since clocks and counters move), and contains none of that machine's serial numbers.
 
 **Done when** every reader passes against the trees of the five machines the research measured, and
-the values agree with [the table of spike 4](research/spikes/06-data-coverage-table.md).
+the values agree with [the table of spike 4](research/spikes/06-data-coverage-table.md). Also, the
+Devel Flatpak and the host, read in the same minute, agree: the stable fields (topology, features,
+sensor identities and limits, memory modules, system) are equal except where spike 4 says the
+sandbox hides them, and the live fields (clocks, load, counters, pressure, sensor values) agree in
+whether a value is there and, when it is not, in the reason.
 
-**By hand**: capture the five machines (the two laptops and the two TrueNAS machines over SSH). SPD
-images of DDR5 modules with EXPO or XMP 3.0, if a machine exposes them.
+**By hand**: capture the five machines (the two laptops and the two TrueNAS machines over SSH, each
+asked first). SPD images of DDR5 modules with EXPO or XMP 3.0, if a machine exposes them.
 
 ## M2: the memory worker
 
-- `gst-ramtest` from the prototype of spike 2: the eight tests, rounds, the error record, the
-  protocol.
-- What the spike left open: filling paced by memory pressure, fast back-off, stopping within a pass,
-  "verify, then write the next value", locking what the limit allows.
+1. **(code) From the spike into `ramtest/`**: the eight tests of [spike
+   2](research/spikes/04-ram-engine.md), rounds, checkpoints, the error record; every `unsafe` block
+   with its safety argument. Done when: DW, plus the 208 checkpoint flips of the spike are all
+   reported, in debug and release builds.
+2. **(code) Protocol**: the lines `started`, `progress`, `error` and `done`, the commands on
+   standard input, the exit statuses 0, 1, 2 and 3, details for the first few hundred errors and
+   counts with a bit histogram for all of them, `oom_score_adj` at its maximum, a stop checked every
+   few MiB. The protocol is written in [architecture.md](../architecture.md); a golden file produced
+   by a `ramtest` test is the fixture that the parser of `engine` reads (there is no shared crate).
+   Done when: DW, plus a stop sent at random points is obeyed within a second.
+3. **(code) Size and filling**: the default size and the lower bound of the reserve for small memory
+   (settled here, with the Raspberry Pi 3 in mind), filling paced by memory pressure, a baseline
+   before the test, a fast back-off that ends with status 3. Done when: DW, plus a test that lowers
+   the available memory of a fake system source during the fill makes the worker pause, and one that
+   raises swap use after the fill makes it end with status 3; on the development machine, an
+   allocation started beside a running test ends the test with status 3 without the session being
+   swapped out.
+4. **(code) Locking and huge pages**: lock what the limit allows, ask for huge pages, report both.
+   Done when: DW, plus the reported values match `VmLck` and `AnonHugePages` of the process.
+5. **(code) Verify, then write the next value**, for Block Sequential and Walking Bits. Done when:
+   the checkpoint flips of task 1 are still all reported, and the injector's detection rate of a
+   transient flip in these two tests is above their rate in the spike (47 % and 49 %).
 
 **Done when** the unit tests flip a bit at every checkpoint and every flip is reported; the injector
 from outside gives the detection rates of the spike or better; a stop is obeyed within a second; and
 the default size passes on the first attempt on a machine where much of the available memory is page
-cache (25 of 58 GiB when it failed in the spike).
+cache (25 of 58 GiB when it failed in the spike). Also, one round passes in the Devel Flatpak.
 
 **By hand**: the default size on the two laptops.
 
 ## M3: the `engine` crate
 
-- Tests, sequences and planning.
-- The three drivers, against fake engines first and then the real ones.
-- The supervisor: processes, watchdog, continue after an error, stopping, the death of the parent.
-- `RunState`, verdicts, safety stops and warnings, the cooling result.
-- The run record and its replay; interrupted runs.
-- The harness that runs a test from the command line.
+1. **(code) Tests, sequences, plans**: the six kinds with their options as [ui.md](ui.md) defines
+   them, the Quick Check and Overnight sequences, version 1 of the sequence file format with its
+   validation; planning and estimates as pure functions; a kind the machine cannot run is
+   unavailable, with a reason. Done when: DW, plus planning tests pass on the five recorded
+   topologies of M1.
+2. **(code) Parsers**: the report lines of Mlucas, the YAML log of OpenDCDiag read while it is
+   written (the parser is settled here), the lines of `gst-ramtest` from the golden file of M2.
+   Unknown lines are counted, sizes are capped, nothing panics. The fixtures are recorded from the
+   engines in the Devel Flatpak. Done when: DW, plus fixtures for a pass, a failure, a round-off
+   error, truncated output and garbage each map to the expected events, and no input makes a parser
+   panic (property tests).
+3. **(code) Processes**: a process group, a working directory below the run's temporary directory,
+   `PR_SET_PDEATHSIG` in `pre_exec`, the engines from `libexec` with an override by environment
+   variable, the report channel of Mlucas (a FIFO or an inherited descriptor, settled here in the
+   sandbox). The `pre_exec` hook is the only item of `engine` with
+   `#[expect(unsafe_code, reason = ...)]`: the workspace's deny stays in force everywhere else, and
+   `meta` checks that no other item of `engine` carries the exception. Done when: DW, plus the
+   chosen channel carries reports in the Devel Flatpak, and outside Flatpak a child is gone after
+   the thread that started it ends and after the test process is killed with SIGKILL.
+4. **(code) Fake engines**: a test binary that follows a script: pass, fail, exit, crash, hang,
+   ignore a stop, garbage, flood, and "hung but chattering" (no valid report, endless malformed
+   lines). Done when: DW, plus each script behaves as written under a test that drives it directly.
+5. **(code) Supervisor**: one thread waiting on all pipes and children through `async-io` (settled
+   here), the bound of the watchdog per computation size (settled here), the three drivers (Mlucas,
+   OpenDCDiag, `gst-ramtest`), a restart after an error unless the run stops at the first error, the
+   stopping state, a fake clock, the sampler's input, the generation of a run, `RunEvent` out and
+   commands in. Done when: DW, plus the matrix of scripts gives the expected events; "hung but
+   chattering" ends as a hang, since malformed lines never feed the watchdog; 256 fake engines run
+   and stop within the stop bound; and with the supervisor's process killed with SIGKILL (outside
+   Flatpak), no fake engine is left after a short wait.
+6. **(code) `RunState`**: phases, the states of the CPUs, error kinds with temperature and clock,
+   throttling events, sequence steps, verdicts, all through `RunState::apply(&RunEvent)`. Done when:
+   DW, plus a property test shows that Failed never changes back.
+7. **(code) Safety stops and warnings before the start**, as pure functions over samples. Done when:
+   DW, plus each stop fires at the right sample of a recorded series and none fires on the
+   recordings of [spike 3](research/spikes/05-cpu-heat.md); and cases for the worker's status 3
+   (Aborted, "Short of Memory"), for a switch to battery with the preference off (an event, and the
+   run goes on), and for a safety stop after a recorded error (the verdict stays Failed, as
+   [ui.md](ui.md) says).
+8. **(code) Run record**: the writer with its flush policy, versioned formats, replay, and
+   `result.json` published by an atomic replace. A record whose `result.json` is missing or cannot
+   be parsed, and whose directory no live run holds (by a lock the supervisor takes), ended without
+   a result: it is Interrupted, or Failed "then interrupted" when an error was already recorded
+   (rule 47 of [ui.md](ui.md)). Done when: DW, plus replay gives the live state; eight simulated
+   hours on 32 CPUs stay within a few MB; a locked directory is shown as live, not as Interrupted;
+   and a `result.json` that cannot be parsed and a journal cut at every line all load as ended
+   without a result, never as a load error: Interrupted when cut before the first error, Failed
+   "then interrupted" when cut after it, and in both cases with the time and the step where the run
+   ended.
+9. **(code) Harness**: the commands `run`, `replay` and `machine`; the events are printed and the
+   record is written. Done when: DW, plus on each architecture, every test kind the machine supports
+   except Cooling runs from the harness in the Devel Flatpak, and its record replays to the same
+   verdict; on aarch64 the Processor Diagnostic is refused with its reason. Until task 10, Cooling
+   runs for a fixed duration.
+10. **(code) Cooling result**, in two steps. First the classification of a series: limited by
+    temperature, by power or by clock, tested on the series of spike 3 (temperature on the desktop,
+    power on the laptop). Then, with the full-length recordings that "By hand" takes with the
+    harness, the settling rule on the slowest chosen sensor, with the maximum time of rule 23 of
+    [ui.md](ui.md). Done when: DW, plus the series of the desktop is classified as limited by
+    temperature without a limit or a throttle counter in its input; the full-length recordings
+    settle on the chosen sensor at the time a person reads off the curve; a recording cut before
+    that reaches the maximum and gives "did not settle", with a pass when there were no errors; and
+    the Cooling test ends by itself through the harness.
 
-**Done when** every test kind runs from the harness in the Devel Flatpak and leaves a record that
-replays to the same verdict; the supervisor handles 256 fake engines; the fault-injection campaign
-of spike 5 gives the same detections through the supervisor as it gave through the exit status; a
-record cut at any line loads as Interrupted.
+**Done when** every test kind the machine supports runs from the harness in the Devel Flatpak and
+leaves a record that replays to the same verdict (on aarch64 the Processor Diagnostic is refused
+with its reason); the supervisor handles 256 fake engines; the fault-injection campaign of
+[spike 5](research/spikes/07-engine-modules.md#validation-by-fault-injection), its scripts pointed
+at the harness, gives the same detections through the supervisor as it gave through the exit
+status; a record cut at any line loads as Interrupted, or as Failed "then interrupted" when cut
+after an error.
 
-**By hand**: the cooling test on the development machine (limited by temperature) and on a laptop
-(limited by power), run until the slowest sensor settles; the recordings become the test data of the
-cooling result. A safety stop by unplugging a laptop.
+**By hand**: the cooling test, through the harness of task 9, on the development machine (limited
+by temperature) and on a laptop (limited by power), run until the slowest sensor settles; the
+recordings become the test data of task 10. A safety stop by unplugging a laptop.
 
 ## M4: the window, the Test view and the run
 
@@ -119,7 +286,8 @@ cooling result. A safety stop by unplugging a laptop.
   scripted runs.
 - The Test view: the quick check, the tests with their pages of options, sequences and their editor.
 - The run: verdict, CPU map, package and memory cards, graph over time, errors, events; stopping;
-  the result.
+  the result. Whether a cell of the CPU map is a widget of its own on machines with hundreds of
+  CPUs, or the map draws itself, is settled here.
 
 **Done when** every state of section 13 of the brief that concerns a test can be shown in the demo
 mode on each of the five machines, wide and narrow, light and dark, and a real test can be started,
