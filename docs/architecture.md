@@ -89,7 +89,7 @@ is as good as a live one. That is the seam for tests and for the demo mode.
 | `topology` | `/sys/devices/system/cpu` | Logical CPUs, cores, packages, shared caches. Kinds of cores from `cpu_core` and `cpu_atom`, else by highest clock. Preference ranking where the kernel has one |
 | `features` | `/proc/cpuinfo`, `cpu/vulnerabilities` | Name, family, model, stepping, microcode, flags, the state of the kernel's mitigations. Chooses the Mlucas build (SSE2, AVX2, AVX-512, ASIMD) and says whether OpenDCDiag can run (x86-64 with AVX2, FMA and BMI2) |
 | `clock` | `cpufreq` | Clock per logical CPU: `cpuinfo_avg_freq` where it exists, else `scaling_cur_freq` averaged; driver, governor, limits |
-| `load` | `/proc/stat` | Utilisation per logical CPU |
+| `load` | `/proc/stat` | The time counters per logical CPU; utilisation is the difference of two readings |
 | `sensors` | `/sys/class/hwmon` | Every device and channel, with label, value and limits |
 | `counters` | `thermal_throttle`, `/proc/interrupts`, EDAC, machine-check | Throttling and hardware errors the kernel counted |
 | `power` | `power_supply`, powercap | On mains or battery; configured power limits where they are readable |

@@ -1,0 +1,6 @@
+           CPU0     CPU1     CPU2     CPU3     CPU4     CPU5     CPU6     CPU7
+  0:         0         0         0         0         0         0         0         0  IR-IO-APIC    2-edge      timer
+NMI:         0         0         0         0         0         0         0         0   Non-maskable interrupts
+DFR:         0         0         0         0         0         0         0         0   Deferred Error APIC interrupts
+MCE:         0         0         0         0         0         0         0         0   Machine check exceptions
+MCP:        40        40        40        40        40        40        40        40   Machine check polls

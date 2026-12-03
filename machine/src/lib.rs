@@ -21,8 +21,12 @@
 //! ([`recording`]) is as good as a live one. Every item is a [`Reading`]: a value, or no value with
 //! the [`Reason`]. Serial numbers are [`Private`].
 
+pub mod clock;
+pub mod counters;
 pub mod cpulist;
 pub mod features;
+pub mod load;
+pub mod power;
 mod private;
 mod reading;
 pub mod recording;

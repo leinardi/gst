@@ -24,7 +24,7 @@ use std::str::FromStr;
 use crate::root::{Bound, Failure, Root};
 
 /// A value, or no value with the reason.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Reading<T> {
     /// The value.
@@ -40,6 +40,15 @@ impl<T> Reading<T> {
         match self {
             Self::Value(value) => Some(value),
             Self::NoValue(_) => None,
+        }
+    }
+
+    /// A reading of a reference to the value.
+    #[must_use]
+    pub const fn as_ref(&self) -> Reading<&T> {
+        match self {
+            Self::Value(value) => Reading::Value(value),
+            Self::NoValue(reason) => Reading::NoValue(*reason),
         }
     }
 
@@ -91,6 +100,8 @@ pub enum Reason {
     Malformed,
     /// The value is outside what any machine has.
     Implausible,
+    /// The file is there, but has no entry for this item.
+    NotListed,
 }
 
 impl From<Failure> for Reason {
@@ -122,6 +133,7 @@ impl fmt::Display for Reason {
             Self::Unreadable { errno: None } => formatter.write_str("unreadable"),
             Self::Malformed => formatter.write_str("malformed"),
             Self::Implausible => formatter.write_str("implausible value"),
+            Self::NotListed => formatter.write_str("not listed"),
         }
     }
 }
@@ -136,6 +148,13 @@ pub(crate) fn read_attribute<T: FromStr>(root: &Root, path: &str) -> Reading<T> 
             .map_or(Reading::NoValue(Reason::Malformed), Reading::Value),
         Err(failure) => Reading::NoValue(failure.into()),
     }
+}
+
+/// The small text attribute at `path`, trimmed.
+pub(crate) fn read_string(root: &Root, path: &str) -> Reading<String> {
+    root.read_text(path, Bound::ATTRIBUTE)
+        .map(|text| text.trim().to_owned())
+        .into()
 }
 
 #[cfg(test)]

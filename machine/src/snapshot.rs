@@ -17,7 +17,10 @@
 
 use serde::Serialize;
 
-use crate::{features::Features, root::Root, topology::Topology};
+use crate::{
+    clock::Clocks, counters::Counters, features::Features, load::Load, power::Power, root::Root,
+    topology::Topology,
+};
 
 /// What the machine looks like at one moment. Private values are not part of its serialisation.
 #[derive(Clone, Debug, PartialEq, Serialize)]
@@ -27,15 +30,28 @@ pub struct Snapshot {
     pub topology: Topology,
     /// What the processor is and can do.
     pub features: Features,
+    /// The clock of each online CPU.
+    pub clocks: Clocks,
+    /// The raw time counters of each online CPU.
+    pub load: Load,
+    /// What the kernel counted.
+    pub counters: Counters,
+    /// The power source and the power limits.
+    pub power: Power,
 }
 
 impl Snapshot {
     /// Reads a snapshot through `root`.
     #[must_use]
     pub fn read(root: &Root) -> Self {
+        let topology = Topology::read(root);
         Self {
-            topology: Topology::read(root),
             features: Features::read(root),
+            clocks: Clocks::read(root, &topology.online),
+            load: Load::read(root, &topology.online),
+            counters: Counters::read(root, &topology.online),
+            power: Power::read(root),
+            topology,
         }
     }
 }

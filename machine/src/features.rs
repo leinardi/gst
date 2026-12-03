@@ -122,7 +122,7 @@ impl Features {
     /// Reads the features through `root`; `/proc/cpuinfo` is bounded per possible CPU.
     #[must_use]
     pub fn read(root: &Root) -> Self {
-        let bound = root.per_cpu_bound(Bound::CPUINFO_PER_CPU);
+        let bound = root.per_cpu_bound(Bound::bytes(0), Bound::CPUINFO_PER_CPU);
         let cpu = match root.read_text(CPUINFO, bound) {
             Ok(text) => {
                 parse_cpuinfo(&text).map_or(Reading::NoValue(Reason::Malformed), Reading::Value)

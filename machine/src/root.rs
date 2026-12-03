@@ -47,6 +47,10 @@ pub(crate) mod errno {
     pub(crate) const ENODATA: i32 = 61;
 }
 
+/// The file a hand-built tree puts in an empty directory so that git keeps it; never listed. No
+/// file of `/sys`, `/proc` or `/run/udev` has this name.
+const GIT_KEEP: &str = ".gitkeep";
+
 /// The most symbolic links one path may go through, as the kernel's `MAXSYMLINKS`.
 const MAX_LINKS: usize = 40;
 
@@ -67,6 +71,15 @@ impl Bound {
     /// `/proc/cpuinfo`, per possible CPU: about 1.5 KiB on x86-64 today, with room for longer flag
     /// lists.
     pub const CPUINFO_PER_CPU: Self = Self(16 * 1024);
+    /// `/proc/stat` without its CPU rows: the `intr` line has one number per interrupt.
+    pub const STAT_BASE: Self = Self(256 * 1024);
+    /// `/proc/stat`, per possible CPU: one row of ten counters.
+    pub const STAT_PER_CPU: Self = Self(1024);
+    /// `/proc/interrupts` without its CPU columns: the names of the rows.
+    pub const INTERRUPTS_BASE: Self = Self(256 * 1024);
+    /// `/proc/interrupts`, per possible CPU: a column of up to eleven characters in each of some
+    /// thousand rows (per-CPU vectors grow with the machine too).
+    pub const INTERRUPTS_PER_CPU: Self = Self(32 * 1024);
 
     /// A bound of `bytes` bytes.
     #[must_use]
@@ -80,10 +93,16 @@ impl Bound {
         self.0
     }
 
-    /// `per_cpu` times `cpus`, at most [`Bound::CEILING`].
+    /// `base` plus `per_cpu` times `cpus`, at most [`Bound::CEILING`].
     #[must_use]
-    pub fn per_cpu(per_cpu: Self, cpus: u64) -> Self {
-        Self(per_cpu.0.saturating_mul(cpus).min(Self::CEILING.0))
+    pub fn per_cpu(base: Self, per_cpu: Self, cpus: u64) -> Self {
+        Self(
+            per_cpu
+                .0
+                .saturating_mul(cpus)
+                .saturating_add(base.0)
+                .min(Self::CEILING.0),
+        )
     }
 }
 
@@ -240,6 +259,8 @@ impl Live {
         for entry in entries {
             let entry = entry.map_err(|err| Failure::from_io(&err))?;
             match entry.file_name().into_string() {
+                // A tree of plain files marks an empty directory, which git does not keep, with it.
+                Ok(name) if name == GIT_KEEP => {}
                 Ok(name) => names.push(name),
                 Err(name) => tracing::warn!("Skipping {path}/{}: not UTF-8", name.display()),
             }
@@ -472,12 +493,12 @@ impl Root {
         text.trim().parse::<CpuList>().ok().map(|cpus| cpus.len())
     }
 
-    /// A bound of `per_cpu` bytes per possible CPU, at most [`Bound::CEILING`]; the ceiling itself
-    /// when the number of CPUs is unknown.
+    /// A bound of `base` bytes plus `per_cpu` bytes per possible CPU, at most [`Bound::CEILING`]; the
+    /// ceiling itself when the number of CPUs is unknown.
     #[must_use]
-    pub fn per_cpu_bound(&self, per_cpu: Bound) -> Bound {
+    pub fn per_cpu_bound(&self, base: Bound, per_cpu: Bound) -> Bound {
         self.possible_cpus()
-            .map_or(Bound::CEILING, |cpus| Bound::per_cpu(per_cpu, cpus))
+            .map_or(Bound::CEILING, |cpus| Bound::per_cpu(base, per_cpu, cpus))
     }
 
     /// The link at `path` (a resolved path), if it is one.
@@ -589,13 +610,21 @@ mod tests {
 
     #[test]
     fn per_cpu_bound_has_a_ceiling() {
+        let none = Bound::bytes(0);
         assert_eq!(
-            Bound::per_cpu(Bound::CPUINFO_PER_CPU, 512).get(),
+            Bound::per_cpu(none, Bound::CPUINFO_PER_CPU, 512).get(),
             8 * 1024 * 1024
         );
-        assert_eq!(Bound::per_cpu(Bound::CPUINFO_PER_CPU, 4096), Bound::CEILING);
         assert_eq!(
-            Bound::per_cpu(Bound::CPUINFO_PER_CPU, u64::MAX),
+            Bound::per_cpu(Bound::STAT_BASE, Bound::STAT_PER_CPU, 2).get(),
+            258 * 1024
+        );
+        assert_eq!(
+            Bound::per_cpu(none, Bound::CPUINFO_PER_CPU, 4096),
+            Bound::CEILING
+        );
+        assert_eq!(
+            Bound::per_cpu(Bound::CEILING, Bound::CPUINFO_PER_CPU, u64::MAX),
             Bound::CEILING
         );
     }

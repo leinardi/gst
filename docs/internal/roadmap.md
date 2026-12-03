@@ -179,6 +179,12 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
    `scaling_cur_freq`; `/proc/stat`; `thermal_throttle`; interrupts; EDAC; machine checks;
    `power_supply`; powercap. Done when: DW, plus two snapshots of a hand-built tree give the
    expected load, and a missing or `ENODATA` file of each kind gives no value, with its reason.
+   **Done** on 2026-12-04: `machine::clock`, `load`, `counters` and `power` in the snapshot. The
+   snapshot keeps the raw counters of `/proc/stat`; `load::utilisation` is the difference of two
+   readings. The trees `intel-hybrid` and `amd-two-ccx` gain these files, and `nas-ryzen` and
+   `nas-xeon` stand in for the TrueNAS machines (kernel 6.12 without `cpuinfo_avg_freq`, the
+   `amd64` and `ie31200` EDAC drivers, RAPL limits 71 and 100 W), reduced to two CPUs each. A
+   hand-built tree marks an empty directory with `.gitkeep`, which a live root never lists.
 4. **(code) Sensors**: hwmon devices and channels, identity by driver, device path and channel,
    labels, plausibility of the limits with the discarded limits kept, power only from sensors. Done
    when: DW, plus the identity survives renumbered `hwmonN` directories in a test tree, and an

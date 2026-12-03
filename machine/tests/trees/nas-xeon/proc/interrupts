@@ -1,0 +1,4 @@
+           CPU0     CPU1
+  0:         0         0  IR-IO-APIC    2-edge      timer
+THR:         0         0   Thermal event interrupts
+MCE:         0         0   Machine check exceptions
