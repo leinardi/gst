@@ -76,11 +76,17 @@ The skeleton that becomes `0.99.0`.
    disables those rules instead.
 2. **(code) Workspace**: the five members (`gst`, `engine`, `machine`, `ramtest`, `meta`) as stubs,
    edition 2024, with `[workspace.lints]` (which needs the workspace); `unsafe_code` denied for the
-   whole workspace, `ramtest` exempt (task 3 of M3 adds the one other exception). The `meta` tests:
-   one version source, licence headers, every member opts into the workspace lints, the links of the
-   documents, and the hook that runs that last test; the version and workflow tests wait for tasks 3
-   and 5. Done when: the bootstrap checks of this task pass, and a member without
-   `[lints] workspace = true` fails `meta`.
+   whole workspace. Cargo cannot combine `[lints] workspace = true` with a member's own lint table,
+   so `ramtest` is exempted item by item: M2 task 1 adds `#[expect(unsafe_code, reason = ...)]` on
+   the items that need it (an unused `expect` fails, so the stub carries none), and task 3 of M3
+   adds the one other exception. The `meta` tests: one Rust release across the pins, licence
+   headers, every member opts into the workspace lints, the links of the documents, and the hook
+   that runs that last test; the version and workflow tests wait for tasks 3 and 5. Done when: the
+   bootstrap checks of this task pass, and a member without `[lints] workspace = true` fails `meta`.
+   **Done** on 2026-12-03: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
+   `cargo test`, `cargo deny check` and `pre-commit run --all-files` pass, and `machine` stripped of
+   its opt-in fails `workspace_lints`. The `docs` test skips the files outside the hooks, and a
+   `meta` test keeps the two exclude lists equal.
 3. **(code) Meson scaffold** with the `gtk-rs-new-app` skill, and the `meta` version test across
    Cargo, Meson and the metainfo, whose three inputs first exist here. It **replaces** the Python
    build files: the root, `data/` and `bin/` Meson files, `build.sh`, `run.sh`, `scripts/*.py`, the

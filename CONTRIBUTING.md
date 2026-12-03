@@ -27,12 +27,16 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
   (it installs both the `pre-commit` and the `commit-msg` hook).
 - `make`, `git` and `curl` (the Makefile fetches its shared fragments on first run), and Node.js
   for the prettier hook.
+- [`cargo-deny`](https://github.com/EmbarkStudios/cargo-deny) for the dependency checks
+  (`cargo install --locked cargo-deny`).
 
 The prerequisites of the build (GTK 4, libadwaita, Meson, Flatpak) arrive with it.
 
 ## Checks
 
 ```bash
+make verify-rust  # build, rustfmt check, clippy -D warnings, tests (meta-tests included), rustdoc
+make rust-deny    # cargo-deny: advisories, licences, bans, sources (network required)
 make check        # the full pre-commit suite, the authoritative local gate
 make check-stage  # the same on the staged files only
 make help         # every target with its one-line description

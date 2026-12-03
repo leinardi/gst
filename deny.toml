@@ -30,9 +30,13 @@ all-features = true
 version = 2
 unmaintained = "all"
 yanked = "deny"
-# None yet: an ignore is added, by advisory ID and with a reason, by the change that brings in the
-# crate it covers.
-ignore = []
+ignore = [
+    # Unmaintained, the parser under serde_yaml_ng, which only the meta crate uses, to read
+    # this repository's own .pre-commit-config.yaml (and, from M0 task 5, its workflows); nothing it
+    # parses reaches the application. No vulnerability is reported against it; serde-saphyr is the
+    # safe-Rust way out if that changes.
+    { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml is unmaintained, transitive via serde_yaml_ng in the meta crate (library and tests), never the application; no known vulnerability" },
+]
 
 [licenses]
 version = 2
@@ -42,6 +46,13 @@ version = 2
 # since the shipped binary links them all.
 allow = [
     "GPL-3.0-or-later",
+    # The "MIT OR Apache-2.0" crates under the meta crate (regex, tempfile, toml and theirs), and
+    # serde_yaml_ng and unsafe-libyaml, the meta crate's YAML reader; GPL-compatible.
+    "MIT",
+    # rustix and linux-raw-sys under tempfile, whose other choices are Apache-2.0 variants; the
+    # meta crate's tests only. Compatible with GPL-3.0 (not with GPL-2.0-only, which this project
+    # is not).
+    "Apache-2.0",
 ]
 confidence-threshold = 0.9
 

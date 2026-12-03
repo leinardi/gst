@@ -3,9 +3,8 @@
 # commit-msg as well as pre-commit, so that `make pre-commit-install` installs
 # the conventional-commit check too.
 #
-# Only the hooks that need nothing of this repository's own code yet. The Rust hooks arrive with the
-# workspace (M0 task 2), the Blueprint and Meson formatters with the Meson scaffold (task 3), the
-# Flatpak manifest linter with the manifests (task 4).
+# Each hook arrives with what it checks: the Blueprint and Meson formatters with the Meson scaffold
+# (M0 task 3), the Flatpak manifest linter with the manifests (task 4).
 default_install_hook_types: [pre-commit, commit-msg]
 
 # Outside the rewrite's rules until they go: the legacy Python application and its tooling (M8), the
@@ -110,6 +109,63 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [pre-commit]
+  # The Rust workspace. Every command is workspace-wide, so every member is held to the same lints,
+  # and --locked, so Cargo.lock is what gets tested. The toolchain comes from rust-toolchain.toml.
+  - repo: local
+    hooks:
+      - id: cargo-fmt
+        name: cargo fmt
+        entry: cargo fmt --all --check
+        language: system
+        pass_filenames: false
+        files: '(\.rs$|^rustfmt\.toml$|^rust-toolchain\.toml$)'
+      - id: cargo-clippy
+        name: cargo clippy
+        entry: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^clippy\.toml$|^rust-toolchain\.toml$)'
+      # Also on the files the meta-tests read: the hook configuration, the scripts, the Makefile and
+      # its fragments, and .github.
+      - id: cargo-test
+        name: cargo test
+        entry: cargo test --workspace --locked
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: '(\.rs$|(^|/)Cargo\.(toml|lock)$|^rust-toolchain\.toml$|^\.pre-commit-config\.yaml$|^scripts/|^Makefile$|^\.mk/|^\.github/)'
+      # Every relative link and fragment in the tracked Markdown resolves (meta/tests/docs.rs).
+      # Offline and GTK-free, so CI can run it on a bare runner. Always runs: renaming a heading
+      # or deleting a file breaks links in Markdown nobody touched. Pinned to the pre-commit stage
+      # for the same reason as the whole-tree hooks above.
+      - id: docs-links
+        name: docs links
+        entry: cargo test --locked -p meta --test docs
+        language: system
+        pass_filenames: false
+        always_run: true
+        require_serial: true
+        stages: [pre-commit]
+      # Dependency-change check, and nothing more: it fires when the dependency graph changes,
+      # needs the network for the advisory database, and catches a bad upgrade at the moment it is
+      # made. It does not catch an advisory published against a crate nobody touched since: CI
+      # runs the same check on every pull request (M0 task 5).
+      - id: cargo-deny
+        name: cargo deny
+        entry: cargo deny --workspace check
+        language: system
+        pass_filenames: false
+        require_serial: true
+        files: '((^|/)Cargo\.(toml|lock)$|^deny\.toml$)'
+  # Unused dependencies in every workspace member's Cargo.toml. Upstream triggers it on manifest
+  # changes only; deleting the last `use` of a crate in a .rs file is what usually makes a
+  # dependency unused, so Rust sources trigger it too.
+  - repo: https://github.com/bnjbvr/cargo-machete
+    rev: v0.10.1
+    hooks:
+      - id: cargo-machete
+        types_or: [rust, cargo, cargo-lock]
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:

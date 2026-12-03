@@ -24,8 +24,10 @@ allow-expect-in-tests = true
 
 # Proper names the docs cite (a technology, a format, a tool, a device), never an identifier that
 # should be in backticks; ".." keeps clippy's default list. Only names a doc comment actually uses
-# and clippy's doc_markdown would otherwise flag belong here: none does yet, so the list is the
-# default. Add a name in the change whose docs need it.
+# and clippy's doc_markdown would otherwise flag belong here. Add a name in the change whose docs
+# need it.
 doc-valid-idents = [
     "..",
+    # The library under GTK, named in the crate docs of the members that must not depend on it.
+    "GLib",
 ]

@@ -14,13 +14,25 @@ in `gst/`, unbuilt and outside the hooks, until M8 removes them. What to build i
 [`docs/internal/roadmap.md`](docs/internal/roadmap.md); why is in the research
 ([`docs/internal/research/README.md`](docs/internal/research/README.md)).
 
-The repository has, so far, only the tooling of M0 task 1. The Cargo workspace (`gst`, `engine`,
-`machine`, `ramtest`, `meta`), the Meson build and the Flatpak manifests arrive with the
-following tasks, and this file grows with them.
+Layout ([architecture.md, "Workspace"](docs/architecture.md#workspace)): a Cargo workspace whose
+root package `gst` in `src/` is the application; `engine/` runs the tests and turns what the
+engines report into verdicts; `machine/` reads the machine; `ramtest/` is the memory test worker
+`gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). All but `meta` are stubs
+so far. The Meson build and the Flatpak manifests arrive with the next tasks of M0, and this file
+grows with them.
 
 ## Common commands
 
 ```bash
+make verify-rust   # rust-build, rust-fmt-check, rust-clippy (-D warnings), rust-test, rust-doc
+make rust-build    # cargo build --workspace --all-targets --all-features --locked
+make rust-test     # cargo test --workspace --locked (meta-tests included)
+make rust-clippy   # cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+make rust-fmt      # cargo fmt --all
+make rust-fmt-check  # cargo fmt --all --check
+make rust-doc      # cargo doc --workspace --all-features --no-deps --locked, warnings as errors
+make rust-deny     # cargo deny --workspace check (network required)
+make audit-deps    # cargo deny --workspace check advisories (network required)
 make check         # pre-commit on all files: the authoritative local gate
 make check-stage   # pre-commit on staging area only
 make pre-commit-install  # install the pre-commit and commit-msg hooks
@@ -52,12 +64,16 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
   the legacy `README.md`, `CHANGELOG.md` and `RELEASING.md`, and the retired build files. The list
   is the `exclude` of `.pre-commit-config.yaml` and, because the licence checker lists files
   itself, `EXCLUDED_PREFIXES` and `EXCLUDED_PATHS` in `scripts/check-license-headers.sh`: change
-  both together.
+  both together (the `license_headers` meta-test fails when they differ). The `docs` meta-test
+  skips the same files.
 - GObject type names use the prefix `Stress` (`StressApplication`, `StressWindow`), never `Gst`,
   which belongs to GStreamer.
-- `unsafe_code` is denied for the whole workspace. `ramtest` (the memory test worker) is the only
-  member that uses `unsafe`, on the items that need it, each with its safety argument; the one other
-  exception is in `engine`, for starting and ending processes (architecture.md).
+- The lint set lives once, in the root `[workspace.lints]`; every member opts in with
+  `[lints] workspace = true` (the `workspace_lints` meta-test checks it) and adds no lint table of
+  its own. `unsafe_code` is denied for the whole workspace. `ramtest` (the memory test worker) is
+  the only member that uses `unsafe`, with `#[expect(unsafe_code, reason = "...")]` and a safety
+  argument on each item that needs it; the one other exception is in `engine`, for starting and
+  ending processes (architecture.md).
 - `machine`, `engine` and `ramtest` depend on no GLib or GTK crate; `machine` starts no process
   and writes nothing.
 - Nothing blocks the GTK main thread. Engines, sensors and file I/O run in their own processes,
@@ -97,14 +113,16 @@ Run before considering an edit done. `make check` applies to every row.
 
 | You edited | Run |
 | --- | --- |
-| `scripts/check-license-headers.sh` | `scripts/check-license-headers.sh`, and once on a scratch copy with a governed file stripped of its header (it must fail) |
-| `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `make help` |
-| `.github/**` | `make check` (actionlint, yamllint, prettier) |
-| `clippy.toml`, `rustfmt.toml`, `rust-toolchain.toml`, `deny.toml` | `make check` (check-toml) |
+| `**/*.rs`, `clippy.toml`, `rustfmt.toml` | `make verify-rust`, then `make check-stage` |
+| a `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml` | `make verify-rust`, `make rust-deny` (network) |
+| `meta/**` | `make verify-rust` |
+| `scripts/check-license-headers.sh` | `cargo test --locked -p meta --test license_headers` |
+| `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --locked -p meta` (vacuous flags, whole-tree hooks, the exclude lists), `make help` |
+| `.github/**` | `make check` (actionlint, yamllint, prettier), `cargo test --locked -p meta --test vacuous_flags` |
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml`, `.prettierrc.json`, `.prettierignore`, `checkmake.ini`, `.editorconfig` | `make check` |
 | `.claude/settings.json` | `make check` (check-json); run its hook once by editing a `.rs` file in Claude Code |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
-| `docs/**/*.md`, other Markdown | prose wraps at 100 columns (markdownlint in `make check`) |
+| `docs/**/*.md`, other Markdown | `cargo test --locked -p meta --test docs` (the `docs-links` hook); prose wraps at 100 columns (markdownlint in `make check`) |
 | `.agents/skills/**` | the Markdown row |
 
 ## Commit messages

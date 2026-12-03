@@ -50,10 +50,11 @@ Rules the compiler enforces through these boundaries:
 
 - `machine`, `engine` and `ramtest` do not depend on GLib or GTK.
 - `machine` starts no process and writes nothing. It only reads, below a root directory it is given.
-- `ramtest` is the only member that may contain `unsafe` freely: it maps memory and reads it back in
-  ways the compiler must not optimise away. Every block states its safety argument. One more
-  `unsafe` is allowed, in `engine`, see [Starting and ending
-  processes](#starting-and-ending-processes).
+- `unsafe_code` is denied for the whole workspace, and every member opts into the workspace lints,
+  so an exception is made item by item with `#[expect(unsafe_code, reason = "...")]`. `ramtest` is
+  the only member with such items: it maps memory and reads it back in ways the compiler must not
+  optimise away. Every block states its safety argument. One more `unsafe` is allowed, in
+  `engine`, see [Starting and ending processes](#starting-and-ending-processes).
 
 Mlucas and OpenDCDiag are not Cargo members. They are modules of the Flatpak manifest, built from
 pinned commits ([spike 5](internal/research/spikes/07-engine-modules.md)).

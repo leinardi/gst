@@ -27,9 +27,7 @@ MK_COMMON_DIR         := $(REPO_ROOT)/.mk
 MK_COMMON_FILES       := help.mk pre-commit.mk
 
 # Repo-local snippets that are NOT in make-common
-# None yet: each arrives with the build it drives (rust.mk with the workspace, meson.mk with the
-# Meson scaffold, flatpak.mk with the manifests).
-MK_LOCAL_FILES        :=
+MK_LOCAL_FILES        := audit-deps.mk rust.mk
 
 MK_COMMON_BOOTSTRAP_SCRIPT := $(REPO_ROOT)/scripts/bootstrap-mk-common.sh
 
