@@ -59,6 +59,13 @@ rust-doc: ## Check Rust documentation, warnings as errors
 rust-deny: ## Check Rust dependencies with cargo-deny (advisories, licences, bans, sources; network required)
 	$(CARGO) deny --workspace check
 
+# The capture tool of the machine crate (machine/examples/capture), static, so that it runs on any
+# x86-64 Linux, whatever its C library and without GTK; the musl target comes from
+# `rustup target add x86_64-unknown-linux-musl` (CONTRIBUTING.md).
+.PHONY: machine-capture
+machine-capture: ## Build the static capture tool: target/x86_64-unknown-linux-musl/release/examples/capture
+	$(CARGO) build --package machine --example capture --target x86_64-unknown-linux-musl --release --locked
+
 # rust-deny stays out of verify-rust: its advisories need the network, as audit-deps does.
 .PHONY: verify-rust
 verify-rust: rust-build rust-fmt-check rust-clippy rust-test rust-doc ## Verify the Rust code (build, fmt, clippy, tests, docs)

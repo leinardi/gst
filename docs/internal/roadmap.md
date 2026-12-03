@@ -144,16 +144,26 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
 ## M1: the `machine` crate
 
 1. **(code) Root and recording**: everything is read below a given root, with size caps; `ENODATA`
-   means no value now; `/run/host/os-release` in Flatpak. A recording root that logs and copies the
-   paths opened through it, with the redaction rules: serial numbers, the host name and UUIDs, in
-   text files, in the fields of the udev database and in the serial and date bytes of the SPD. The
-   harness gets its first command, `machine`, which prints the snapshot as JSON; with
-   `--record <dir>` it is the capture tool, writing the redacted copy of every file it read into a
-   tree. Done when: DW, plus a test reader run through the recording root over a synthetic tree,
-   then replayed from the recording, gives the same values, `machine --record` over a synthetic tree
-   writes a tree that replays to the same snapshot and holds none of its serial numbers, and
-   redaction tests cover a serial in a text file, a serial field of the udev database and the serial
-   bytes of an SPD image. The real captures wait for task 9: they need the readers of tasks 2 to 7.
+   means no value now; `/run/host/os-release` in Flatpak. A recording root that keeps the first
+   observation of every operation (the bytes of a read, a listing, a link, a failed read) and
+   answers every later call from it, during the capture as on replay; with the redaction rules:
+   serial numbers, the host name and UUIDs, in text files, in the fields of the udev database and in
+   the serial and date bytes of the SPD. The capture tool is the `capture` example of the `machine`
+   crate, without GTK and built statically (`make machine-capture`), so that it runs on any of the
+   machines: `capture <dir>` writes the redacted tree, its manifest and its snapshot, and publishes
+   them only once they hold no private value and replay to that snapshot; `capture --snapshot`
+   prints the snapshot as JSON. The harness gets its first command, `machine`, which prints the
+   same snapshot in the Devel build and the Devel Flatpak. Done when: DW, plus a test reader run
+   through the recording root over a synthetic tree, then replayed from the recording (also from a
+   git clone of it), gives the same values and failures, `capture` over a synthetic tree writes a
+   tree that replays to its snapshot and holds none of its serial numbers, a private value the
+   redactor misses fails the capture and publishes nothing, and redaction tests cover a serial in a
+   text file, a serial field of the udev database and the serial bytes of an SPD image. The real
+   captures wait for task 9: they need the readers of tasks 2 to 7. **Done** on 2026-12-03:
+   `machine::Root` (live, recording, replay), `recording`, `redact`, `validate`, `Private`, an
+   empty `Snapshot`, the `capture` example and `gst harness machine`; the integration tests
+   `machine/tests/recording.rs` and `machine/tests/capture.rs` cover the list above, with `ENODATA`
+   injected through the `test-util` feature, since a directory of files cannot produce it.
 2. **(code) Topology and features**: CPUs, cores, packages, caches, core kinds (`cpu_core` and
    `cpu_atom`, else the highest clock), the preference ranking, `/proc/cpuinfo` on x86-64 and
    aarch64, the choice of the Mlucas build, whether OpenDCDiag is available, the mitigations. Done
@@ -180,8 +190,8 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
 8. **(code) Sampler and statistics**: one sample a second, an injected clock with the clippy ban on
    reading the time directly, slow sources read less often, minimum, maximum, average and the last
    five minutes. Done when: DW, plus a source that takes 3 s does not delay the others in a test.
-9. **(code) Captures**: the five machines recorded with the recording root now that every reader
-   exists, plus an aarch64 tree from a CI job (the Raspberry Pi 3 later). Done when: DW, plus each
+9. **(code) Captures**: the machines recorded with `capture` now that every reader exists, plus an
+   aarch64 tree from a CI job (the Raspberry Pi 3 later). Done when: DW, plus each
    recording replays to the sanitised snapshot taken in the same capture run (not to a fresh live
    read, since clocks and counters move), and contains none of that machine's serial numbers.
 

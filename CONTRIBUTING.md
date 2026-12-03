@@ -31,7 +31,9 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
       appstream
   ```
 
-- Rust through `rustup`: `rust-toolchain.toml` pins the release and its components.
+- Rust through `rustup`: `rust-toolchain.toml` pins the release and its components. For
+  `make machine-capture` (the static capture tool of the `machine` crate) also
+  `rustup target add x86_64-unknown-linux-musl`.
 - [`pre-commit`](https://pre-commit.com/): install the hooks once with `make pre-commit-install`
   (it installs both the `pre-commit` and the `commit-msg` hook).
 - `make`, `git` and `curl` (the Makefile fetches its shared fragments on first run), and Node.js
