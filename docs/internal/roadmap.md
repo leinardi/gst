@@ -124,15 +124,22 @@ The skeleton that becomes `0.99.0`.
    into `rust-rewrite` on both architectures, smoke test included, and the open point about the ARM
    build in the [research index](research/README.md#open) is closed with the result. If no
    compositor works without a display on a runner, launching that architecture's CI artifact becomes
-   a "By hand" step of this milestone, and the milestone says so.
+   a "By hand" step of this milestone, and the milestone says so. **Done** on 2026-12-03: CI is
+   green on pull request #3 on both architectures, with the strict self-test and the smoke test in
+   each Flatpak job (weston runs in the CI image, so no By hand fallback), the offline stable build
+   and the SDK checks. The first aarch64 run failed the Mlucas self-test: on ARMv8 the radix-32
+   carry ignored Mlucas's request for its most accurate mode, and the radix set 32,8,8,16 halted at
+   a roundoff of 0.5 on every ARMv8 machine tried. Patch 0005 fixes it; the ARM open point of the
+   [research index](research/README.md#open) records the result and what is left.
 
 **Done when** the Devel Flatpak builds in CI on both architectures and shows an empty window, and
 the bundled Mlucas passes a short self-test on each (`asimd` on aarch64, which closes the open point
-about the ARM build), as does OpenDCDiag on x86-64.
+about the ARM build), as does OpenDCDiag on x86-64. **Done** on 2026-12-03 with task 5.
 
 **By hand**: stubs of the dispatch and scheduled workflows have to be on `master`, because GitHub
 registers those only from the default branch. That is a commit to `master`, to be approved when it
-comes up.
+comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the same name on
+`rust-rewrite`.
 
 ## M1: the `machine` crate
 

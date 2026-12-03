@@ -196,4 +196,4 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 
 ## Next
 
-1. Task 1 of M0 in the [roadmap](../roadmap.md#m0-project-setup): the tooling from GX52.
+1. Task 1 of M1 in the [roadmap](../roadmap.md#m1-the-machine-crate): root and recording.
