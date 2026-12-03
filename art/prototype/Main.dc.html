@@ -38,7 +38,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                           <div class="gs-interrupt-body">
                             <h2 class="title-3" style="margin: 0">{{ch.int.title}}</h2>
                             <p class="body">{{ch.int.text}}</p>
-                            <div class="gs-kv"><sc-for list="{{ch.int.rows}}" as="x" hint-placeholder-count="5"><span>{{x.k}}</span><span>{{x.v}}</span></sc-for></div>
+                            <div class="gs-kv"><sc-for list="{{ch.int.rows}}" as="x" hint-placeholder-count="5"><span>{{x.k}}</span><span class="{{x.cls}}">{{x.v}}</span></sc-for></div>
                             <div class="gs-wrap">
                               <x-import component-from-global-scope="Adw.Button" label="Open Result" shape="pill" on-click="{{ch.int.onOpen}}"></x-import>
                               <x-import component-from-global-scope="Adw.Button" label="Dismiss" variant="flat" shape="pill" on-click="{{ch.int.onDismiss}}"></x-import>
@@ -86,7 +86,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                     <section class="card gs-card" aria-label="Processor">
                       <div class="gs-card-head"><div class="gs-card-title"><span class="heading">Processor</span></div></div>
                       <dc-import name="CpuMap" map="{{sens.cpuMap}}" hint-size="100%,220px"></dc-import>
-                      <div class="gs-kv"><sc-for list="{{sens.cpuFacts}}" as="x" hint-placeholder-count="5"><span>{{x.k}}</span><span>{{x.v}}</span></sc-for></div>
+                      <div class="gs-kv"><sc-for list="{{sens.cpuFacts}}" as="x" hint-placeholder-count="5"><span>{{x.k}}</span><span class="{{x.cls}}">{{x.v}}</span></sc-for></div>
                       <sc-if value="{{sens.power.show}}" hint-placeholder-val="{{ false }}">
                         <div class="gs-powerrow">
                           <div class="gs-col gs-grow" style="gap: 2px"><span class="heading">{{sens.power.title}}</span><span class="caption gs-dim">{{sens.power.text}}</span></div>
@@ -109,7 +109,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                                 <span class="gs-val gs-dim gs-hide-n">{{x.min}}</span>
                                 <span class="gs-val gs-dim gs-hide-n">{{x.avg}}</span>
                                 <span class="gs-val gs-dim gs-hide-n">{{x.max}}</span>
-                                <span class="gs-val gs-dim gs-hide-n" title="{{x.limTip}}">{{x.limit}}</span>
+                                <span class="{{x.limCls}}" title="{{x.limTip}}">{{x.limit}}</span>
                                 <div class="gs-sacts">
                                   <x-import component-from-global-scope="Adw.ToggleButton" icon="view-pin" variant="flat" tooltip="{{x.pinTip}}" active="{{x.pinned}}" on-toggle="{{x.onPin}}"></x-import>
                                   <x-import component-from-global-scope="Adw.MenuButton" icon="view-more" variant="flat" tooltip="Sensor Menu" menu="{{x.menu}}" actions="{{x.actions}}" popup-halign="end"></x-import>
@@ -123,12 +123,12 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                               </div>
                               <sc-for list="{{g.zeroRows}}" as="x" hint-placeholder-count="0">
                                 <div class="{{x.cls}}">
-                                  <div class="gs-sname"><span>{{x.name}}</span><span class="caption gs-dim gs-ellip">{{x.sub}}</span></div>
-                                  <span class="{{x.valCls}}">{{x.value}}</span>
+                                  <div class="gs-sname"><span>{{x.name}}</span><span class="caption gs-dim gs-ellip">{{x.sub}}</span><span class="caption gs-dim gs-show-n">{{x.narrowLine}}</span></div>
+                                  <span class="{{x.valCls}}" title="{{x.valTip}}">{{x.value}}</span>
                                   <span class="gs-val gs-dim gs-hide-n">{{x.min}}</span>
                                   <span class="gs-val gs-dim gs-hide-n">{{x.avg}}</span>
                                   <span class="gs-val gs-dim gs-hide-n">{{x.max}}</span>
-                                  <span class="gs-val gs-dim gs-hide-n">{{x.limit}}</span>
+                                  <span class="{{x.limCls}}" title="{{x.limTip}}">{{x.limit}}</span>
                                   <div class="gs-sacts">
                                     <x-import component-from-global-scope="Adw.ToggleButton" icon="view-pin" variant="flat" tooltip="{{x.pinTip}}" active="{{x.pinned}}" on-toggle="{{x.onPin}}"></x-import>
                                     <x-import component-from-global-scope="Adw.MenuButton" icon="view-more" variant="flat" tooltip="Sensor Menu" menu="{{x.menu}}" actions="{{x.actions}}" popup-halign="end"></x-import>
@@ -147,7 +147,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                   <sc-if value="{{hasHw}}" hint-placeholder-val="{{ false }}">
                     <div class="gs-view is-mid">
                       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Processor">
-                        <sc-for list="{{hw.cpuRows}}" as="x" hint-placeholder-count="8"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+                        <sc-for list="{{hw.cpuRows}}" as="x" hint-placeholder-count="8"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}" class-name="{{x.cls}}"></x-import></sc-for>
                       </x-import>
                       <section class="card gs-card" aria-label="Structure of the processor">
                         <div class="gs-card-head"><div class="gs-card-title"><span class="heading">Structure</span><span class="caption gs-dim">Packages, groups of cores sharing a cache, cores and their threads</span></div></div>
@@ -163,7 +163,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                         </x-import>
                       </x-import>
                       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Memory">
-                        <sc-for list="{{hw.memRows}}" as="x" hint-placeholder-count="4"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+                        <sc-for list="{{hw.memRows}}" as="x" hint-placeholder-count="4"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}" class-name="{{x.cls}}"></x-import></sc-for>
                       </x-import>
                       <sc-if value="{{hw.hasSlots}}" hint-placeholder-val="{{ true }}">
                         <section class="card gs-card" aria-label="Memory slots">
@@ -174,7 +174,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                           <x-import component-from-global-scope="Adw.SwitchRow" title="Show Serial Numbers" active="{{hw.serials}}" on-toggle="{{hw.onSerials}}"></x-import>
                           <sc-for list="{{hw.modules}}" as="m" hint-placeholder-count="2">
                             <x-import component-from-global-scope="Adw.ExpanderRow" title="{{m.title}}" subtitle="{{m.subtitle}}" icon="gst-memory" expanded="{{m.expanded}}" on-toggle="{{m.onToggle}}">
-                              <sc-for list="{{m.rows}}" as="x" hint-placeholder-count="7"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+                              <sc-for list="{{m.rows}}" as="x" hint-placeholder-count="7"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}" class-name="{{x.cls}}"></x-import></sc-for>
                               <sc-if value="{{m.hasSpd}}" hint-placeholder-val="{{ true }}">
                                 <sc-for list="{{m.spd}}" as="x" hint-placeholder-count="5"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
                               </sc-if>
@@ -189,7 +189,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                         <div class="gs-note"><span><x-import component-from-global-scope="Adw.Icon" name="dialog-information"></x-import></span><span>{{hw.noSlots}}</span></div>
                       </sc-if>
                       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Machine">
-                        <sc-for list="{{hw.machineRows}}" as="x" hint-placeholder-count="8"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+                        <sc-for list="{{hw.machineRows}}" as="x" hint-placeholder-count="8"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}" class-name="{{x.cls}}"></x-import></sc-for>
                       </x-import>
                       <div class="gs-center"><x-import component-from-global-scope="Adw.Button" label="Copy as Text" shape="pill" on-click="{{hw.onCopy}}"></x-import></div>
                     </div>
@@ -238,7 +238,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                       <div class="gs-col gs-grow" style="gap: 6px"><p class="body gs-dim">{{setup.desc}}</p><p class="caption gs-dim">{{setup.engine}}</p></div>
                     </div>
                     <sc-if value="{{setup.hasWarnings}}" hint-placeholder-val="{{ false }}">
-                      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Before You Start" description="These may spoil the result. The test still starts if you want it to.">
+                      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Before You Start" description="{{setup.warnDesc}}">
                         <sc-for list="{{setup.warnings}}" as="w" hint-placeholder-count="2"><x-import component-from-global-scope="Adw.ActionRow" icon="{{w.icon}}" title="{{w.title}}" subtitle="{{w.sub}}"></x-import></sc-for>
                       </x-import>
                     </sc-if>
@@ -257,11 +257,13 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                     </sc-if>
                     <sc-if value="{{setup.isCpu}}" hint-placeholder-val="{{ true }}">
                       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Processor" description="The defaults suit most machines.">
-                        <x-import component-from-global-scope="Adw.ComboRow" title="Computation Size" subtitle="Small sizes stay in the cache and make the most heat" items="{{setup.sizeItems}}" selected="{{setup.sizeSel}}" on-select="{{setup.onSize}}"></x-import>
+                        <sc-if value="{{setup.showSize}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.ComboRow" title="Computation Size" subtitle="Small sizes stay in the cache and make the most heat" items="{{setup.sizeItems}}" selected="{{setup.sizeSel}}" on-select="{{setup.onSize}}"></x-import></sc-if>
                         <x-import component-from-global-scope="Adw.ComboRow" title="Instruction Set" subtitle="{{setup.isaSub}}" items="{{setup.isaItems}}" selected="{{setup.isaSel}}" on-select="{{setup.onIsa}}"></x-import>
-                        <x-import component-from-global-scope="Adw.ActionRow" title="Logical CPUs" subtitle="{{setup.cpuSub}}">
-                          <x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.Button" label="Choose…" valign="center" on-click="{{setup.onCpus}}"></x-import></x-import>
-                        </x-import>
+                        <sc-if value="{{setup.showCpus}}" hint-placeholder-val="{{ true }}">
+                          <x-import component-from-global-scope="Adw.ActionRow" title="Logical CPUs" subtitle="{{setup.cpuSub}}">
+                            <x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.Button" label="Choose…" valign="center" on-click="{{setup.onCpus}}"></x-import></x-import>
+                          </x-import>
+                        </sc-if>
                       </x-import>
                     </sc-if>
                     <sc-if value="{{setup.isCore}}" hint-placeholder-val="{{ true }}">
@@ -285,12 +287,14 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                         </sc-if>
                       </x-import>
                     </sc-if>
+                    <sc-if value="{{setup.showSafety}}" hint-placeholder-val="{{ true }}">
                     <x-import component-from-global-scope="Adw.PreferencesGroup" title="Safety and Errors" description="The same settings as in Preferences.">
                       <x-import component-from-global-scope="Adw.SwitchRow" title="{{setup.limitTitle}}" subtitle="{{setup.limitSub}}" active="{{setup.limitOn}}" disabled="{{setup.limitDisabled}}" on-toggle="{{setup.onLimitOn}}"></x-import>
-                      <sc-if value="{{setup.showLimitValue}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.SpinRow" title="Stop At, °C" value="{{setup.limitValue}}" min="50" max="110" on-change="{{setup.onLimitValue}}"></x-import></sc-if>
+                      <sc-if value="{{setup.showLimitValue}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.SpinRow" title="{{setup.limitSpinTitle}}" value="{{setup.limitValue}}" min="{{setup.limitMin}}" max="{{setup.limitMax}}" on-change="{{setup.onLimitValue}}"></x-import></sc-if>
                       <sc-if value="{{setup.laptop}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.SwitchRow" title="Stop When Switched to Battery" active="{{setup.stopBattery}}" on-toggle="{{setup.onStopBattery}}"></x-import></sc-if>
                       <x-import component-from-global-scope="Adw.ComboRow" title="When an Error Is Found" items="{{setup.errItems}}" selected="{{setup.errSel}}" on-select="{{setup.onErr}}"></x-import>
                     </x-import>
+                    </sc-if>
                   </sc-if>
                 </div>
               </sc-if>
@@ -369,8 +373,8 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
               <p class="body gs-dim">Text that reads well when pasted into a forum or a support request. No serial numbers and no host name unless you add them.</p>
               <pre class="gs-export">{{exportText}}</pre>
               <x-import component-from-global-scope="Adw.BoxedList">
-                <x-import component-from-global-scope="Adw.SwitchRow" title="Include the Host Name" subtitle="{{exportHostName}}" active="{{exportHost}}" on-toggle="{{onExportHost}}"></x-import>
                 <x-import component-from-global-scope="Adw.SwitchRow" title="Include Serial Numbers" subtitle="Of the memory modules" active="{{exportSerial}}" on-toggle="{{onExportSerial}}"></x-import>
+                <x-import component-from-global-scope="Adw.SwitchRow" title="Include the Host Name" subtitle="{{exportHostName}}" active="{{exportHost}}" on-toggle="{{onExportHost}}"></x-import>
               </x-import>
               <div class="gs-wrap" style="justify-content: flex-end">
                 <x-import component-from-global-scope="Adw.Button" label="Save as JSON…" on-click="{{onExportJson}}"></x-import>
@@ -418,7 +422,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
             </x-import>
             <x-import component-from-global-scope="Adw.PreferencesGroup" title="Safety Stops" description="A safety stop ends a run as aborted. It is not a hardware fault.">
               <x-import component-from-global-scope="Adw.SwitchRow" title="{{pLimitTitle}}" subtitle="{{pLimitSub}}" active="{{pLimitOn}}" disabled="{{pLimitDisabled}}" on-toggle="{{onLimitOn}}"></x-import>
-              <sc-if value="{{pLimitHasValue}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.SpinRow" title="Stop At, °C" value="{{pLimitValue}}" min="50" max="110" on-change="{{onLimitValue}}"></x-import></sc-if>
+              <sc-if value="{{pLimitHasValue}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.SpinRow" title="{{pLimit.title}}" value="{{pLimit.value}}" min="{{pLimit.min}}" max="{{pLimit.max}}" on-change="{{onLimitValue}}"></x-import></sc-if>
               <x-import component-from-global-scope="Adw.SwitchRow" title="Stop When a Laptop Switches to Battery" active="{{prefs.stopOnBattery}}" on-toggle="{{onStopBattery}}"></x-import>
             </x-import>
             <x-import component-from-global-scope="Adw.PreferencesGroup" title="Errors">
@@ -529,7 +533,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
               <x-import component-from-global-scope="Adw.Button" icon="window-close" variant="flat" shape="circular" tooltip="Dismiss" on-click="{{n.onDismiss}}"></x-import>
             </div>
             <p class="caption">{{n.body}}</p>
-            <div class="gs-notif-acts"><sc-for list="{{n.acts}}" as="b" hint-placeholder-count="2"><x-import component-from-global-scope="Adw.Button" label="{{b.label}}" on-click="{{b.onClick}}"></x-import></sc-for></div>
+            <div class="gs-notif-acts"><sc-for list="{{n.acts}}" as="b" hint-placeholder-count="2"><x-import component-from-global-scope="Adw.Button" label="{{b.label}}" disabled="{{b.disabled}}" on-click="{{b.onClick}}"></x-import></sc-for></div>
           </div>
         </sc-for>
       </section>
@@ -589,6 +593,9 @@ var ICONS = {
   'gst-idle': S16(CHIP_PINS + CHIP_BODY),
   'gst-running': S16(CHIP_PINS + CHIP_BODY + '<path d="M6.6 5.9v4.2L10 8z"/>'),
   'gst-error': S16(CHIP_PINS + CHIP_BODY + '<path d="M6.3 7l.7-.7 1 1 1-1 .7.7-1 1 1 1-.7.7-1-1-1 1-.7-.7 1-1z"/>'),
+  'gst-stopped': S16(CHIP_PINS + CHIP_BODY + '<path d="M6.4 6.4h3.2v3.2H6.4z"/>'),
+  'gst-aborted': S16(CHIP_PINS + CHIP_BODY + '<path d="M7.4 5.4h1.2v3.3H7.4zM7.4 9.4h1.2v1.2H7.4z"/>'),
+  'gst-interrupted': S16(CHIP_PINS + CHIP_BODY + '<path d="M5.6 9.2l1.4-2 1.1 1.4 1.1-1.6 1.2 1.4-.5.5-.7-.8-1.1 1.6-1.1-1.4-.9 1.3z"/>'),
   'gst-done': S16(CHIP_PINS + CHIP_BODY + '<path d="M9.7 6.3l.8.7-2.9 3.1-1.9-1.8.7-.8 1.1 1.1z"/>'),
   'gst-test': S16(CHIP_PINS + CHIP_BODY + '<path d="M9.7 6.3l.8.7-2.9 3.1-1.9-1.8.7-.8 1.1 1.1z"/>'),
   'gst-cores': S16('<path fill-rule="evenodd" d="M1 4h4v8H1zm1.2 1.2v5.6h1.6V5.2zM11 4h4v8h-4zm1.2 1.2v5.6h1.6V5.2z"/><path d="M6 2h4v12H6z"/>'),
@@ -609,8 +616,10 @@ var GL = {
   excl: { d: 'M3.6 8.4l4.8-4.8' }, none: { d: '' }, info: { d: 'M6 5.4v3.8M6 2.9v.2' }, thr: { d: 'M1.8 3.5h8.4M1.8 6h5.6M1.8 8.5h2.8' }, dot: { d: 'M4.5 6a1.5 1.5 0 1 0 3 0a1.5 1.5 0 1 0-3 0z', fill: true }
 };
 function gl(k) { var g = GL[k] || GL.none; return { gd: g.d, gcls: 'gs-g' + (g.fill ? ' is-fill' : '') }; }
-var STATE_GL = { excl: 'excl', none: 'none', wait: 'wait', run: 'run', pass: 'pass', fail: 'fail', skip: 'skip', idle: 'none', off: 'none', sel: 'pass', part: 'none' };
-var STATE_LABEL = { excl: 'Not part of this test', none: 'Not yet tested', wait: 'Waiting', run: 'Running', pass: 'Passed', fail: 'Failed', skip: 'Skipped', idle: '', off: 'Not selected', sel: 'Selected', part: 'No errors before the stop' };
+var STATE_GL = { excl: 'excl', none: 'none', wait: 'wait', run: 'run', pass: 'pass', fail: 'fail', skip: 'skip', idle: 'none', off: 'none', sel: 'pass', tested: 'pass', part: 'none' };
+var STATE_LABEL = { excl: 'Not part of this test', none: 'Not yet tested', wait: 'Waiting', run: 'Running', pass: 'Passed', fail: 'Failed', skip: 'Skipped', idle: '', off: 'Not selected', sel: 'Selected', tested: 'Tested', part: 'No errors before the stop' };
+/* the order states are listed in a legend */
+var STATE_ORDER = ['wait', 'run', 'pass', 'part', 'fail', 'skip', 'none', 'excl', 'off', 'sel', 'tested'];
 var VERDICT = {
   pass: { cls: 'v-pass', g: 'pass', word: 'Passed' }, fail: { cls: 'v-fail', g: 'fail', word: 'Failed' }, stop: { cls: 'v-stop', g: 'stop', word: 'Stopped' },
   abort: { cls: 'v-abort', g: 'abort', word: 'Aborted' }, int: { cls: 'v-int', g: 'int', word: 'Interrupted' }, run: { cls: 'v-run', g: 'run', word: 'Running' }
@@ -619,33 +628,41 @@ var VERDICT = {
 /* ---------- formatting ---------- */
 var UNIT = 'C';
 function pad(n) { return (n < 10 ? '0' : '') + n; }
+/* the one duration style: rounded to the nearest unit shown; from an hour up the smallest unit is the minute */
 function fmtDur(s) {
-  s = Math.max(0, Math.round(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
-  if (h) return h + ' h ' + pad(m) + ' min';
-  if (m) return m + ' min' + (x ? ' ' + x + ' s' : '');
+  s = Math.max(0, Math.round(s));
+  if (s >= 3600) { var mm = Math.round(s / 60), h = Math.floor(mm / 60), m = mm % 60; return h + ' h' + (m ? ' ' + pad(m) + ' min' : ''); }
+  var mi = Math.floor(s / 60), x = s % 60;
+  if (mi) return mi + ' min' + (x ? ' ' + pad(x) + ' s' : '');
   return x + ' s';
 }
-function fmtDurShort(s) {
-  s = Math.round(s); var h = Math.floor(s / 3600), m = Math.round(s % 3600 / 60);
-  if (m === 60) { h += 1; m = 0; }
-  if (h) return h + ' h' + (m ? ' ' + m + ' min' : '');
-  if (s >= 60) return Math.round(s / 60) + ' min';
-  return s + ' s';
-}
+var fmtDurShort = fmtDur;
+function plural(n, one, many) { return n + ' ' + (n === 1 ? one : (many || one + 's')); }
 function fmtWords(s) { if (s === 900) return '15 minutes'; if (s === 3600) return '1 hour'; if (s === 28800) return '8 hours'; if (s === 600) return '10 minutes'; return fmtDurShort(s); }
 function fmtHMS(s) { s = Math.max(0, Math.floor(s)); return Math.floor(s / 3600) + ':' + pad(Math.floor(s % 3600 / 60)) + ':' + pad(s % 60); }
 function tempNum(c) { return UNIT === 'F' ? c * 9 / 5 + 32 : c; }
 function fmtT(c) { return c == null ? '—' : tempNum(c).toFixed(1) + (UNIT === 'F' ? ' °F' : ' °C'); }
+function fmtTi(c) { return c == null ? '—' : Math.round(tempNum(c)) + (UNIT === 'F' ? ' °F' : ' °C'); }
+function unitT() { return UNIT === 'F' ? '°F' : '°C'; }
+function toC(v) { return UNIT === 'F' ? (v - 32) * 5 / 9 : v; }
 function fmtT0(c) { return c == null ? '—' : Math.round(tempNum(c)) + '°'; }
 function fmtGHz(m) { return m == null ? '—' : (m / 1000).toFixed(2); }
 function fmtGiB(g) { return (g >= 100 ? g.toFixed(0) : g.toFixed(1)) + ' GiB'; }
 function fmtVal(sn, v) {
   if (v == null) return null;
   if (sn.kind === 'temp') return fmtT(v);
-  if (sn.kind === 'fan') return Math.round(v) + ' RPM';
+  if (sn.kind === 'fan') return fmtRpm(v);
   if (sn.kind === 'in') return v.toFixed(3) + ' V';
   if (sn.kind === 'curr') return v.toFixed(1) + ' A';
   return v.toFixed(1) + ' W';
+}
+function fmtRpm(v) { return Math.round(v).toLocaleString('en-US') + ' RPM'; }
+/* stored texts carry their temperatures and sensors as tokens, so the unit and the user's names apply when shown:
+   {T:90.2} a temperature, {Ti:100} one in whole degrees, {S:a-t7} a sensor's name */
+function tx(str, M, renames) {
+  if (!str) return str;
+  return String(str).replace(/\{T:(-?[\d.]+)\}/g, function (m, v) { return fmtT(+v); }).replace(/\{Ti:(-?[\d.]+)\}/g, function (m, v) { return fmtTi(+v); })
+    .replace(/\{S:([\w-]+)\}/g, function (m, id) { var sn = M && M.sensors[id]; return sn ? sensorName(sn, renames) : id; });
 }
 var DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'], MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 function fmtDate(ts) {
@@ -655,6 +672,8 @@ function fmtDate(ts) {
   if (ts >= day0 - 86400000) return 'Yesterday ' + hm;
   return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + hm;
 }
+/* shared text: always the absolute date, with the year */
+function fmtDateAbs(ts) { var d = new Date(ts); return DAYS[d.getDay()] + ' ' + d.getDate() + ' ' + MONTHS[d.getMonth()] + ' ' + d.getFullYear() + ', ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
 function hash(n) { var x = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return x - Math.floor(x); }
 function noise(t, seed) { var i = Math.floor(t), f = t - i, a = hash(i + seed * 131), b = hash(i + 1 + seed * 131); return (a + (b - a) * f) * 2 - 1; }
 function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -718,22 +737,22 @@ var MA = {
       SN('a-t7', 'temp', 'Water In', 'temp7', 37, 40.1, 520), SN('a-t8', 'temp', 'Water Out', 'temp8', 38, 41.3, 520),
       SN('a-c1', 'curr', 'CPU VRM Output Current', 'curr1', 9, 132, 1)] },
     { id: 'jc42', title: 'Memory modules', driver: 'jc42 · 4 devices', sensors: [
-      SN('a-dimm0', 'temp', null, 'temp1', 41.0, 48.4, 90, { lv: 'mem', dev: 'jc42-i2c-0-18', raw: '0 °C' }), SN('a-dimm1', 'temp', null, 'temp1', 42.0, 49.1, 90, { lv: 'mem', dev: 'jc42-i2c-0-19', raw: '0 °C' }),
-      SN('a-dimm2', 'temp', null, 'temp1', 43.0, 50.2, 90, { lv: 'mem', dev: 'jc42-i2c-0-1a', raw: '0 °C' }), SN('a-dimm3', 'temp', null, 'temp1', 41.5, 48.8, 90, { lv: 'mem', dev: 'jc42-i2c-0-1b', raw: '0 °C' })] },
+      SN('a-dimm0', 'temp', null, 'temp1', 41.0, 48.4, 90, { lv: 'mem', dev: 'jc42-i2c-0-18', rawC: 0 }), SN('a-dimm1', 'temp', null, 'temp1', 42.0, 49.1, 90, { lv: 'mem', dev: 'jc42-i2c-0-19', rawC: 0 }),
+      SN('a-dimm2', 'temp', null, 'temp1', 43.0, 50.2, 90, { lv: 'mem', dev: 'jc42-i2c-0-1a', rawC: 0 }), SN('a-dimm3', 'temp', null, 'temp1', 41.5, 48.8, 90, { lv: 'mem', dev: 'jc42-i2c-0-1b', rawC: 0 })] },
     { id: 'amdgpu', title: 'Graphics card', driver: 'amdgpu-pci-0b00', sensors: [
       SN('a-g1', 'temp', 'edge', 'temp1', 38, 40, 200, { limit: 100 }), SN('a-g2', 'temp', 'junction', 'temp2', 41, 43, 200, { limit: 110 }), SN('a-g3', 'temp', 'mem', 'temp3', 44, 46, 200, { limit: 100 }),
       SN('a-g4', 'fan', null, 'fan1', 830, 840, 60)] },
     { id: 'nvme', title: 'NVMe drive', driver: 'nvme-pci-0100', sensors: [
-      SN('a-n1', 'temp', 'Composite', 'temp1', 39, 41, 300, { limit: 84.8 }), SN('a-n2', 'temp', 'Sensor 1', 'temp2', 39, 41, 300, { raw: '65261.8 °C' }), SN('a-n3', 'temp', 'Sensor 2', 'temp3', 45, 47, 300, { raw: '65261.8 °C' })] },
+      SN('a-n1', 'temp', 'Composite', 'temp1', 39, 41, 300, { limit: 84.8 }), SN('a-n2', 'temp', 'Sensor 1', 'temp2', 39, 41, 300, { rawC: 65261.8 }), SN('a-n3', 'temp', 'Sensor 2', 'temp3', 45, 47, 300, { rawC: 65261.8 })] },
     { id: 'r8169', title: 'Network chip', driver: 'r8169_0_2400:00-mdio-0', sensors: [SN('a-e1', 'temp', null, 'temp1', 48, 49, 300, { limit: 120 })] },
     { id: 'iwlwifi', title: 'Wi-Fi', driver: 'iwlwifi_1-virtual-0', sensors: [SN('a-w1', 'temp', null, 'temp1', 0, 0, 1, { noval: true })] }
   ],
   pins: ['a-t7', 'a-t6'],
   cool: { limit: 'temperature', inferred: true, settle: 1560, sustained: '3.70 GHz', highest: '4.05 GHz, in the first seconds',
-    text: 'The processor sits at 90.2 °C and lowers its clock to stay there. Better cooling would make it faster.',
-    inferredText: 'Inferred from behaviour: this processor does not report its temperature limit. The temperature stopped rising at 90.2 °C while the clock fell from 4.05 to 3.70 GHz.',
-    settleText: 'The slowest sensor, Water In, settled after 26 min.',
-    others: [['Water In', '40.1 °C'], ['Water Out', '41.3 °C'], ['CPU VRM Temperature', '63.8 °C'], ['Memory modules (temp1 × 4)', '45.2 to 47.6 °C'], ['NVMe Composite', '41.0 °C']],
+    text: 'The processor sits at {T:90.2} and lowers its clock to stay there. Better cooling would make it faster.',
+    inferredText: 'Inferred from behaviour: this processor does not report its temperature limit. The temperature stopped rising at {T:90.2} while the clock fell from 4.05 to 3.70 GHz.',
+    settleText: 'The slowest sensor, {S:a-t7}, settled after 26 min.', slowest: 'a-t7',
+    others: [['a-t7', 40.1], ['a-t8', 41.3], ['a-t6', 63.8], ['Memory modules (temp1 × 4)', '{T:45.2} to {T:47.6}'], ['a-n1', 41.0]],
     power: null }
 };
 
@@ -746,7 +765,7 @@ var MB = {
     { title: 'Performance cores', sub: 'L2 1.25 MiB per core', cores: cores(0, 6, function (k, i) { return CR(4 * i, [2 * i, 2 * i + 1], 'P', [70, 70, 68, 68, 66, 66][i]); }) },
     { title: 'Efficiency cluster 1', sub: 'L2 2 MiB shared', cores: cores(0, 4, function (k, i) { return CR(24 + i, [12 + i], 'E', 41); }) },
     { title: 'Efficiency cluster 2', sub: 'L2 2 MiB shared', cores: cores(0, 4, function (k, i) { return CR(28 + i, [16 + i], 'E', 41); }) }] }] },
-  perCoreTemp: true, limit: 100, throttle: true, power: null, powerText: 'This laptop reports its power limit (45 W), not what it draws.', pkgSensor: 'b-pkg',
+  perCoreTemp: true, limit: 100, throttle: true, power: null, powerText: 'This laptop reports its power limit (45 W), not what it draws.', pkgSensor: 'b-pkg', batt: { mains: 'charging', level: 84, onBatt: 71 },
   heat: { idle: 40, peak: 72, tau: 80, coreT: 63 },
   mhz: { idle: [400, 1400], all: function (s, c) { return c.kind === 'P' ? 2800 : 2000; }, diag: function (c) { return c.kind === 'P' ? 3000 : 2200; }, cpumem: function (c) { return c.kind === 'P' ? 2700 : 1900; },
     mem: function (c) { return c.kind === 'P' ? 3900 : 3000; }, one: function (c) { return c.kind === 'P' ? 4600 + (c.rank - 66) * 50 : 3600; } },
@@ -767,9 +786,9 @@ var MB = {
   ],
   pins: ['b-n1'],
   cool: { limit: 'power', settle: 420, sustained: '2.80 GHz performance, 2.00 GHz efficiency', highest: '4.60 / 3.50 GHz in the first second',
-    text: 'The clock dropped at once to stay within the configured 45 W limit. The temperature settled at 72.0 °C, well below its limit of 100 °C. Typical for laptops.',
+    text: 'The clock dropped at once to stay within the configured 45 W limit. The temperature settled at {T:72.0}, well below its limit of {Ti:100}. Typical for laptops.',
     settleText: 'The package temperature settled after 7 min. The throttle counters stayed at 0.',
-    others: [['NVMe Composite', '36.1 °C'], ['ACPI temp2', '31.2 °C'], ['Wi-Fi temp1', '43.0 °C']], power: 'Not measured. The limit is 45 W' }
+    others: [['b-n1', 36.1], ['b-a2', 31.2], ['b-w1', 43.0]], power: 'Not measured. The limit is 45 W' }
 };
 
 var MC = {
@@ -778,7 +797,7 @@ var MC = {
     clocks: [['All cores', '0.40 to 3.40 GHz']], rank: null, rankWhy: 'The system does not rank these cores', microcode: '0xf0', driver: 'intel_pstate', mode: 'Balanced',
     limits: '15 W long term, 25 W for the first 28 s', limitsWhy: null, mitig: [11, 6, 1], feats: { SSE2: true, AVX2: true, FMA: true, 'AVX-512': false }, featCount: 96, variant: 'AVX2 workers', maxMhz: 3400 },
   topo: { pkgs: [{ title: 'Package 0', sub: '', groups: [{ title: 'All cores', sub: 'L3 4 MiB shared · L2 256 KiB per core', cores: [CR(0, [0, 2]), CR(1, [1, 3])] }] }] },
-  perCoreTemp: true, limit: 100, throttle: true, power: null, powerText: 'This laptop reports its power limits (25 W, then 15 W), not what it draws.', pkgSensor: 'c-pkg',
+  perCoreTemp: true, limit: 100, throttle: true, power: null, powerText: 'This laptop reports its power limits (25 W, then 15 W), not what it draws.', pkgSensor: 'c-pkg', batt: { mains: 'notcharging', level: 80, onBatt: 78 },
   heat: { idle: 45, peak: 77, tau: 10, coreT: 70, twoPhase: true },
   mhz: { idle: [400, 1200], all: function (s) { return s < 30 ? 2900 : 2550; }, diag: 2700, cpumem: 2500, mem: 3100, one: function () { return 3400; } },
   mem: { total: 32, free: 24.6, swap: 8, test: 21, gibps: 14.2, roundPerGiB: 6.0, lockable: 0.1, ecc: false, eccText: 'No: this machine does not report memory errors to the system', slots: [
@@ -799,9 +818,9 @@ var MC = {
   ],
   pins: ['c-fan'],
   cool: { limit: 'power', two: true, settle: 240, sustained: '2.40 to 2.70 GHz', highest: '2.90 GHz in the first 30 s',
-    text: 'Two power limits: 25 W for the first half minute, with the processor at 92 °C, then 15 W at a steady 77 °C. The temperature never reached its limit of 100 °C.',
+    text: 'Two power limits: 25 W for the first half minute, with the processor at {Ti:92}, then 15 W at a steady {Ti:77}. The temperature never reached its limit of {Ti:100}.',
     settleText: 'Settled after 4 min, once the second phase held steady.',
-    others: [['fan1', '4600 RPM'], ['temp1 (thinkpad)', '72.4 °C'], ['ACPI temp1', '70.1 °C']], power: 'Not measured. Limits 25 W, then 15 W' }
+    others: [['c-fan', 4600], ['c-t1', 72.4], ['c-a1', 70.1]], power: 'Not measured. Limits 25 W, then 15 W' }
 };
 
 var MD = {
@@ -811,7 +830,7 @@ var MD = {
     limits: null, limitsWhy: 'Not readable on AMD processors', mitig: [10, 9, 0], feats: { SSE2: true, AVX2: true, FMA: true, 'AVX-512': false }, featCount: 106, variant: 'AVX2 workers', maxMhz: 3700 },
   topo: { pkgs: [0, 1].map(function (p) { return { title: 'Package ' + p, sub: '4 core complexes', groups: [0, 1, 2, 3].map(function (g) {
     return { title: 'Core complex ' + (p * 4 + g + 1), sub: 'L3 32 MiB', cores: cores(p * 32 + g * 8, 8, function (i) { return CR(i, [i, i + 64]); }) }; }) }; }) },
-  perCoreTemp: false, limit: null, throttle: false, power: null, powerText: 'No power sensor on this machine.', pkgSensor: 'd-t0',
+  perCoreTemp: false, limit: null, throttle: false, power: 'sensor', powerSensor: 'd-p0', powerText: '', pkgSensor: 'd-t0',
   heat: { idle: 42, peak: 71, tau: 40, coreT: 52 },
   mhz: { idle: [1500, 2800], all: function () { return 3300; }, diag: 3300, cpumem: 3250, mem: 3500, one: function () { return 3700; } },
   mem: { total: 256, free: 241, swap: 8, test: 230, gibps: 96, roundPerGiB: 1.1, lockable: 0.3, ecc: true, eccText: 'Yes, through amd64_edac. Count: 0', slots: [],
@@ -821,13 +840,14 @@ var MD = {
   devices: [
     { id: 'k10-0', title: 'Processor 0', driver: 'k10temp-pci-00c3', sensors: [SN('d-t0', 'temp', 'Tctl', 'temp1', 42, null, 1, { special: 'pkg' })] },
     { id: 'k10-1', title: 'Processor 1', driver: 'k10temp-pci-00cb', sensors: [SN('d-t1', 'temp', 'Tctl', 'temp1', 41, 69.6, 1, { special: 'pkgf' })] },
+    { id: 'meter', title: 'Power meter', driver: 'acpi_power_meter-acpi-0', sensors: [SN('d-p0', 'power', 'Processors', 'power1', 118, 452, 4)] },
     { id: 'nct', title: 'Motherboard', driver: 'nct6779-isa-0290', sensors: [SN('d-f1', 'fan', 'SYS_FAN1', 'fan1', 1450, 2100, 30), SN('d-f2', 'fan', 'SYS_FAN2', 'fan2', 1440, 2080, 30),
       zeroFan('d-f3', 'SYS_FAN3', 'fan3'), SN('d-s1', 'temp', 'SYSTIN', 'temp1', 31, 34, 300), SN('d-s2', 'temp', 'CPUTIN', 'temp2', 40, 52, 60)] }
   ],
   pins: [],
   cool: { limit: 'clock', settle: 600, sustained: '3.30 GHz', highest: '3.30 GHz',
-    text: 'Both processors run at their highest all-core clock and stay cool, at 71 °C. The cooling is not what limits them.', settleText: 'Settled after 10 min.',
-    others: [['SYS_FAN1', '2100 RPM'], ['CPUTIN', '52.0 °C'], ['Processor 1 Tctl', '69.6 °C']], power: 'Not measured on this machine' }
+    text: 'Both processors run at their highest all-core clock and stay cool, at {Ti:71}. The cooling is not what limits them.', settleText: 'Settled after 10 min.',
+    others: [['d-f1', 2100], ['d-s2', 52.0], ['d-t1', 69.6]], power: null }
 };
 (function () {
   var names = 'ABCDEFGH'.split(''), list = [];
@@ -876,6 +896,11 @@ function cpuName(M, cpu) {
   if (c.kind) parts.push(c.kind === 'P' ? 'performance core' : 'efficiency core');
   return 'CPU ' + cpu + ' (' + parts.join(', ') + ')';
 }
+function battText(M, onBattery) {
+  var b = M.batt; if (!b) return null;
+  if (onBattery) return 'Discharging, ' + b.onBatt + ' %';
+  return (b.mains === 'full' ? 'Full' : b.mains === 'charging' ? 'Charging, ' + b.level + ' %' : 'Not charging, ' + b.level + ' %') + ' · on mains power';
+}
 function sensorName(s, renames) { return (renames && renames[s.id]) || s.lbl || s.inp; }
 
 /* ---------- tests ---------- */
@@ -904,21 +929,22 @@ function unavailable(M, test) {
   return null;
 }
 function defCfg(M, test) {
-  var c = { mode: 'time', dur: 3600, rounds: 1, size: 'all', isa: 'auto', cpus: null, perCore: 180, order: 'seq', both: false, skip: [], memGiB: M.mem.test,
-    threads: Math.min(M.T.nThreads, 16), patOn: [true, true, true, true, true, true, true, true], patOrder: [0, 1, 2, 3, 4, 5, 6, 7], maxMin: 45, settle: 'auto' };
+  var c = { mode: 'time', dur: 3600, rounds: 1, size: 'all', isa: 'auto', cpus: null, perCore: 180, order: 'seq', both: false, skip: [], memGiB: Math.min(M.mem.test, memMax(M)),
+    threads: M.T.nCores, patOn: [true, true, true, true, true, true, true, true], patOrder: [0, 1, 2, 3, 4, 5, 6, 7], maxMin: 45, settle: 'auto' };
   if (test === 'core') c.mode = 'rounds';
   if (test === 'memory') { c.mode = 'rounds'; c.rounds = 4; }
   if (test === 'diag') c.dur = 900;
-  if (test === 'cpumem') c.memGiB = Math.round(M.mem.test * 0.6);
+  if (test === 'cpumem') { c.memGiB = Math.min(Math.round(M.mem.test * 0.6), memMax(M)); c.size = 'large'; }
   return c;
 }
+function memMax(M) { return Math.floor(M.mem.free); }
 function fullCfg(M, test, part) { var c = defCfg(M, test); Object.keys(part || {}).forEach(function (k) { c[k] = part[k]; }); return c; }
 function seedSeqs() {
   return [
     { id: 'quick', name: 'Quick Check', builtIn: true, repeat: 1, stopOnFail: false, steps: [{ test: 'cpu-all', cfg: { mode: 'time', dur: 600 } }, { test: 'memory', cfg: { mode: 'rounds', rounds: 1 } }] },
     { id: 'overnight', name: 'Overnight', builtIn: true, repeat: 1, stopOnFail: false, steps: [{ test: 'cpu-all', cfg: { mode: 'time', dur: 3600 } }, { test: 'core', cfg: { mode: 'rounds', rounds: 2, perCore: 180 } },
       { test: 'memory', cfg: { mode: 'rounds', rounds: 4 } }, { test: 'cpumem', cfg: { mode: 'time', dur: 3600 } }] },
-    { id: 'uv', name: 'Undervolt Check', builtIn: false, repeat: 2, stopOnFail: true, steps: [{ test: 'core', cfg: { mode: 'rounds', rounds: 1, perCore: 120, order: 'pref' } }, { test: 'cpu-all', cfg: { mode: 'time', dur: 900, size: 'small' } }] }
+    { id: 'uv', name: 'Undervolt Check', builtIn: false, repeat: 2, stopOnFail: true, steps: [{ test: 'core', cfg: { mode: 'rounds', rounds: 1, perCore: 120, order: 'pref' } }, { test: 'cpu-all', cfg: { mode: 'time', dur: 900, size: 'small' } }, { test: 'diag', cfg: { mode: 'time', dur: 900 } }] }
   ];
 }
 function coreOrder(M, c) {
@@ -931,7 +957,7 @@ function coreOrder(M, c) {
 function stepSummary(M, st) {
   var c = st.cfg, T = st.test;
   if (T === 'cooling') return 'Until the temperatures settle, at most ' + c.maxMin + ' min';
-  var base = c.mode === 'until' ? 'Until stopped' : c.mode === 'rounds' ? (c.rounds + (c.rounds === 1 ? ' round' : ' rounds')) : fmtWords(c.dur);
+  var base = c.mode === 'until' ? 'Until stopped' : c.mode === 'rounds' ? plural(c.rounds, 'round') : fmtWords(c.dur);
   if (T === 'core') base += ', ' + fmtDurShort(c.perCore) + ' per core';
   if (T === 'memory') base += ', ' + fmtGiB(c.memGiB);
   return base;
@@ -969,6 +995,7 @@ function buildSchedule(M, r) {
   var segs = [], o = 0, open = false;
   r.steps.forEach(function (st, si) {
     if (open) return;
+    if (st.skipped) { segs.push({ kind: 'step', t0: o, t1: o, step: si, skipped: true }); return; }
     var d = stepSegs(M, st, o, si, segs);
     segs.push({ kind: 'step', t0: o, t1: d == null ? Infinity : o + d, step: si });
     if (d == null) open = true; else o += d;
@@ -981,6 +1008,7 @@ function makeRun(M, def, t, extra) {
   var steps;
   if (def.seq) { steps = []; for (var k = 0; k < (def.seq.repeat || 1); k++) def.seq.steps.forEach(function (st) { steps.push({ test: st.test, cfg: fullCfg(M, st.test, st.cfg) }); }); }
   else steps = [{ test: def.test, cfg: fullCfg(M, def.test, def.cfg) }];
+  if (def.seq) steps.forEach(function (st) { if (unavailable(M, st.test)) st.skipped = true; });
   var r = { id: uid(), mk: M.key, def: clone(def), isSeq: !!def.seq, title: def.seq ? def.seq.name : TESTS[def.test].title, stopOnFail: def.seq ? !!def.seq.stopOnFail : false,
     steps: steps, t: t || 0, phase: 'running', errors: [], events: [], verdict: null, startedAt: Date.now() - (t || 0) * 1000, abort: null };
   r.sched = buildSchedule(M, r);
@@ -989,7 +1017,7 @@ function makeRun(M, def, t, extra) {
 }
 function stepAt(r, t) {
   var st = r.sched.steps, last = st[0];
-  for (var i = 0; i < st.length; i++) { if (t >= st[i].t0 && t < st[i].t1) return st[i]; if (st[i].t0 <= t) last = st[i]; }
+  for (var i = 0; i < st.length; i++) { if (st[i].skipped) continue; if (!last || last.skipped) last = st[i]; if (t >= st[i].t0 && t < st[i].t1) return st[i]; if (st[i].t0 <= t) last = st[i]; }
   return last;
 }
 function segAt(r, kind, t, step) {
@@ -1070,13 +1098,15 @@ function sensVal(M, sn, ctx) {
   return sn.base + (sn.peak - sn.base) * hv + noise(ctx.t + sn.seed, sn.seed) * sn.nz;
 }
 var DERIV = null; /* the user's derived power for the shown machine: { curr, volt } or null */
+function hasPower(M) { return M.power === 'sensor' || !!DERIV; }
 function powerW(M, ctx) {
+  if (M.power === 'sensor') return sensVal(M, M.sensors[M.powerSensor], ctx);
   var d = DERIV; if (!d || !M.sensors[d.curr] || !M.sensors[d.volt]) return null;
   return sensVal(M, M.sensors[d.volt], ctx) * sensVal(M, M.sensors[d.curr], ctx);
 }
 /* battery sensors are left out: their product is the whole laptop's power while it discharges, never the processor's */
 function powerCands(M) { var ok = function (x) { return x.devId !== 'bat' && !x.special; }; return { curr: M.sensorList.filter(function (x) { return x.kind === 'curr' && ok(x); }), volt: M.sensorList.filter(function (x) { return x.kind === 'in' && ok(x); }) }; }
-function noDeriveWhy(M) { return M.sensorList.some(function (x) { return x.devId === 'bat'; }) ? 'The only current and voltage sensors are the battery’s: their product is the whole laptop’s power while it discharges, never the processor’s.' : 'This machine has no current or voltage sensor.'; }
+function noDeriveWhy(M, renames) { if (M.power === 'sensor') return 'This machine measures power: ' + sensorName(M.sensors[M.powerSensor], renames) + '.'; return M.sensorList.some(function (x) { return x.devId === 'bat'; }) ? 'The only current and voltage sensors are the battery’s: their product is the whole laptop’s power while it discharges, never the processor’s.' : 'This machine has no current or voltage sensor.'; }
 function derivedId(M) { return M.key + '-derived'; }
 function canDerive(M) { var c = powerCands(M); return M.power !== 'sensor' && c.curr.length > 0 && c.volt.length > 0; }
 function inputName(sn, renames) { return sensorName(sn, renames) + (sn.lbl || (renames && renames[sn.id]) ? ' (' + sn.inp + ')' : ' of ' + sn.devTitle.toLowerCase()); }
@@ -1084,6 +1114,7 @@ function derivedText(M, renames) { var d = DERIV; if (!d) return ''; return inpu
 function selfTestRate(c) { return 0.118 * ({ small: 1.7, medium: 1, large: 0.3, all: 1 }[c.size] || 1); }
 
 /* ---------- per-CPU states, errors, events ---------- */
+var PH = ' gs-placeholder';
 function cpuStates(M, r, t) {
   var n = M.T.nThreads, out = [], done = r.phase === 'done', tt = done ? Math.max(0, t - 0.001) : t;
   var stp = stepAt(r, tt), st = r.steps[stp.step], c = st.cfg, T = st.test, i;
@@ -1094,8 +1125,12 @@ function cpuStates(M, r, t) {
       var info = M.T.cpus[i], ci = info.core;
       if ((c.skip || []).indexOf(ci) >= 0) { out[i] = 'skip'; continue; }
       if (info.thread > 0 && !c.both) { out[i] = 'excl'; continue; }
-      var did = turns.some(function (s) { return s.core === ci && s.t1 <= tt + 0.01; });
-      if (cur && cur.core === ci) out[i] = 'run'; else if (did) out[i] = 'pass'; else out[i] = done ? 'none' : 'wait';
+      /* passed only after all its rounds; between rounds it waits */
+      var mine = turns.filter(function (s) { return s.core === ci; }), fin = mine.filter(function (s) { return s.t1 <= tt + 0.01; }).length;
+      if (cur && cur.core === ci) out[i] = 'run';
+      else if (mine.length && fin === mine.length) out[i] = 'pass';
+      else if (fin > 0) out[i] = done ? 'part' : 'wait';
+      else out[i] = done ? 'none' : 'wait';
     }
   } else if (T === 'memory') {
     for (i = 0; i < n; i++) out[i] = !done && i < c.threads && r.phase !== 'preparing' ? 'run' : 'idle';
@@ -1121,7 +1156,7 @@ function errAt(M, r, kind, cpu, t, extra) {
   }
   if (kind === 'kernel') { Object.assign(e, { what: 'Machine check, corrected', count: 1 }); return e; }
   var c = ctx.cfg || {}, info = M.T.cpus[cpu];
-  Object.assign(e, { cpu: cpu, core: info.core, size: c.size === 'small' ? '32K' : c.size === 'large' ? '64M' : SIZES[Math.floor(hash(t * 0.37) * SIZES.length)], isa: isaName(M, c),
+  Object.assign(e, { cpu: cpu, core: info.core, size: ctx.st && ctx.st.test === 'diag' ? null : c.size === 'small' ? '32K' : c.size === 'large' ? '64M' : SIZES[Math.floor(hash(t * 0.37) * SIZES.length)], isa: isaName(M, c),
     temp: M.perCoreTemp ? coreTemp(M, ctx, info.core) : pkgT(M, ctx), tempSrc: M.perCoreTemp ? 'core' : 'package', mhz: cpuMhz(M, ctx, cpu) });
   if (kind === 'crash') e.signal = 'segmentation fault';
   if (kind === 'hang') e.hangFor = 30;
@@ -1135,7 +1170,7 @@ function errView(M, e) {
     var bl = e.bits.map(function (b) { return 'bit ' + b; }).join(', ');
     return { title: 'Memory: ' + e.count + (e.count === 1 ? ' error' : ' errors') + ' in “' + e.pattern + '”, round ' + e.round,
       sub: 'First after ' + fmtDur(e.t) + '. ' + bl.charAt(0).toUpperCase() + bl.slice(1) + '. The test cannot tell which module holds the address.',
-      short: 'Memory: ' + e.count + ' errors in “' + e.pattern + '”',
+      short: 'Memory: ' + plural(e.count, 'error') + ' in “' + e.pattern + '”',
       rows: [['Address', e.addr], ['Expected', e.exp], ['Read', e.act], ['Bits that differ', bl], ['Second read', e.second === 'correct' ? 'Correct: the error did not repeat' : 'Wrong again'], ['Pattern test', e.pattern + ', round ' + e.round], ['Thread', 'Memory thread ' + e.thread]],
       hasHist: true, hist: e.hist };
   }
@@ -1146,12 +1181,12 @@ function errView(M, e) {
   if (c.kind) rows.push(['Kind of core', c.kind === 'P' ? 'Performance' : 'Efficiency']);
   rows.push(['Time into the test', fmtDur(e.t)]);
   if (e.kind === 'diag') rows = rows.concat([['Diagnostic test', e.test], ['Expected', e.exp], ['Actual', e.act], ['Bits that differ', e.diff]]);
-  else rows = rows.concat([['Computation size', e.size], ['Instruction set', e.isa]]);
-  rows.push(['Temperature', e.temp == null ? 'No sensor' : fmtT(e.temp) + (e.tempSrc === 'core' ? ', this core' : ', package')]);
-  rows.push(['Clock', e.mhz == null ? 'Not known' : fmtGHz(e.mhz) + ' GHz']);
+  else rows = rows.concat((e.size ? [['Computation size', e.size]] : []).concat([['Instruction set', e.isa]]));
+  rows.push(['Temperature', e.temp == null ? 'Not measured: no temperature sensor' : fmtT(e.temp) + (e.tempSrc === 'core' ? ', this core' : ', package'), e.temp == null]);
+  rows.push(['Clock', e.mhz == null ? 'Not known: no clock information' : fmtGHz(e.mhz) + ' GHz', e.mhz == null]);
   if (e.kind === 'crash') rows.push(['Signal', e.signal]);
   if (e.kind === 'hang') rows.push(['No progress for', e.hangFor + ' s']);
-  var sub = e.kind === 'diag' ? e.test + '. Expected ' + e.exp + ', got ' + e.act + '.' : 'Size ' + e.size + ', ' + e.isa + '. ' + (e.temp == null ? '' : fmtT(e.temp) + ', ') + (e.mhz == null ? '' : fmtGHz(e.mhz) + ' GHz.');
+  var sub = e.kind === 'diag' ? e.test + '. Expected ' + e.exp + ', got ' + e.act + '.' : (e.size ? 'Size ' + e.size + ', ' : '') + e.isa + '. ' + (e.temp == null ? '' : fmtT(e.temp) + ', ') + (e.mhz == null ? '' : fmtGHz(e.mhz) + ' GHz.');
   return { title: cpuName(M, e.cpu) + ': ' + ERR_WORD[e.kind] + ' after ' + fmtDur(e.t) + extra, sub: sub, short: 'CPU ' + e.cpu + ' (core ' + c.n + '): ' + ERR_WORD[e.kind], rows: rows, hasHist: false };
 }
 function errCores(M, r) {
@@ -1173,8 +1208,9 @@ function goesOnText(M, r, test) {
 }
 function errCount(r) { return r.errors.reduce(function (a, e) { return a + (e.count || 1); }, 0); }
 function runEvents(M, r, tNow) {
-  var ev = [{ t: 0, text: 'Started ' + r.title, g: 'run', cls: '' }];
+  var ev = [{ t: 0, o: 0, text: 'Started ' + r.title, g: 'run', cls: '' }];
   r.sched.segs.forEach(function (s) {
+    if (s.kind === 'step' && s.skipped) { if (s.t0 <= tNow + 0.01) ev.push({ t: s.t0, text: 'Step ' + (s.step + 1) + ' skipped: ' + TESTS[r.steps[s.step].test].title + ' is not available on this machine', g: 'skip', cls: '' }); return; }
     if (!(s.t1 <= tNow + 0.01) || s.t1 === Infinity) return;
     if (s.kind === 'turn') {
       var core = M.T.cores[s.core], bad = r.errors.some(function (e) { return e.cpu != null && e.core === s.core && e.t >= s.t0 && e.t <= s.t1; });
@@ -1189,14 +1225,17 @@ function runEvents(M, r, tNow) {
   });
   r.errors.forEach(function (e) { if (e.t <= tNow) ev.push({ t: e.t, text: errView(M, e).short, g: 'fail', cls: 'is-err' }); });
   r.events.forEach(function (e) { if (e.t <= tNow) ev.push(e); });
-  if (r.phase === 'done') { var V = VERDICT[r.verdict]; ev.push({ t: r.t, text: 'Ended: ' + V.word.toLowerCase(), g: V.g, cls: r.verdict === 'pass' ? 'is-ok' : r.verdict === 'fail' ? 'is-err' : 'is-warn' }); }
-  ev.sort(function (a, b) { return b.t - a.t; });
+  if (r.phase === 'done') { var V = VERDICT[r.verdict]; ev.push({ t: r.t, o: 2, text: 'Ended: ' + V.word.toLowerCase(), g: V.g, cls: r.verdict === 'pass' ? 'is-ok' : r.verdict === 'fail' ? 'is-err' : 'is-warn' }); }
+  /* newest first; within the same second "Ended" is the last thing that happened */
+  ev.forEach(function (e, i) { e.k = i; if (e.o == null) e.o = 1; });
+  ev.sort(function (a, b) { return Math.round(b.t) - Math.round(a.t) || b.o - a.o || b.t - a.t || b.k - a.k; });
   return ev;
 }
 function verdictView(M, r) {
   var v = r.verdict, V = VERDICT[v], n = errCount(r), cores = errCores(M, r), text, note = '', title = V.word;
-  var scope = r.steps.length > 1 ? ' over ' + r.steps.length + ' steps' : '';
-  if (v === 'pass') { text = 'No errors in ' + fmtDur(r.t) + scope + '.'; note = 'No test can prove that a machine is stable. This one found no error in the time it ran.'; }
+  var ranN = r.steps.filter(function (x) { return !x.skipped; }).length, skN = r.steps.length - ranN;
+  var scope = r.steps.length > 1 ? ' over ' + plural(ranN, 'step') : '', skipped = skN ? ' ' + plural(skN, 'step') + (skN === 1 ? ' was' : ' were') + ' skipped: not available on this machine.' : '';
+  if (v === 'pass') { text = 'No errors in ' + fmtDur(r.t) + scope + '.' + skipped; note = 'No test can prove that a machine is stable. This one found no error in the time it ran.'; }
   else if (v === 'fail') {
     var memN = r.errors.filter(function (e) { return e.kind === 'mem'; }).reduce(function (a, e) { return a + e.count; }, 0), kerN = r.errors.filter(function (e) { return e.kind === 'kernel'; }).length;
     var cpuN = n - memN - kerN, parts = [];
@@ -1206,30 +1245,34 @@ function verdictView(M, r) {
     text = parts.join('; ') + '.';
     text = text.charAt(0).toUpperCase() + text.slice(1);
     if (r.endHow === 'stop') text += ' Then stopped by you after ' + fmtDur(r.t) + '.';
-    if (r.endHow === 'abort') text += ' Then aborted: ' + r.abort.text;
+    if (r.endHow === 'abort') text += ' Then aborted: ' + tx(r.abort.text, M);
+    if (r.endHow === 'firsterr') text += ' The run stopped at the first error, after ' + fmtDur(r.t) + '.';
+    if (r.endHow === 'int') text += ' Then interrupted: the machine froze or restarted ' + fmtDur(r.t) + ' into the run' + (r.intWhere ? ', during ' + r.intWhere : '') + '.';
     note = r.errors.some(function (e) { return e.kind === 'mem'; }) ? 'The memory test cannot tell which module holds a failing address.' : 'A run that has found an error is failed, whatever happens after it.';
   }
   else if (v === 'stop') { text = 'Stopped after ' + fmtDur(r.t) + ', no errors so far.'; note = 'Not a pass: the test did not complete.'; }
-  else if (v === 'abort') { title = 'Aborted: ' + r.abort.short; text = r.abort.text; note = 'Not a hardware fault: the test stopped to protect the machine.'; }
+  else if (v === 'abort') { title = 'Aborted: ' + r.abort.short; text = tx(r.abort.text, M); note = 'Not a hardware fault: the test stopped to protect the machine.'; }
   else if (v === 'int') { text = 'The machine froze or restarted ' + fmtDur(r.t) + ' into the run' + (r.intWhere ? ', during ' + r.intWhere : '') + '.'; note = 'For someone tuning a processor, a freeze is a result too.'; }
   var g = gl(V.g);
   return { title: title, text: text, note: note, hasNote: !!note, cls: 'gs-vicon ' + V.cls, gd: g.gd, gcls: g.gcls, pillCls: 'gs-pill ' + V.cls, word: title };
 }
 
 /* ---------- CPU map ---------- */
+var SMALL_MAP = 24; /* the small form of the map, from this many cores up */
+function legendFor(states) { return STATE_ORDER.filter(function (k) { return states.indexOf(k) >= 0; }); }
 function buildMap(M, o) {
-  var T = M.T, small = o.small != null ? o.small : T.nCores > 24, two = T.cores[0].threads.length > 1;
+  var T = M.T, small = o.small != null ? o.small : T.nCores >= SMALL_MAP, two = T.cores[0].threads.length > 1;
   var tile = small ? (two ? 22 : 18) : (o.narrow ? 64 : 76);
   var pkgs = M.topo.pkgs.map(function (p) {
     return { title: p.title, sub: p.sub || '', groups: p.groups.map(function (g) {
       return { title: g.title, sub: g.sub, coresStyle: { gridTemplateColumns: 'repeat(auto-fill,minmax(' + tile + 'px,1fr))' }, cores: g.cores.map(function (c) {
         var ct = o.coreTemp ? o.coreTemp(c.idx) : null;
         return { name: c.label, kind: c.kind || '', hasKind: !!c.kind, rank: o.showRank && c.rank != null ? '★' + c.rank : '', hasRank: !!(o.showRank && c.rank != null),
-          temp: ct == null ? '' : fmtT0(ct), hasTemp: ct != null, tip: c.label + (c.kind ? (c.kind === 'P' ? ', performance core' : ', efficiency core') : '') + (ct != null ? ', ' + fmtT(ct) : '') + (c.rank != null ? ', preference ' + c.rank : ''),
+          temp: ct == null ? '' : fmtT0(ct), hasTemp: ct != null, tip: c.label + (c.kind ? (c.kind === 'P' ? ', performance core' : ', efficiency core') : '') + (ct != null ? ', ' + fmtT(ct) : '') + (o.showRank && c.rank != null ? ', preference ' + c.rank : ''),
           cells: c.threads.map(function (cpu) {
             var st = o.states ? o.states[cpu] : 'idle', g = gl(STATE_GL[st] || 'none'), v = o.value ? o.value(cpu) : '';
             var lbl = STATE_LABEL[st] || '';
-            var tip = 'CPU ' + cpu + ' · ' + c.label + (c.threads.length > 1 ? ', ' + (M.T.cpus[cpu].thread ? 'second' : 'first') + ' thread' : '') + (lbl ? ' · ' + lbl : '') + (o.tip ? o.tip(cpu) : '');
+            var tip = 'CPU ' + cpu + ' · ' + c.label + (c.threads.length > 1 ? ', ' + (M.T.cpus[cpu].thread ? 'second' : 'first') + ' thread' : '') + (lbl ? ' · ' + lbl : '') + (o.tip ? o.tip(cpu) : small && v ? ' · ' + v + (o.unit ? ' ' + o.unit : '') : '');
             return { cls: 'gs-thr st-' + st, gd: g.gd, gcls: g.gcls, n: String(cpu), v: v, tip: tip, btn: !!o.pick, div: !o.pick, onClick: o.pick ? function () { o.pick(cpu, c); } : null, pressed: st === 'sel' ? 'true' : 'false' };
           }) };
       }) };
@@ -1302,7 +1345,7 @@ function buildGraph(o) {
   out.H = bottom + 22; out.viewBox = '0 0 ' + W + ' ' + out.H;
   if (o.hover != null && o.hover >= t0 && o.hover <= t1) {
     var hx = X(o.hover), rows = [];
-    o.panels.forEach(function (p) { if (p.note) return; p.lines.forEach(function (ln) { var v = ln.fn(o.hover); rows.push({ label: ln.name, value: v == null ? '—' : p.fmt(v, true) }); }); });
+    o.panels.forEach(function (p) { if (p.note) return; p.lines.forEach(function (ln) { var v = ln.fn(o.hover); rows.push({ label: ln.name, value: v == null ? 'No value' : p.fmt(v, true), cls: v == null ? 'gs-placeholder' : '' }); }); });
     out.hasHover = true; out.hover = { x: hx, y1: top0, y2: bottom };
     out.hasReadout = true;
     out.readout = { style: { left: (hx / W * 100) + '%', top: ((o.ctrlH || 44) + top0) + 'px', transform: hx / W > 0.6 ? 'translateX(calc(-100% - 12px))' : 'translateX(12px)' }, title: o.hoverTitle ? o.hoverTitle(o.hover) : 'At ' + fmtHMS(o.hover), rows: rows };
@@ -1333,17 +1376,18 @@ function seriesFns(M, r, s) {
   };
 }
 function sensorPanel(M, sn, fn, renames, h) {
-  var fmt = sn.kind === 'power' ? function (v) { return Math.round(v) + ' W'; } : sn.kind === 'temp' ? function (v, full) { return full ? fmtT(v) : Math.round(tempNum(v)) + '°'; } : sn.kind === 'fan' ? function (v) { return Math.round(v) + (v > 999 ? '' : ' RPM'); } : sn.kind === 'in' ? function (v) { return v.toFixed(2) + ' V'; } : function (v) { return v.toFixed(0) + ' A'; };
+  var fmt = sn.kind === 'power' ? function (v) { return Math.round(v) + ' W'; } : sn.kind === 'temp' ? function (v, full) { return full ? fmtT(v) : Math.round(tempNum(v)) + '°'; } : sn.kind === 'fan' ? function (v) { return fmtRpm(v); } : sn.kind === 'in' ? function (v) { return v.toFixed(2) + ' V'; } : function (v) { return v.toFixed(0) + ' A'; };
   var step = sn.kind === 'temp' ? 5 : sn.kind === 'fan' ? 100 : sn.kind === 'in' ? 0.05 : 20;
-  return { title: sensorName(sn, renames) + (sn.special === 'derived' ? '' : ' · ' + sn.devTitle), h: h || 56, step: step, fmt: fmt, lines: [{ fn: fn, cls: 'c3', name: sensorName(sn, renames) }],
+  return { title: sensorName(sn, renames) + (sn.special === 'derived' ? '' : ' · ' + sn.devTitle), h: h || 56, step: step, fmt: fmt, zero: sn.kind === 'fan' || sn.kind === 'curr' || sn.kind === 'power', lines: [{ fn: fn, cls: 'c3', name: sensorName(sn, renames) }],
     note: sn.noval ? 'This sensor has no value right now' : null };
 }
 function runGraph(M, r, s, self, key, W) {
-  var g = s.graphs[key] || { range: 0, end: null }, live = r.phase !== 'done', T = Math.max(r.t, 1), fns = seriesFns(M, r, s);
-  var ranges = [{ label: 'Whole Run' }], spans = [null];
-  if (T > 3900) { ranges.push({ label: 'Last Hour' }); spans.push(3600); }
-  if (T > 420) { ranges.push({ label: '5 Minutes' }); spans.push(300); }
-  var ri = Math.min(g.range || 0, spans.length - 1), span = spans[ri], end = span ? Math.min(T, g.end != null ? Math.max(g.end, span) : T) : T, t0 = span ? end - span : 0;
+  var g = s.graphs[key] || { range: 'whole', end: null }, live = r.phase !== 'done', T = Math.max(r.t, 1), fns = seriesFns(M, r, s);
+  var ranges = [{ label: 'Whole Run' }], spans = [null], rkeys = ['whole'];
+  if (T > 3900) { ranges.push({ label: 'Last Hour' }); spans.push(3600); rkeys.push('hour'); }
+  if (T > 420) { ranges.push({ label: '5 Minutes' }); spans.push(300); rkeys.push('5min'); }
+  /* the switch remembers the range, not its position in the list */
+  var ri = Math.max(0, rkeys.indexOf(g.range)), span = spans[ri], end = span ? Math.min(T, g.end != null ? Math.max(g.end, span) : T) : T, t0 = span ? end - span : 0;
   var panels = [];
   if (M.heat) panels.push({ title: 'Temperature · ' + sensorName(M.sensors[M.pkgSensor], s.renames), h: W > 600 ? 104 : 84, step: 10, limit: effLimit(s, M), limitLabel: limitLabel(s, M),
     fmt: function (v, full) { return full ? fmtT(v) : Math.round(tempNum(v)) + '°'; }, lines: [{ fn: fns.pkg, cls: 'c1', name: sensorName(M.sensors[M.pkgSensor], s.renames) }] });
@@ -1352,9 +1396,10 @@ function runGraph(M, r, s, self, key, W) {
     var lines = M.hybrid ? [{ fn: fns.pmean, cls: 'c0', name: 'Performance cores, mean' }, { fn: fns.emean, cls: 'c2', name: 'Efficiency cores, mean' }] : [{ fn: fns.mean, cls: 'c0', name: 'Mean clock' }, { fn: fns.high, cls: 'c0', dash: true, name: 'Highest clock' }];
     panels.push({ title: M.hybrid ? 'Clock · performance and efficiency cores' : 'Clock · mean, and highest (dashed)', h: W > 600 ? 76 : 64, step: 1000, zero: true, fmt: function (v) { return (v / 1000).toFixed(v >= 1000 && v % 1000 ? 1 : 0) + ' GHz'; }, lines: lines });
   } else panels.push({ title: 'Clock', h: 44, note: 'This machine exposes no clock information' });
-  if (DERIV) panels.push({ title: 'Power · derived', h: 64, step: 50, zero: true, fmt: function (v) { return Math.round(v) + ' W'; }, lines: [{ fn: fns.power, cls: 'c2', name: 'Derived power' }] });
+  if (M.power === 'sensor') { var psn = M.sensors[M.powerSensor]; panels.push({ title: 'Power · ' + sensorName(psn, s.renames), h: 64, step: 50, zero: true, fmt: function (v) { return Math.round(v) + ' W'; }, lines: [{ fn: fns.power, cls: 'c2', name: sensorName(psn, s.renames) }] }); }
+  else if (DERIV) panels.push({ title: 'Power · derived', h: 64, step: 50, zero: true, fmt: function (v) { return Math.round(v) + ' W'; }, lines: [{ fn: fns.power, cls: 'c2', name: 'Derived power' }] });
   else panels.push({ title: 'Power', h: 40, note: canDerive(M) ? 'Not measured: no power sensor, and no derived power set up' : 'Not measured on this machine' });
-  (s.pins[M.key] || []).filter(function (id) { return id !== derivedId(M); }).slice(0, 3).forEach(function (id) { var sn = M.sensors[id]; if (sn) panels.push(sensorPanel(M, sn, fns.sensor(id), s.renames)); });
+  (s.pins[M.key] || []).filter(function (id) { return id !== derivedId(M) && id !== M.powerSensor; }).slice(0, 3).forEach(function (id) { var sn = M.sensors[id]; if (sn) panels.push(sensorPanel(M, sn, fns.sensor(id), s.renames)); });
   var bands = [], alt = false;
   r.sched.segs.forEach(function (sg) {
     if (sg.kind === 'turn') { bands.push({ t0: sg.t0, t1: Math.min(sg.t1, T), label: 'C' + M.T.cores[sg.core].n, alt: alt }); alt = !alt; }
@@ -1364,16 +1409,18 @@ function runGraph(M, r, s, self, key, W) {
   if (r.steps.length > 1) bands = bands.filter(function (b) { return / · /.test(b.label); });
   var marks = r.errors.map(function (e) { return { t: e.t, kind: 'err', label: errView(M, e).short + ', at ' + fmtHMS(e.t) }; })
     .concat(r.events.filter(function (e) { return e.kind === 'throttle'; }).map(function (e) { return { t: e.t, kind: 'thr', label: e.text }; }));
+  var strip = !!(span && M.heat), errMk = marks.some(function (m) { return m.kind === 'err'; }), thrMk = marks.some(function (m) { return m.kind === 'thr'; });
   var go = buildGraph({ W: W, t0: t0, t1: end, absT1: T, panels: panels, bands: bands, marks: marks, hover: s.hover && s.hover.key === key ? s.hover.t : null,
     onHover: function (t) { self.setHover(key, t); }, title: 'Over Time',
-    ranges: ranges.length > 1 ? ranges : null, rangeSel: ri, onRange: function (i) { self.setGraph(key, { range: i, end: null }); },
+    ranges: ranges.length > 1 ? ranges : null, rangeSel: ri, onRange: function (i) { self.setGraph(key, { range: rkeys[i], end: null }); },
     follow: span && live && g.end != null && g.end < T - 1 ? function () { self.setGraph(key, { end: null }); } : null,
-    overview: span && M.heat ? { t0: 0, t1: T, fn: fns.pkg, onPick: function (t) { self.setGraph(key, { end: Math.min(T, Math.max(span, t + span / 2)) }); } } : null,
-    caption: (DERIV ? 'Derived power: ' + derivedText(M, s.renames) + '. ' : '') + (span ? 'The strip above shows the whole run: click it to move the view. ' : '') + (marks.length ? 'Marks at the top: errors' + (M.throttle ? ' and throttling' : '') + '. ' : '') + 'Point at the graph for the values at a moment.',
+    overview: strip ? { t0: 0, t1: T, fn: fns.pkg, onPick: function (t) { self.setGraph(key, { end: Math.min(T, Math.max(span, t + span / 2)) }); } } : null,
+    caption: (DERIV ? 'Derived power: ' + derivedText(M, s.renames) + '. ' : '') + (strip ? 'The strip above shows the whole run: click it to move the view. ' : '') + (marks.length ? 'Marks at the top: ' + [errMk ? 'errors' : '', thrMk ? 'throttling' : ''].filter(Boolean).join(' and ') + '. ' : '') + 'Point at the graph for the values at a moment.',
     aria: 'Temperature, clock and power over the run' });
   return go;
 }
 function effLimit(s, M) { var L = s.prefs.limit[M.key]; if (!L || !L.on) return null; return L.value != null ? L.value : M.limit; }
+function limitSub(M) { return M.limit != null ? 'This processor reports a limit of ' + fmtT(M.limit) + '.' : M.heat ? 'This processor reports no limit. Without a value, only its own protection applies.' : 'This machine has no temperature sensor.'; }
 function limitLabel(s, M) { var v = effLimit(s, M); if (v == null) return ''; return (M.limit != null && v === M.limit ? 'Limit ' : 'Stop at ') + fmtT(v); }
 
 /* ---------- run view ---------- */
@@ -1400,7 +1447,7 @@ function buildRV(s, M, r, self, where) {
     pg.untilStopped = !pg.show;
   } else {
     var vv = verdictView(M, r); pill = { cls: vv.pillCls, g: VERDICT[r.verdict].g, text: vv.word }; sub = fmtDate(r.startedAt) + ' · ran ' + fmtDur(r.t); pg = { show: false, untilStopped: false };
-    detail = r.isSeq ? r.steps.length + ' steps' : stepSummary(M, st);
+    detail = r.isSeq ? plural(r.steps.length, 'step') : stepSummary(M, st);
   }
   var pgl = gl(pill.g);
   rv.head = { title: title, detail: detail, pillCls: pill.cls, pillText: pill.text, gd: pgl.gd, gcls: pgl.gcls, sub: sub, pg: pg, progressShow: !!pg.show, progressValue: pg.frac || 0, elapsedOnly: !!pg.untilStopped,
@@ -1414,44 +1461,51 @@ function buildRV(s, M, r, self, where) {
   }
   if (!rv.verdict) rv.verdict = { cls: '', gd: '', gcls: '', title: '', text: '', note: '' };
   /* steps strip */
+  var endG = { stop: 'stop', abort: 'abort', int: 'int', firsterr: 'fail' }[r.endHow];
   rv.steps = { show: r.steps.length > 1, items: r.sched.steps.map(function (sg) {
-    var cur = live && sg.step === stp.step, done2 = sg.t1 <= t + 0.01, bad = r.errors.some(function (e) { return e.t >= sg.t0 && e.t < sg.t1; });
-    var k = bad ? 'fail' : cur ? 'run' : done2 ? 'pass' : 'wait', g = gl(k);
-    return { cls: 'gs-step' + (cur ? ' is-cur' : '') + (bad ? ' is-fail' : done2 && !bad ? ' is-pass' : ''), gd: g.gd, gcls: g.gcls, label: (sg.step + 1) + ' · ' + stepTitle(M, r.steps[sg.step]), sub: stepSummary(M, r.steps[sg.step]) };
+    var skip = !!sg.skipped, cur = live && !skip && sg.step === stp.step, done2 = !skip && sg.t1 <= t + 0.01, bad = !skip && r.errors.some(function (e) { return e.t >= sg.t0 && (e.t < sg.t1 || (sg.t1 >= r.t && e.t <= r.t)); });
+    /* the step in which the run ended early shows how it ended */
+    var endHere = !live && !skip && !!endG && sg.step === stp.step;
+    var k = skip ? 'skip' : bad ? 'fail' : cur ? 'run' : endHere ? endG : done2 ? 'pass' : 'wait', g = gl(k);
+    return { cls: 'gs-step' + (cur ? ' is-cur' : '') + (skip ? ' is-skip' : bad ? ' is-fail' : endHere ? ' is-end' : done2 ? ' is-pass' : ''), gd: g.gd, gcls: g.gcls,
+      label: (sg.step + 1) + ' · ' + stepTitle(M, r.steps[sg.step]) + (skip ? ' · Skipped' : ''), sub: skip ? 'Skipped: not available on this machine' : stepSummary(M, r.steps[sg.step]) };
   }) };
   /* CPU map */
   var states = cpuStates(M, r, t), vm = s.cpuValue;
   if (vm === 'temp' && !M.perCoreTemp) vm = 'clock';
-  var rate = selfTestRate(c), stepT0 = stp.t0;
+  if (vm === 'clock' && !M.mhz) vm = 'tests';
+  var prepSeg = r.sched.segs.filter(function (x) { return x.kind === 'prep' && x.step === stp.step; })[0];
+  var rate = selfTestRate(c), stepT0 = prepSeg ? prepSeg.t1 : stp.t0;
   var testsDone = function (cpu) {
     if (st.test === 'core') { var core = M.T.cpus[cpu].core, sum = 0; r.sched.segs.forEach(function (x) { if (x.kind === 'turn' && x.step === stp.step && x.core === core && x.t0 < t) sum += Math.min(t, x.t1) - x.t0; }); return Math.floor(sum * rate); }
     if (st.test === 'memory') return 0;
     return Math.floor(Math.max(0, t - stepT0) * rate * (0.92 + hash(cpu) * 0.16));
   };
+  /* a CPU that ran self-tests: the count in its tooltip is its own */
+  var ran = function (cpu) { if (st.test === 'memory') return false; var x = states[cpu]; if (x === 'run' || x === 'pass' || x === 'part' || x === 'fail') return true; return x === 'wait' && testsDone(cpu) > 0; };
+  var loadOf = function (cpu) { return cpuActive(M, ctx, cpu) && (r.phase === 'running' || !live) ? '100 %' : Math.round(2 + hash(cpu + Math.floor(t)) * 6) + ' %'; };
+  /* a finished run shows the last values of the chosen kind */
   var valueFn = function (cpu) {
-    if (vm === 'tests') return st.test === 'memory' ? '—' : String(testsDone(cpu));
-    if (vm === 'load') { if (!live) return '—'; return cpuActive(M, ctx, cpu) && r.phase === 'running' ? '100%' : Math.round(2 + hash(cpu + Math.floor(t)) * 6) + '%'; }
+    if (vm === 'tests') return ran(cpu) ? String(testsDone(cpu)) : '';
+    if (vm === 'load') return loadOf(cpu);
     if (vm === 'temp') return '';
-    if (!live && vm === 'clock') return '';
-    return M.mhz ? fmtGHz(cpuMhz(M, ctx, cpu)) : '—';
+    return fmtGHz(cpuMhz(M, ctx, cpu));
   };
   var tipFn = function (cpu) {
     var x = [];
-    if (M.mhz && live) x.push(fmtGHz(cpuMhz(M, ctx, cpu)) + ' GHz');
-    if (st.test !== 'memory') { var d = testsDone(cpu); x.push(d + ' self-tests'); if (live && states[cpu] === 'run') x.push('last ' + Math.max(1, Math.round(((t - stepT0) * rate % 1) / rate)) + ' s ago'); }
+    if (M.mhz) x.push(fmtGHz(cpuMhz(M, ctx, cpu)) + ' GHz');
+    if (vm === 'load') x.push('load ' + loadOf(cpu));
+    if (ran(cpu)) { x.push(plural(testsDone(cpu), 'self-test')); if (live && states[cpu] === 'run') x.push('last ' + Math.max(1, Math.round(((t - stepT0) * rate % 1) / rate)) + ' s ago'); }
     return x.length ? ' · ' + x.join(' · ') : '';
   };
-  var exclN = states.indexOf('excl') >= 0;
-  var legend = st.test === 'core' ? ['wait', 'run', 'pass', 'fail', 'skip', 'none'].concat(exclN ? ['excl'] : []) : st.test === 'memory' ? [] : live ? ['run', 'fail'] : r.endHow === 'complete' ? ['pass', 'fail'] : ['part', 'fail'];
-  if (states.indexOf('off') >= 0) legend.push('off');
-  rv.map = buildMap(M, { states: states, value: valueFn, tip: tipFn, narrow: narrow, legend: legend, showRank: st.test === 'core' && c.order === 'pref',
-    coreTemp: vm === 'temp' && M.perCoreTemp && live ? function (ci) { return coreTemp(M, ctx, ci); } : null,
-    note: st.test === 'memory' ? 'The memory test uses ' + c.threads + ' threads; its result is not per CPU.' : '' });
-  var vitems = [{ label: 'Clock' }, { label: 'Temperature' }, { label: 'Self-Tests' }, { label: 'Load' }], vkeys = ['clock', 'temp', 'tests', 'load'];
-  rv.valueItems = vitems; rv.valueSel = Math.max(0, vkeys.indexOf(vm)); rv.onValue = function (i) { if (vkeys[i] === 'temp' && !M.perCoreTemp) { self.toast('No temperature per core on this processor'); return; } self.setState({ cpuValue: vkeys[i] }); };
+  rv.map = buildMap(M, { states: states, value: valueFn, tip: tipFn, narrow: narrow, legend: legendFor(states), showRank: st.test === 'core' && c.order === 'pref',
+    coreTemp: vm === 'temp' && M.perCoreTemp ? function (ci) { return coreTemp(M, ctx, ci); } : null,
+    note: st.test === 'memory' ? 'The memory test uses ' + plural(c.threads, 'thread') + '; its result is not per CPU.' : '' });
+  var vkeys = (M.mhz ? ['clock'] : []).concat(['temp', 'tests', 'load']), vlabels = { clock: 'Clock', temp: 'Temperature', tests: 'Self-Tests', load: 'Load' };
+  rv.valueItems = vkeys.map(function (k2) { return { label: vlabels[k2] }; }); rv.valueSel = Math.max(0, vkeys.indexOf(vm)); rv.onValue = function (i) { if (vkeys[i] === 'temp' && !M.perCoreTemp) { self.toast('No temperature per core on this processor'); return; } self.setState({ cpuValue: vkeys[i] }); };
   rv.mapTitle = st.test === 'memory' ? 'Processor' : 'Logical CPUs';
-  rv.mapSub = M.T.nThreads + ' logical CPUs on ' + M.T.nCores + ' cores' + (M.topo.pkgs.length > 1 ? ' in ' + M.topo.pkgs.length + ' packages' : '') + (vm === 'temp' ? ' · temperature per core' : vm === 'tests' ? ' · self-tests completed' : vm === 'load' ? ' · utilisation' : (live ? ' · clock in GHz' : ''));
-  rv.showValueSwitch = live && !!M.mhz;
+  rv.mapSub = M.T.nThreads + ' logical CPUs on ' + M.T.nCores + ' cores' + (M.topo.pkgs.length > 1 ? ' in ' + M.topo.pkgs.length + ' packages' : '') + (st.test === 'memory' ? '' : (vm === 'temp' ? ' · temperature per core' : vm === 'tests' ? ' · self-tests completed' : vm === 'load' ? ' · utilisation' : ' · clock in GHz') + (live ? '' : ', at the end'));
+  rv.showValueSwitch = st.test !== 'memory';
   /* package card */
   var pk = { show: true };
   if (M.heat) {
@@ -1466,14 +1520,19 @@ function buildRV(s, M, r, self, where) {
     } else { pk.hasMark = false; pk.fill = { width: '0%' }; pk.fillCls = 'gs-gauge-fill'; pk.scaleLo = ''; pk.scaleHi = ''; }
     pk.limitText = M.limit != null ? 'Limit ' + fmtT(M.limit) + ', reported by the processor.' + (lim != null ? ' The test stops there.' : ' The safety stop is off.') :
       lim != null ? 'This processor reports no limit. The test stops at ' + fmtT(lim) + ', set in Preferences.' : 'This processor reports no limit, and none is set: only its own protection applies.';
-  } else { pk.temp = '—'; pk.tempLbl = 'No temperature sensor on this machine'; pk.hasGauge = false; pk.hasMark = false; pk.fill = { width: '0%' }; pk.fillCls = 'gs-gauge-fill'; pk.limitText = ''; pk.scaleLo = ''; pk.scaleHi = ''; }
-  pk.hasLimitText = !!pk.limitText;
+  } else { pk.temp = 'Not measured'; pk.tempLbl = 'This machine has no temperature sensor.'; pk.hasGauge = false; pk.hasMark = false; pk.fill = { width: '0%' }; pk.fillCls = 'gs-gauge-fill'; pk.limitText = ''; pk.scaleLo = ''; pk.scaleHi = ''; }
+  pk.hasLimitText = !!pk.limitText; pk.tempCls = 'gs-big' + (M.heat ? '' : PH); pk.clockCls = 'gs-mid' + (M.mhz ? '' : PH);
   var cs = M.mhz ? (live ? clockStats(M, ctx) : null) : null;
-  if (!M.mhz) { pk.clock = '—'; pk.clockLbl = 'No clock information on this machine'; }
+  if (!M.mhz) { pk.clock = 'Not known'; pk.clockLbl = 'This machine exposes no clock information.'; }
   else if (live) { pk.clock = M.hybrid ? fmtGHz(cs.p) + ' / ' + fmtGHz(cs.e) : fmtGHz(cs.mean); pk.clockLbl = M.hybrid ? 'GHz, mean of performance / efficiency cores · highest ' + fmtGHz(cs.high) : 'GHz mean · highest ' + fmtGHz(cs.high); }
   else { var cm = statsOver(function (tt) { var k = clockStats(M, ctxAt(M, r, tt)); return k.mean; }, 0, r.t); pk.clock = fmtGHz(cm.avg); pk.clockLbl = 'GHz, mean over the run · highest moment ' + fmtGHz(cm.max); }
   var cands = canDerive(M);
-  if (DERIV) {
+  pk.powerCls = 'gs-mid' + (hasPower(M) ? '' : PH);
+  if (M.power === 'sensor') {
+    var psn2 = M.sensors[M.powerSensor];
+    if (live) pk.power = Math.round(powerW(M, ctx)) + ' W'; else { var pw0 = statsOver(function (tt) { return powerW(M, ctxAt(M, r, tt)); }, 0, r.t); pk.power = Math.round(pw0.avg) + ' W'; }
+    pk.hasPowerTag = false; pk.powerTag = ''; pk.powerLbl = sensorName(psn2, s.renames) + ' · ' + psn2.devTitle + (live ? '' : ', average'); pk.canSetup = false; pk.setupLabel = '';
+  } else if (DERIV) {
     if (live) pk.power = Math.round(powerW(M, ctx)) + ' W'; else { var pw = statsOver(function (tt) { return powerW(M, ctxAt(M, r, tt)); }, 0, r.t); pk.power = Math.round(pw.avg) + ' W'; }
     pk.powerTag = 'Derived'; pk.hasPowerTag = true; pk.powerLbl = (s.renames[derivedId(M)] ? s.renames[derivedId(M)] + ': ' : '') + derivedText(M, s.renames) + (live ? '' : ', average');
     pk.canSetup = true; pk.setupLabel = 'Change…';
@@ -1489,10 +1548,11 @@ function buildRV(s, M, r, self, where) {
   var heavyK = ['all', 'cool', 'cpumem'].indexOf(ctx.kind) >= 0;
   pk.showPeak = !M.throttle && !!M.mhz && heavyK;
   if (pk.showPeak) {
-    var peakFn = function (tt) { var k = clockStats(M, ctxAt(M, r, tt)); return k ? k.mean : null; }, stA = Math.max(0, stp.t0), stB = live ? t : Math.min(r.t, stp.t1), peak = 0;
+    /* the peak of the whole run */
+    var peakFn = function (tt) { var k = clockStats(M, ctxAt(M, r, tt)); return k ? k.mean : null; }, stA = 0, stB = live ? t : r.t, peak = 0;
     for (var pt = stA; pt <= Math.min(stB, stA + 12); pt += 1) peak = Math.max(peak, peakFn(pt) || 0);
     peak = Math.max(peak, statsOver(peakFn, stA, stB).max || 0);
-    var curC = live ? peakFn(t) : statsOver(peakFn, stA, stB).avg, held = curC < peak - 40;
+    var curC = live ? peakFn(t) : statsOver(peakFn, Math.max(0, stp.t0), Math.min(r.t, stp.t1)).avg, held = curC < peak - 40;
     pk.peak = held ? 'Below its peak' : 'At its peak';
     pk.peakLbl = (live ? fmtGHz(curC) + ' GHz now' : 'Mean ' + fmtGHz(curC) + ' GHz') + '; the highest all-core clock in this run was ' + fmtGHz(peak) + ' GHz.';
   }
@@ -1506,16 +1566,18 @@ function buildRV(s, M, r, self, where) {
     var frac = prep ? Math.max(0, Math.min(1, (t - prep.t0) / (prep.t1 - prep.t0))) : 1, runT = prep ? Math.max(0, Math.min(t, stp.t1) - prep.t1) : 0;
     var order = (c.patOrder || [0, 1, 2, 3, 4, 5, 6, 7]).filter(function (i) { return !c.patOn || c.patOn[i]; }), rd = ctx.round, patPos = rd ? Math.min(order.length - 1, Math.floor((t - rd.t0) / (rd.t1 - rd.t0) * order.length)) : 0, patIdx = order[patPos], memErr = r.errors.filter(function (e) { return e.kind === 'mem'; }).reduce(function (a, e) { return a + e.count; }, 0);
     var tp = M.mem.gibps * (st.test === 'cpumem' ? 0.55 : 1), moved = runT * tp;
-    var pressure = s.memPressure && live ? 'Some: 12 %' : 'None';
+    /* pressure and swap follow the memory taken, and move during the run */
+    var pv = Math.max(0, 0.1 + 2.4 * frac * frac + noise(t / 9, 13) * 0.35 + (s.memPressure && live ? 10 : 0)), pressure = pv < 0.15 ? 'None' : 'Some: ' + pv.toFixed(1) + ' %';
+    var swapUsed = M.mem.swap ? Math.max(0, 0.02 + 0.28 * frac + noise(t / 11, 17) * 0.03 + (s.memPressure && live ? 1.1 : 0)) : 0;
     rv.mem.prep = inPrep; rv.mem.prepValue = frac; rv.mem.prepText = 'Taken ' + fmtGiB(c.memGiB * frac) + ' of ' + fmtGiB(c.memGiB);
     rv.mem.rows = [
       { label: 'Under test', value: fmtGiB(c.memGiB), sub: 'of ' + fmtGiB(M.mem.free) + ' free when it started' },
       { label: 'Locked in place', value: fmtGiB(M.mem.lockable), sub: 'Normal: the system lets a program lock little memory. The rest is tested all the same.' },
-      { label: 'Pattern test', value: inPrep ? '—' : (st.test === 'cpumem' ? 'All eight, in turn' : (patPos + 1) + ' of ' + order.length + ': ' + PATTERNS[patIdx]), sub: rd ? 'Round ' + (rd.round + 1) + (rd.rounds ? ' of ' + rd.rounds : '') : '' },
-      { label: 'Throughput', value: inPrep || !live ? (live ? '—' : tp.toFixed(1) + ' GiB/s') : (tp + noise(t, 8) * 0.4).toFixed(1) + ' GiB/s', sub: (moved >= 1024 ? (moved / 1024).toFixed(2) + ' TiB' : moved.toFixed(0) + ' GiB') + ' moved' + (live ? ' so far' : '') },
+      { label: 'Pattern test', value: inPrep ? 'Not started: taking the memory' : (st.test === 'cpumem' ? 'All eight, in turn' : (patPos + 1) + ' of ' + order.length + ': ' + PATTERNS[patIdx]), ph: inPrep, sub: rd ? 'Round ' + (rd.round + 1) + (rd.rounds ? ' of ' + rd.rounds : '') : '' },
+      { label: 'Throughput', value: inPrep ? 'Not started: taking the memory' : (live ? (tp + noise(t, 8) * 0.4) : tp).toFixed(1) + ' GiB/s', ph: inPrep, sub: (moved >= 1024 ? (moved / 1024).toFixed(2) + ' TiB' : moved.toFixed(0) + ' GiB') + ' moved' + (live ? ' so far' : '') },
       { label: 'Errors', value: memErr ? String(memErr) : 'None', sub: memErr ? 'See the list below' : '' },
-      { label: 'System memory', value: fmtGiB(Math.max(0.4, M.mem.free - c.memGiB * (live ? frac : 0))) + ' available', sub: (M.mem.swap ? 'Swap ' + (s.memPressure && live ? '1.2' : '0.0') + ' of ' + fmtGiB(M.mem.swap) + ' in use' : 'No swap') + ' · pressure ' + pressure }
-    ];
+      { label: 'System memory', value: fmtGiB(Math.max(0.4, M.mem.free - c.memGiB * (live ? frac : 0))) + ' available', sub: (M.mem.swap ? 'Swap ' + swapUsed.toFixed(2) + ' of ' + fmtGiB(M.mem.swap) + ' in use' : 'No swap') + ' · pressure ' + pressure }
+    ].map(function (x) { x.cls = 'gs-mid' + (x.ph ? PH : ''); return x; });
   }
   /* cooling verdict */
   rv.cool = { show: st.test === 'cooling' && !live && !!M.cool && r.endHow === 'complete' };
@@ -1524,11 +1586,16 @@ function buildRV(s, M, r, self, where) {
       ['power', 'Limited by Power', 'The clock drops to stay within a power limit; the temperature stays below its limit. Typical for laptops.'],
       ['clock', 'Limited by Clock', 'At its highest all-core clock, and cool. The cooling holds nothing back.']];
     rv.cool.limits = defs.map(function (d) { var on = d[0] === K.limit, g = gl(on ? 'pass' : 'none'); return { cls: 'gs-limit' + (on ? ' is-on' : ''), title: d[1], text: d[2], on: on, gd: g.gd, gcls: g.gcls, tag: on ? (K.inferred ? 'This machine · inferred' : 'This machine') : '' }; });
-    rv.cool.text = K.text; rv.cool.inferred = !!K.inferred; rv.cool.inferredText = K.inferredText || '';
-    var coolPower = K.power;
-    if (!coolPower) { if (DERIV) { var cpw = statsOver(function (tt) { return powerW(M, ctxAt(M, r, tt)); }, Math.max(0, r.t - 120), r.t); coolPower = Math.round(cpw.avg) + ' W, derived: ' + derivedText(M, s.renames); } else coolPower = 'Not measured: no power sensor, and no derived power set up'; }
-    rv.cool.rows = [['Sustained clock', K.sustained], ['Highest all-core clock seen', K.highest], ['Power', coolPower], ['Settling', K.settleText]].concat(K.others.map(function (o2) { return [o2[0] + ' settled at', o2[1]]; }))
-      .map(function (x) { return { label: x[0], value: x[1] }; });
+    /* a cooling test that reached its maximum time before the temperatures settled */
+    var unsettled = K.settle > c.maxMin * 60;
+    rv.cool.unsettled = unsettled; rv.cool.unsettledText = 'Did not settle within ' + c.maxMin + ' min. The limit above is the one the processor reached in that time; the values below are those at the end.';
+    rv.cool.text = tx(K.text, M, s.renames); rv.cool.inferred = !!K.inferred; rv.cool.inferredText = tx(K.inferredText || '', M, s.renames);
+    var coolPower = K.power, coolPh = false;
+    if (!coolPower && M.power === 'sensor') { var cpw0 = statsOver(function (tt) { return powerW(M, ctxAt(M, r, tt)); }, Math.max(0, r.t - 120), r.t); coolPower = Math.round(cpw0.avg) + ' W, ' + sensorName(M.sensors[M.powerSensor], s.renames); }
+    if (!coolPower) { if (DERIV) { var cpw = statsOver(function (tt) { return powerW(M, ctxAt(M, r, tt)); }, Math.max(0, r.t - 120), r.t); coolPower = Math.round(cpw.avg) + ' W, derived: ' + derivedText(M, s.renames); } else { coolPower = 'Not measured: no power sensor, and no derived power set up'; coolPh = true; } }
+    rv.cool.rows = [['Sustained clock', K.sustained], ['Highest all-core clock seen', K.highest], ['Power', coolPower, coolPh], ['Settling', unsettled ? 'Did not settle within ' + c.maxMin + ' min' : tx(K.settleText, M, s.renames)]]
+      .concat(K.others.map(function (o2) { var sn = M.sensors[o2[0]]; return [(sn ? sensorName(sn, s.renames) + ' (' + sn.devTitle + ')' : o2[0]) + (unsettled ? ' at the end' : ' settled at'), sn ? fmtVal(sn, o2[1]) : tx(o2[1], M)]; }))
+      .map(function (x) { return { label: x[0], value: x[1], cls: x[2] ? 'gs-placeholder' : '' }; });
   }
   /* pinned sensors */
   var pins = (s.pins[M.key] || []).map(function (id) { return M.sensors[id]; }).filter(function (x) { return x && (x.special !== 'derived' || DERIV); });
@@ -1538,7 +1605,7 @@ function buildRV(s, M, r, self, where) {
     if (mx - mn < 0.001) { mx = mn + 1; }
     vals.forEach(function (v, k) { if (v == null) return; d += (d ? 'L' : 'M') + (k * 64 / 40).toFixed(1) + ' ' + (18 - (v - mn) / (mx - mn) * 16).toFixed(1); });
     var now = live ? sensVal(M, sn, ctx) : mx;
-    return { label: sensorName(sn, s.renames), sub: sn.devTitle, d: d, value: sn.noval ? 'No value' : fmtVal(sn, now) };
+    return { label: sensorName(sn, s.renames), sub: sn.devTitle, d: d, value: sn.noval || now == null ? 'No value right now' : fmtVal(sn, now), cls: 'gs-pv' + (sn.noval || now == null ? PH : '') };
   }), caption: live ? 'Last 5 minutes' : 'Whole run · highest value' };
   rv.noSensors = M.sensorList.length === 0;
   /* graph */
@@ -1550,7 +1617,7 @@ function buildRV(s, M, r, self, where) {
     items: errs.map(function (e) {
       var v = errView(M, e), mx2 = Math.max.apply(null, e.hist || [1]);
       var open = !!s.errOpen[e.id];
-      return { title: v.title, sub: v.sub, rows: v.rows.map(function (x) { return { label: x[0], value: x[1] }; }), hasHist: v.hasHist && open, hist: v.hasHist ? histSvg(e.hist, narrow) : null,
+      return { title: v.title, sub: v.sub, rows: v.rows.map(function (x) { return { label: x[0], value: x[1], cls: x[2] ? 'gs-placeholder' : '' }; }), hasHist: v.hasHist && open, hist: v.hasHist ? histSvg(e.hist, narrow) : null,
         expanded: open, suffix: [{ type: 'Icon', name: open ? 'pan-up' : 'pan-down' }], onToggle: function () { self.toggleErr(e.id, !open); } };
     }) };
   /* events */
@@ -1580,15 +1647,18 @@ function statsOver(fn, a, b) {
   return k ? { min: mn, max: mx, avg: sum / k } : { min: null, max: null, avg: null };
 }
 function statsRows(M, r, s) {
-  var ids = [M.pkgSensor].concat((s.pins[M.key] || []).filter(function (id) { return id !== derivedId(M); })).concat(M.sensorList.filter(function (x) { return x.kind === 'temp' && !x.noval && x.id !== M.pkgSensor; }).slice(0, 4).map(function (x) { return x.id; }));
+  var ids = [M.pkgSensor].concat(M.power === 'sensor' ? [M.powerSensor] : []).concat((s.pins[M.key] || []).filter(function (id) { return id !== derivedId(M); })).concat(M.sensorList.filter(function (x) { return x.kind === 'temp' && !x.noval && x.id !== M.pkgSensor; }).slice(0, 4).map(function (x) { return x.id; }));
   var seen = {}, rows = [];
   ids.forEach(function (id) {
     if (!id || seen[id]) return; seen[id] = 1; var sn = M.sensors[id]; if (!sn || sn.noval) return;
     var st = statsOver(function (tt) { return sensVal(M, sn, ctxAt(M, r, tt)); }, 0, r.t);
     rows.push({ name: sensorName(sn, s.renames), sub: sn.devTitle, min: fmtVal(sn, st.min), avg: fmtVal(sn, st.avg), max: fmtVal(sn, st.max) });
   });
-  if (M.mhz) { var cm = statsOver(function (tt) { return clockStats(M, ctxAt(M, r, tt)).mean; }, 0, r.t); rows.push({ name: 'Mean clock', sub: 'All logical CPUs', min: fmtGHz(cm.min) + ' GHz', avg: fmtGHz(cm.avg) + ' GHz', max: fmtGHz(cm.max) + ' GHz' }); }
-  if (DERIV) { var pw = statsOver(function (tt) { return powerW(M, ctxAt(M, r, tt)); }, 0, r.t); rows.push({ name: sensorName(M.derivedSensor, s.renames), sub: derivedText(M, s.renames), min: Math.round(pw.min) + ' W', avg: Math.round(pw.avg) + ' W', max: Math.round(pw.max) + ' W' }); }
+  rows.forEach(function (x) { x.narrowLine = 'Min ' + x.min + ' · avg ' + x.avg; });
+  var extra = [];
+  if (M.mhz) { var cm = statsOver(function (tt) { return clockStats(M, ctxAt(M, r, tt)).mean; }, 0, r.t); extra.push({ name: 'Mean clock', sub: 'All logical CPUs', min: fmtGHz(cm.min) + ' GHz', avg: fmtGHz(cm.avg) + ' GHz', max: fmtGHz(cm.max) + ' GHz' }); }
+  if (DERIV && M.power !== 'sensor') { var pw = statsOver(function (tt) { return powerW(M, ctxAt(M, r, tt)); }, 0, r.t); extra.push({ name: sensorName(M.derivedSensor, s.renames), sub: derivedText(M, s.renames), min: Math.round(pw.min) + ' W', avg: Math.round(pw.avg) + ' W', max: Math.round(pw.max) + ' W' }); }
+  extra.forEach(function (x) { x.narrowLine = 'Min ' + x.min + ' · avg ' + x.avg; rows.push(x); });
   return rows;
 }
 function memSummary(M) {
@@ -1596,12 +1666,16 @@ function memSummary(M) {
   if (!f.length) return fmtGiB(M.mem.total) + ' · no module information';
   return f.length + ' × ' + f[0].size + ' GiB ' + f[0].type + '-' + f[0].speed.replace(' MT/s', '') + ' (' + f[0].mfr + ' ' + f[0].part + ')';
 }
+function skipList(M, skip) {
+  var ns = skip.map(function (i) { return M.T.cores[i].n; }).sort(function (a, b) { return a - b; });
+  return (ns.length === 1 ? 'Core ' : 'Cores ') + (ns.length > 1 ? ns.slice(0, -1).join(', ') + ' and ' + ns[ns.length - 1] : ns[0]);
+}
 function paramText(M, st) {
   var c = st.cfg, p = [stepSummary(M, st)];
-  if (TESTS[st.test].cpu) { p.push({ all: 'all sizes', small: 'small sizes', medium: 'medium sizes', large: 'large sizes' }[c.size]); p.push(c.isa === 'auto' ? isaName(M, c) + ' (automatic)' : c.isa); }
-  if (st.test === 'core') { p.push({ seq: 'in sequence', alt: 'alternating', random: 'random order', pref: 'preferred cores first' }[c.order]); p.push(c.both ? 'both threads' : 'one thread per core'); if (c.skip.length) p.push('skipping ' + c.skip.length); }
-  if (c.cpus) p.push(c.cpus.length + ' of ' + M.T.nThreads + ' logical CPUs');
-  if (st.test === 'memory') p.push(c.threads + ' threads', c.patOn.filter(Boolean).length + ' of 8 pattern tests');
+  if (TESTS[st.test].cpu) { if (st.test !== 'diag') p.push({ all: 'all sizes', small: 'small sizes', medium: 'medium sizes', large: 'large sizes' }[c.size]); p.push(c.isa === 'auto' ? isaName(M, c) + ' (automatic)' : c.isa); }
+  if (st.test === 'core') { p.push({ seq: 'in sequence', alt: 'alternating', random: 'random order', pref: 'preferred cores first' }[c.order]); p.push(c.both ? 'both threads' : 'one thread per core'); if (c.skip.length) p.push('skipping ' + skipList(M, c.skip).toLowerCase()); }
+  if (c.cpus && st.test !== 'core') p.push(c.cpus.length + ' of ' + M.T.nThreads + ' logical CPUs');
+  if (st.test === 'memory') p.push(plural(c.threads, 'thread'), c.patOn.filter(Boolean).length + ' of 8 pattern tests');
   return p.join(', ');
 }
 
@@ -1610,7 +1684,7 @@ function exportText(M, r, s, host, serial) {
   var V = verdictView(M, r), L = [];
   L.push('GST 1.0.0 · ' + r.title + ': ' + V.word.toUpperCase());
   L.push(V.text);
-  L.push(fmtDate(r.startedAt) + ', ran ' + fmtDur(r.t) + (host ? ' on ' + M.board.host : ''));
+  L.push(fmtDateAbs(r.startedAt) + ', ran ' + fmtDur(r.t) + (host ? ' on ' + M.board.host : ''));
   L.push('');
   L.push('Test');
   r.steps.forEach(function (st, i) { L.push('  ' + (r.steps.length > 1 ? (i + 1) + '. ' : '') + TESTS[st.test].title + ': ' + paramText(M, st)); });
@@ -1622,7 +1696,7 @@ function exportText(M, r, s, host, serial) {
       else if (e.kind !== 'kernel') L.push('  ' + v.sub);
     });
   }
-  if (M.cool && r.steps[0].test === 'cooling' && r.endHow === 'complete') { L.push(''); L.push('Cooling'); L.push('  Limited by ' + M.cool.limit + (M.cool.inferred ? ' (inferred)' : '') + '. Sustained ' + M.cool.sustained + ', highest ' + M.cool.highest + '.'); }
+  if (M.cool && r.steps[0].test === 'cooling' && r.endHow === 'complete') { var mx = r.steps[0].cfg.maxMin; L.push(''); L.push('Cooling'); L.push('  Limited by ' + M.cool.limit + (M.cool.inferred ? ' (inferred)' : '') + '. Sustained ' + M.cool.sustained + ', highest ' + M.cool.highest + '.' + (M.cool.settle > mx * 60 ? ' Did not settle within ' + mx + ' min.' : '')); }
   L.push(''); L.push('Machine');
   L.push('  ' + M.cpu.name + ' (' + M.cpu.counts + ')');
   L.push('  ' + memSummary(M));
@@ -1633,12 +1707,22 @@ function exportText(M, r, s, host, serial) {
   var rows = statsRows(M, r, s);
   if (rows.length) {
     L.push(''); L.push('Sensors during the run (min / avg / max)');
-    rows.forEach(function (x) { var nm = (x.name + '                        ').slice(0, 24); L.push('  ' + nm + x.min + ' / ' + x.avg + ' / ' + x.max); });
+    /* names are not cut: the column is as wide as the longest */
+    var w = rows.reduce(function (a, x) { return Math.max(a, x.name.length); }, 0) + 2;
+    rows.forEach(function (x) { var nm = x.name; while (nm.length < w) nm += ' '; L.push('  ' + nm + x.min + ' / ' + x.avg + ' / ' + x.max); });
   }
   return L.join('\n');
 }
+/* every instruction-set feature the kernel lists, as many as the processor reports */
+var FEATS = {
+  AuthenticAMD: 'fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip pku ospke vaes vpclmulqdq rdpid overflow_recov succor smca fsrm',
+  GenuineIntel: 'fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx est tm2 ssse3 sdbg fma cx16 xtpr pdcm sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch epb ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt intel_pt xsaveopt xsavec xgetbv1 xsaves dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp md_clear flush_l1d arch_capabilities clwb sha_ni split_lock_detect user_shstk avx_vnni hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm serialize arch_lbr ibt ibrs_enhanced',
+  vm: 'fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 syscall nx lm rep_good nopl cpuid extd_apicid tsc_known_freq pni cx16 x2apic hypervisor lahf_lm cmp_legacy svm 3dnowprefetch vmmcall arat npt'
+};
+function featAll(cpu) { var l = FEATS[cpu.featCount < 50 ? 'vm' : cpu.vendor].split(' '); return l.slice(0, cpu.featCount).join(' '); }
 function hwText(M, s, serial) {
   var L = ['Processor', '  ' + M.cpu.name, '  ' + M.cpu.vendor + ', ' + M.cpu.fms, '  ' + M.cpu.counts, '  Features: ' + Object.keys(M.cpu.feats).map(function (k) { return k + (M.cpu.feats[k] ? ' yes' : ' no'); }).join(', '),
+    '  All ' + M.cpu.featCount + ' instruction-set features: ' + featAll(M.cpu),
     '', 'Memory', '  ' + fmtGiB(M.mem.total) + ' total, ' + fmtGiB(M.mem.free) + ' available, swap ' + (M.mem.swap ? fmtGiB(M.mem.swap) : 'none')];
   M.mem.slots.forEach(function (sl) { L.push('  ' + sl.name + ': ' + (sl.empty ? 'empty' : sl.size + ' GiB ' + sl.type + ' ' + sl.ff + ', ' + sl.speed + ', ' + sl.mfr + ' ' + sl.part + (serial ? ', serial ' + sl.serial : ''))); });
   L.push('', 'Machine', '  ' + M.board.vendor + ' ' + M.board.product, '  Board: ' + (M.board.board || 'not described'), '  Firmware: ' + M.board.fw, '  ' + M.board.distro + ', kernel ' + M.board.kernel);
@@ -1657,18 +1741,24 @@ function whereAt(M, r, t) {
   else if (ctx.round) out += ', round ' + (ctx.round.round + 1);
   return out;
 }
-function lastValues(M, r, t) {
+/* the last values in the log: kept as sensors and numbers, so the user's names and unit apply when they are shown */
+function lastValues(M, r, t, pins) {
   var ctx = ctxAt(M, r, t), rows = [];
-  if (M.heat) rows.push([sensorName(M.sensors[M.pkgSensor]), fmtT(pkgT(M, ctx))]);
-  if (M.mhz) { if (ctx.turn) { var c = M.T.cores[ctx.turn.core]; rows.push([c.label + ' clock', fmtGHz(cpuMhz(M, ctx, c.threads[0])) + ' GHz']); } else rows.push(['Mean clock', fmtGHz(clockStats(M, ctx).mean) + ' GHz']); }
-  var v = M.sensorList.filter(function (x) { return x.kind === 'in' && /Core/.test(x.lbl || ''); })[0]; if (v) rows.push([v.lbl, fmtVal(v, sensVal(M, v, ctx))]);
-  (M.pins || []).slice(0, 2).forEach(function (id) { var sn = M.sensors[id]; if (sn && !sn.noval) rows.push([sensorName(sn), fmtVal(sn, sensVal(M, sn, ctx))]); });
+  if (M.heat) rows.push({ id: M.pkgSensor, v: pkgT(M, ctx) });
+  if (M.mhz) { if (ctx.turn) { var c = M.T.cores[ctx.turn.core]; rows.push({ label: c.label + ' clock', text: fmtGHz(cpuMhz(M, ctx, c.threads[0])) + ' GHz' }); } else rows.push({ label: 'Mean clock', text: fmtGHz(clockStats(M, ctx).mean) + ' GHz' }); }
+  var v = M.sensorList.filter(function (x) { return x.kind === 'in' && /Core/.test(x.lbl || ''); })[0]; if (v) rows.push({ id: v.id, v: sensVal(M, v, ctx) });
+  (pins || M.pins || []).filter(function (id) { var sn = M.sensors[id]; return sn && !sn.noval && sn.special !== 'derived' && id !== M.pkgSensor; }).slice(0, 2).forEach(function (id) { rows.push({ id: id, v: sensVal(M, M.sensors[id], ctx) }); });
   return rows;
 }
-function interruptRun(M, r, t) {
-  r.t = t; r.phase = 'done'; r.verdict = 'int'; r.endHow = 'int'; r.intWhere = whereAt(M, r, t); r.intLast = lastValues(M, r, t); r.intAt = r.startedAt + t * 1000;
+function lastRows(M, ir, renames) {
+  return (ir.intLast || []).map(function (x) { var sn = x.id ? M.sensors[x.id] : null; return sn ? [sensorName(sn, renames), fmtVal(sn, x.v)] : [x.label, x.text]; });
+}
+function interruptRun(M, r, t, pins) {
+  /* a run that had found an error stays failed */
+  r.t = t; r.phase = 'done'; r.verdict = errCount(r) ? 'fail' : 'int'; r.endHow = 'int'; r.intWhere = whereAt(M, r, t); r.intLast = lastValues(M, r, t, pins); r.intAt = r.startedAt + t * 1000;
   return r;
 }
+function modeOf(s, M) { return M.cpu.mode ? (s.conds && s.conds.powerSaver ? 'Power Saver' : M.cpu.mode) : null; }
 function seedHistory(M, seqs) {
   var now = Date.now(), H = [], q = seqs.filter(function (x) { return x.id === 'quick'; })[0] || seedSeqs()[0], ov = seedSeqs()[1];
   if (M.key === 'A') {
@@ -1696,7 +1786,7 @@ function errPreset(M, r) {
 /* ---------- pages ---------- */
 function seqEst(M, q) {
   var sum = 0;
-  for (var i = 0; i < q.steps.length; i++) { var e = stepEst(M, { test: q.steps[i].test, cfg: fullCfg(M, q.steps[i].test, q.steps[i].cfg) }); if (e == null) return null; sum += e; }
+  for (var i = 0; i < q.steps.length; i++) { if (unavailable(M, q.steps[i].test)) continue; var e = stepEst(M, { test: q.steps[i].test, cfg: fullCfg(M, q.steps[i].test, q.steps[i].cfg) }); if (e == null) return null; sum += e; }
   return sum * (q.repeat || 1);
 }
 function liveRun(s) { return s.run && s.run.phase !== 'done' ? s.run : null; }
@@ -1706,7 +1796,8 @@ function clockCtx(s, M, ct) {
   return idleCtx(ct);
 }
 function warningsFor(s, M, test) {
-  var w = [], memT = test === 'memory' || test === 'cpumem' || test === 'quick';
+  var memK = function (k) { return k === 'memory' || k === 'cpumem'; };
+  var w = [], memT = test && test.seq ? test.seq.steps.some(function (x) { return memK(x.test) && !unavailable(M, x.test); }) : memK(test) || test === 'quick';
   if (s.conds.powerSaver) w.push({ icon: 'power-profile-power-saver', title: 'Power Saver mode is on', sub: 'Clocks are held down, so the load is lighter than usual. Switch to Balanced or Performance in the system menu.' });
   if (M.laptop && s.conds.battery) w.push({ icon: 'battery-level-70', title: 'The laptop runs on battery', sub: 'Laptops limit power on battery, so the result is not a fair one. Plug it in to test at full power.' });
   if (s.conds.otherLoad) w.push({ icon: 'utilities-terminal', title: 'Something else is using the processor', sub: '38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down.' });
@@ -1729,7 +1820,7 @@ function buildChooser(s, M, self) {
       icon: q.id === 'quick' ? 'gst-quick' : 'view-list-ordered', open: function () { self.openSeq(q.id); },
       suffix: [{ type: 'MenuButton', icon: 'view-more', variant: 'flat', tooltip: 'Sequence Menu', valign: 'center', popupHalign: 'end',
         menu: [{ section: [{ label: 'Start', action: 'seq.start' }] }, { section: [{ label: q.builtIn ? 'View' : 'Edit', action: 'seq.edit' }, { label: 'Duplicate', action: 'seq.dup' }, { label: 'Delete', action: 'seq.del' }] }],
-        actions: { 'seq.start': { enabled: !running, activate: function () { self.startSeq(q.id); } }, 'seq.edit': { activate: function () { self.openSeq(q.id); } }, 'seq.dup': { activate: function () { self.dupSeq(q.id); } }, 'seq.del': { enabled: !q.builtIn, activate: function () { self.askDelSeq(q.id); } } } }] };
+        actions: { 'seq.start': { enabled: !running, activate: function () { self.askStartSeq(q.id); } }, 'seq.edit': { activate: function () { self.openSeq(q.id); } }, 'seq.dup': { activate: function () { self.dupSeq(q.id); } }, 'seq.del': { enabled: !q.builtIn, activate: function () { self.askDelSeq(q.id); } } } }] };
   });
   o.seqAdd = { type: 'Button', icon: 'list-add', variant: 'flat', tooltip: 'New Sequence', onClick: function () { self.newSeq(); } };
   var q0 = s.sequences.filter(function (x) { return x.id === 'quick'; })[0], qe = seqEst(M, q0), lq = lastOf(function (h) { return h.isSeq && h.title === 'Quick Check'; });
@@ -1738,24 +1829,27 @@ function buildChooser(s, M, self) {
     last: lq ? 'Last quick check: ' + VERDICT[lq.verdict].word.toLowerCase() + ', ' + fmtDate(lq.startedAt) : '', hasLast: !!lq, disabled: running, onStart: function () { self.quickStart(); } };
   var ir = s.interrupted ? s.history.filter(function (h) { return h.id === s.interrupted; })[0] : null;
   o.int = { show: !!ir };
-  if (ir) o.int = { show: true, title: 'The Last Test Did Not Finish', text: 'The machine froze or restarted while “' + ir.title + '” was running. GST found its log when it started again. For someone tuning a processor, that is a result too.',
-    rows: [['Test', ir.title + ', started ' + fmtDate(ir.startedAt)], ['When the log ended', fmtDur(ir.t) + ' into the run']].concat([['Running', ir.intWhere]]).concat(ir.intLast.map(function (x) { return ['Last ' + x[0], x[1]]; }))
-      .map(function (x) { return { k: x[0], v: x[1] }; }), onOpen: function () { self.openResult(ir.id); }, onDismiss: function () { self.setState({ interrupted: null }); } };
+  if (ir) o.int = { show: true, title: 'The Last Test Did Not Finish', text: 'The machine froze or restarted while “' + ir.title + '” was running. GST found its log when it started again. ' + (ir.verdict === 'fail' ? 'It had already found an error, so the run is failed.' : 'For someone tuning a processor, that is a result too.'),
+    rows: [['Test', ir.title + ', started ' + fmtDate(ir.startedAt)], ['When the log ended', fmtDur(ir.t) + ' into the run']].concat([['Running', ir.intWhere]]).concat(lastRows(M, ir, s.renames).map(function (x) { return ['Last ' + x[0], x[1]]; }))
+      .map(function (x) { return { k: x[0], v: x[1], cls: '' }; }), onOpen: function () { self.setState({ interrupted: null }); self.openResult(ir.id); }, onDismiss: function () { self.setState({ interrupted: null }); } };
   return o;
 }
 function buildSetup(s, M, self) {
   var su = s.setup; if (!su) return { has: false, title: '' };
   var k = su.test, T = TESTS[k], c = su.cfg, why = unavailable(M, k), live = liveRun(s), o = { has: true, title: T.title, desc: T.desc, engine: 'Run by ' + engineOf(k) + '.', why: why || '', unavailable: !!why, available: !why, icon: T.icon };
   o.isStep = su.mode === 'step';
-  o.top = [{ type: 'HeaderBar', end: why ? [] : [{ type: 'Button', label: o.isStep ? 'Done' : 'Start', variant: 'suggested', disabled: !o.isStep && !!live, onClick: function () { self.setupGo(); } }] }];
-  o.isCpu = !!T.cpu; o.isCore = k === 'core'; o.isMem = k === 'memory' || k === 'cpumem'; o.isMemOnly = k === 'memory'; o.isCool = k === 'cooling'; o.hasDuration = k !== 'cooling';
+  /* a step's options apply at once, like the rest of the sequence page: no Done button */
+  o.top = [{ type: 'HeaderBar', end: why || o.isStep ? [] : [{ type: 'Button', label: 'Start', variant: 'suggested', disabled: !!live, onClick: function () { self.setupGo(); } }] }];
+  var seqQ = o.isStep ? s.sequences.filter(function (x) { return x.id === s.seqId; })[0] : null, lastStep = !seqQ || su.step === seqQ.steps.length - 1;
+  o.isCpu = !!T.cpu; o.showSize = !!T.cpu && k !== 'diag'; o.showCpus = !!T.cpu && k !== 'core'; o.isCore = k === 'core'; o.isMem = k === 'memory' || k === 'cpumem'; o.isMemOnly = k === 'memory'; o.isCool = k === 'cooling'; o.hasDuration = k !== 'cooling';
   if (o.hasDuration) {
-    var keys = ['15m', '1h', '8h', 'custom'].concat(T.rounds ? ['rounds'] : []).concat(['until']);
-    var items = ['For 15 minutes', 'For 1 hour', 'For 8 hours', 'For a custom time'].concat(T.rounds ? ['For a number of rounds'] : []).concat(['Until stopped']);
+    /* only the last step of a sequence can run until stopped */
+    var keys = ['15m', '1h', '8h', 'custom'].concat(T.rounds ? ['rounds'] : []).concat(lastStep ? ['until'] : []);
+    var items = ['For 15 minutes', 'For 1 hour', 'For 8 hours', 'For a custom time'].concat(T.rounds ? ['For a number of rounds'] : []).concat(lastStep ? ['Until stopped'] : []);
     var cur = c.mode === 'until' ? 'until' : c.mode === 'rounds' ? 'rounds' : c.dur === 900 ? '15m' : c.dur === 3600 ? '1h' : c.dur === 28800 ? '8h' : 'custom';
     var est = stepEst(M, { test: k, cfg: c });
     o.durItems = items; o.durSel = keys.indexOf(cur);
-    o.durSub = est == null ? 'Stop it when you want; the result says how long it ran.' : 'Takes about ' + fmtDurShort(est) + '.';
+    o.durSub = (est == null ? 'Stop it when you want; the result says how long it ran.' : 'Takes about ' + fmtDur(est) + '.') + (lastStep ? '' : ' Only the last step can run until stopped.');
     o.onDur = function (i) { var kk = keys[i]; self.setCfg(kk === 'until' ? { mode: 'until' } : kk === 'rounds' ? { mode: 'rounds' } : kk === 'custom' ? { mode: 'time', dur: [900, 3600, 28800].indexOf(c.dur) >= 0 ? 7200 : c.dur } : { mode: 'time', dur: { '15m': 900, '1h': 3600, '8h': 28800 }[kk] }); };
     o.showRounds = c.mode === 'rounds'; o.rounds = c.rounds; o.onRounds = function (v) { self.setCfg({ rounds: Math.max(1, Math.round(v)) }); };
     o.showCustom = cur === 'custom'; o.customMin = Math.round(c.dur / 60); o.onCustom = function (v) { self.setCfg({ dur: Math.max(1, Math.round(v)) * 60 }); };
@@ -1771,8 +1865,8 @@ function buildSetup(s, M, self) {
   o.orderItems = ['In sequence', 'Alternating, distant cores', 'Random'].concat(M.cpu.rank ? ['Preferred cores first'] : []); o.orderSel = Math.max(0, orderKeys.indexOf(c.order)); o.onOrder = function (i) { self.setCfg({ order: orderKeys[i] }); };
   o.orderSub = M.cpu.rank ? 'The system ranks the cores: ' + M.cpu.rank.charAt(0).toLowerCase() + M.cpu.rank.slice(1) : (M.cpu.rankWhy || '') + '.';
   o.hasSmt = M.T.cores.some(function (x) { return x.threads.length > 1; }); o.both = c.both; o.onBoth = function (v) { self.setCfg({ both: v }); };
-  o.skipSub = c.skip.length ? c.skip.map(function (i) { return M.T.cores[i].label; }).join(', ') : 'None'; o.onSkip = function () { self.openPicker('skip'); };
-  o.memGiB = c.memGiB; o.memMax = Math.floor(M.mem.free); o.memSub = 'Default: most of what is free. ' + fmtGiB(M.mem.free) + ' free of ' + fmtGiB(M.mem.total) + '.'; o.onMem = function (v) { self.setCfg({ memGiB: v }); };
+  o.skipSub = c.skip.length ? skipList(M, c.skip) : 'None'; o.onSkip = function () { self.openPicker('skip'); };
+  o.memMax = memMax(M); o.memGiB = Math.min(c.memGiB, o.memMax); o.memSub = 'Default: most of what is free. ' + fmtGiB(M.mem.free) + ' free of ' + fmtGiB(M.mem.total) + '.'; o.onMem = function (v) { self.setCfg({ memGiB: v }); };
   o.threads = c.threads; o.threadMax = M.T.nThreads; o.onThreads = function (v) { self.setCfg({ threads: Math.round(v) }); };
   o.patSub = c.patOn.filter(Boolean).length === 8 && c.patOrder.join() === '0,1,2,3,4,5,6,7' ? 'All eight, in the standard order' : c.patOn.filter(Boolean).length + ' of 8, in your order';
   o.patExpanded = !!s.patOpen; o.onPatToggle = function (v) { self.setState({ patOpen: v }); };
@@ -1786,24 +1880,29 @@ function buildSetup(s, M, self) {
   o.onSettle = function (i) { self.setCfg({ settle: i === 0 ? 'auto' : temps[i - 1].id }); };
   /* safety */
   var L = s.prefs.limit[M.key];
-  o.hasReported = M.limit != null; o.limitOn = !!L.on; o.limitValue = L.value != null ? L.value : (M.limit || 95);
+  o.hasReported = M.limit != null; o.limitOn = !!L.on; o.showSafety = !o.isStep;
+  var lv = limitSpin(L.value != null ? L.value : (M.limit || 95)); o.limitValue = lv.value; o.limitMin = lv.min; o.limitMax = lv.max; o.limitSpinTitle = lv.title;
   o.limitTitle = M.limit != null ? 'Stop at the Processor’s Limit' : 'Stop Above a Temperature';
-  o.limitSub = M.limit != null ? 'The processor reports a limit of ' + fmtT(M.limit) + '.' : M.heat ? 'This processor reports no limit. Without a value here, only its own protection applies.' : 'This machine has no temperature sensor.';
+  o.limitSub = limitSub(M);
   o.limitDisabled = !M.heat;
-  o.onLimitOn = function (v) { self.setLimit({ on: v }); }; o.onLimitValue = function (v) { self.setLimit({ value: v }); };
+  o.onLimitOn = function (v) { self.setLimit({ on: v }); }; o.onLimitValue = function (v) { self.setLimit({ value: fromSpin(v) }); };
   o.showLimitValue = M.limit == null && !!L.on && !!M.heat;
   o.laptop = M.laptop; o.stopBattery = s.prefs.stopOnBattery; o.onStopBattery = function (v) { self.setPref({ stopOnBattery: v }); };
   o.errItems = ['Continue, to find every failing core', 'Stop at the first error']; o.errSel = s.prefs.onError === 'stop' ? 1 : 0; o.onErr = function (i) { self.setPref({ onError: i ? 'stop' : 'continue' }); };
   o.warnings = warningsFor(s, M, k); o.hasWarnings = o.warnings.length > 0 && !o.isStep;
+  o.warnDesc = live ? 'Stop the running test first.' : 'These may spoil the result. The test still starts if you want it to.';
   return o;
 }
+/* the temperature stop in the unit chosen: title, range and value convert */
+function limitSpin(c) { return { title: 'Stop At, ' + unitT(), value: Math.round(tempNum(c)), min: Math.round(tempNum(50)), max: Math.round(tempNum(110)) }; }
+function fromSpin(v) { return Math.round(toC(v) * 10) / 10; }
 function ordinal(n) { return n === 1 ? 'st' : n === 2 ? 'nd' : n === 3 ? 'rd' : 'th'; }
 function buildPicker(s, M, self) {
   var p = s.picker, su = s.setup; if (!p || !su) return { open: false, map: null };
   var c = su.cfg, states = [], i;
   if (p.mode === 'cpus') { for (i = 0; i < M.T.nThreads; i++) states.push(!c.cpus || c.cpus.indexOf(i) >= 0 ? 'sel' : 'off'); }
-  else { for (i = 0; i < M.T.nThreads; i++) states.push(c.skip.indexOf(M.T.cpus[i].core) >= 0 ? 'skip' : 'sel'); }
-  var map = buildMap(M, { states: states, value: function () { return ''; }, pick: function (cpu) { self.pickCpu(cpu); }, small: M.T.nCores > 24, narrow: true, legend: p.mode === 'cpus' ? ['sel', 'off'] : ['sel', 'skip'] });
+  else { for (i = 0; i < M.T.nThreads; i++) states.push(c.skip.indexOf(M.T.cpus[i].core) >= 0 ? 'skip' : 'tested'); }
+  var map = buildMap(M, { states: states, value: function () { return ''; }, pick: function (cpu) { self.pickCpu(cpu); }, narrow: true, legend: p.mode === 'cpus' ? ['sel', 'off'] : ['tested', 'skip'] });
   var n = p.mode === 'cpus' ? (c.cpus ? c.cpus.length : M.T.nThreads) : c.skip.length;
   return { open: true, title: p.mode === 'cpus' ? 'Logical CPUs' : 'Cores to Skip', map: map,
     text: p.mode === 'cpus' ? 'Choose which logical CPUs take part. ' + n + ' of ' + M.T.nThreads + ' selected.' : 'Click a core to skip it, or to test it again. ' + (n ? n + ' skipped.' : 'None skipped.'),
@@ -1813,11 +1912,13 @@ function buildSeqPage(s, M, self) {
   var q = s.sequences.filter(function (x) { return x.id === s.seqId; })[0]; if (!q) return { has: false, title: '' };
   var live = liveRun(s), est = seqEst(M, q), d = s.drag;
   var o = { has: true, title: q.name, builtIn: q.builtIn, editable: !q.builtIn, name: q.name, repeat: q.repeat, stopSel: q.stopOnFail ? 0 : 1 };
-  o.top = [{ type: 'HeaderBar', end: [{ type: 'Button', label: 'Start', variant: 'suggested', disabled: !!live || !q.steps.length, onClick: function () { self.startSeq(q.id); } }] }];
+  var runnable = q.steps.some(function (x) { return !unavailable(M, x.test); });
+  o.top = [{ type: 'HeaderBar', end: [{ type: 'Button', label: 'Start', variant: 'suggested', disabled: !!live || !runnable, onClick: function () { self.askStartSeq(q.id); } }] }];
   o.onName = function (v) { self.updateSeq(function (x) { x.name = v; }); };
   o.onRepeat = function (v) { self.updateSeq(function (x) { x.repeat = Math.max(1, Math.round(v)); }); };
   o.stopItems = ['Stop the sequence', 'Go on to the next step']; o.onStop = function (i) { self.updateSeq(function (x) { x.stopOnFail = i === 0; }); };
-  o.total = est == null ? 'Runs until stopped: a step has no end.' : 'About ' + fmtDurShort(est) + ' in all' + (q.repeat > 1 ? ', ' + q.repeat + ' times through' : '') + '.';
+  var skN = q.steps.filter(function (x) { return unavailable(M, x.test); }).length;
+  o.total = (est == null ? 'Runs until stopped: the last step has no end.' : 'About ' + fmtDur(est) + ' in all' + (q.repeat > 1 ? ', ' + q.repeat + ' times through' : '') + '.') + (skN ? ' ' + (skN === 1 ? 'One step is' : skN + ' steps are') + ' skipped on this machine.' : '');
   o.steps = q.steps.map(function (st, i) {
     var full = { test: st.test, cfg: fullCfg(M, st.test, st.cfg) }, e = stepEst(M, full), why = unavailable(M, st.test);
     var cls = 'gs-seqrow' + (d && d.from === i ? ' is-dragging' : '') + (d && d.over === i && d.from !== i ? (d.after ? ' is-drop-after' : ' is-drop-before') : '');
@@ -1835,17 +1936,19 @@ function buildSeqPage(s, M, self) {
   return o;
 }
 function sensorRows(s, M, self, list) {
-  var ctx = clockCtx(s, M, s.clock), from = s.statsFrom[M.key] || (s.clock - 600);
+  /* "since GST started" covers the whole session */
+  var ctx = clockCtx(s, M, s.clock), from = s.statsFrom[M.key] || s.sessionStart;
   return list.map(function (sn) {
     var v = sensVal(M, sn, ctx), st = sn.noval ? { min: null, max: null, avg: null } : statsOver(function (ct) { return sensVal(M, sn, clockCtx(s, M, ct)); }, from, s.clock);
     var pinned = (s.pins[M.key] || []).indexOf(sn.id) >= 0, hidden = !!s.hidden[sn.id], nm = sensorName(sn, s.renames);
     var der = sn.special === 'derived', subs = der ? [derivedText(M, s.renames)] : [sn.inp + (sn.dev ? ' · ' + sn.dev : '')];
     if (s.renames[sn.id]) subs.unshift('Renamed from “' + (sn.lbl || sn.inp) + '”');
     else if (!sn.lbl) subs.push('no label from the driver');
-    var lim = sn.limit != null ? fmtVal(sn, sn.limit) : '—', limTip = sn.limit != null ? 'Reported by the sensor' : sn.raw ? 'The sensor reports ' + sn.raw + ': discarded as implausible' : 'The sensor reports no limit';
-    if (sn.raw) subs.push('limit ' + sn.raw + ' discarded');
-    return { name: nm, sub: subs.join(' · '), value: v == null ? 'No value' : fmtVal(sn, v), valCls: v == null ? 'gs-val gs-novalue' : 'gs-val',
-      valTip: v == null ? 'The sensor is present but reports nothing right now' : '', min: fmtVal(sn, st.min) || '—', avg: fmtVal(sn, st.avg) || '—', max: fmtVal(sn, st.max) || '—', limit: lim, limTip: limTip,
+    var hasRaw = sn.rawC != null, lim = sn.limit != null ? fmtVal(sn, sn.limit) : hasRaw ? 'Discarded' : 'None', limTip = sn.limit != null ? 'Reported by the sensor' : hasRaw ? 'The sensor reports ' + fmtT(sn.rawC) + ': discarded as implausible' : 'The sensor reports no limit';
+    if (hasRaw) subs.push('limit ' + fmtT(sn.rawC) + ' discarded');
+    return { name: nm, sub: subs.join(' · '), value: v == null ? 'No value right now' : fmtVal(sn, v), valCls: v == null ? 'gs-val' + PH : 'gs-val',
+      valTip: v == null ? 'The sensor is present but reports nothing right now' : '', min: fmtVal(sn, st.min) || '', avg: fmtVal(sn, st.avg) || '', max: fmtVal(sn, st.max) || '', limit: lim, limTip: limTip,
+      limCls: 'gs-val gs-dim gs-hide-n' + (sn.limit != null ? '' : PH),
       cls: 'gs-tr gs-sens' + (pinned ? ' is-pinned' : '') + (hidden ? ' is-hidden' : ''), pinned: pinned, pinTip: pinned ? 'Unpin' : 'Pin: graph it here and in the live view of a test', onPin: function () { self.togglePin(sn.id); },
       narrowLine: (v == null ? '' : 'Min ' + (fmtVal(sn, st.min) || '—') + ' · max ' + (fmtVal(sn, st.max) || '—')) + (sn.limit != null ? ' · limit ' + lim : ''),
       menu: [{ section: [{ label: 'Rename…', action: 'sn.rename' }, { label: hidden ? 'Show' : 'Hide', action: 'sn.hide' }] }].concat(s.renames[sn.id] ? [{ section: [{ label: 'Restore Name', action: 'sn.restore' }] }] : [])
@@ -1856,21 +1959,21 @@ function sensorRows(s, M, self, list) {
 }
 function buildSensors(s, M, self) {
   var o = { has: M.sensorList.length > 0, none: M.sensorList.length === 0 }, ctx = clockCtx(s, M, s.clock);
-  o.cpuMap = buildMap(M, { states: null, value: function (cpu) { return M.mhz ? fmtGHz(cpuMhz(M, ctx, cpu)) : '—'; }, narrow: s.narrow, coreTemp: M.perCoreTemp ? function (ci) { return coreTemp(M, ctx, ci); } : null, note: M.mhz ? 'Clock of every logical CPU in GHz' + (M.perCoreTemp ? ', temperature per core' : '') + '.' : 'This machine exposes no clock information.' });
+  o.cpuMap = buildMap(M, { states: null, value: function (cpu) { return M.mhz ? fmtGHz(cpuMhz(M, ctx, cpu)) : ''; }, unit: 'GHz', narrow: s.narrow, coreTemp: M.perCoreTemp ? function (ci) { return coreTemp(M, ctx, ci); } : null, note: M.mhz ? 'Clock of every logical CPU in GHz' + (M.perCoreTemp ? ', temperature per core' : '') + '.' : 'This machine exposes no clock information.' });
   var thr = M.throttle ? '0 events since boot, package and every core' : null;
-  o.cpuFacts = [['Frequency driver', M.cpu.driver || 'None: not exposed in this virtual machine'], ['Power mode', M.cpu.mode || 'Not available']].concat(M.laptop ? [['Battery', SIM.battery ? 'Discharging, 71 %' : 'Charging, 84 % · on mains power']] : [])
-    .concat(thr ? [['Throttling', thr]] : []).concat([['Machine checks', M.kernel.mce ? '0 since boot' : 'Not counted on this machine'], ['Memory errors', M.mem.ecc ? '0 since boot' : 'Not reported by this machine']]).map(function (x) { return { k: x[0], v: x[1] }; });
+  o.cpuFacts = [['Frequency driver', M.cpu.driver || 'Not exposed in this virtual machine', !M.cpu.driver], ['Power mode', modeOf(s, M) || 'Not exposed in this virtual machine', !M.cpu.mode]].concat(M.laptop ? [['Battery', battText(M, SIM.battery)]] : [])
+    .concat(thr ? [['Throttling', thr]] : []).concat([['Machine checks', M.kernel.mce ? '0 since boot' : 'Not counted on this machine', !M.kernel.mce], ['Memory errors', M.mem.ecc ? '0 since boot' : 'Not reported by this machine', !M.mem.ecc]]).map(function (x) { return { k: x[0], v: x[1], cls: x[2] ? 'gs-placeholder' : '' }; });
   var cands = canDerive(M);
   o.power = { show: cands && !DERIV, title: DERIV ? 'Derived Power: ' + Math.round(powerW(M, ctx)) + ' W' : 'Power: Not Measured',
     text: DERIV ? derivedText(M, s.renames) + '. Shown as power wherever power appears, tagged Derived.' : 'This machine has no power sensor. If you know which current and voltage sensors belong to the processor’s regulator, GST can show their product.',
     btn: DERIV ? 'Change…' : 'Set Up…', onSetup: function () { self.openPower(); } };
   var hiddenN = M.sensorList.filter(function (x) { return s.hidden[x.id]; }).length;
-  o.hiddenNote = hiddenN && !s.showHidden ? hiddenN + (hiddenN === 1 ? ' sensor is' : ' sensors are') + ' hidden. Show them with the button in the header bar.' : ''; o.hasHiddenNote = !!o.hiddenNote;
+  o.hiddenNote = hiddenN && !s.showHidden ? (hiddenN === 1 ? '1 sensor is hidden. Show it' : hiddenN + ' sensors are hidden. Show them') + ' with the button in the header bar.' : ''; o.hasHiddenNote = !!o.hiddenNote;
   o.groups = M.devices.map(function (d) {
     var vis = d.sensors.filter(function (x) { return s.showHidden || !s.hidden[x.id]; }), zeros = vis.filter(function (x) { return x.zero; }), normal = vis.filter(function (x) { return !x.zero; });
     var open = !!s.showZero[d.id];
-    return { title: d.title, driver: d.driver + ' · ' + d.sensors.length + (d.sensors.length === 1 ? ' value' : ' values'), rows: sensorRows(s, M, self, normal), hasRows: normal.length > 0,
-      hasZero: zeros.length > 0, zeroText: zeros.length + ' fan inputs read 0 RPM', zeroSub: 'Nothing is connected to them, or the fan is stopped.', zeroBtn: open ? 'Hide' : 'Show',
+    return { title: d.title, driver: d.driver + ' · ' + plural(d.sensors.length, 'value'), rows: sensorRows(s, M, self, normal), hasRows: normal.length > 0,
+      hasZero: zeros.length > 0, zeroText: zeros.length === 1 ? '1 fan input reads 0 RPM' : zeros.length + ' fan inputs read 0 RPM', zeroSub: 'Nothing is connected to them, or the fan is stopped.', zeroBtn: open ? 'Hide' : 'Show',
       onZero: function () { var z = Object.assign({}, self.state.showZero); z[d.id] = !open; self.setState({ showZero: z }); }, zeroRows: open ? sensorRows(s, M, self, zeros) : [], visible: vis.length > 0 };
   }).filter(function (g) { return g.visible; });
   if (DERIV && (s.showHidden || !s.hidden[derivedId(M)])) o.groups.unshift({ title: 'Derived', driver: 'Set up by you · 1 value', rows: sensorRows(s, M, self, [M.derivedSensor]), hasRows: true, hasZero: false, zeroRows: [], visible: true });
@@ -1883,7 +1986,7 @@ function buildSensors(s, M, self) {
       tickFmt: function (t) { var dd = Math.round(t1 - t); return dd <= 0 ? 'now' : '−' + Math.floor(dd / 60) + ':' + pad(dd % 60); }, hoverTitle: function (t) { var dd = Math.round(t1 - t); return dd <= 0 ? 'Now' : fmtDur(dd) + ' ago'; },
       caption: 'The last 5 minutes. Pinned sensors also appear in the live view of a test.', aria: 'Pinned sensors over the last 5 minutes' });
   }
-  o.statsSince = 'Minimum, average and maximum since ' + (s.statsFrom[M.key] ? 'you reset them, ' + fmtDur(s.clock - s.statsFrom[M.key]) + ' ago' : 'GST started') + '.';
+  o.statsSince = 'Minimum, average and maximum since ' + (s.statsFrom[M.key] ? 'you reset them, ' + fmtDur(s.clock - s.statsFrom[M.key]) + ' ago' : 'GST started, ' + fmtDur(s.clock - s.sessionStart) + ' ago') + '.';
   return o;
 }
 function buildPowerDlg(s, M, self) {
@@ -1898,16 +2001,16 @@ function buildPowerDlg(s, M, self) {
     preview: iv != null && vv != null ? (iv * vv).toFixed(1) + ' W  =  ' + iv.toFixed(1) + ' A × ' + vv.toFixed(3) + ' V' : '—',
     onUse: function () { self.setDerived(d); }, onOff: function () { self.setDerived(null); }, onClose: function () { self.setState({ powerDlg: null }); } };
 }
-function prow(k, v, why) { return { label: k, value: v != null ? v : why, missing: v == null }; }
+function prow(k, v, why) { return { label: k, value: v != null ? v : why, missing: v == null, cls: v == null ? 'gs-placeholder' : '' }; }
 function buildHardware(s, M, self) {
   var cpu = M.cpu, o = {};
   var feats = Object.keys(cpu.feats).map(function (k) { return { name: k, ok: cpu.feats[k], text: cpu.feats[k] ? 'Yes' : 'No', icon: cpu.feats[k] ? 'object-select' : 'action-unavailable' }; });
   o.cpuRows = [prow('Name', cpu.name), prow('Vendor and model', cpu.vendor + ' · ' + cpu.fms), prow('Packages, cores and threads', cpu.counts), prow('Kinds of cores', cpu.kinds)]
     .concat(cpu.clocks ? cpu.clocks.map(function (x) { return prow('Clock range, ' + x[0].toLowerCase(), x[1]); }) : [prow('Clock range', null, cpu.clocksWhy)])
-    .concat([prow('Preference ranking of the cores', cpu.rank, cpu.rankWhy), prow('Microcode', cpu.microcode, cpu.microcodeWhy), prow('Frequency driver and power mode', cpu.driver ? cpu.driver + ' · ' + cpu.mode : null, 'Not exposed in this virtual machine'),
+    .concat([prow('Preference ranking of the cores', cpu.rank, cpu.rankWhy), prow('Microcode', cpu.microcode, cpu.microcodeWhy), prow('Frequency driver and power mode', cpu.driver ? cpu.driver + ' · ' + modeOf(s, M) : null, 'Not exposed in this virtual machine'),
       prow('Configured power limits', cpu.limits, cpu.limitsWhy), prow('Test variant on this processor', cpu.variant + (cpu.feats.AVX2 ? '' : '. The diagnostic test needs AVX2.'))]);
   o.feats = feats.map(function (f) { return { title: f.name, subtitle: f.ok ? 'Available' : 'Not on this processor', icon: f.icon }; });
-  o.featAll = 'sse sse2 ssse3 sse4_1 sse4_2 popcnt aes pclmulqdq ' + (cpu.feats.AVX2 ? 'avx avx2 fma f16c bmi1 bmi2 adx sha_ni movbe xsave xsaveopt rdrand rdseed clflushopt ' : '') + 'cx8 cx16 cmov fxsr mmx lm nx pae pat pse36 syscall tsc msr apic sep mtrr pge mca de vme fpu hypervisor'.replace(cpu.featCount > 50 ? 'hypervisor' : '', '');
+  o.featAll = featAll(cpu);
   o.featCount = 'All ' + cpu.featCount + ' features';
   o.mitig = 'Mitigated: ' + cpu.mitig[0] + ' · Not affected: ' + cpu.mitig[1] + ' · Vulnerable: ' + cpu.mitig[2];
   o.mitigRows = [['Spectre v1', 'Mitigation: usercopy/swapgs barriers'], ['Spectre v2', 'Mitigation: Retpolines; IBPB conditional'], ['Speculative store bypass', 'Mitigation: disabled via prctl'], ['Meltdown', M.cpu.vendor === 'GenuineIntel' && M.key === 'C' ? 'Mitigation: PTI' : 'Not affected'],
@@ -1920,8 +2023,9 @@ function buildHardware(s, M, self) {
   o.slots = mem.slots.map(function (sl) { return { cls: 'gs-slot ' + (sl.empty ? 'is-empty' : 'is-full') + (mem.slots.length > 8 ? ' is-small' : ''), size: sl.empty ? 'Empty' : sl.size + ' GiB', name: sl.name.replace(/^Controller(\d)-Channel/, 'C$1 Ch').replace('-DIMM0', ''), type: sl.empty ? '' : sl.type, tip: sl.name + (sl.empty ? ': empty' : ': ' + sl.size + ' GiB ' + sl.type) }; });
   o.modules = filled.map(function (sl, i) {
     var sn = sl.sensor ? M.sensors[sl.sensor] : null, tv = sn ? sensVal(M, sn, clockCtx(s, M, s.clock)) : null;
-    var rows = [prow('Form factor', sl.ff), prow('Configured speed', sl.speed + ', the only setting in use that is known'), prow('Manufacturer', sl.mfr), prow('Part number', sl.part), prow('Rank', sl.rank),
-      prow('Temperature', sn ? fmtT(tv) + ' (sensor ' + sensorName(sn, s.renames) + ', no limit)' : null, 'This module has no sensor'), prow('Serial number', s.serials ? sl.serial : 'Hidden')];
+    /* a hidden sensor is left out */
+    var rows = [prow('Form factor', sl.ff), prow('Configured speed', sl.speed + ', the only setting in use that is known'), prow('Manufacturer', sl.mfr), prow('Part number', sl.part), prow('Rank', sl.rank)]
+      .concat(sn && s.hidden[sn.id] ? [] : [prow('Temperature', sn ? fmtT(tv) + ' (sensor ' + sensorName(sn, s.renames) + ', no limit)' : null, 'This module has no sensor')]).concat([prow('Serial number', s.serials ? sl.serial : 'Hidden')]);
     var spd = sl.spd ? [{ label: 'Memory chips', value: sl.spd.chips, missing: false }, { label: 'Made', value: sl.spd.made, missing: false }]
       .concat(sl.spd.jedec.map(function (j) { return { label: 'Standard timings, ' + j.grade, value: j.timings + ' at ' + j.volt, missing: false }; }))
       .concat(sl.spd.xmp.length ? sl.spd.xmp.map(function (x) { return { label: x.name, value: x.grade + ', ' + x.timings + ' at ' + x.volt, missing: false }; }) : [{ label: 'Performance profiles (XMP, EXPO)', value: 'None on this module', missing: false }]) : [];
@@ -1940,8 +2044,14 @@ function buildHistory(s, M, self) {
   var key = { date: function (h) { return h.startedAt; }, test: function (h) { return h.title; }, dur: function (h) { return h.t; }, verdict: function (h) { return ['pass', 'stop', 'abort', 'int', 'fail'].indexOf(h.verdict); }, errors: function (h) { return errCount(h); } }[so.col];
   list.sort(function (a, b) { var x = key(a), y = key(b); return (x < y ? -1 : x > y ? 1 : 0) * so.dir; });
   function head(col, label, end, hideN) { var on = so.col === col; return { label: label, icon: on ? (so.dir > 0 ? "pan-up" : "pan-down") : "", hasIcon: on, cls: "gs-th" + (end ? " is-end" : "") + (hideN ? " gs-hide-n" : ""), sort: on ? (so.dir > 0 ? 'ascending' : 'descending') : 'none', onClick: function () { self.setState({ histSort: { col: col, dir: on ? -so.dir : (col === 'date' ? -1 : 1) } }); } }; }
-  return { has: list.length > 0, none: list.length === 0, heads: [head('date', 'Date', false, true), head('test', 'Test or Sequence'), head('dur', 'Duration', false, true), head('verdict', 'Verdict'), head('errors', 'Errors', true, true)],
-    rows: list.map(function (h) { var V = VERDICT[h.verdict], g = gl(V.g), n = errCount(h); return { date: fmtDate(h.startedAt), narrowDate: fmtDate(h.startedAt) + ' · ' + fmtDur(h.t) + ' · ' + (n ? n + (n === 1 ? ' error' : ' errors') : 'no errors'), test: h.title, detail: h.isSeq ? h.steps.length + ' steps' : stepSummary(M, h.steps[0]), dur: fmtDur(h.t), pillCls: 'gs-pill ' + V.cls, word: V.word, gd: g.gd, gcls: g.gcls, errors: n ? String(n) : 'None', open: function () { self.openResult(h.id); }, aria: h.title + ', ' + fmtDate(h.startedAt) + ', ' + V.word }; }),
+  /* the sort menu in the header bar: every column, so that sorting by date can be restored */
+  var cols = [['date', 'Date'], ['test', 'Test or Sequence'], ['dur', 'Duration'], ['verdict', 'Verdict'], ['errors', 'Errors']];
+  var sortMenu = { type: 'MenuButton', icon: so.dir > 0 ? 'view-sort-ascending' : 'view-sort-descending', tooltip: 'Sort', disabled: !list.length,
+    menu: [{ section: cols.map(function (x) { return { label: x[1], action: 'hist.col', target: x[0] }; }) }, { section: [{ label: 'Ascending', action: 'hist.dir', target: 'asc' }, { label: 'Descending', action: 'hist.dir', target: 'desc' }] }],
+    actions: { 'hist.col': { state: so.col, activate: function (t) { self.setState({ histSort: { col: t, dir: t === so.col ? so.dir : (t === 'date' ? -1 : 1) } }); } },
+      'hist.dir': { state: so.dir > 0 ? 'asc' : 'desc', activate: function (t) { self.setState({ histSort: { col: so.col, dir: t === 'asc' ? 1 : -1 } }); } } } };
+  return { sortMenu: sortMenu, has: list.length > 0, none: list.length === 0, heads: [head('date', 'Date', false, true), head('test', 'Test or Sequence'), head('dur', 'Duration', false, true), head('verdict', 'Verdict'), head('errors', 'Errors', true, true)],
+    rows: list.map(function (h) { var V = VERDICT[h.verdict], g = gl(V.g), n = errCount(h); return { date: fmtDate(h.startedAt), narrowDate: fmtDate(h.startedAt) + ' · ' + fmtDur(h.t) + ' · ' + (n ? plural(n, 'error') : 'no errors'), test: h.title, detail: h.isSeq ? plural(h.steps.length, 'step') : stepSummary(M, h.steps[0]), dur: fmtDur(h.t), pillCls: 'gs-pill ' + V.cls, word: V.word, gd: g.gd, gcls: g.gcls, errors: n ? String(n) : 'None', open: function () { self.openResult(h.id); }, aria: h.title + ', ' + fmtDate(h.startedAt) + ', ' + V.word }; }),
     count: list.length + (list.length === 1 ? ' run' : ' runs') + ' on this machine, kept ' + ({ forever: 'forever', year: 'for a year', months: 'for 3 months', month: 'for a month' }[s.prefs.keep]) + '.' };
 }
 
@@ -1950,7 +2060,7 @@ var PRESETS = [
   ['warnings', '4 · Warnings before the start'], ['preparing', '5 · Preparing (memory test)'], ['running', '6 · Running, no errors'], ['errors', '7 · Running, errors found'],
   ['stopping', '8 · Stopping'], ['passed', '9 · Passed'], ['failed', '10 · Failed'], ['stopped', '11 · Stopped by the user'], ['aborted', '12 · Aborted by a safety stop'],
   ['interrupted', '13 · Start after an interrupted run'], ['unavailable', '14 · A test unavailable here'], ['close-tray', '15 · Window closed, with a tray'],
-  ['close-notray', '15 · Window closed, no tray'], ['cooling', 'Cooling test result']
+  ['close-notray', '15 · Window closed, no tray'], ['cooling', 'Cooling test result'], ['coolmax', 'Cooling test, not settled in time']
 ];
 function basePrefs() {
   return { unit: 'C', limit: { A: { on: false, value: null }, B: { on: true, value: null }, C: { on: true, value: null }, D: { on: false, value: null }, E: { on: false, value: null } },
@@ -1965,8 +2075,23 @@ class Component extends DCLogic {
       if (['constructor', 'renderVals', 'componentDidMount', 'componentWillUnmount'].indexOf(n) < 0 && typeof self[n] === 'function') self[n] = self[n].bind(self);
     });
     var base = { mk: 'A', theme: 'light', narrow: false, speed: 1, clock: 1000, sequences: seedSeqs(), pins: { A: MA.pins.slice(), B: MB.pins.slice(), C: MC.pins.slice(), D: [], E: [] },
-      renames: {}, hidden: {}, derived: {}, powerDlg: null, showHidden: false, showZero: {}, statsFrom: {}, prefs: basePrefs(), presetIdx: 1, histSort: { col: 'date', dir: -1 }, serials: false, modOpen: {}, patOpen: false, drag: null, notifs: [] };
+      renames: {}, hidden: {}, derived: {}, sessionStart: 0, seqName0: null, powerDlg: null, showHidden: false, showZero: {}, statsFrom: {}, prefs: basePrefs(), presetIdx: 1, histSort: { col: 'date', dir: -1 }, serials: false, modOpen: {}, patOpen: false, drag: null, notifs: [] };
     this.state = Object.assign(base, this.presetState('A', 'idle', base));
+  }
+  /* leaving the sequence page settles its name: never empty, and a name already in use gets " (2)" */
+  setState(upd, cb) {
+    var s = this.state;
+    if (s && upd && typeof upd === 'object' && upd.nav && s.nav && s.seqId && s.nav.indexOf('sequence') >= 0 && upd.nav.indexOf('sequence') < 0) {
+      var seqs = upd.sequences || s.sequences, id = s.seqId, n0 = s.seqName0;
+      upd = Object.assign({}, upd, { sequences: seqs.map(function (q) {
+        if (q.id !== id || q.builtIn) return q;
+        var name = (q.name || '').trim() || n0 || 'Sequence', base = name, k = 2;
+        var used = function (nm) { return seqs.some(function (x) { return x.id !== id && x.name === nm; }); };
+        while (used(name)) { name = base + ' (' + k + ')'; k += 1; }
+        return name === q.name ? q : Object.assign({}, q, { name: name });
+      }) });
+    }
+    return super.setState(upd, cb);
   }
   componentDidMount() { var self = this; try { window.Adw.registerIcons(ICONS); } catch (e) {} this._tick = setInterval(function () { self.tick(); }, 1000); }
   componentWillUnmount() { clearInterval(this._tick); clearTimeout(this._tt); clearTimeout(this._pn); }
@@ -1975,6 +2100,7 @@ class Component extends DCLogic {
   presetState(mk, key, cur) {
     if (key === 'unavailable' && mk !== 'E') mk = 'E';
     if (key === 'cooling' && !MACH[mk].cool) mk = 'E';
+    if (key === 'coolmax' && !(MACH[mk].cool && MACH[mk].cool.settle > 600)) mk = 'A';
     var M = MACH[mk], clock = cur.clock || 1000, seqs = cur.sequences || seedSeqs(), prefs = clone(cur.prefs || basePrefs());
     prefs.limit = basePrefs().limit;
     var p = { mk: mk, presetKey: key, view: 'test', nav: ['main'], run: null, interrupted: null, setup: null, seqId: null, resultId: null, alert: null, exportId: null, picker: null,
@@ -1987,7 +2113,7 @@ class Component extends DCLogic {
     switch (key) {
       case 'first': p.history = []; p.firstStart = true; break;
       case 'config': p.nav = ['main', 'setup']; p.setup = { test: 'core', cfg: defCfg(M, 'core'), mode: 'test' }; break;
-      case 'sequence': p.nav = ['main', 'sequence']; p.seqId = 'uv'; break;
+      case 'sequence': p.nav = ['main', 'sequence']; p.seqId = 'uv'; p.seqName0 = (seqs.filter(function (q) { return q.id === 'uv'; })[0] || {}).name || null; break;
       case 'warnings': p.conds = { powerSaver: true, battery: M.laptop, otherLoad: !M.laptop, lowMem: false }; SIM.battery = M.laptop; p.nav = ['main', 'setup']; p.setup = { test: 'cpu-all', cfg: defCfg(M, 'cpu-all'), mode: 'test' }; break;
       case 'preparing': p.run = R({ test: 'memory', cfg: {} }, Math.round(M.mem.test * 0.6 * 0.5)); p.run.phase = 'preparing'; break;
       case 'running': p.run = heavy ? R(allDef, mk === 'E' ? 300 : 1500) : R(coreDef, mk === 'A' ? 9 * 180 + 75 : mk === 'B' ? 7 * 180 + 62 : 2 * 180 + 40); break;
@@ -1995,23 +2121,24 @@ class Component extends DCLogic {
       case 'stopping': p.run = R(allDef, 1210); p.run.phase = 'stopping'; p.run.stopReal = Date.now() + 5500; p.run.events.push({ t: 1210, text: 'Stop requested by you', g: 'stop', cls: 'is-warn' }); break;
       case 'passed': p.run = heavy ? done(R(allDef, 3600), 'pass', 'complete') : done(R({ test: 'core', cfg: { mode: 'rounds', rounds: 1, perCore: 180 } }, M.T.nCores * 180), 'pass', 'complete'); break;
       case 'failed': { var rf = R(allDef, 3600); rf.errors = errPreset(M, rf); p.run = done(rf, 'fail', 'complete'); break; }
-      case 'stopped': { var rs = R({ test: 'memory', cfg: { mode: 'rounds', rounds: 4 } }, 720); rs.events.push({ t: 720, text: 'Stopped by you', g: 'stop', cls: 'is-warn' }); p.run = done(rs, 'stop', 'stop'); break; }
+      case 'stopped': { var rs = R({ test: 'memory', cfg: { mode: 'rounds', rounds: 4 } }, 720); rs.events.push({ t: 717, text: 'Stop requested by you', g: 'stop', cls: 'is-warn' }); p.run = done(rs, 'stop', 'stop'); break; }
       case 'aborted': {
         var ra;
-        if (mk === 'A') { prefs.limit.A = { on: true, value: 90 }; ra = R(allDef, 7); ra.abort = { short: 'Temperature Limit', text: 'The processor reached 90.1 °C, the limit set in Preferences.' }; }
+        if (mk === 'A') { prefs.limit.A = { on: true, value: 90 }; ra = R(allDef, 7); ra.abort = { short: 'Temperature Limit', text: 'The processor reached {T:90.1}, the limit set in Preferences.' }; }
         else if (M.laptop) { ra = R(allDef, 1380); ra.abort = { short: 'Switched to Battery', text: 'The laptop switched to battery 23 min into the run.' }; }
         else { ra = R({ test: 'memory', cfg: { mode: 'rounds', rounds: 4 } }, Math.round(M.mem.test * 0.6) + 150); ra.abort = { short: 'Short of Memory', text: 'The system ran short of memory during the memory test: it started swapping.' }; }
         ra.events.push({ t: ra.t, text: 'Safety stop: ' + ra.abort.short.toLowerCase(), g: 'abort', cls: 'is-warn' });
         p.run = done(ra, 'abort', 'abort'); break;
       }
       case 'interrupted': {
-        var ir = p.history.filter(function (h) { return h.verdict === 'int'; })[0];
-        if (!ir) { ir = makeRun(M, heavy ? allDef : coreDef, 0); ir.startedAt = Date.now() - 3 * 3600000; ir.clock0 = -1e9; interruptRun(M, ir, heavy ? 1830 : M.T.nCores * 60 + 100); p.history = [ir].concat(p.history); }
+        /* the card concerns the most recent run only */
+        var ir = makeRun(M, heavy ? allDef : coreDef, 0); ir.startedAt = Date.now() - 3 * 3600000; ir.clock0 = -1e9; interruptRun(M, ir, heavy ? 1830 : M.T.nCores * 60 + 100, (cur.pins || {})[mk]); p.history = [ir].concat(p.history);
         p.interrupted = ir.id; break;
       }
       case 'unavailable': p.nav = ['main', 'setup']; p.setup = { test: 'diag', cfg: defCfg(M, 'diag'), mode: 'test' }; break;
       case 'close-tray': p.run = R(allDef, 1200); p.windowShown = false; p.notifs = [this.bgNotif(M, p.run)]; break;
       case 'close-notray': p.run = R(allDef, 1200); p.trayHost = false; p.alert = this.closeAlert(false, false); break;
+      case 'coolmax': { var mxm = Math.max(10, Math.floor(M.cool.settle / 60) - 6); p.run = done(R({ test: 'cooling', cfg: { maxMin: mxm } }, mxm * 60), 'pass', 'complete'); break; }
       case 'cooling': if (M.cool) p.run = done(R({ test: 'cooling', cfg: {} }, M.cool.settle), 'pass', 'complete'); else { p.nav = ['main', 'setup']; p.setup = { test: 'cooling', cfg: defCfg(M, 'cooling'), mode: 'test' }; } break;
     }
     return p;
@@ -2033,7 +2160,7 @@ class Component extends DCLogic {
         else {
           var ctx = ctxAt(M, r, r.t); r.phase = ctx.kind === 'prep' ? 'preparing' : 'running';
           var lim = effLimit(s, M), pv = pkgT(M, ctx);
-          if (lim != null && pv != null && pv >= lim) { r.abort = { short: 'Temperature Limit', text: 'The processor reached ' + fmtT(pv) + ', ' + (M.limit === lim ? 'its own reported limit.' : 'the limit set in Preferences.') }; r.events = r.events.concat([{ t: r.t, text: 'Safety stop: temperature limit', g: 'abort', cls: 'is-warn' }]); Object.assign(upd, this.finish(r, 'abort', s)); }
+          if (lim != null && pv != null && pv >= lim) { r.abort = { short: 'Temperature Limit', text: 'The processor reached {T:' + pv.toFixed(1) + '}, ' + (M.limit === lim ? 'its own reported limit.' : 'the limit set in Preferences.') }; r.events = r.events.concat([{ t: r.t, text: 'Safety stop: temperature limit', g: 'abort', cls: 'is-warn' }]); Object.assign(upd, this.finish(r, 'abort', s)); }
           else upd.run = r;
         }
       }
@@ -2043,8 +2170,9 @@ class Component extends DCLogic {
   finish(r, how, s) {
     var M = MACH[r.mk]; r.phase = 'done'; r.endHow = how; r.verdict = errCount(r) ? 'fail' : how === 'complete' ? 'pass' : how === 'stop' ? 'stop' : 'abort';
     var out = { run: r, history: [r].concat(s.history.filter(function (h) { return h.id !== r.id; })) }, V = verdictView(M, r), notifs = s.notifs;
-    var want = how === 'abort' ? s.prefs.notifSafety : s.prefs.notifEnd;
-    if (want) notifs = [{ id: uid(), title: r.verdict === 'abort' ? 'Test Aborted: ' + r.abort.short : 'Test ' + VERDICT[r.verdict].word + (r.verdict === 'fail' ? ': ' + errCount(r) + (errCount(r) === 1 ? ' Error' : ' Errors') : ''), body: r.title + '. ' + V.text, acts: ['show'] }].concat(notifs).slice(0, 3);
+    /* a safety stop notifies under "Safety Stops"; a run that had already failed ends under "End of a Run" */
+    var want = r.verdict === 'abort' ? s.prefs.notifSafety : s.prefs.notifEnd;
+    if (want) notifs = [{ id: uid(), title: r.verdict === 'abort' ? 'Test Aborted: ' + r.abort.short : 'Test ' + VERDICT[r.verdict].word + (r.verdict === 'fail' ? ': ' + plural(errCount(r), 'Error') : ''), body: r.title + '. ' + V.text, acts: ['show'] }].concat(notifs).slice(0, 3);
     out.notifs = notifs;
     return out;
   }
@@ -2061,10 +2189,15 @@ class Component extends DCLogic {
   onView(name) { this.setState({ view: name, hover: null }); }
   onNav(stack) { this.setState({ nav: stack, picker: null }); }
   openSetup(test) { var M = MACH[this.state.mk]; this.setState({ setup: { test: test, cfg: defCfg(M, test), mode: 'test' }, nav: ['main', 'setup'], patOpen: false }); }
-  openSeq(id) { this.setState({ seqId: id, nav: ['main', 'sequence'] }); }
+  openSeq(id) { var q = this.state.sequences.filter(function (x) { return x.id === id; })[0]; this.setState({ seqId: id, seqName0: q ? q.name : null, nav: ['main', 'sequence'] }); }
   openStep(i) { var s = this.state, M = MACH[s.mk], q = s.sequences.filter(function (x) { return x.id === s.seqId; })[0], st = q.steps[i]; this.setState({ setup: { test: st.test, cfg: fullCfg(M, st.test, st.cfg), mode: 'step', step: i }, nav: ['main', 'sequence', 'setup'] }); }
   openResult(id) { this.setState({ resultId: id, nav: ['main', 'result'], showAllEvents: false, hover: null }); }
-  setCfg(part) { var s = this.state; if (!s.setup) return; var su = Object.assign({}, s.setup, { cfg: Object.assign({}, s.setup.cfg, part) }); this.setState({ setup: su }); }
+  setCfg(part) {
+    var s = this.state; if (!s.setup) return; var su = Object.assign({}, s.setup, { cfg: Object.assign({}, s.setup.cfg, part) }), upd = { setup: su };
+    /* a step's options apply at once */
+    if (su.mode === 'step') upd.sequences = this.seqsWith(function (q) { q.steps[su.step].cfg = clone(su.cfg); });
+    this.setState(upd);
+  }
   movePat(pos, d) { var c = this.state.setup.cfg, o = c.patOrder.slice(), j = pos + d; if (j < 0 || j > 7) return; var x = o[pos]; o[pos] = o[j]; o[j] = x; this.setCfg({ patOrder: o }); }
   setLimit(part) { var p = clone(this.state.prefs); Object.assign(p.limit[this.state.mk], part); this.setState({ prefs: p }); }
   setPref(part) { var p = Object.assign(clone(this.state.prefs), part); UNIT = p.unit; this.setState({ prefs: p }); }
@@ -2081,9 +2214,18 @@ class Component extends DCLogic {
   }
 
   /* ---------- sequences ---------- */
-  updateSeq(fn) { var s = this.state, list = s.sequences.map(function (q) { if (q.id !== s.seqId) return q; var c = clone(q); fn(c); return c; }); this.setState({ sequences: list }); }
-  newSeq() { var q = { id: uid(), name: 'New Sequence', builtIn: false, repeat: 1, stopOnFail: false, steps: [{ test: 'cpu-all', cfg: { mode: 'time', dur: 900 } }] }; this.setState({ sequences: this.state.sequences.concat([q]), seqId: q.id, nav: ['main', 'sequence'] }); }
-  dupSeq(id) { var s = this.state, q = clone(s.sequences.filter(function (x) { return x.id === id; })[0]); q.id = uid(); q.builtIn = false; q.name = q.name + ' (Copy)'; this.setState({ sequences: s.sequences.concat([q]), seqId: q.id, nav: ['main', 'sequence'] }); this.toast('Duplicated as “' + q.name + '”'); }
+  seqsWith(fn) {
+    var s = this.state, M = MACH[s.mk];
+    return s.sequences.map(function (q) {
+      if (q.id !== s.seqId) return q; var c = clone(q); fn(c);
+      /* only the last step can run until stopped */
+      c.steps.forEach(function (st, i) { if (i < c.steps.length - 1 && st.cfg && st.cfg.mode === 'until') { st.cfg.mode = TESTS[st.test].rounds ? 'rounds' : 'time'; if (!st.cfg.dur) st.cfg.dur = 3600; if (!st.cfg.rounds) st.cfg.rounds = defCfg(M, st.test).rounds; } });
+      return c;
+    });
+  }
+  updateSeq(fn) { this.setState({ sequences: this.seqsWith(fn) }); }
+  newSeq() { var q = { id: uid(), name: 'New Sequence', builtIn: false, repeat: 1, stopOnFail: false, steps: [{ test: 'cpu-all', cfg: { mode: 'time', dur: 900 } }] }; this.setState({ sequences: this.state.sequences.concat([q]), seqId: q.id, seqName0: q.name, nav: ['main', 'sequence'] }); }
+  dupSeq(id) { var s = this.state, q = clone(s.sequences.filter(function (x) { return x.id === id; })[0]); q.id = uid(); q.builtIn = false; q.name = q.name + ' (Copy)'; this.setState({ sequences: s.sequences.concat([q]), seqId: q.id, seqName0: q.name, nav: ['main', 'sequence'] }); this.toast('Duplicated as “' + q.name + '”'); }
   askDelSeq(id) { var q = this.state.sequences.filter(function (x) { return x.id === id; })[0]; this.setState({ alert: { id: 'delseq', target: id, heading: 'Delete “' + q.name + '”?', body: 'The sequence is removed. Results of runs that used it stay in the history.', responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Delete', appearance: 'destructive' }], def: 'cancel', close: 'cancel' } }); }
   moveStep(i, d) { this.updateSeq(function (q) { var j = i + d; var x = q.steps[i]; q.steps[i] = q.steps[j]; q.steps[j] = x; }); }
   dropStep() {
@@ -2095,11 +2237,16 @@ class Component extends DCLogic {
   startSeq(id) { var q = this.state.sequences.filter(function (x) { return x.id === id; })[0]; this.startRun({ seq: clone(q) }); }
 
   /* ---------- runs ---------- */
-  quickStart() {
-    var s = this.state, M = MACH[s.mk], w = warningsFor(s, M, 'quick');
-    if (w.length) { this.setState({ alert: { id: 'quickwarn', heading: 'Start the Quick Check?', body: 'Something may spoil the result:', list: w.map(function (x) { return x.title; }), responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Start Anyway', appearance: 'suggested' }], def: 'ok', close: 'cancel' } }); return; }
-    this.startSeq('quick');
+  /* the warnings before a start apply to every start */
+  askStart(def) {
+    var s = this.state, M = MACH[s.mk], w = warningsFor(s, M, def.seq ? def : def.test), live = !!liveRun(s);
+    if (!w.length) { this.startRun(def); return; }
+    var heading = def.seq && def.seq.id === 'quick' ? 'Start the Quick Check?' : 'Start “' + (def.seq ? def.seq.name : TESTS[def.test].title) + '”?';
+    this.setState({ windowShown: true, alert: { id: 'startwarn', startDef: def, heading: heading, body: live ? 'Stop the running test first.' : 'Something may spoil the result:', list: w.map(function (x) { return x.title; }),
+      responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Start Anyway', appearance: 'suggested', enabled: !live }], def: live ? 'cancel' : 'ok', close: 'cancel' } });
   }
+  askStartSeq(id) { var q = this.state.sequences.filter(function (x) { return x.id === id; })[0]; if (q) this.askStart({ seq: clone(q) }); }
+  quickStart() { this.askStartSeq('quick'); }
   startRun(def) {
     var s = this.state, M = MACH[s.mk];
     if (liveRun(s)) { this.toast('A test is already running'); return; }
@@ -2110,11 +2257,11 @@ class Component extends DCLogic {
   askStop() { this.setState({ alert: { id: 'stop', heading: 'Stop the Test?', body: 'The run ends as stopped, which is not a pass, even without errors. Stopping takes a few seconds.', responses: [{ id: 'cancel', label: 'Keep Testing' }, { id: 'ok', label: 'Stop', appearance: 'destructive' }], def: 'cancel', close: 'cancel' } }); }
   doStop() { var r = this.state.run; if (!r || r.phase === 'done') return; r = Object.assign({}, r, { phase: 'stopping', stopReal: Date.now(), events: r.events.concat([{ t: r.t, text: 'Stop requested by you', g: 'stop', cls: 'is-warn' }]) }); this.setState({ run: r }); }
   dismissRun() { this.setState({ run: null, graphs: {}, hover: null }); }
-  runAgain(r) { if (liveRun(this.state)) { this.toast('A test is already running'); return; } this.setState({ run: null }, () => this.startRun(r.def)); }
+  runAgain(r) { if (liveRun(this.state)) { this.toast('A test is already running'); return; } this.setState({ run: null }, () => this.askStart(r.def)); }
   openExport(id) { this.setState({ exportId: id }); }
   askDeleteResult(id) { this.setState({ alert: { id: 'delrun', target: id, heading: 'Delete This Result?', body: 'The run and its full result are removed from the history.', responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Delete', appearance: 'destructive' }], def: 'cancel', close: 'cancel' } }); }
   toggleErr(id, v) { var o = Object.assign({}, this.state.errOpen); o[id] = v; this.setState({ errOpen: o }); }
-  setGraph(key, part) { var g = Object.assign({}, this.state.graphs); g[key] = Object.assign({}, g[key] || { range: 0, end: null }, part); this.setState({ graphs: g }); }
+  setGraph(key, part) { var g = Object.assign({}, this.state.graphs); g[key] = Object.assign({}, g[key] || { range: 'whole', end: null }, part); this.setState({ graphs: g }); }
   setHover(key, t) { this.setState({ hover: t == null ? null : { key: key, t: t } }); }
 
   /* ---------- simulation controls ---------- */
@@ -2134,8 +2281,9 @@ class Component extends DCLogic {
     }
     var first = r.errors.length === 0; r = Object.assign({}, r, { errors: r.errors.concat([e]) });
     var upd = { run: r }, v = errView(M, e);
-    if (first && s.prefs.notifError) upd.notifs = [{ id: uid(), title: e.cpu != null ? 'Error Found on Core ' + M.T.cores[e.core].n : 'Error Found', body: v.short + '. ' + (r.stopOnError ? 'The test stops.' : e.kind === 'mem' ? 'The test goes on, to count every error.' : 'The test continues, to find every failing core.'), acts: r.stopOnError ? ['show'] : ['show', 'stop'] }].concat(s.notifs).slice(0, 3);
-    if (r.stopOnError || (r.stopOnFail && r.steps.length > 1)) Object.assign(upd, this.finish(r, 'complete', Object.assign({}, s, upd)));
+    if (first && s.prefs.notifError) upd.notifs = [{ id: uid(), title: e.cpu != null ? 'Error Found on Core ' + M.T.cores[e.core].n : 'Error Found', body: v.short + '. ' + (r.stopOnError ? 'The test stops.' : e.kind === 'mem' ? 'The test goes on, to count every error.' : e.cpu != null ? 'The test continues, to find every failing core.' : 'The test continues.'), acts: r.stopOnError ? ['show'] : ['show', 'stop'] }].concat(s.notifs).slice(0, 3);
+    /* stopping at the first error ends the run as failed */
+    if (r.stopOnError || (r.stopOnFail && r.steps.length > 1)) Object.assign(upd, this.finish(r, 'firsterr', Object.assign({}, s, upd)));
     this.setState(upd);
   }
   throttle() {
@@ -2145,9 +2293,10 @@ class Component extends DCLogic {
   }
   safety(kind) {
     var s = this.state, r = s.run, M = MACH[s.mk];
-    if (!r || r.phase !== 'running') { this.note('Start a test first.'); return; }
+    /* the safety stops also work while the memory is being taken */
+    if (!r || (r.phase !== 'running' && r.phase !== 'preparing')) { this.note('Start a test first.'); return; }
     var ab;
-    if (kind === 'temp') { var lim = effLimit(s, M); if (lim == null) { this.note(M.heat ? 'No temperature limit is set, so nothing stops the test: only the processor’s own protection applies.' : 'This machine has no temperature sensor.'); return; } ab = { short: 'Temperature Limit', text: 'The processor reached ' + fmtT(lim + 0.1) + ', ' + (M.limit === lim ? 'its own reported limit.' : 'the limit set in Preferences.') }; }
+    if (kind === 'temp') { var lim = effLimit(s, M); if (lim == null) { this.note(M.heat ? 'No temperature limit is set, so nothing stops the test: only the processor’s own protection applies.' : 'This machine has no temperature sensor.'); return; } ab = { short: 'Temperature Limit', text: 'The processor reached {T:' + (lim + 0.1).toFixed(1) + '}, ' + (M.limit === lim ? 'its own reported limit.' : 'the limit set in Preferences.') }; }
     if (kind === 'battery') { if (!M.laptop) { this.note('Only a laptop can switch to battery.'); return; } SIM.battery = true; this.setState({ conds: Object.assign({}, s.conds, { battery: true }) }); if (!s.prefs.stopOnBattery) { this.note('Stop on battery is off in Preferences, so the test goes on.'); return; } ab = { short: 'Switched to Battery', text: 'The laptop switched to battery ' + fmtDur(r.t) + ' into the run.' }; }
     if (kind === 'pressure') { var ctx = ctxAt(M, r, r.t); if (ctx.kind !== 'mem' && ctx.kind !== 'cpumem' && ctx.kind !== 'prep') { this.note('Memory pressure stops only a memory test.'); return; } ab = { short: 'Short of Memory', text: 'The system ran short of memory during the memory test: it started swapping.' }; }
     r = Object.assign({}, r, { abort: ab, events: r.events.concat([{ t: r.t, text: 'Safety stop: ' + ab.short.toLowerCase(), g: 'abort', cls: 'is-warn' }]) });
@@ -2156,7 +2305,7 @@ class Component extends DCLogic {
   freeze() {
     var s = this.state, r = s.run;
     if (!r || r.phase === 'done') { this.note('Start a test first: the freeze happens during a run.'); return; }
-    var M = MACH[r.mk], ir = interruptRun(M, Object.assign({}, r), r.t);
+    var M = MACH[r.mk], ir = interruptRun(M, Object.assign({}, r), r.t, s.pins[r.mk]);
     this.setState({ run: null, interrupted: ir.id, history: [ir].concat(s.history), windowShown: true, appRunning: true, view: 'test', nav: ['main'], alert: null, notifs: [] });
     this.note('The machine froze and was restarted. GST found the log of the unfinished run.');
   }
@@ -2174,23 +2323,24 @@ class Component extends DCLogic {
     var canBg = s.trayHost && s.bgAllowed;
     if (s.prefs.closeAction === 'stop') { this.setState(Object.assign(this.finish(Object.assign({}, r, { events: r.events.concat([{ t: r.t, text: 'Stopped: the window was closed', g: 'stop', cls: 'is-warn' }]) }), 'stop', s), { windowShown: false, appRunning: false })); return; }
     if (!canBg || s.prefs.closeAction === 'ask') { this.setState({ alert: this.closeAlert(canBg, canBg) }); return; }
-    this.setState({ windowShown: false, notifs: s.prefs.notifEnd ? [this.bgNotif(MACH[r.mk], r)].concat(s.notifs).slice(0, 3) : s.notifs });
+    /* sent whenever the window hides during a run, whatever the notification switches */
+    this.setState({ windowShown: false, notifs: [this.bgNotif(MACH[r.mk], r)].concat(s.notifs).slice(0, 3) });
   }
   showWindow() { this.setState({ windowShown: true, appRunning: true }); }
   quit() { var s = this.state; if (liveRun(s)) { this.setState({ windowShown: true, alert: { id: 'quit', heading: 'Quit and Stop the Test?', body: 'The run ends as stopped, which is not a pass.', responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Stop and Quit', appearance: 'destructive' }], def: 'cancel', close: 'cancel' } }); return; } this.setState({ windowShown: false, appRunning: false }); }
   onAlertResponse(id) {
     var s = this.state, a = s.alert; this.setState({ alert: null }); if (!a) return;
     if (a.id === 'stop' && id === 'ok') this.doStop();
-    if (a.id === 'quickwarn' && id === 'ok') this.startSeq('quick');
+    if (a.id === 'startwarn' && id === 'ok' && !liveRun(s)) this.startRun(a.startDef);
     if (a.id === 'delseq' && id === 'ok') { this.setState({ sequences: s.sequences.filter(function (q) { return q.id !== a.target; }), nav: ['main'] }); this.toast('Sequence deleted'); }
     if (a.id === 'delrun' && id === 'ok') { this.setState({ history: s.history.filter(function (h) { return h.id !== a.target; }), nav: ['main'], resultId: null, run: s.run && s.run.id === a.target ? null : s.run }); this.toast('Result deleted'); }
-    if (a.id === 'clearhist' && id === 'ok') { this.setState({ history: s.history.filter(function (h) { return h.mk !== s.mk; }) }); this.toast('History cleared'); }
+    if (a.id === 'clearhist' && id === 'ok') { var keepRun = s.run && (s.run.phase !== 'done' || s.run.mk !== s.mk); this.setState({ history: s.history.filter(function (h) { return h.mk !== s.mk; }), run: keepRun ? s.run : null, interrupted: null, nav: ['main'] }); this.toast('History cleared'); }
     if (a.id === 'close') {
       var r = liveRun(s);
       if (id === 'ok' && r) this.setState(Object.assign(this.finish(Object.assign({}, r, { events: r.events.concat([{ t: r.t, text: 'Stopped: the window was closed', g: 'stop', cls: 'is-warn' }]) }), 'stop', s), { windowShown: false, appRunning: false }));
       if (id === 'bg' && r) this.setState({ windowShown: false, notifs: [this.bgNotif(MACH[r.mk], r)].concat(s.notifs).slice(0, 3) });
     }
-    if (a.id === 'quit' && id === 'ok') { var rq = liveRun(s); if (rq) this.setState(Object.assign(this.finish(Object.assign({}, rq), 'stop', s), { windowShown: false, appRunning: false })); }
+    if (a.id === 'quit' && id === 'ok') { var rq = liveRun(s); if (rq) this.setState(Object.assign(this.finish(Object.assign({}, rq, { events: rq.events.concat([{ t: rq.t, text: 'Stopped: GST was quit', g: 'stop', cls: 'is-warn' }]) }), 'stop', s), { windowShown: false, appRunning: false })); }
     if (a.id === 'rename' && id === 'ok') this.renameSensor(a.target, s.renameValue);
   }
 
@@ -2202,11 +2352,20 @@ class Component extends DCLogic {
 
   /* ---------- sensors ---------- */
   togglePin(id) { var s = this.state, p = Object.assign({}, s.pins), l = (p[s.mk] || []).slice(), i = l.indexOf(id); if (i >= 0) l.splice(i, 1); else l.push(id); p[s.mk] = l; this.setState({ pins: p }); }
-  toggleHidden(id) { var h = Object.assign({}, this.state.hidden); h[id] = !h[id]; this.setState({ hidden: h }); if (h[id]) this.toast('Sensor hidden', 'Undo', () => this.toggleHidden(id)); }
+  /* hiding a pinned sensor unpins it; Undo brings both back */
+  toggleHidden(id, repin) {
+    var s = this.state, h = Object.assign({}, s.hidden), p = Object.assign({}, s.pins), l = (p[s.mk] || []).slice(), was = l.indexOf(id) >= 0;
+    h[id] = !h[id];
+    if (h[id] && was) l.splice(l.indexOf(id), 1);
+    if (!h[id] && repin && !was) l.push(id);
+    p[s.mk] = l; this.setState({ hidden: h, pins: p });
+    if (h[id]) this.toast(was ? 'Sensor hidden and unpinned' : 'Sensor hidden', 'Undo', () => this.toggleHidden(id, was));
+  }
   askRename(id) { var s = this.state, M = MACH[s.mk], sn = M.sensors[id]; DERIV = s.derived[s.mk] || null; this.setState({ renameValue: sensorName(sn, s.renames), alert: { id: 'rename', target: id, heading: 'Rename Sensor', body: sn.special === 'derived' ? 'Derived from ' + derivedText(M, s.renames) + '. The new name is used everywhere in GST. Leave it empty to restore “Derived power”.' : 'The driver calls it “' + (sn.lbl || sn.inp) + '” (' + sn.inp + ' of ' + sn.devTitle.toLowerCase() + '). The new name is used everywhere in GST. Leave it empty to restore the driver’s name.', hasEntry: true, responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Rename', appearance: 'suggested' }], def: 'ok', close: 'cancel' } }); }
   onRenameChange(v) { this.setState({ renameValue: v }); }
   onRenameActivate() { this.onAlertResponse('ok'); }
-  renameSensor(id, v) { var r = Object.assign({}, this.state.renames); if (v && v.trim()) r[id] = v.trim(); else delete r[id]; this.setState({ renames: r }); }
+  /* a rename to the driver's own label is no rename */
+  renameSensor(id, v) { var sn = MACH[this.state.mk].sensors[id], r = Object.assign({}, this.state.renames), x = (v || '').trim(); if (x && !(sn && x === (sn.lbl || sn.inp))) r[id] = x; else delete r[id]; this.setState({ renames: r }); }
   resetStats() { var s = this.state, f = Object.assign({}, s.statsFrom); f[s.mk] = s.clock; this.setState({ statsFrom: f }); this.toast('Statistics reset'); }
   resetSensorPrefs() { var p = Object.assign({}, this.state.pins); p[this.state.mk] = MACH[this.state.mk].pins.slice(); this.setState({ renames: {}, hidden: {}, pins: p }); this.toast('Sensor names, hidden sensors and pins reset'); }
   copyHw() { var s = this.state; this.copy(hwText(MACH[s.mk], s, s.serials), 'Hardware information copied'); }
@@ -2220,6 +2379,8 @@ class Component extends DCLogic {
     else if (c && (k === 'q' || k === 'Q')) { e.preventDefault(); this.quit(); }
     else if (c && (k === 'w' || k === 'W')) { e.preventDefault(); this.closeWindow(); }
     else if (c && e.shiftKey && (k === 'c' || k === 'C')) { e.preventDefault(); this.copyHw(); }
+    else if (c && k === 'Enter') { e.preventDefault(); this.quickStart(); }
+    else if (c && k === '.') { e.preventDefault(); var r = liveRun(this.state); if (r && r.phase !== 'stopping') this.askStop(); }
   }
 
   /* ---------- render ---------- */
@@ -2238,11 +2399,13 @@ class Component extends DCLogic {
     if (s.view === 'sensors' && M.sensorList.length) start = [{ type: 'Button', icon: 'view-refresh', tooltip: 'Reset Minimum, Average and Maximum', onClick: this.resetStats },
       { type: 'ToggleButton', icon: s.showHidden ? 'view-reveal' : 'view-conceal', tooltip: s.showHidden ? 'Hide Hidden Sensors' : 'Show Hidden Sensors', active: s.showHidden, onToggle: function (v) { self.setState({ showHidden: v }); } }];
     if (s.view === 'hardware') start = [{ type: 'Button', icon: 'edit-copy', tooltip: 'Copy as Text', onClick: this.copyHw }];
+    var hist = buildHistory(s, M, self);
+    if (s.view === 'history') start = [hist.sortMenu];
     var hdr = { type: 'HeaderBar', start: start, end: [mainMenu] };
     if (!narrow) hdr.titleWidget = { type: 'ViewSwitcher', policy: 'wide', pages: vpages, selected: s.view, onSelect: this.onView, label: 'Views' };
     else hdr.title = vpages.filter(function (p) { return p.name === s.view; })[0].title;
     var mainTop = [hdr];
-    if (live && s.view !== 'test') mainTop.push({ type: 'Banner', title: r.title + ' is running, ' + fmtDurShort(r.t) + (nErr ? ': ' + nErr + (nErr === 1 ? ' error found' : ' errors found') : ', no errors so far'), buttonLabel: 'Show', onButtonClick: function () { self.onView('test'); } });
+    if (live && s.view !== 'test') mainTop.push({ type: 'Banner', title: r.title + ' is running, ' + fmtDurShort(r.t) + (nErr ? ': ' + plural(nErr, 'error') + ' found' : ', no errors so far'), buttonLabel: 'Show', onButtonClick: function () { self.onView('test'); } });
     var mainBottom = narrow ? [{ type: 'ViewSwitcherBar', reveal: true, pages: vpages, selected: s.view, onSelect: this.onView, label: 'Views' }] : [];
 
     /* pages */
@@ -2255,7 +2418,7 @@ class Component extends DCLogic {
       actions: { 'res.export': { activate: function () { self.openExport(resRun.id); } }, 'res.del': { activate: function () { self.askDeleteResult(resRun.id); } } } }] : [] }];
     var sensors = s.view === 'sensors' ? buildSensors(s, M, self) : { has: false, none: false, groups: [] };
     var hw = s.view === 'hardware' ? buildHardware(s, M, self) : null;
-    var hist = buildHistory(s, M, self), pw = buildPowerDlg(s, M, self);
+    var pw = buildPowerDlg(s, M, self);
 
     /* export */
     var exRun = s.exportId ? s.history.filter(function (h) { return h.id === s.exportId; })[0] || (s.run && s.run.id === s.exportId ? s.run : null) : null;
@@ -2263,19 +2426,21 @@ class Component extends DCLogic {
 
     /* tray */
     var trayVisible = s.appRunning && s.trayHost;
-    var trayIcon = live ? (nErr ? 'gst-error' : 'gst-running') : r ? (r.verdict === 'pass' ? 'gst-done' : 'gst-error') : 'gst-idle';
-    var status = live ? r.title + ': ' + fmtDurShort(r.t) + (r.sched.total ? ' of ' + fmtDurShort(r.sched.total) : '') + (nErr ? ', ' + nErr + (nErr === 1 ? ' error' : ' errors') : ', no errors') : r ? 'Last run: ' + VERDICT[r.verdict].word.toLowerCase() + ', ' + r.title : 'No test running';
+    /* a shape per verdict: only a failure is drawn with the error cross */
+    var trayIcon = live ? (nErr ? 'gst-error' : 'gst-running') : r ? { pass: 'gst-done', fail: 'gst-error', stop: 'gst-stopped', abort: 'gst-aborted', int: 'gst-interrupted' }[r.verdict] : 'gst-idle';
+    var stopping = live && r.phase === 'stopping';
+    var status = live ? r.title + ': ' + fmtDurShort(r.t) + (r.sched.total ? ' of ' + fmtDurShort(r.sched.total) : '') + (nErr ? ', ' + plural(nErr, 'error') : ', no errors') : r ? 'Last run: ' + VERDICT[r.verdict].word.toLowerCase() + ', ' + r.title : 'No test running';
     var hot = null;
     if (M.heat) { var cx = clockCtx(s, M, s.clock); hot = 'Hottest: ' + sensorName(M.sensors[M.pkgSensor], s.renames) + ' ' + fmtT(pkgT(M, cx)); }
     var trayMenu = [{ section: [{ label: s.windowShown ? 'Hide GST' : 'Show GST', action: 'tray.toggle' }] }, { section: [{ label: status, disabled: true }].concat(hot ? [{ label: hot, disabled: true }] : []) }];
-    if (live) trayMenu.push({ section: [{ label: 'Stop Test', action: 'tray.stop' }] });
+    if (live) trayMenu.push({ section: [{ label: stopping ? 'Stopping…' : 'Stop Test', action: 'tray.stop', disabled: stopping }] });
     else trayMenu.push({ section: [{ label: 'Start', submenu: [{ section: [{ label: 'Quick Check', action: 'tray.start', target: 'seq:quick' }, { label: 'All Cores, 1 hour', action: 'tray.start', target: 'cpu-all' }, { label: 'Core by Core, 1 round', action: 'tray.start', target: 'core' }, { label: 'Memory, 4 rounds', action: 'tray.start', target: 'memory' }, { label: 'Overnight', action: 'tray.start', target: 'seq:overnight' }] }] }] });
     trayMenu.push({ section: [{ label: 'Quit', action: 'tray.quit' }] });
     var trayActions = { 'tray.toggle': { activate: function () { if (self.state.windowShown) self.closeWindow(); else self.showWindow(); } }, 'tray.stop': { activate: function () { self.setState({ windowShown: true }); self.askStop(); } },
-      'tray.start': { activate: function (t) { if (String(t).indexOf('seq:') === 0) self.startSeq(String(t).slice(4)); else self.startRun({ test: t, cfg: {} }); self.setState({ windowShown: true }); } }, 'tray.quit': { activate: this.quit } };
-    var trayNote = !s.appRunning ? 'GST is not running.' : !s.trayHost ? 'No tray on this desktop: GST shows no icon here.' : !s.bgAllowed ? 'The tray icon shows, but closing the window during a test asks first: background running is not allowed.' : 'Click the GST icon for its menu. Its shape follows the state: idle, running, error, finished.';
+      'tray.start': { activate: function (t) { self.setState({ windowShown: true }); if (String(t).indexOf('seq:') === 0) self.askStartSeq(String(t).slice(4)); else self.askStart({ test: t, cfg: {} }); } }, 'tray.quit': { activate: this.quit } };
+    var trayNote = !s.appRunning ? 'GST is not running.' : !s.trayHost ? 'No tray on this desktop: GST shows no icon here.' : !s.bgAllowed ? 'The tray icon shows, but closing the window during a test asks first: background running is not allowed.' : 'Click the GST icon for its menu. Its shape follows the state: idle, running, an error, and the verdict of the last run (passed, failed, stopped, aborted, interrupted).';
     var notifs = s.notifs.map(function (n) {
-      return { title: n.title, body: n.body, acts: n.acts.map(function (a) { return { label: a === 'show' ? 'Show' : 'Stop Test', onClick: function () { self.setState({ notifs: self.state.notifs.filter(function (x) { return x.id !== n.id; }), windowShown: true, appRunning: true, view: 'test', nav: ['main'] }); if (a === 'stop') self.askStop(); } }; }),
+      return { title: n.title, body: n.body, acts: n.acts.map(function (a) { return { label: a === 'show' ? 'Show' : 'Stop Test', disabled: a === 'stop' && stopping, onClick: function () { self.setState({ notifs: self.state.notifs.filter(function (x) { return x.id !== n.id; }), windowShown: true, appRunning: true, view: 'test', nav: ['main'] }); if (a === 'stop') self.askStop(); } }; }),
         onDismiss: function () { self.setState({ notifs: self.state.notifs.filter(function (x) { return x.id !== n.id; }) }); } };
     });
     var now = new Date();
@@ -2288,7 +2453,7 @@ class Component extends DCLogic {
       yes: true, no: false, theme: s.theme, narrow: narrow, rootCls: 'gs-root' + (narrow ? ' gs-narrow' : ''), clampCls: 'gs-view is-clamp' + (narrow ? ' gs-narrow' : ''), appIcon: APP_ICON,
       winW: winW, winH: winH, windowVisible: !hidden, windowHidden: hidden, hiddenStyle: { width: winW + 'px', height: winH + 'px' },
       hiddenTitle: s.appRunning ? (live ? 'GST Is Testing in the Background' : 'GST Is Running in the Background') : 'GST Is Not Running',
-      hiddenDesc: s.appRunning ? (live ? r.title + ', ' + fmtDurShort(r.t) + (nErr ? ', ' + nErr + ' errors' : ', no errors so far') + '. The window is closed; the test goes on, and suspend and screen idle stay blocked.' : 'The window is closed.') : 'Launch it to see the window.',
+      hiddenDesc: s.appRunning ? (live ? r.title + ', ' + fmtDurShort(r.t) + (nErr ? ', ' + plural(nErr, 'error') : ', no errors so far') + '. The window is closed; the test goes on, and suspend and screen idle stay blocked.' : 'The window is closed.') : 'Launch it to see the window.',
       hiddenAction: s.appRunning ? 'Show GST' : 'Launch GST', showWindow: this.showWindow, onKey: this.onKey,
       nav: s.nav, onNav: this.onNav, mainTop: mainTop, mainBottom: mainBottom,
       vTest: s.view === 'test', vSensors: s.view === 'sensors', vHardware: s.view === 'hardware', vHistory: s.view === 'history',
@@ -2307,8 +2472,8 @@ class Component extends DCLogic {
       dlgTop: [{ type: 'HeaderBar' }],
       prefsOpen: s.prefsOpen, closePrefs: function () { self.setState({ prefsOpen: false }); }, prefs: s.prefs,
       unitItems: ['Celsius (°C)', 'Fahrenheit (°F)'], unitSel: s.prefs.unit === 'F' ? 1 : 0, onUnit: function (i) { self.setPref({ unit: i ? 'F' : 'C' }); },
-      pLimitTitle: M.limit != null ? 'Stop at the Processor’s Limit' : 'Stop Above a Temperature', pLimitSub: M.limit != null ? 'This processor reports a limit of ' + fmtT(M.limit) + '.' : M.heat ? 'This processor reports no limit. Without a value, only its own protection applies.' : 'This machine has no temperature sensor.',
-      pLimitOn: !!L.on, pLimitHasValue: M.limit == null && !!M.heat, pLimitValue: L.value != null ? L.value : 95, pLimitDisabled: !M.heat, onLimitOn: function (v) { self.setLimit({ on: v }); }, onLimitValue: function (v) { self.setLimit({ value: v, on: true }); },
+      pLimitTitle: M.limit != null ? 'Stop at the Processor’s Limit' : 'Stop Above a Temperature', pLimitSub: limitSub(M), pLimit: limitSpin(L.value != null ? L.value : 95),
+      pLimitOn: !!L.on, pLimitHasValue: M.limit == null && !!M.heat, pLimitDisabled: !M.heat, onLimitOn: function (v) { self.setLimit({ on: v }); }, onLimitValue: function (v) { self.setLimit({ value: fromSpin(v), on: true }); },
       onStopBattery: function (v) { self.setPref({ stopOnBattery: v }); }, errItems: ['Continue, to find every failing core', 'Stop at the first error'], errSel: s.prefs.onError === 'stop' ? 1 : 0, onErr: function (i) { self.setPref({ onError: i ? 'stop' : 'continue' }); },
       closeItems: ['Keep testing in the background', 'Ask', 'Stop the test'], closeSel: ['background', 'ask', 'stop'].indexOf(s.prefs.closeAction), onCloseAction: function (i) { self.setPref({ closeAction: ['background', 'ask', 'stop'][i] }); },
       closeSub: s.trayHost && s.bgAllowed ? 'GST stays reachable through its icon in the top bar.' : 'Not available on this desktop: ' + (!s.trayHost ? 'it has no tray.' : 'background running is not allowed.') + ' GST asks instead.',
@@ -2316,9 +2481,9 @@ class Component extends DCLogic {
       keepItems: ['Forever', 'For a year', 'For 3 months', 'For a month'], keepSel: ['forever', 'year', 'months', 'month'].indexOf(s.prefs.keep), onKeep: function (i) { self.setPref({ keep: ['forever', 'year', 'months', 'month'][i] }); },
       onResetSensors: this.resetSensorPrefs,
       pw: pw, powerOpen: !!pw.open, powerCan: canDerive(M), powerNone: !canDerive(M),
-      prefsPowerSub: DERIV ? 'On: ' + derivedText(M, s.renames) : canDerive(M) ? 'Off. Choose a current and a voltage sensor to show their product as power.' : 'Not available. ' + noDeriveWhy(M),
+      prefsPowerSub: DERIV ? 'On: ' + derivedText(M, s.renames) : canDerive(M) ? 'Off. Choose a current and a voltage sensor to show their product as power.' : 'Not available. ' + noDeriveWhy(M, s.renames),
       prefsPowerBtn: DERIV ? 'Change…' : 'Set Up…', openPower: this.openPower,
-      reviewDerived: !!DERIV, reviewDerivedSub: canDerive(M) ? 'Off: power reads “Not measured”. On: ' + (M.powerPair ? inputName(M.sensors[M.powerPair.curr], s.renames) + ' × ' + inputName(M.sensors[M.powerPair.volt], s.renames) : 'the first current and voltage') : 'Not available. ' + noDeriveWhy(M),
+      reviewDerived: !!DERIV, reviewDerivedSub: canDerive(M) ? 'Off: power reads “Not measured”. On: ' + (M.powerPair ? inputName(M.sensors[M.powerPair.curr], s.renames) + ' × ' + inputName(M.sensors[M.powerPair.volt], s.renames) : 'the first current and voltage') : 'Not available. ' + noDeriveWhy(M, s.renames),
       reviewDerivedDisabled: !canDerive(M), onReviewDerived: this.onReviewDerived,
       ackSections: [{ name: 'Test Engines', people: ['Mlucas 21.0.2, development snapshot de5f779, by Ernst W. Mayer, with changes by the GST project https://github.com/primesearch/Mlucas', 'OpenDCDiag, snapshot f428e9a, by Intel Corporation and contributors https://github.com/opendcdiag/opendcdiag'] }],
       legalSections: [{ title: 'Mlucas, with changes by the GST project', copyright: '© Ernst W. Mayer', licenseType: 'GPL-2.0-or-later' }, { title: 'OpenDCDiag', copyright: '© Intel Corporation', licenseType: 'Apache-2.0' }],
@@ -2331,7 +2496,7 @@ class Component extends DCLogic {
       topClock: DAYS[now.getDay()] + ' ' + now.getDate() + ' ' + MONTHS[now.getMonth()] + '  ' + pad(now.getHours()) + ':' + pad(now.getMinutes()),
       trayVisible: trayVisible, trayIcon: trayIcon, trayMenu: trayMenu, trayActions: trayActions, trayNote: trayNote, notifs: notifs, hasNotifs: notifs.length > 0,
       machineItems: MKEYS.map(function (k) { return MACH[k].label; }), machineSel: MKEYS.indexOf(s.mk), onMachine: this.onMachine,
-      machineNote: { A: '16 cores, 32 threads. No per-core temperature, no reported limit, no throttle counters. About 50 sensor values.', B: '6 performance + 8 efficiency cores. Temperature per core, limit 100 °C, throttling counted; no power reading, no fan. Laptop.', C: '2 cores, 4 threads. Unlabelled sensors, two power limits. Laptop.', D: '2 packages, 64 cores, 128 threads, 16 slots with 8 filled. A layout check.', E: '2 logical CPUs, no sensors, no clocks, no module information.' }[s.mk],
+      machineNote: { A: '16 cores, 32 threads. No per-core temperature, no reported limit, no throttle counters. About 50 sensor values.', B: '6 performance + 8 efficiency cores. Temperature per core, limit ' + fmtTi(100) + ', throttling counted; no power reading, no fan. Laptop.', C: '2 cores, 4 threads. Unlabelled sensors, two power limits. Laptop.', D: '2 packages, 64 cores, 128 threads, 16 slots with 8 filled. A layout check, and a machine with a real power sensor.', E: '2 logical CPUs, no sensors, no clocks, no module information.' }[s.mk],
       presetItems: PRESETS.map(function (p) { return p[1]; }), presetSel: s.presetIdx, onPreset: this.onPreset,
       speedItems: [{ label: '1×' }, { label: '10×' }, { label: '60×' }, { label: '600×' }], speedSel: Math.max(0, speeds.indexOf(s.speed)), onSpeed: function (i) { self.setState({ speed: speeds[i] }); },
       inWrong: function () { self.inject('wrong'); }, inCrash: function () { self.inject('crash'); }, inHang: function () { self.inject('hang'); }, inDiag: function () { self.inject('diag'); },

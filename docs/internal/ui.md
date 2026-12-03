@@ -1,7 +1,8 @@
 # GST user interface
 
 The interface of the Rust rewrite: every view, page, dialog and state, with the libadwaita and GTK
-widgets behind them and every string a user sees. Written on 2026-12-03 from the final prototype in
+widgets behind them and every string a user sees. Written on 2026-12-03 from the final prototype,
+and updated the same day after the prototype was revised to show the decisions below in
 [`art/prototype`](../../art/prototype) (serve the folder and open `Main.dc.html`; its README says
 how), which was designed from the [brief](design/interface-brief.md) and reviewed in three rounds.
 What the review settled is recorded under "Interface" in the [research
@@ -50,10 +51,13 @@ gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
 
 ## Decisions on the gaps
 
-The extraction found about 120 places where the prototype is silent, inconsistent or shows a slip.
-They are listed per part in [Gaps found in the prototype](#gaps-found-in-the-prototype), with line
-references. The rules below settle them; a gap not covered here is settled by the task that builds
-it, and this document is updated in the same commit.
+The first extraction found about 120 places where the prototype was silent, inconsistent or showed a
+slip. The rules below settled them, and the prototype was then revised to show them; the parts
+describe the revised prototype. Each part ends with "Still differs from the decisions", where the
+prototype could not or did not follow a rule, and "Open in the prototype", for slips found in the
+revision. **Where a part and a rule disagree, the rule applies.** A gap not covered here is settled
+by the task that builds it, and this document is updated in the same commit. The list of the
+original gaps is in the history of this file (commit 9e6e0d4).
 
 ### General rules
 
@@ -63,9 +67,10 @@ it, and this document is updated in the same commit.
    "Stop At, °F" and range and value are converted), discarded limits, stored sentences and the
    cooling texts. Units are separated from the number by a space everywhere ("100 %", "1,200 RPM");
    large numbers use the locale's grouping, never by dropping the unit.
-3. **Durations** have one long form and one short form, both rounding to the nearest unit: long "2 h
-   12 min", "12 min 05 s"; short "2 h 12 min", "12 min". Dates in shared text and exports are
-   absolute and carry the year; relative dates ("Today 19:49") are for the screen only.
+3. **Durations** have one format, rounded, with two-digit minutes and seconds after a larger unit:
+   "1 h", "1 h 05 min", "12 min 05 s". Estimates ("about …") are rounded to whole minutes, so "about
+   12 min", not "about 12 min 11 s". Dates in shared text and exports are absolute and carry the
+   year; relative dates ("Today 19:49") are for the screen only.
 4. **A past result shows what applied during its run.** The limit line, the temperature bar, the
    temperature stop, the derived power and the preferences in force are stored in the run record and
    read from there, never from the current preferences.
@@ -105,8 +110,8 @@ it, and this document is updated in the same commit.
     Start" and "Safety and Errors", which are global.
 17. **"Stop the sequence"** lets the failing step run to its end, subject to "When an error is
     found", and then ends the sequence as failed. It applies to a single step too. A step that runs
-    until stopped is allowed only as the last step; the "Until stopped" choice is disabled
-    elsewhere, with the subtitle "Only the last step can run until stopped".
+    until stopped is allowed only as the last step: for every other step "Until stopped" is left out
+    of the choices, and the row's subtitle says "Only the last step can run until stopped."
 18. **A step whose test is unavailable** on this machine is skipped when the sequence runs, shows
     "Skipped" in the steps strip, and is left out of the estimate.
 19. **Sequence names** must not be empty; a name already in use gets " (2)" appended when the page
@@ -201,25 +206,25 @@ cannot be popped) is an AdwToolbarView with a header bar on top, an optional Adw
 header bar, the content of the selected view, and a bottom bar when the window is narrow. Three
 other pages are pushed on top of it: "setup" (options of one test), "sequence" (one sequence) and
 "result" (a past run). The stacks that occur are main; main, setup; main, sequence; main, sequence,
-setup (the options of one step); and main, result. (Main 22-29, 228, 300, 348, 2062-2066)
+setup (the options of one step); and main, result. (Main 22-29, 228, 304, 352, 2190-2194)
 
 All dialogs are libadwaita dialogs attached to this window: one AdwAlertDialog reused for every
 confirmation, three AdwDialog (share a result, choose CPUs, derived power), AdwPreferencesDialog,
-AdwShortcutsDialog and AdwAboutDialog. Toasts appear in an overlay over the window. (Main 357-481)
+AdwShortcutsDialog and AdwAboutDialog. Toasts appear in an overlay over the window. (Main 361-485)
 
 The prototype draws the window at 1220 by 856 pixels, and at 400 by 820 pixels when the review
 control "Narrow Window" is on. It defines no minimum size and no default size other than these two
 drawings. The brief asks for a main target of about 1000 to 1400 pixels in width and for a layout
 that stays usable down to about 400 pixels. The content of a view is centred with a maximum width of
 1180 pixels; the test chooser is limited to 920 pixels and the setup and sequence pages to 760
-pixels (an AdwClamp). (Main 2282, 2289; gst.css 33-35; brief 490-491)
+pixels (an AdwClamp). (Main 2447, 2454; gst.css 33-35; brief 490-491)
 
 ### Header bar of the main page
 
-The main page has an AdwHeaderBar with three parts. (Main 2230-2244)
+The main page has an AdwHeaderBar with three parts. (Main 2391-2407)
 
 - **Start side**, depending on the selected view:
-  - Test and History: nothing.
+  - Test: nothing.
   - Sensors, only when the machine has at least one sensor (not on machine E): a GtkButton with the
     icon view-refresh and the tooltip "Reset Minimum, Average and Maximum", which resets the
     statistics and shows the toast "Statistics reset"; then a GtkToggleButton whose icon is
@@ -227,6 +232,15 @@ The main page has an AdwHeaderBar with three parts. (Main 2230-2244)
     "Hide Hidden Sensors" when on. It is off by default.
   - Hardware: a GtkButton with the icon edit-copy and the tooltip "Copy as Text", which copies the
     hardware information and shows the toast "Hardware information copied".
+  - History, at every width: a GtkMenuButton with the tooltip "Sort", disabled while the machine has
+    no run in the history. Its icon is view-sort-descending while the order is descending and
+    view-sort-ascending while it is ascending (see "Open in the prototype"). Its menu has two
+    sections of radio items: the columns "Date", "Test or Sequence", "Duration", "Verdict" and
+    "Errors", with the current sort column checked; then "Ascending" and "Descending", with the
+    current direction checked. Choosing the current column keeps the direction; choosing another
+    column sorts it newest first for "Date" and ascending for the others. The sort is the same one
+    the column headers of the table set, so the menu can always restore the default order by date.
+    (Main 2042-2052, 2402-2403)
 - **Title**: in a wide window an AdwViewSwitcher (wide policy, accessible label "Views"). In a
   narrow window the title of the selected view as plain text: "Test", "Sensors", "Hardware" or
   "History".
@@ -245,25 +259,30 @@ quitting".
 There are four views, in this order: "Test" (icon: a chip with a check mark inside), "Sensors" (a
 thermometer), "Hardware" (the stock computer icon) and "History" (the stock document-open-recent
 icon). The view shown at the start is Test. Selecting a view only changes the content of the main
-page. (Main 2230, 2061)
+page. (Main 2391, 2106, 2189)
 
 - In a wide window the switcher is the title widget of the header bar and there is no bottom bar.
 - In a narrow window the header bar shows the name of the view, and an AdwViewSwitcherBar (always
   revealed, accessible label "Views") with the same four pages is the bottom bar of the main page.
-  Pushed pages have no bottom bar. (Main 2242-2246)
+  Pushed pages have no bottom bar. (Main 2405-2409)
 - The Test page of the switcher carries the needs-attention mark while a test is live, at least one
-  error has been found, and another view is selected. (Main 2230)
+  error has been found, and another view is selected. (Main 2391)
 
 ### Banner on the other views while a test runs
 
 While a run is live (preparing, running or stopping) and the selected view is not Test, an AdwBanner
 is revealed under the header bar of the main page. It is not shown on pushed pages and not after the
-run has ended. (Main 2245)
+run has ended. (Main 2408)
 
 - Title, pattern: "<run title> is running, <elapsed>" followed by ", no errors so far" when no error
   has been found, or by ": <n> error found" (n = 1) or ": <n> errors found". The run title is the
-  name of the test or of the sequence. The elapsed time uses the short format ("47 s", "20 min", "1
-  h", "1 h 12 min"). Example: "All Cores is running, 47 min: 2 errors found".
+  name of the test or of the sequence. Example: "All Cores is running, 47 min 10 s: 2 errors
+  found".
+- The elapsed time uses the one duration format of the prototype, which this part uses everywhere:
+  rounded to the nearest unit shown; below a minute only seconds ("47 s"); below an hour minutes,
+  then the seconds in two digits when they are not zero ("20 min", "12 min 05 s", "47 min 10 s");
+  from an hour up hours, then the minutes in two digits when they are not zero ("1 h", "1 h 05 min",
+  "2 h 11 min"). The prototype no longer has a separate short format. (Main 631-639)
 - Button: "Show". It selects the Test view.
 - The text says "is running" in the preparing and stopping phases too.
 
@@ -271,36 +290,39 @@ run has ended. (Main 2245)
 
 Each pushed page is an AdwNavigationPage with its own AdwHeaderBar; the back button is the one
 AdwNavigationView provides, and the prototype adds none of its own. Going back also closes the CPU
-picker if it is open. (Main 2062)
+picker if it is open. (Main 2190)
 
 - **Setup page**: the title is the title of the test ("All Cores", "Core by Core", "Processor
   Diagnostic", "Memory", "Cooling", "Processor and Memory"). At the end of the header bar is a
-  suggested button "Start". It is disabled while a run is live. When the page was opened from a step
-  of a sequence, the button reads "Done", is never disabled, stores the options in the step and goes
-  back to the sequence page. When the test is unavailable on the machine there is no button. (Main
-  1748-1750, 2071-2075, 2296)
+  suggested button "Start". It is disabled while a run is live, and starts the test at once: the
+  page shows the warnings in its own group, so the alert of warnings is not used here. When the page
+  was opened from a step of a sequence, the header bar has no button: each change is stored in the
+  step as it is made, and the back button returns to the sequence page with the changes kept. When
+  the test is unavailable on the machine there is no button. (Main 1841-1843, 2195-2208, 2461)
 - **Sequence page**: the title is the name of the sequence (for example "Undervolt Check"). At the
-  end of the header bar is a suggested button "Start", disabled while a run is live or when the
-  sequence has no steps. (Main 1815-1816, 2297)
+  end of the header bar is a suggested button "Start", disabled while a run is live or when no step
+  of the sequence can run on this machine (it has no steps, or only steps whose test is
+  unavailable). It starts the sequence, through the alert of warnings when a warning applies (see
+  "Alert dialog"). (Main 1915-1916, 2248, 2462)
 - **Result page**: the title is the title of the run. At the end of the header bar is a
   GtkMenuButton with the icon view-more and the tooltip "Result Menu", with two sections: "Share
   Result…" (opens the share dialog) and "Delete Result" (opens the alert "Delete This Result?").
-  (Main 2251-2255, 2299)
-- Starting a run from any page selects the Test view and pops to the main page. (Main 2108)
+  (Main 2416-2418, 2464)
+- Starting a run from any page selects the Test view and pops to the main page. (Main 2255)
 - The fallback titles "Test", "Sequence" and "Result" exist only for a page with no content and are
-  never visible. (Main 2296-2299)
+  never visible. (Main 2461-2464)
 
 ### Alert dialog
 
 One AdwAlertDialog serves every confirmation. Each use sets a heading, a body, the responses in
 order, the default response and the close response (Escape). Two uses add an extra child under the
 body: a bulleted list, or an entry. Any response closes the dialog; only the responses named below
-do more. (Main 357-365, 2181-2195, 2302)
+do more. (Main 361-368, 2331-2345, 2467)
 
 | Use | Heading | Body | Responses, in order | Default | Close |
 |---|---|---|---|---|---|
 | Stop a run | "Stop the Test?" | "The run ends as stopped, which is not a pass, even without errors. Stopping takes a few seconds." | "Keep Testing"; "Stop" (destructive) | "Keep Testing" | "Keep Testing" |
-| Quick check with warnings | "Start the Quick Check?" | "Something may spoil the result:" and a bulleted list of the titles of the warnings | "Cancel"; "Start Anyway" (suggested) | "Start Anyway" | "Cancel" |
+| Start with warnings | "Start the Quick Check?" for the Quick Check, otherwise "Start “<name of the test or of the sequence>”?" | "Something may spoil the result:", or "Stop the running test first." while a run is live; then a bulleted list of the titles of the warnings | "Cancel"; "Start Anyway" (suggested, disabled while a run is live) | "Start Anyway", or "Cancel" while a run is live | "Cancel" |
 | Delete a sequence | "Delete “<name>”?" | "The sequence is removed. Results of runs that used it stay in the history." | "Cancel"; "Delete" (destructive) | "Cancel" | "Cancel" |
 | Delete a result | "Delete This Result?" | "The run and its full result are removed from the history." | "Cancel"; "Delete" (destructive) | "Cancel" | "Cancel" |
 | Clear the history | "Clear the History?" | "Every result on this machine is deleted, with its errors, graphs and events." | "Cancel"; "Clear History" (destructive) | "Cancel" | "Cancel" |
@@ -312,67 +334,84 @@ What the acting response does:
 
 - **"Stop"**: the run enters the stopping phase and the event "Stop requested by you" is logged. In
   the prototype the run ends 2.5 seconds later (real time). It ends as Stopped, or as Failed if an
-  error had been found. (Main 2110-2111, 2028, 2044)
-- **"Start Anyway"**: starts the Quick Check sequence. The list holds the titles of the warnings
-  that apply: "Power Saver mode is on", "The laptop runs on battery", "Something else is using the
-  processor", "Little memory is free". (Main 2098-2102, 1708-1715)
+  error had been found. (Main 2257-2258, 2155, 2171)
+- **"Start Anyway"**: starts the test or the sequence the alert was opened for, unless a run has
+  become live meanwhile. The alert serves every start except the "Start" button of the setup page:
+  "Start" of the sequence page, "Start" in the menu of a sequence and "Start Quick Check" in the
+  quick check card of the chooser, "Run Again" of a finished run, the "Start" submenu of the tray
+  and Ctrl+Return. It opens
+  only when at least one warning applies, and it shows the window if it was hidden; without
+  warnings the start happens at once. The list holds the titles of the warnings that apply, in this
+  order: "Power Saver mode is on", "The laptop runs on battery" (laptops only), "Something else is
+  using the processor", "Little memory is free" (only when the test, or a step of the sequence that
+  can run on this machine, is Memory or Processor and Memory) and "A test is already running".
+  While a run is live the last warning always applies, so the alert opens with "Start Anyway"
+  disabled. (Main 1798-1806, 2240-2249, 2260, 2334)
 - **"Delete"** (sequence): removes the sequence, goes back to the main page, shows the toast
-  "Sequence deleted". (Main 2087, 2185)
+  "Sequence deleted". (Main 2229, 2335)
 - **"Delete"** (result): removes the run from the history, goes back to the main page, clears the
-  Test view if it showed this run, shows the toast "Result deleted". (Main 2115, 2186)
+  Test view if it showed this run, shows the toast "Result deleted". (Main 2262, 2336)
 - **"Clear History"**: the dialog is opened from "Clear History…" in Preferences, which closes the
-  preferences dialog first. The response deletes every run of this machine and shows the toast
-  "History cleared". A finished run that is still shown in the Test view stays there. (Main 439,
-  2301, 2187)
+  preferences dialog first. The response deletes every run of this machine, clears the Test view
+  if it shows a finished run of this machine, dismisses the card "The Last Test Did Not Finish",
+  goes back to the main page and shows the toast "History cleared". A live run stays. (Main 443,
+  2466, 2337)
 - **"Rename"**: the entry is filled with the current name. Activating the entry (Enter) is the same
-  as "Rename". An empty name, or only spaces, restores the original name. The body is, for a sensor
+  as "Rename". An empty name, or only spaces, restores the original name, and so does a name equal
+  to the driver's own (its label, or the input name when it has no label): it is stored as no
+  rename. The body is, for a sensor
   of a driver, "The driver calls it “<driver label, or the input name when it has no label>” (<input
   name> of <device title in lower case>). The new name is used everywhere in GST. Leave it empty to
   restore the driver’s name." Example: "The driver calls it “Tctl” (temp1 of processor). …". For the
   derived power sensor it is "Derived from <current input> × <voltage input>. The new name is used
-  everywhere in GST. Leave it empty to restore “Derived power”." (Main 2206-2209, 2194)
+  everywhere in GST. Leave it empty to restore “Derived power”." (Main 2364-2368, 2344)
 - The close and quit dialogs are described in the next section.
 
 ### Closing the window and quitting
 
 Closing the window means the close button of the window or Ctrl+W. In the prototype the drawn
 window's own close button is not wired; the review control "Close the Window", Ctrl+W and the tray
-item "Hide GST" stand for it. (Main 25, 538, 2170-2178, 2221, 2274)
+item "Hide GST" stand for it. (Main 25, 542, 2319-2328, 2380, 2439)
 
 **No run is live.** The window closes without a question. If the desktop has a tray and background
-running is allowed, GST keeps running with its tray icon; otherwise GST quits. (Main 2173)
+running is allowed, GST keeps running with its tray icon; otherwise GST quits. (Main 2322)
 
 **A run is live** (preparing, running or stopping). The rules are applied in this order:
 
 1. The preference "Closing the Window During a Test" is "Stop the test": the run ends at once as
    stopped, with the event "Stopped: the window was closed" in its log, the window closes and GST
-   quits. No question is asked. (Main 2175)
+   quits. No question is asked. (Main 2324)
 2. Otherwise, the desktop has no tray or background running is not allowed: the alert "A Test Is
    Running" opens with two responses, "Keep Window Open" and "Stop Test and Close". Its body is
    "This desktop doesn’t allow GST to run in the background, so the test can’t go on without its
    window." when background running is not allowed, and "This desktop has no tray, so the test can’t
-   go on without its window." otherwise. (Main 2163-2168, 2176)
+   go on without its window." otherwise. (Main 2312-2317, 2325)
 3. Otherwise, the preference is "Ask": the same alert opens with three responses, "Keep Window
    Open", "Keep Testing in the Background" and "Stop Test and Close", and the body "Closing the
-   window ends the test unless GST keeps it running in the background." (Main 2164-2168, 2176)
+   window ends the test unless GST keeps it running in the background." (Main 2313-2317, 2325)
 4. Otherwise (the preference is "Keep testing in the background", the default): the window hides,
-   the run goes on, and the notification "GST Keeps Testing" is sent. In the prototype this direct
-   path sends the notification only when the preference "End of a Run" is on, while the path through
-   the alert always sends it (see Questions). (Main 2177)
+   the run goes on, and the notification "GST Keeps Testing" is sent. It is sent on this path and
+   through the alert alike, whatever the notification preferences. (Main 2326-2327)
 
 Responses of the alert "A Test Is Running": "Keep Window Open" changes nothing. "Keep Testing in the
 Background" hides the window and sends the notification "GST Keeps Testing". "Stop Test and Close"
 ends the run as stopped with the event "Stopped: the window was closed", closes the window and quits
-GST. A run stopped this way is Failed, not Stopped, if it had found an error. (Main 2188-2192, 2044)
+GST. A run stopped this way is Failed, not Stopped, if it had found an error. (Main 2338-2342, 2171)
 
 While the window is hidden during a run, the test goes on and suspend and screen idle stay blocked.
-(Main 2291)
+(Main 2456)
 
 **Quit** (primary menu, Ctrl+Q, or "Quit" in the tray menu). With no live run GST quits at once.
 With a live run the window is shown if it was hidden, and the alert "Quit and Stop the Test?" opens;
-"Stop and Quit" ends the run as stopped and quits, "Cancel" changes nothing. (Main 2180, 2193)
+"Stop and Quit" ends the run as stopped, with the event "Stopped: GST was quit" in its log, and
+quits; "Cancel" changes nothing. Here too the run is Failed if it had found an error. (Main 2330,
+2343, 2171)
 
 The end of a run by any of these paths sends the end-of-run notification, if it is enabled.
+
+After "Stop Test and Close", "Stop and Quit" or the preference "Stop the test", the ended run stays
+the run of the Test view: when GST is launched again ("Launch GST" in the dashed box, or "Show" in a
+notification), the window opens on the result of that run. (Main 2171-2172, 2329, 2443)
 
 #### The preference that controls it
 
@@ -382,38 +421,43 @@ test". Its subtitle is "GST stays reachable through its icon in the top bar." wh
 tray and allows background running. Otherwise it is "Not available on this desktop: it has no tray.
 GST asks instead." or, when a tray exists but background running is denied, "Not available on this
 desktop: background running is not allowed. GST asks instead." The row stays enabled in every case.
-(Main 428, 2313-2314)
+(Main 432, 2478-2479)
 
 #### The dashed box (prototype only)
 
 When the window is hidden or GST is not running, the prototype draws a dashed box in its place with
 the application icon, a title, a sentence and a button. It is not part of the application. Its texts
 are: "GST Is Testing in the Background" with "<run title>, <elapsed>, no errors so far. The window
-is closed; the test goes on, and suspend and screen idle stay blocked." (or ", <n> errors" in place
-of ", no errors so far") and the button "Show GST"; "GST Is Running in the Background" with "The
+is closed; the test goes on, and suspend and screen idle stay blocked." (or ", 1 error" or ", <n>
+errors" in place of ", no errors so far") and the button "Show GST"; "GST Is Running in the
+Background" with "The
 window is closed." and "Show GST"; "GST Is Not Running" with "Launch it to see the window." and
-"Launch GST". (Main 483-490, 2289-2292)
+"Launch GST". (Main 487-494, 2454-2457)
 
 ### Tray icon and menu
 
 The tray icon and its menu are drawn by the desktop (a status notifier item); the prototype
 simulates them in a drawn top bar, which is not part of the application. The icon exists while GST
-runs and the desktop has a tray. Its tooltip is "GST". (Main 512-523, 2265)
+runs and the desktop has a tray. Its tooltip is "GST". (Main 516-527, 2428)
 
-**Icon.** It is monochrome and its shape encodes the state; colour is not used. All four shapes are
-the same chip outline (a rounded square with two pins on each side) with a different mark inside.
-(Main 587-592, 2266)
+**Icon.** It is monochrome and its shape encodes the state; colour is not used. All seven shapes
+are the same chip outline (a rounded square with two pins on each side) with a different mark
+inside. Only a failure is drawn with the cross: each verdict of a finished run has its own shape.
+(Main 589-599, 2429-2430)
 
 | State | Mark inside the chip | When |
 |---|---|---|
 | Idle | none | no run is shown in the Test view |
 | Running | a triangle pointing right | a run is live and has no error |
-| Error | a cross | a run is live and has an error; or the finished run still shown in the Test view did not pass (failed, stopped or aborted) |
+| Error | a cross | a run is live and has an error; or the finished run still shown in the Test view failed |
 | Finished | a check mark | the finished run still shown in the Test view passed |
+| Stopped | a small filled square | the finished run still shown in the Test view was stopped |
+| Aborted | an exclamation mark (a short bar over a dot) | the finished run still shown in the Test view was aborted by a safety stop |
+| Interrupted | a zigzag line | the finished run still shown in the Test view was interrupted; no path of the prototype reaches it (see "Open in the prototype") |
 
 After the user dismisses a finished run with "Done", the icon is the idle one again.
 
-**Menu**, a plain menu of four sections. (Main 2267-2275)
+**Menu**, a plain menu of four sections. (Main 2431-2440)
 
 1. "Hide GST" when the window is shown, "Show GST" when it is hidden. "Show GST" shows the window.
    "Hide GST" does exactly what closing the window does, with all the rules above.
@@ -428,10 +472,11 @@ After the user dismisses a finished run with "Done", the icon is the idle one ag
      <temperature with one decimal and the unit>". Example: "Hottest: Tctl 52.3 °C" (the value is
      the one of the moment). The sensor is "Tctl" on machines A and D and "Package id 0" on B and C.
      On machine E, which has no temperature sensor, the line is absent.
-3. While a run is live (preparing, running or stopping): "Stop Test". It shows the window and opens
-   the alert "Stop the Test?". Otherwise: a submenu "Start" with "Quick Check", "All Cores, 1 hour",
-   "Core by Core, 1 round", "Memory, 4 rounds" and "Overnight". Each starts that sequence or that
-   test with its default options, and shows the window.
+3. While a run is preparing or running: "Stop Test". It shows the window and opens the alert "Stop
+   the Test?". While the run is stopping the item reads "Stopping…" and is disabled. Otherwise: a
+   submenu "Start" with "Quick Check", "All Cores, 1 hour", "Core by Core, 1 round", "Memory, 4
+   rounds" and "Overnight". Each shows the window and starts that sequence or that test with its
+   default options, through the alert of warnings when a warning applies.
 4. "Quit".
 
 The labels and the icon follow the data, which changes once a second, whether the menu is open or
@@ -442,57 +487,64 @@ closed. (brief 333-334)
 GST sends desktop notifications; the prototype draws them as bubbles under the simulated top bar (at
 most three, newest first), each with a dismiss button with the tooltip "Dismiss". The bubbles and
 that button are not part of the application. Each notification has a title, a body and one or two
-buttons. (Main 524-534, 2277-2280)
+buttons. (Main 528-538, 2442-2445)
 
 Buttons: "Show" withdraws the notification, shows the window (starting GST if it is not running),
 selects the Test view and pops to the main page. "Stop Test" does the same and then opens the alert
-"Stop the Test?". (Main 2278)
+"Stop the Test?". While the run is stopping, "Stop Test" is disabled. (Main 2443)
 
 | Notification | Sent when | Title | Body | Buttons |
 |---|---|---|---|---|
-| Background | the window is closed during a run and the run goes on (on the direct path, without the alert, only when the preference "End of a Run" is on; see Questions) | "GST Keeps Testing" | "<run title> goes on in the background. The GST icon in the top bar shows the window or stops the test." | "Show", "Stop Test" |
-| First error | the first error of a run is found, and the preference "First Error" is on | "Error Found on Core <core number>" for an error of a CPU; "Error Found" for a memory error or one reported by the kernel | "<short text of the error>. " then "The test stops." when the preference stops at the first error, "The test goes on, to count every error." for a memory error, else "The test continues, to find every failing core." | "Show" and "Stop Test"; only "Show" when the test stops |
-| End of a run | a run ends other than by a safety stop, and the preference "End of a Run" is on | "Test Passed", "Test Stopped", "Test Failed: 1 Error" or "Test Failed: <n> Errors" | "<run title>. <text of the verdict>" | "Show" |
-| Safety stop | a safety stop ends the run, and the preference "Safety Stop" is on | "Test Aborted: <reason>", with the reasons "Temperature Limit", "Switched to Battery", "Short of Memory" | "<run title>. <text of the safety stop>" | "Show" |
+| Background | the window hides during a run and the run goes on, on every path (closing the window, "Hide GST" in the tray, or "Keep Testing in the Background" in the alert); no preference turns it off | "GST Keeps Testing" | "<run title> goes on in the background. The GST icon in the top bar shows the window or stops the test." | "Show", "Stop Test" |
+| First error | the first error of a run is found, and the preference "First Error" is on | "Error Found on Core <core number>" for an error of a CPU; "Error Found" for a memory error or one reported by the kernel | "<short text of the error>. " then "The test stops." when the preference stops at the first error, else "The test goes on, to count every error." for a memory error, "The test continues, to find every failing core." for an error of a CPU, and "The test continues." for an error reported by the kernel | "Show" and "Stop Test"; only "Show" when the test stops |
+| End of a run | a run ends with any verdict but Aborted, and the preference "End of a Run" is on; this includes a run that had failed and was then ended by a safety stop | "Test Passed", "Test Stopped", "Test Failed: 1 Error" or "Test Failed: <n> Errors" | "<run title>. <text of the verdict>" | "Show" |
+| Safety stop | a safety stop ends a run that had found no error (verdict Aborted), and the preference "Safety Stop" is on | "Test Aborted: <reason>", with the reasons "Temperature Limit", "Switched to Battery", "Short of Memory" | "<run title>. <text of the safety stop>" | "Show" |
 
 The preferences are three AdwSwitchRow in the group "Notifications" of Preferences, all on by
 default: "End of a Run" (subtitle "With its verdict"), "First Error" and "Safety Stop". (Main
-430-434, 1957)
+434-438, 2067)
 
-Texts that fill the patterns (Main 1138-1155, 1199-1213, 2036, 2047, 2137, 2150-2152):
+Texts that fill the patterns (Main 1167-1190, 1236-1255, 2163, 2175, 2284, 2299-2301):
 
 - Short text of an error: "CPU <n> (core <n>): wrong result", "… : worker crashed", "… : worker
-  hung", "… : diagnostic test failed"; "Memory: <n> errors in “<pattern test>”" (always "errors",
-  there is no singular; see Questions); "Kernel: machine check, corrected". The four words for an
-  error of a CPU are at Main 1132. Example of a whole first-error notification: "Error Found on Core
+  hung", "… : diagnostic test failed"; "Memory: <n> errors in “<pattern test>”" ("1 error" for
+  one); "Kernel: machine check, corrected". The four words for an error of a CPU are at Main 1167.
+  Example of a whole first-error notification: "Error Found on Core
   3" with "CPU 19 (core 3): wrong result. The test continues, to find every failing core."
 - Verdict text, passed: "No errors in <duration>." (with " over <n> steps" before the full stop for
-  a sequence). Example: "Core by Core. No errors in 48 min."
+  a sequence, counting only the steps that ran, "1 step" for one), then, when steps were skipped, "
+  1 step was skipped: not available on this machine." or " <n> steps were skipped: not available on
+  this machine." Example: "Core by Core. No errors in 48 min."
 - Verdict text, stopped: "Stopped after <duration>, no errors so far."
 - Verdict text, failed: the parts "<n> error(s) on <n> core(s): core <n> (<kind>), …", "<n> memory
   error(s)", "<n> reported by the kernel", joined with "; " and ended with a full stop; then " Then
-  stopped by you after <duration>." or " Then aborted: <text of the safety stop>" when that is how
-  it ended. Example: "All Cores. 2 errors on 2 cores: core 3 (wrong result), core 5 (worker
+  stopped by you after <duration>.", " Then aborted: <text of the safety stop>" or " The run stopped
+  at the first error, after <duration>." when that is how it ended. The counts have a singular: "1
+  error on 1 core: …", "1 memory error". Example: "All Cores. 2 errors on 2 cores: core 3 (wrong
+  result), core 5 (worker
   crashed)."
 - Text of a safety stop: "The processor reached <temperature>, its own reported limit." or "The
   processor reached <temperature>, the limit set in Preferences."; "The laptop switched to battery
   <duration> into the run."; "The system ran short of memory during the memory test: it started
   swapping."
-- Durations here use the long format: "7 s", "23 min", "20 min 10 s", "1 h 00 min".
+- Durations use the one format described under the banner: "7 s", "23 min", "20 min 10 s", "1 h".
 
 ### Toasts
 
 A toast is an AdwToast in an AdwToastOverlay at the bottom centre of the window. Only one is shown
 at a time: a new toast replaces the current one. It disappears after 5 seconds or when dismissed.
-(Main 477-481, 2054-2056; gst.css 8-9)
+(Main 481-485, 2182-2184; gst.css 8-9)
 
 The toasts of the application, verbatim:
 
-- "A test is already running" (a start or "Run Again" was asked while a run is live).
+- "A test is already running" ("Run Again" was asked while a run is live; every other start is
+  disabled then, or opens the alert of warnings, which names the running test).
 - "Duplicated as “<new name>”" (the new name is the old one followed by " (Copy)").
 - "Sequence deleted", "Result deleted", "History cleared".
 - "Derived power set up", "Derived power turned off".
 - "Sensor hidden" with the action button "Undo", which shows the sensor again.
+- "Sensor hidden and unpinned" with the action button "Undo", when the hidden sensor was pinned:
+  hiding it also unpins it, and "Undo" shows it and pins it again.
 - "Statistics reset".
 - "Sensor names, hidden sensors and pins reset".
 - "Hardware information copied", "Result copied as text".
@@ -500,14 +552,14 @@ The toasts of the application, verbatim:
 - "No temperature per core on this processor" (the per-CPU value "Temperature" was chosen on a
   machine without it).
 
-(Main 1451, 2086, 2105, 2113, 2185-2187, 2200, 2205, 2210-2212, 2305)
+(Main 1505, 2228, 2252, 2260, 2335-2337, 2350, 2355-2363, 2369-2371, 2470)
 
 The helper that copies text has a fallback toast "Copied to clipboard"; every call gives its own
-text, so it is never shown. (Main 2058)
+text, so it is never shown. (Main 2186)
 
 ### Keyboard
 
-The window handles these keys. (Main 2215-2223)
+The window handles these keys. (Main 2374-2384)
 
 | Keys | Action |
 |---|---|
@@ -517,52 +569,57 @@ The window handles these keys. (Main 2215-2223)
 | Ctrl+Q | Quit (with the question during a run) |
 | Ctrl+W | Close the window (with the rules above) |
 | Shift+Ctrl+C | Copy the hardware information, toast "Hardware information copied" |
+| Ctrl+Return | Start the Quick Check, through the alert of warnings when a warning applies (while a run is live the alert opens with "Start Anyway" disabled) |
+| Ctrl+. | Open the alert "Stop the Test?" while a run is preparing or running; nothing otherwise, nor while the run is stopping |
 
 The handler is attached to the area of the window, so the keys work on the main page and on the
 pushed pages alike, and it does not look at whether a dialog is open. In the prototype the Meta key
-counts as Ctrl, and Ctrl+? is also accepted as Shift+Ctrl+/. (Main 23, 2216-2219)
+counts as Ctrl, and Ctrl+? is also accepted as Shift+Ctrl+/. (Main 23, 2375-2383)
 
 The AdwShortcutsDialog lists, in three sections: "Tests" with "Start the Quick Check" (Ctrl+Return)
 and "Stop the Test" (Ctrl+.); "Views" with "Test" (Alt+1), "Sensors" (Alt+2), "Hardware" (Alt+3),
 "History" (Alt+4) and "Copy Hardware Information" (Shift+Ctrl+C); "General" with "Preferences"
-(Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "Close Window" (Ctrl+W) and "Quit" (Ctrl+Q). (Main 454-472,
-2326)
+(Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "Close Window" (Ctrl+W) and "Quit" (Ctrl+Q). Every
+shortcut it lists works. (Main 458-476, 2491)
 
 ### Narrow window
 
 The prototype has one narrow layout, shown at 400 pixels of width. It is switched by hand in the
 review controls; the width at which the application changes is not defined. What changes: (Main
-2242-2246, 2288; gst.css as given)
+2405-2409, 2453; gst.css as given)
 
 - **Header bar and switcher**: the view switcher leaves the header bar, the header bar shows the
   name of the view, and a view switcher bar appears at the bottom.
-- **Every view** (gst.css 36, 295): smaller margins and gaps.
+- **Every view** (gst.css 36, 301): smaller margins and gaps.
 - **Quick check card** of the chooser (gst.css 57-58): the icon, the text and the button stack in
   one column; the text is centred and the button takes the full width.
 - **Card "The Last Test Did Not Finish"** (gst.css 62, 66-67): the icon goes above the body; the
   two-column list of names and values becomes one column, each value under its name.
-- **Verdict card** of a finished run (gst.css 96): the round verdict badge goes above the text.
-- **Run view** (gst.css 108): the two columns, the main one and the side one, become one column.
-- **Cooling result** (gst.css 131): the three limit cards go from a row of three to one column.
-- **Card headers** (gst.css 299-300): the title goes above the controls of the header (toggle
+- **Verdict card** of a finished run (gst.css 99): the round verdict badge goes above the text.
+- **Run view** (gst.css 111): the two columns, the main one and the side one, become one column.
+- **Cooling result** (gst.css 134): the three limit cards go from a row of three to one column.
+- **Card headers** (gst.css 305-306): the title goes above the controls of the header (toggle
   groups, switches), which take the full width.
-- **Sensor tables** of the Sensors view (gst.css 286-289; Main 104-112, 128-131, 1850): only three
+- **Sensor tables** of the Sensors view (gst.css 293-296; Main 104-112, 124-131, 1953): only three
   columns remain, the sensor, "Now" and the row's buttons. The columns "Minimum", "Average",
   "Maximum" and "Limit" are hidden. A third line appears under the name: "Min <value> · max <value>"
   and, when the sensor reports a limit, " · limit <value>"; a sensor with no value shows only the
-  limit part.
-- **History table** (gst.css 290; Main 207-216, 1942-1944): only two columns remain, "Test or
+  limit part. The rows of fan inputs that read 0 RPM, when they are shown, get the same line.
+- **History table** (gst.css 297; Main 207-216, 2042-2054): only two columns remain, "Test or
   Sequence" and "Verdict". The columns "Date", "Duration" and "Errors" and their headers are hidden,
-  so the table can be sorted only by the two that remain. Under the name, the line with the options
-  of the test is replaced by "<date> · <duration> · <n> error(s)" or "… · no errors".
-- **Statistics table** of a result (gst.css 291-292; RunView 201-203): the column "Average" is
-  hidden; "Sensor", "Minimum" and "Maximum" remain.
-- **CPU map** (Main 1221-1225, 1447, 1806, 1859, 1915): the boxes of the cores may be narrower (at
+  so the headers sort only by the two that remain; the sort menu of the header bar still offers
+  every column. Under the name, the line with the options of the test is replaced by "<date> ·
+  <duration> · 1 error", "… · <n> errors" or "… · no errors".
+- **Statistics table** "Sensors During the Run" of a run (gst.css 298; RunView 202-205; Main 1657,
+  1661): the columns "Minimum" and "Average" are hidden; "Sensor" and "Maximum" remain, and a line
+  "Min <minimum> · avg <average>" appears under the name of the sensor.
+- **CPU map** (Main 1261-1265, 1501, 1905, 1962, 2018): the boxes of the cores may be narrower (at
   least 64 instead of 76 pixels), so more fit in a row. This holds for the maps of the run view, of
-  the Sensors view and of the Hardware view on a machine with at most 24 cores. A machine with more
-  cores (D) has small boxes at every width (at least 22 pixels with two threads per core, 18 with
+  the Sensors view and of the Hardware view on a machine with fewer than 24 cores. A machine with 24
+  cores or more (D) has small boxes at every width (at least 22 pixels with two threads per core, 18
+  with
   one). The map in the dialog that chooses CPUs uses the narrow size at every width.
-- **Graphs** (Main 1545, 1881): drawn for a width of 340 instead of 1080 pixels; the graph of the
+- **Graphs** (Main 1612, 1984): drawn for a width of 340 instead of 1080 pixels; the graph of the
   Sensors view also takes 60 samples instead of 120.
 
 ### Light and dark style
@@ -570,25 +627,30 @@ review controls; the width at which the application changes is not defined. What
 Everything is built from the libadwaita tokens and exists in the light and in the dark style. The
 prototype switches the style with the review control "Style" ("Light", "Dark"; default "Light"); the
 application has no preference for it and follows the system. The drawn top bar is always dark. The
-brief also asks for high contrast; the prototype has no control to show it. (Main 22, 25, 512,
-541-543, 2348; brief 489)
+brief also asks for high contrast; the prototype has no control to show it. (Main 22, 25, 516,
+545-547, 2513; brief 489)
 
 ### Temperature unit
 
 Preferences, page "General", group "Units", has an AdwComboRow "Temperature" with "Celsius (°C)"
 (default) and "Fahrenheit (°F)". The choice applies at once to every temperature the application
-formats. (Main 417, 620, 637-639, 2070, 2309)
+formats. (Main 421, 629, 643-648, 2203, 2474)
 
 - Full values have one decimal, a space and the unit: "90.2 °C" becomes "194.4 °F".
 - Compact values (the temperature in a core box of the CPU map, the ends of the temperature bar, the
   axis of a graph) are rounded and carry only the degree sign: "90°" becomes "194°". The upper end
-  of the temperature bar keeps its word in front: "Limit 100°" or "Stop at 95°". (Main 1228, 1336,
-  1349, 1465)
+  of the temperature bar keeps its word in front: "Limit 100°" or "Stop at 95°". (Main 1271, 1379,
+  1393, 1519)
 - A missing value is "—".
-- In this area the unit changes the temperature line of the tray menu and the text of a temperature
-  safety stop in the verdict and in its notification.
-- Not converted in the prototype: the title "Stop At, °C" of the AdwSpinRow for the user's limit
-  (range 50 to 110, default 95), and some fixed texts of the machine data. See Questions.
+- In this area the unit changes the temperature line of the tray menu, the text of a temperature
+  safety stop in the verdict and in its notification, and the description of machine B under the
+  review control "Machine" ("limit 100 °C"). Texts that are stored with a run, such as the text of a
+  safety stop and the texts of the cooling result, keep their temperatures as numbers and are
+  formatted in the current unit when shown. (Main 660-666, 2127, 2163, 2299, 2499)
+- The AdwSpinRow for the user's limit, in Preferences and on the setup page, follows the unit too:
+  its title is "Stop At, °C" with the range 50 to 110 and the default 95, or "Stop At, °F" with the
+  range 122 to 230 and the value converted, both in whole degrees. The value is kept in Celsius, to
+  a tenth of a degree. (Main 425, 1896-1898, 2475-2476)
 
 ### State at the first launch of the prototype
 
@@ -597,11 +659,11 @@ simulation speed 1×. The defaults of the preferences are: unit Celsius; the tem
 machines B and C, whose processor reports a limit, and off for A, D and E; stop when a laptop
 switches to battery on; at an error, continue; closing the window keeps testing in the background;
 the three notifications on; runs kept forever; serial numbers and host name not included in shared
-results. The history is sorted by date, newest first. (Main 1955-1970)
+results. The history is sorted by date, newest first. (Main 2065-2080)
 
 ### The states of the review controls
 
-The review control "Show" puts the application into one of 18 states. Every state starts from the
+The review control "Show" puts the application into one of 19 states. Every state starts from the
 same base: Test view, main page, no dialog open, window shown, GST running, tray available,
 background running allowed, the seeded history of the machine, no toast, no notification, none of
 the four start conditions set, no card "The Last Test Did Not Finish", the per-CPU value of the CPU
@@ -609,7 +671,7 @@ map back at its default (the clock), the graphs back at their default range, the
 event list back at their default state, and the temperature stop of every machine back at its
 default. Sequences, the other preferences, the style, the width and the speed are kept. Changing the
 machine applies the current state again on the new machine. A state with a live run then goes on
-live. (Main 1948-1954, 1975-2021)
+live. (Main 2058-2064, 2100-2145)
 
 In the list, "All Cores, 1 hour" is the All Cores test with a duration of one hour; "heavy" means
 machines D and E.
@@ -621,7 +683,10 @@ machines D and E.
    on the others). Tray icon idle.
 3. **"3 · Configuring a test"**: the setup page of Core by Core with its default options, pushed on
    the main page.
-4. **"3 · Editing a sequence"**: the sequence page of the user's sequence "Undervolt Check".
+4. **"3 · Editing a sequence"**: the sequence page of the user's sequence "Undervolt Check", which
+   has three steps: Core by Core, All Cores for 15 minutes, and Processor Diagnostic for 15 minutes.
+   On machine E the last step is unavailable, and the line with the total time of the page ends with
+   "One step is skipped on this machine."
 5. **"4 · Warnings before the start"**: the setup page of All Cores with warnings. Power Saver mode
    is on; on the laptops B and C the laptop also runs on battery; on A, D and E other programs also
    load the processor.
@@ -636,7 +701,7 @@ machines D and E.
    errors: A, a wrong result on CPU 19 and a worker crash on CPU 5; B, a wrong result on CPU 13 and
    a worker hang on CPU 2; C, a wrong result on CPU 2; D, a wrong result on CPU 70 and one corrected
    machine check reported by the kernel; E, a wrong result on CPU 1. State pill "Failed · Still
-   Testing". Tray icon error; status for A "All Cores: 47 min of 1 h, 2 errors".
+   Testing". Tray icon error; status for A "All Cores: 47 min 10 s of 1 h, 2 errors".
 9. **"8 · Stopping"**: All Cores, 1 hour, at 20 min 10 s, in the stopping phase, with the event
    "Stop requested by you". State pill "Stopping", a spinner and a disabled button "Stopping…" in
    place of "Stop". It ends as stopped about 8 seconds later.
@@ -645,7 +710,8 @@ machines D and E.
 11. **"10 · Failed"**: All Cores, 1 hour, complete, verdict Failed, with the errors of state 7. Tray
     icon error.
 12. **"11 · Stopped by the user"**: a Memory run of 4 rounds stopped after 12 min, with the event
-    "Stopped by you", verdict Stopped. Tray icon error, status "Last run: stopped, Memory". On every
+    "Stop requested by you" at 11 min 57 s and "Ended: stopped" at 12 min, verdict Stopped. Tray
+    icon stopped, status "Last run: stopped, Memory". On every
     machine but D, 12 min is longer than the whole test lasts (see Questions).
 13. **"12 · Aborted by a safety stop"**: a finished run, verdict Aborted, with the event "Safety
     stop: <reason in lower case>". On A the preference for the temperature stop is set to on at 90
@@ -653,11 +719,12 @@ machines D and E.
     90.1 °C, the limit set in Preferences." On B and C All Cores was aborted after 23 min: "Switched
     to Battery", "The laptop switched to battery 23 min into the run." On D and E a Memory run of 4
     rounds was aborted after 4 min 48 s (D) or 2 min 32 s (E): "Short of Memory", "The system ran
-    short of memory during the memory test: it started swapping."
+    short of memory during the memory test: it started swapping." Tray icon aborted.
 14. **"13 · Start after an interrupted run"**: the chooser with the card "The Last Test Did Not
-    Finish" on top. On A it refers to the seeded "Overnight" sequence, interrupted 2 h 11 min into
-    the run. On the others an interrupted run started three hours ago is added to the history: Core
-    by Core on B (15 min 40 s in) and C (3 min 40 s in), All Cores on D and E (30 min 30 s in).
+    Finish" on top. On every machine an interrupted run started three hours ago is added on top of
+    the history, and the card refers to it, the most recent run: Core by Core on A (17 min 40 s
+    in), B (15 min 40 s in) and C (3 min 40 s in), All Cores on D and E (30 min 30 s in). On A the
+    seeded history also keeps its older interrupted "Overnight" run, which the card does not name.
 15. **"14 · A test unavailable here"**: always on machine E, whatever machine was selected. The
     setup page of Processor Diagnostic shows an AdwStatusPage "Not Available on This Machine" with
     "Needs a 64-bit x86 processor with AVX2. This one has SSE2 only." and no "Start" button.
@@ -673,33 +740,43 @@ machines D and E.
     temperatures settled: 26 min on A, 7 min on B, 4 min on C, 10 min on D. Machine E has no
     temperature sensor: there the state shows the setup page of Cooling as unavailable, with "Needs
     a processor temperature sensor, and this machine has none."
+19. **"Cooling test, not settled in time"**: always on machine A, whatever machine was selected,
+    because only there do the temperatures take longer than 10 minutes to settle. A finished
+    Cooling run with a maximum time of 20 min, which ran the 20 min, verdict Passed. Its cooling
+    result adds the note "Did not settle within 20 min. The limit above is the one the processor
+    reached in that time; the values below are those at the end.", its row "Settling" reads "Did
+    not settle within 20 min", and the other sensors are listed as "… at the end". Tray icon
+    finished.
 
 ### The machines A to E
 
 The review control "Machine" offers five machines; the choice re-applies the current state. Its
-items and the one-line description shown under it are, verbatim: (Main 2333-2334, 688, 741, 776,
-808, 842)
+items and the one-line description shown under it are, verbatim: (Main 2498-2499, 707, 760, 795,
+827, 862)
 
 - "A · Enthusiast desktop (AMD)": "16 cores, 32 threads. No per-core temperature, no reported limit,
   no throttle counters. About 50 sensor values."
 - "B · Laptop, two kinds of cores (Intel)": "6 performance + 8 efficiency cores. Temperature per
-  core, limit 100 °C, throttling counted; no power reading, no fan. Laptop."
+  core, limit 100 °C, throttling counted; no power reading, no fan. Laptop." (the limit follows the
+  unit: "limit 212 °F")
 - "C · Small older laptop (Intel)": "2 cores, 4 threads. Unlabelled sensors, two power limits.
   Laptop."
 - "D · Workstation, 2 packages (layout case)": "2 packages, 64 cores, 128 threads, 16 slots with 8
-  filled. A layout check."
+  filled. A layout check, and a machine with a real power sensor."
 - "E · Virtual machine (empty case)": "2 logical CPUs, no sensors, no clocks, no module
   information."
 
-In this area the machines differ in three ways: only B and C are laptops (battery warning, battery
+In this area the machines differ in four ways: only B and C are laptops (battery warning, battery
 safety stop); only B and C report a limit of the processor (100 °C), so only there the temperature
-stop is on by default; E has no temperature sensor, so its tray menu has no temperature line.
+stop is on by default; E has no temperature sensor, so its tray menu has no temperature line; only
+D has a real power sensor ("Processors", in the group "Power meter"), so the derived power is not
+offered there. (Main 768, 800, 833, 843)
 
 ### Review controls (prototype only, not part of GST)
 
 The panel on the right (accessible label "Review controls") is headed "Prototype", "Review
 Controls", "Switch machines and states, and simulate the system. Not part of GST." It stands for the
-system around the application. What it simulates, in order: (Main 493-579, 2121-2162, 2336-2349)
+system around the application. What it simulates, in order: (Main 497-583, 2268-2311, 2501-2514)
 
 - **"Machine"** and **"State"** ("Show", a combo row with a search field, with the description "Puts
   the application into a state of the brief, on this machine. A run then goes on live."): described
@@ -708,9 +785,10 @@ system around the application. What it simulates, in order: (Main 493-579, 2121-
   top bar (accessible label "Top bar") with a pill at its start, the date and time in the form "Thu
   3 Dec 12:20" (two spaces before the time), the tray icon with its menu, and two fixed icons for
   the network and the volume; under it the notification bubbles, each with the application icon, the
-  title, a dismiss button, the body and the buttons. (Main 512-534, 2331) A line under it explains
-  the tray: "Click the GST icon for its menu. Its shape follows the state: idle, running, error,
-  finished."; "No tray on this desktop: GST shows no icon here."; "The tray icon shows, but closing
+  title, a dismiss button, the body and the buttons. (Main 516-538, 2496) A line under it explains
+  the tray: "Click the GST icon for its menu. Its shape follows the state: idle, running, an error,
+  and the verdict of the last run (passed, failed, stopped, aborted, interrupted)."; "No tray on
+  this desktop: GST shows no icon here."; "The tray icon shows, but closing
   the window during a test asks first: background running is not allowed."; or "GST is not running."
 - **"Window and Desktop"**: "Close the Window" (the close button of the window; disabled while the
   window is hidden or GST is not running); "Tray Available" ("Off: GNOME without an extension");
@@ -720,10 +798,11 @@ system around the application. What it simulates, in order: (Main 493-579, 2121-
   on with the pair of sensors the machine suggests and off again, without a toast. It is available
   only on machine A, where its subtitle is "Off: power reads “Not measured”. On: CPU VRM Output
   Current (curr1) × CPU Core Voltage (in0)". On the other machines the row is disabled and its
-  subtitle is "Not available. " followed by the reason: "The only current and voltage sensors are
-  the battery’s: their product is the whole laptop’s power while it discharges, never the
-  processor’s." or "This machine has no current or voltage sensor." (Main 548, 1079-1081, 2201,
-  2321-2322)
+  subtitle is "Not available. " followed by the reason: on D "This machine measures power: <name
+  of the power sensor, with the user's renaming>." ("This machine measures power: Processors."); on
+  the laptops "The only current and voltage sensors are the battery’s: their product is the whole
+  laptop’s power while it discharges, never the processor’s."; on E "This machine has no current or
+  voltage sensor." (Main 552, 1109-1111, 2351, 2486-2487)
 - **"Simulation"** ("Simulated time can run faster. Sensors and workers report once a second."):
   "Speed" (a toggle group with the accessible label "Simulation speed") with "1×", "10×", "60×",
   "600×"; the default is "1×".
@@ -735,20 +814,27 @@ system around the application. What it simulates, in order: (Main 493-579, 2121-
   workers per CPU, a diagnostic failure needs the Processor Diagnostic test, a memory error needs a
   memory test, an error reported by the kernel needs a machine with hardware error counters (not E),
   and throttling needs a machine that counts it (B and C); the event of throttling reads "The
-  processor throttled for 14 s". (Main 2121-2145)
+  processor throttled for 14 s". (Main 2268-2293)
 - **"Safety Stops and Failures"**: "Reach the Temperature Limit", "Switch to Battery", "Run Short of
-  Memory" end the run as aborted, only while it is in the running phase. "Reach the Temperature
+  Memory" end the run as aborted (as Failed if it had found an error), while it is preparing or
+  running, not while it stops. "Reach the Temperature
   Limit" needs a limit in force and reports a temperature 0.1 °C above it. "Switch to Battery" works
   on the laptops B and C only, also turns "On Battery" on, and leaves the test running when the
   preference "Stop When a Laptop Switches to Battery" is off. "Run Short of Memory" works only while
-  a memory test runs (Memory, or Processor and Memory). "Freeze the Machine" (destructive style)
-  works in every phase of a live run: it removes the run, records it as interrupted and shows the
+  a memory test (Memory, or Processor and Memory) runs or takes its memory. "Freeze the Machine"
+  (destructive style)
+  works in every phase of a live run: it removes the run, records it as interrupted (as Failed if it
+  had found an error) and shows the
   chooser with the card "The Last Test Did Not Finish", as after a restart; it also shows the
   window, starts GST if it was not running, closes an open alert and removes the notifications.
-  (Main 2146-2162)
+  (Main 2294-2311, 1756-1759)
 - **"Before the Start"** ("Conditions the check before a test warns about."): "Power Saver Mode",
   "On Battery" ("Laptops B and C only"), "Other Programs Load the Processor", "Little Free Memory".
-  Turning "On Battery" on while a run is live does what "Switch to Battery" does.
+  Turning "On Battery" on while a run is live does what "Switch to Battery" does. Besides the
+  warnings, "Power Saver Mode" makes the power mode of the Sensors and Hardware views read "Power
+  Saver", and "On Battery" turns the battery row of B and C from "Charging, 84 % · on mains power"
+  (B) or "Not charging, 80 % · on mains power" (C) to "Discharging, 71 %" (B) or "Discharging, 78
+  %" (C). (Main 576-581, 899-903, 1761, 2507-2510)
 - A line of text under "Simulation" explains for six seconds why a control did nothing, or what it
   did. Its texts are: "Start a test first: errors are injected into a running test."; "Memory errors
   need a running memory test."; "This machine has no hardware error counters."; "Diagnostic failures
@@ -759,18 +845,52 @@ system around the application. What it simulates, in order: (Main 493-579, 2121-
   protection applies."; "This machine has no temperature sensor."; "Only a laptop can switch to
   battery."; "Stop on battery is off in Preferences, so the test goes on."; "Memory pressure stops
   only a memory test."; "Start a test first: the freeze happens during a run."; "The machine froze
-  and was restarted. GST found the log of the unfinished run." (Main 556, 2057, 2123-2161)
+  and was restarted. GST found the log of the unfinished run." (Main 560, 2185, 2270-2310)
 
 Outside the panel, the temperature safety stop also happens by itself: every second the package
-temperature is compared with the limit in force, and the run is aborted when it is reached. (Main
-2035-2036)
+temperature is compared with the limit in force, while the run prepares or runs, and the run is
+aborted when it is reached. (Main 2161-2163)
+
+#### Still differs from the decisions
+
+- Rule 7: the key handler does not check whether a dialog is open, so every shortcut, Ctrl+Return
+  and Ctrl+. included, also acts while an alert, the preferences or another dialog is open. (Main
+  2374-2384)
+- Rule 9: the narrow layout is switched only by the review control "Narrow Window" at 400 pixels;
+  the prototype has no breakpoint, so the change below 600 sp is not shown. (Main 548, 2447, 2453)
+- Rule 17: with "Stop the sequence", the first error ends a sequence of more than one step at once,
+  as a run stopped at the first error ("The run stopped at the first error, after <duration>."),
+  instead of letting the failing step run to its end; a single-step run is not affected by the
+  setting. (Main 2286)
+- Rule 34: the first-error notification of an error reported by the kernel names no count: its body
+  is "Kernel: machine check, corrected. The test continues." (Main 1177, 2284)
+- Rule 55: "Hide GST" in the tray does what closing the window does: with the preference "Stop the
+  test" it stops the run and quits GST, and where background running is not allowed it opens the
+  alert "A Test Is Running". (Main 2439, 2319-2328)
+
+#### Open in the prototype
+
+- The designer reported that the sort menu of the History view always shows the descending icon,
+  but the script picks view-sort-ascending while the order is ascending. Which of the two is meant
+  is not settled. (Main 2049)
+- The tray shape for Interrupted (a zigzag line) is unreachable: an interrupted run is never the run
+  of the Test view ("Freeze the Machine" and the state "13 · Start after an interrupted run" show it
+  only as the card "The Last Test Did Not Finish"). (Main 2135, 2308-2309, 2430)
+- When the sequence setting "Stop the sequence" ends a run at its first error, the first-error
+  notification still says "The test continues, to find every failing core." (or "The test goes on,
+  to count every error.") and offers "Stop Test", although the run has already ended. (Main
+  2284-2286)
+- Rule 3 names a short form of durations ("12 min"), but the prototype now has only one format
+  (fmtDurShort is fmtDur), so the banner, the tray status line and the dashed box show seconds below
+  an hour ("All Cores is running, 47 min 10 s: 2 errors found") and change every second. Where the
+  short form applies is not shown. (Main 639, 2408, 2432, 2456)
 
 ## The Test view and setting up tests
 
 ### Test view when no test runs
 
 The Test view shows this content only while no run is on display: neither a live run nor a finished
-one that has not been dismissed (Main 2295). The content sits in a column of limited width (an
+one that has not been dismissed (Main 2460). The content sits in a column of limited width (an
 AdwClamp of 920 px, wider than the 760 px one of the setup and sequence pages; gst.css 33-35) and
 has, in order: the card for an interrupted run (only when there is one), the quick-check card, the
 group "Tests" and the group "Sequences". (Main 32-69)
@@ -788,45 +908,55 @@ the application.
 
 #### Card for an interrupted run
 
-It is shown when GST found, at its start, the log of a run that did not finish; it is the
-prototype's state "13 · Start after an interrupted run". It is a card whose accessible label is its
-title. (Main 35-48, 1739-1743)
+It is shown when GST found, at its start, the log of a run that did not finish; it concerns only the
+most recent run, so an older interrupted run in the history does not bring it back. It is the
+prototype's state "13 · Start after an interrupted run", which makes a fresh interrupted run on the
+machine shown: Core by Core on A, B and C, All Cores on D and E. It is a card whose accessible label
+is its title. (Main 35-48, 1830-1834, 2133-2137)
 
 1. A round badge with the shape for "Interrupted": a broken line.
 2. The title "The Last Test Did Not Finish".
 3. The text "The machine froze or restarted while “{title of the run}” was running. GST found its
-   log when it started again. For someone tuning a processor, that is a result too."
+   log when it started again. " followed by "For someone tuning a processor, that is a result too."
+   or, when the run had already found an error, "It had already found an error, so the run is
+   failed." Such a run counts as "Failed", not "Interrupted" (Main 1756-1760). The badge keeps the
+   shape for "Interrupted" in both cases.
 4. A list of pairs, label and value:
    - "Test": "{title}, started {date}".
-   - "When the log ended": "{duration} into the run", for example "2 h 11 min into the run".
+   - "When the log ended": "{duration} into the run", for example "17 min 40 s into the run".
    - "Running": where the run was, for example "Core by Core (step 2 of 4), Core 7 (CPUs 7 and 23)
      in round 2, 2 min 40 s into its turn". The pattern is the test's title, then " (step {i} of
      {n})" when the run has more than one step, then for a core-by-core step ", Core {N} (CPUs {a}
      and {b})" (or ", Core {N} (CPU {a})" for a core with one thread), " in round {r}" when the step
      is set to more than one round, and ", {duration} into its turn"; for a memory round ", round
-     {r}". A test without turns or rounds shows its title alone, for example "All Cores". (Main
-     1654-1659)
+     {r}". A test without turns or rounds shows its title alone, for example "All Cores". The
+     state 13 shows "Core by Core, Core 5 (CPUs 5 and 21), 2 min 40 s into its turn" on A. (Main
+     1738-1743)
    - One pair "Last {name}" per last value: the package temperature, "Core {N} clock" or "Mean
-     clock" in GHz, the first voltage sensor whose label contains "Core", and up to two pinned
-     sensors. Example on A: "Last Tctl" "73.7 °C", "Last Core 7 clock" "4.65 GHz", "Last CPU Core
-     Voltage" "1.334 V", "Last Water In" "37.2 °C", "Last CPU VRM Temperature" "48.7 °C". A pair is
-     left out when the machine lacks the value: E, with no temperature sensor and no readable clock,
-     shows no such pair. (Main 1660-1667)
-5. Two pill buttons: "Open Result" opens the result page of that run; "Dismiss" (flat) removes the
-   card. Starting any run removes the card too (Main 2108).
+     clock" in GHz, the first voltage sensor whose label contains "Core", and the first two sensors
+     that were pinned when the run was interrupted, leaving out a derived power and the package
+     sensor. The log keeps sensors and numbers, so the names are the user's names and the
+     temperatures follow the unit preference at the time the card is shown. Example on A: "Last
+     Tctl" "73.5 °C", "Last Core 5 clock" "4.68 GHz", "Last CPU Core Voltage" "1.333 V", "Last
+     Water In" "37.4 °C", "Last CPU VRM Temperature" "48.6 °C"; on C a pinned fan reads "Last fan1"
+     "3,374 RPM". A pair is left out when the machine lacks the value: E, with no temperature sensor
+     and no readable clock, shows no such pair. (Main 1744-1755)
+5. Two pill buttons: "Open Result" removes the card and opens the result page of that run;
+   "Dismiss" (flat) removes the card. Starting any run removes the card too (Main 2255), and so
+   does "Clear History" (Main 2337).
 
-The durations in this card are written with seconds, not in the short form of the estimates: "{s}
-s", "{m} min" or "{m} min {s} s" below one hour, and "{h} h {mm} min" with two-digit minutes from
-one hour, for example "15 min 40 s into the run" (Main 622-627). In a narrow window the badge moves
-above the text and every pair puts its value under its label (gst.css 62, 66-67).
+The durations in this card use the one duration format of the prototype, described under
+"Estimates and duration formats", for example "17 min 40 s into the run" or "30 min 30 s into the
+run" (Main 632-639). In a narrow window the badge moves above the text and every pair puts its value
+under its label (gst.css 62, 66-67).
 
 Dates use the pattern "Today HH:MM", "Yesterday HH:MM", otherwise "Ddd D Mon HH:MM", for example
-"Wed 25 Nov 13:51" (Main 651-657).
+"Wed 25 Nov 13:51" (Main 668-674).
 
 #### Quick-check card
 
 It is the one-click start for a user who only wants to know whether the machine is sound. It is a
-card with the accessible label "Quick check". (Main 49-57, 1735-1738)
+card with the accessible label "Quick check". (Main 49-57, 1826-1829)
 
 1. A rounded tile in the accent colour with the icon "gst-quick" (a lightning bolt).
 2. A title: "Is Anything Broken in This Machine?" at the first start (nothing has run yet: state "1
@@ -835,8 +965,8 @@ card with the accessible label "Quick check". (Main 49-57, 1735-1738)
 3. A dimmed text. At the first start it begins with "GST loads the processor and the memory and
    checks every result: a wrong answer, a crash or a hang is an error. ". It always continues with
    "The quick check runs every core for 10 minutes, then one round of the memory test. About
-   {estimate}, then a plain answer." The estimate is the one of the sequence Quick Check: "12 min"
-   on A, B and C, "17 min" on D, "10 min" on E.
+   {estimate}, then a plain answer." The estimate is the one of the sequence Quick Check: "12 min
+   11 s" on A, "12 min 16 s" on B, "12 min 19 s" on C, "16 min 31 s" on D, "10 min 19 s" on E.
 4. A caption, only when this machine's history holds a run of the Quick Check: "Last quick check:
    {verdict word in lower case}, {date}", for example "Last quick check: passed, Wed 18 Nov 22:51".
    The verdict words are "Passed", "Failed", "Stopped", "Aborted" and "Interrupted".
@@ -845,13 +975,14 @@ card with the accessible label "Quick check". (Main 49-57, 1735-1738)
 In a narrow window the card stacks its parts vertically, centres the text and stretches the button
 (gst.css 57-58).
 
-Activating the button checks the conditions described under "Warnings before a start", for the
-processor and for the memory. With no warning the sequence Quick Check starts. With at least one, an
-AdwAlertDialog asks first: heading "Start the Quick Check?", body "Something may spoil the result:",
-then a bulleted list with the title of each warning; responses "Cancel" and "Start Anyway"
-(suggested, the default response); closing the dialog counts as "Cancel". (Main 2098-2102, 357-360)
+Activating the button starts the sequence Quick Check as described under "Warnings before a
+start": at once when no warning applies, otherwise after the start dialog with the heading "Start
+the Quick Check?" (Main 2241-2249).
 
-The Keyboard Shortcuts dialog lists "Start the Quick Check" with Ctrl+Return (Main 456, 2326).
+The Keyboard Shortcuts dialog lists "Start the Quick Check" with Ctrl+Return, and Ctrl+Return does
+the same as the button, also while a test runs: the dialog then lists "A test is already running"
+and cannot start anything. The shortcut also acts while another dialog is open. (Main 460, 2382,
+2491)
 
 #### Group "Tests"
 
@@ -859,7 +990,7 @@ An AdwPreferencesGroup with the title "Tests" and the description "Each test che
 a wrong answer, a crash or a hang is an error, named by the core it ran on." It holds one
 activatable AdwActionRow per test, in the fixed order below, each with an icon as prefix and the
 arrow of a row that opens a page. Activating a row pushes the setup page of that test with its
-default options, also when the test is unavailable. (Main 58-62, 1721-1725)
+default options, also when the test is unavailable. (Main 58-62, 1812-1816, 2191)
 
 The subtitle of a row is the test's summary. When this machine's history holds a run of this test
 alone (not inside a sequence), the subtitle continues with " Last run: {verdict word in lower case},
@@ -869,7 +1000,7 @@ instead "Not available on this machine. {reason}" and the icon becomes "action-u
 
 #### The six tests
 
-(Main 882-905)
+(Main 907-930)
 
 | Title | Icon | Summary (subtitle of the row) | Engine |
 |---|---|---|---|
@@ -899,7 +1030,7 @@ The longer description, shown on the setup page:
 - Processor and Memory: "The processor test with large computations, next to the memory test. For a
   machine that fails only when everything is hot."
 
-The engine line on the setup page is "Run by {engine}." with these names (Main 896-898):
+The engine line on the setup page is "Run by {engine}." with these names (Main 921-923):
 
 - All Cores, Core by Core, Cooling: "Run by Mlucas 21.0.2 (development snapshot de5f779, with GST’s
   patches)."
@@ -908,7 +1039,7 @@ The engine line on the setup page is "Run by {engine}." with these names (Main 8
 - Processor and Memory: "Run by Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches) and
   GST memory engine 1.0.0."
 
-A test is unavailable in two cases (Main 901-905); in the prototype both apply to machine E only:
+A test is unavailable in two cases (Main 926-930); in the prototype both apply to machine E only:
 
 - Processor Diagnostic, when the processor has no AVX2: "Needs a 64-bit x86 processor with AVX2.
   This one has SSE2 only."
@@ -919,7 +1050,7 @@ A test is unavailable in two cases (Main 901-905); in the prototype both apply t
 
 An AdwPreferencesGroup with the title "Sequences" and the description "Tests that run one after
 another, each with its own options." Its header carries a flat icon button "list-add" with the
-tooltip "New Sequence". (Main 63-67, 1726-1734)
+tooltip "New Sequence". (Main 63-67, 1817-1825)
 
 Each sequence is an activatable AdwActionRow with the arrow of a row that opens a page; activating
 it pushes the sequence page.
@@ -927,28 +1058,33 @@ it pushes the sequence page.
 - Title: the sequence's name.
 - Subtitle: "Built in · " for a built-in sequence, then the titles of the steps' tests joined by ",
   ", then ", repeated {n} times" when the repetition is above 1, then " · about {estimate}", or " ·
-  until stopped" when a step has no end. Examples on A: "Built in · All Cores, Memory · about 12
-  min"; "Built in · All Cores, Core by Core, Memory, Processor and Memory · about 3 h 44 min"; "Core
-  by Core, All Cores, repeated 2 times · about 1 h 34 min".
+  until stopped" when the last step has no end. The titles include steps that are unavailable on
+  this machine; the estimate leaves them out. Examples on A: "Built in · All Cores, Memory · about
+  12 min 11 s"; "Built in · All Cores, Core by Core, Memory, Processor and Memory · about 3 h 44
+  min"; "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min". On E
+  the last one reads "… repeated 2 times · about 38 min".
 - Icon: "gst-quick" for the Quick Check, "view-list-ordered" for every other sequence.
 - Suffix: a flat menu button, icon "view-more", tooltip "Sequence Menu". Its menu has two sections.
-  First: "Start", disabled while a test runs; it starts the sequence at once. Second: "View" for a
+  First: "Start", disabled while a test runs; it starts the sequence through the start dialog
+  described under "Warnings before a start". Second: "View" for a
   built-in sequence or "Edit" for the user's own, which opens the sequence page; "Duplicate";
   "Delete", disabled for a built-in sequence.
 
 "New Sequence" creates a sequence named "New Sequence" with one step (All Cores for 15 minutes),
-repetition 1 and "Go on to the next step", and opens its page (Main 2085). "Duplicate" copies the
+repetition 1 and "Go on to the next step", and opens its page (Main 2227). "Duplicate" copies the
 sequence as the user's own under the name "{name} (Copy)", opens the copy's page and shows the toast
-"Duplicated as “{name} (Copy)”" (Main 2086). "Delete" opens the confirmation described under the
+"Duplicated as “{name} (Copy)”" (Main 2228). "Delete" opens the confirmation described under the
 sequence page.
 
-The prototype starts with three sequences (Main 916-923):
+The prototype starts with three sequences (Main 942-949). The application ships only the two
+built-in
+ones; "Undervolt Check" is sample data of the prototype.
 
 | Name | Kind | Steps | Repetition | At a failed step |
 |---|---|---|---|---|
 | "Quick Check" | built in | All Cores for 10 minutes; Memory for 1 round | 1 | go on |
 | "Overnight" | built in | All Cores for 1 hour; Core by Core for 2 rounds with 3 minutes on each core; Memory for 4 rounds; Processor and Memory for 1 hour | 1 | go on |
-| "Undervolt Check" | the user's own | Core by Core for 1 round with 2 minutes on each core, order "Preferred cores first"; All Cores for 15 minutes with the computation size "Small" | 2 | stop the sequence |
+| "Undervolt Check" | the user's own | Core by Core for 1 round with 2 minutes on each core, order "Preferred cores first"; All Cores for 15 minutes with the computation size "Small"; Processor Diagnostic for 15 minutes (unavailable on E) | 2 | stop the sequence |
 
 Options a step does not set take the test's defaults.
 
@@ -956,16 +1092,17 @@ Options a step does not set take the test's defaults.
 
 The page is an AdwNavigationPage pushed over the main page; its title is the test's title. It sets
 the options of one run and starts it. The same page, in a second mode, edits the options of one step
-of a sequence. Its content is a clamped column. (Main 228-298, 1746-1799)
+of a sequence. Its content is a clamped column. (Main 228-302, 1837-1898)
 
-Header bar: at the end, one button in the suggested style. Its label is "Start"; in step mode it is
-"Done". "Start" is disabled while a test runs. The button is absent when the test is unavailable.
+Header bar: at the end, one button "Start" in the suggested style. It is disabled while a test runs.
+The button is absent when the test is unavailable, and in step mode.
 
-- "Start" starts a run of this test with the options shown, returns to the root of the Test view and
-  shows the run. Should a test already run, nothing starts and the toast "A test is already running"
-  appears. (Main 2071-2075, 2103-2109)
-- "Done" stores the options in the step and returns to the sequence page. Leaving the page with the
-  back button stores nothing.
+- "Start" starts a run of this test with the options shown, at once and without the start dialog
+  (the page shows its warnings itself), returns to the root of the Test view and shows the run.
+  Should a test already run, nothing starts and the toast "A test is already running" appears.
+  (Main 2204-2208, 2250-2256)
+- In step mode every change is stored in the step at once, like the other edits of the sequence
+  page; the back button returns to the sequence page and keeps the changes (Main 2195-2200).
 
 When the test is unavailable, the page shows only an AdwStatusPage: icon "action-unavailable", title
 "Not Available on This Machine", and as description the reason given above.
@@ -980,56 +1117,73 @@ Otherwise the page shows, in order:
    Memory.
 5. The group "Core by Core", for Core by Core.
 6. The group "Memory", for Memory, and Processor and Memory.
-7. The group "Safety and Errors", always.
+7. The group "Safety and Errors", except in step mode.
 
 Every change takes effect at once and updates the estimate.
 
 #### Warnings before a start
 
 The group is an AdwPreferencesGroup with the title "Before You Start" and the description "These may
-spoil the result. The test still starts if you want it to." It holds one AdwActionRow, not
-activatable, per condition that applies, in this order (Main 240-244, 1708-1716):
+spoil the result. The test still starts if you want it to.", or "Stop the running test first." while
+a test runs. It holds one AdwActionRow, not activatable, per condition that applies, in this order
+(Main 240-244, 1798-1807, 1892-1893):
 
 | Condition | Icon | Title | Subtitle |
 |---|---|---|---|
 | The power profile is Power Saver | "power-profile-power-saver" | "Power Saver mode is on" | "Clocks are held down, so the load is lighter than usual. Switch to Balanced or Performance in the system menu." |
 | The machine is a laptop and runs on battery | "battery-level-70" | "The laptop runs on battery" | "Laptops limit power on battery, so the result is not a fair one. Plug it in to test at full power." |
 | Other programs load the processor | "utilities-terminal" | "Something else is using the processor" | "38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down." The share and the two program names are fixed sample values. |
-| Little memory is free, and the test is Memory, Processor and Memory, or the quick check | "dialog-warning" | "Little memory is free" | "Only {free} of {total} is free, so the memory test can cover only a small part of the memory." Example on A: "Only 3.1 GiB of 64.0 GiB is free, …". The prototype always shows 3.1 GiB, or the machine's free memory when that is less ("Only 2.9 GiB of 4.0 GiB is free, …" on E). |
+| Little memory is free, and the test is Memory or Processor and Memory, or a sequence (the Quick Check too) has a step of one of them that is available on this machine | "dialog-warning" | "Little memory is free" | "Only {free} of {total} is free, so the memory test can cover only a small part of the memory." Example on A: "Only 3.1 GiB of 64.0 GiB is free, …". The prototype always shows 3.1 GiB, or the machine's free memory when that is less ("Only 2.9 GiB of 4.0 GiB is free, …" on E). |
 | A test is already running | "media-playback-start" | "A test is already running" | "Only one test or sequence runs at a time. Stop it first." |
 
 The review controls simulate the first four with the switches "Power Saver Mode", "On Battery"
 (subtitle "Laptops B and C only"), "Other Programs Load the Processor" and "Little Free Memory" in
 their group "Before the Start"; the state "4 · Warnings before the start" opens the setup page of
 All Cores with Power Saver on, plus battery on a laptop or other load on a desktop. These controls
-are not part of the application. (Main 572-577, 1991)
+are not part of the application. (Main 576-581, 2117)
+
+The same conditions apply to every other start: the quick-check card and Ctrl+Return, "Start" on a
+sequence page and in a sequence's menu, the tray and "Run Again" on a result. With no condition the
+run starts at once. With at least one, an AdwAlertDialog asks first: heading "Start the Quick
+Check?" for the Quick Check, otherwise "Start “{name of the sequence or title of the test}”?"; body
+"Something may spoil the result:", then a bulleted list with the title of each warning; responses
+"Cancel" and "Start Anyway" (suggested, the default response); closing the dialog counts as
+"Cancel". While a test runs the list includes "A test is already running", the body is "Stop the
+running test first.", "Start Anyway" is disabled and "Cancel" is the default. (Main 361-364,
+2241-2249, 2334)
 
 #### Group "Duration"
 
 For every test but Cooling the group has the title "Duration" and no description. (Main 245-251,
-1752-1762)
+1845-1856)
 
 - An AdwComboRow "Run". Choices, in order: "For 15 minutes", "For 1 hour", "For 8 hours", "For a
   custom time", "For a number of rounds" (only for Core by Core and for Memory), "Until stopped".
   Its subtitle is the estimate: "Takes about {duration}.", or "Stop it when you want; the result
   says how long it ran." for "Until stopped".
+- In step mode, for every step but the last one of the sequence, "Until stopped" is left out of the
+  choices and the subtitle continues with " Only the last step can run until stopped.", for example
+  "Takes about 32 min. Only the last step can run until stopped." When an edit of the sequence
+  leaves a step that runs until stopped anywhere but last, the step changes to rounds (Core by Core
+  and Memory, keeping its number of rounds or else the default) or to a fixed time (the other
+  tests, keeping its time or else 1 hour) (Main 2217-2225).
 - An AdwSpinRow "Rounds", shown only for "For a number of rounds": from 1 to 100 in steps of 1.
 - An AdwSpinRow "Minutes", shown only for "For a custom time": from 1 to 2880 in steps of 5.
   Choosing "For a custom time" sets 120 minutes when the time stored so far is one of the three
   fixed times (also the case for a test that opens in rounds); otherwise it keeps the stored time.
 
-Defaults (Main 906-914):
+Defaults (Main 931-940):
 
 | Test | "Run" | Estimate on A, B, C, D, E |
 |---|---|---|
 | All Cores | "For 1 hour" | "Takes about 1 h." on all |
 | Core by Core | "For a number of rounds", 1 round | "48 min", "42 min", "6 min", "3 h 12 min", "6 min" |
 | Processor Diagnostic | "For 15 minutes" | "Takes about 15 min." (unavailable on E) |
-| Memory | "For a number of rounds", 4 rounds | "8 min", "8 min", "9 min", "19 min", "1 min" |
+| Memory | "For a number of rounds", 4 rounds | "7 min 48 s", "7 min 31 s", "8 min 37 s", "19 min 10 s", "1 min 07 s" |
 | Processor and Memory | "For 1 hour" | "Takes about 1 h." on all |
 
 For Cooling the group has the title "Duration" and the description "The test ends by itself when the
-temperatures have settled." (Main 252-257, 1783-1786)
+temperatures have settled." (Main 252-257, 1877-1880)
 
 - An AdwSpinRow "Maximum Time" with the subtitle "Minutes": from 10 to 180 in steps of 5, default
   45.
@@ -1042,9 +1196,11 @@ temperatures have settled." (Main 252-257, 1783-1786)
 
 #### Estimates and duration formats
 
-A duration in an estimate is written as "{s} s" below one minute, "{m} min" below one hour (rounded
-to the minute), and "{h} h" or "{h} h {m} min" from one hour (Main 628-634). The rules for the
-estimate of one test (Main 941-967, 979):
+The prototype writes every duration, estimates included, in one format: "{s} s" below one minute;
+"{m} min", or "{m} min {ss} s" with two-digit seconds, below one hour; from one hour, rounded to the
+nearest minute, "{h} h" or "{h} h {mm} min" with two-digit minutes. Examples: "7 min 48 s", "1 min
+07 s", "2 h 04 min", "3 h 12 min" (Main 632-639). The rules for the estimate of one test (Main
+967-993, 1006):
 
 - A fixed time: that time. "Until stopped": no estimate.
 - Core by Core in rounds: the time on each core, times the number of cores not skipped, times the
@@ -1059,11 +1215,12 @@ estimate of one test (Main 941-967, 979):
 
 #### Group "Processor"
 
-Title "Processor", description "The defaults suit most machines." (Main 258-266, 1763-1768)
+Title "Processor", description "The defaults suit most machines." (Main 258-268, 1857-1862)
 
 - An AdwComboRow "Computation Size" with the subtitle "Small sizes stay in the cache and make the
-  most heat". Choices: "All sizes, in turn" (default), "Small: in the cache, most heat", "Medium",
-  "Large: also exercises memory".
+  most heat", for every test of the group but Processor Diagnostic. Choices: "All sizes, in turn"
+  (the default; for Processor and Memory the default is "Large: also exercises memory"), "Small: in
+  the cache, most heat", "Medium", "Large: also exercises memory".
 - An AdwComboRow "Instruction Set". The first choice, the default, is "Automatic ({set})", where the
   set is "AVX2" when the processor has it and "SSE2" otherwise. After it comes each of "SSE2",
   "AVX2" and "AVX-512" that the processor has. The subtitle names what is missing of AVX2 and
@@ -1071,13 +1228,14 @@ Title "Processor", description "The defaults suit most machines." (Main 258-266,
   "Limited to what this processor has". On A to D the choices are "Automatic (AVX2)", "SSE2", "AVX2"
   and the subtitle is "AVX-512: not on this processor". On E they are "Automatic (SSE2)", "SSE2" and
   the subtitle is "AVX2 and AVX-512: not on this processor".
-- An AdwActionRow "Logical CPUs" with a button "Choose…" as suffix, which opens the picker dialog.
+- An AdwActionRow "Logical CPUs" with a button "Choose…" as suffix, which opens the picker dialog;
+  not for Core by Core, which chooses through "Cores to Skip" and "Load Both Threads of a Core".
   Its subtitle is "All {n}" by default ("All 32" on A, "All 20" on B, "All 4" on C, "All 128" on D,
   "All 2" on E), or "{k} of {n}" after a choice.
 
 #### Group "Core by Core"
 
-Title "Core by Core", no description. (Main 267-276, 1769-1774)
+Title "Core by Core", no description. (Main 269-278, 1863-1868)
 
 - An AdwSpinRow "Time on Each Core" with the subtitle "Minutes": from 0.5 to 30 in steps of 0.5, one
   decimal, default 3.0.
@@ -1091,10 +1249,11 @@ Title "Core by Core", no description. (Main 267-276, 1769-1774)
   core reaches its highest clock"; default off. It is shown only when at least one core has more
   than one thread (all machines but E).
 - An AdwActionRow "Cores to Skip" with a button "Choose…" as suffix, which opens the picker dialog.
-  Its subtitle is "None", or the labels of the skipped cores joined by ", ", for example "Core 3,
-  Core 5".
+  Its subtitle is "None", or the numbers of the skipped cores in ascending order: "Core {N}" for
+  one, otherwise "Cores " followed by the numbers joined by ", " with " and " before the last, for
+  example "Core 3", "Cores 3 and 5", "Cores 1, 3 and 5" (Main 1669-1672).
 
-The order of the cores (Main 924-930). Skipped cores are left out first; every round then goes
+The order of the cores (Main 950-956). Skipped cores are left out first; every round then goes
 through the same list.
 
 - "In sequence": the order of the processor's structure, by package, group and core. On A: 0, 1, 2,
@@ -1108,22 +1267,23 @@ through the same list.
 
 With a fixed time instead of rounds, the test goes through the list as often as the time allows and
 ends when the time is up, also in the middle of a core's turn. With "Until stopped" it goes through
-the list again and again until the user stops it (Main 943-952).
+the list again and again until the user stops it (Main 969-978).
 
 #### Group "Memory"
 
-Title "Memory", no description. (Main 277-287, 1775-1782)
+Title "Memory", no description. (Main 279-289, 1869-1876)
 
 - An AdwSpinRow "Memory to Test, GiB" with the subtitle "Default: most of what is free. {free} free
   of {total}.", for example "Default: most of what is free. 34.2 GiB free of 64.0 GiB." It goes from
   1 to the free memory rounded down to a whole GiB (34, 58, 24, 241 and 2 on A to E) in steps of
-  0.5, with one decimal. The default for Memory is 30, 52, 21, 230 and 2.5 GiB on A to E. For
-  Processor and Memory it is 0.6 times that, rounded to a whole number: 18, 31, 13, 138 and 2.
-  Amounts are written with one decimal below 100 GiB and with none from 100.
-- Only for Memory: an AdwSpinRow "Threads", from 1 to the number of logical CPUs, default the
-  smaller of that number and 16 (16, 16, 4, 16 and 2 on A to E).
+  0.5, with one decimal. The default for Memory is a sample amount per machine, never above that
+  maximum: 30, 52, 21, 230 and 2 GiB on A to E. For Processor and Memory it is 0.6 times the sample
+  amount, rounded to a whole number and again never above the maximum: 18, 31, 13, 138 and 2.
+  Amounts are written with one decimal below 100 GiB and with none from 100 (Main 931-940).
+- Only for Memory: an AdwSpinRow "Threads", from 1 to the number of logical CPUs, default one thread
+  per physical core (16, 14, 2, 64 and 2 on A to E).
 - Only for Memory: an AdwExpanderRow "Pattern Tests", collapsed when the page opens from the Test
-  view; opened from a step of a sequence it keeps the state it had last (Main 2063, 2065). Its
+  view; opened from a step of a sequence it keeps the state it had last (Main 2191, 2193). Its
   subtitle is "All eight, in the standard order" while all eight are on and in the standard order,
   otherwise "{n} of 8, in your order". It holds one AdwActionRow per pattern test in the current
   order. The standard order is "Own address", "Mirror copy", "Random data", "Jumps", "Block
@@ -1135,24 +1295,28 @@ Title "Memory", no description. (Main 277-287, 1775-1782)
     reads it back";
   - as suffix two flat icon buttons, "go-up" with the tooltip "Move Up", disabled in the first row,
     and "go-down" with the tooltip "Move Down", disabled in the last. A button swaps the row with
-    its neighbour; the check mark stays with its pattern test (Main 2068).
+    its neighbour; the check mark stays with its pattern test (Main 2201).
 
 #### Group "Safety and Errors"
 
 Title "Safety and Errors", description "The same settings as in Preferences." The rows read and
-write the application's preferences, not options of this run. (Main 288-293, 1787-1796)
+write the application's preferences, not options of this run. The group is left out in step mode.
+(Main 290-297, 1881-1891, 1896-1898)
 
-- An AdwSwitchRow for the temperature stop. The rule is:
-  - The processor reports a limit (B and C): title "Stop at the Processor’s Limit", subtitle "The
-    processor reports a limit of {temperature}.", for example "The processor reports a limit of
+- An AdwSwitchRow for the temperature stop, with the same subtitles as in Preferences (Main 1423).
+  The rule is:
+  - The processor reports a limit (B and C): title "Stop at the Processor’s Limit", subtitle "This
+    processor reports a limit of {temperature}.", for example "This processor reports a limit of
     100.0 °C." On by default.
   - It reports none, but the machine has a processor temperature sensor (A and D): title "Stop Above
-    a Temperature", subtitle "This processor reports no limit. Without a value here, only its own
+    a Temperature", subtitle "This processor reports no limit. Without a value, only its own
     protection applies." Off by default.
   - The machine has no temperature sensor (E): title "Stop Above a Temperature", subtitle "This
     machine has no temperature sensor.", and the row is disabled.
-- An AdwSpinRow "Stop At, °C", from 50 to 110, shown only in the second case while the switch is on.
-  It shows 95 until the user sets a value.
+- An AdwSpinRow "Stop At, °C", or "Stop At, °F" when the unit preference is Fahrenheit, shown only
+  in the second case while the switch is on. Its range is 50 to 110 °C, converted to the unit and
+  rounded to whole degrees (122 to 230 °F); the value is shown in whole degrees of the unit and
+  stored in Celsius to one decimal. It shows 95 °C (203 °F) until the user sets a value.
 - An AdwSwitchRow "Stop When Switched to Battery", shown only on a laptop (B and C); on by default.
 - An AdwComboRow "When an Error Is Found" with the choices "Continue, to find every failing core"
   (default) and "Stop at the first error".
@@ -1161,7 +1325,7 @@ write the application's preferences, not options of this run. (Main 288-293, 178
 
 One AdwDialog serves both "Choose…" buttons. It has a header bar with its title and a content width
 of about 680 px. Every click takes effect at once; there is no cancel. Leaving the setup page closes
-it. (Main 383-394, 1801-1811, 2076-2081; CpuMap 25-58)
+it. (Main 387-398, 1900-1910, 2209-2214; CpuMap 25-58)
 
 Content, in order:
 
@@ -1176,37 +1340,41 @@ The two modes:
 | Title | "Logical CPUs" | "Cores to Skip" |
 | Status text | "Choose which logical CPUs take part. {n} of {N} selected." | "Click a core to skip it, or to test it again. {n} skipped.", or "… None skipped." |
 | A click on a cell | switches that logical CPU on or off | switches the whole core of that cell, with all its threads, between tested and skipped |
-| States and their shapes | "Selected": a check mark. "Not selected": a dashed outline, no shape. | "Selected": a check mark. "Skipped": a dash on a hatched cell. |
+| States and their shapes | "Selected": a check mark. "Not selected": a dashed outline, no shape. | "Tested": a check mark. "Skipped": a dash on a hatched cell. |
 | Limit | The last selected CPU cannot be switched off. | The last core that is not skipped cannot be skipped. |
 | Reset button | "Select All" | "Skip None" |
 
 In the mode "Logical CPUs", selecting every CPU again brings the subtitle of the row back to "All
-{n}". In the mode "Cores to Skip", all cells of a skipped core show "Skipped", and only "Selected"
-counts as pressed. Closing the dialog in any other way does the same as "Done". (Main 2079-2080,
-1804-1810)
+{n}"; only "Selected" counts as pressed. In the mode "Cores to Skip", all cells of a skipped core
+show "Skipped" and the others "Tested"; no cell counts as pressed, since the prototype marks only
+"Selected" as pressed. Closing the dialog in any other way does the same as "Done". (Main
+2212-2213, 1903-1909, 1276)
 
 The map has one cell per logical CPU. Cells are grouped in a box per core, the boxes in a group per
 set of cores that share a cache, and the groups per package. A package heading (for example "Package
 0" with "4 core complexes") appears only when the machine has more than one package (D). A group has
 a title and a caption, for example "Core complex 1" and "L3 32 MiB shared · L2 512 KiB per core".
 The box of a core shows "Core {N}" and, on a processor with two kinds of cores (B), a badge "P" or
-"E"; its tooltip is "Core {N}", then ", performance core" or ", efficiency core", then ", preference
-{rank}" where the cores are ranked. A cell is a toggle button that shows the shape of its state and
+"E"; its tooltip is "Core {N}", then ", performance core" or ", efficiency core"; the dialog shows
+no
+preference rank, neither drawn nor in the tooltip (Main 1270-1271). A cell is a toggle button that
+shows the shape of its state and
 the number of the logical CPU; it counts as pressed in the state "Selected". Its tooltip and
 accessible label are "CPU {n} · Core {N}", then ", first thread" or ", second thread" when the core
 has two, then " · {state}", for example "CPU 19 · Core 3, second thread · Selected". Under the map a
 legend, labelled "Legend", shows the two states of the mode with their shapes and words. On a
-machine with more than 24 cores (D) the cells shrink to the shape alone and the core headings are
-dropped; number and core stay in the tooltip.
+machine with 24 cores or more (D) the cells shrink to the shape alone and the core headings are
+dropped; number and core stay in the tooltip (Main 1261-1264).
 
 ### Sequence page
 
 The page is an AdwNavigationPage pushed over the main page; its title is the sequence's name. It
 shows a built-in sequence read-only and edits one of the user's own. Edits apply at once. Its
-content is a clamped column. (Main 300-346, 1812-1836)
+content is a clamped column. (Main 304-350, 1911-1937)
 
 Header bar: at the end a button "Start" in the suggested style. It is disabled while a test runs and
-when the sequence has no steps. It starts the sequence at once.
+when no step of the sequence is available on this machine. It starts the sequence through the start
+dialog described under "Warnings before a start".
 
 Content, in order:
 
@@ -1214,7 +1382,10 @@ Content, in order:
    Sequence", the caption "It can’t be changed. Duplicate it to make one of your own." and a button
    "Duplicate" (see above).
 2. Only for the user's own: a group with one AdwEntryRow "Name". The page title and the row in the
-   Test view follow it.
+   Test view follow it. When the page is left for anything but a step's options, the name is
+   settled: an empty name goes back to the name the sequence had when the page was opened (or
+   "Sequence" if there was none), and a name that another sequence already has gets " (2)"
+   appended, or " (3)" and so on until it is unique (Main 2081-2095).
 3. The section "Steps", with the accessible label "Steps": a heading "Steps" and, only for the
    user's own, a menu button "Add Step". Its menu lists the six test titles; a test that is
    unavailable on this machine is disabled. Choosing one appends a step with that test's default
@@ -1230,9 +1401,12 @@ Content, in order:
      has three sections: "Options…"; "Move Up" (disabled for the first step) and "Move Down"
      (disabled for the last); "Remove" (disabled while the sequence has one step).
 5. A caption with the total: "About {estimate} in all.", or "About {estimate} in all, {n} times
-   through." when the repetition is above 1; the estimate covers all repetitions. With a step that
-   has no end it is "Runs until stopped: a step has no end." Example for Undervolt Check on A:
-   "About 1 h 34 min in all, 2 times through."
+   through." when the repetition is above 1; the estimate covers all repetitions and leaves out the
+   steps that are unavailable on this machine. When the last step has no end it is "Runs until
+   stopped: the last step has no end." When steps are unavailable, the caption continues with " One
+   step is skipped on this machine." or " {n} steps are skipped on this machine.", counting the
+   steps of the list once. Example for Undervolt Check on A: "About 2 h 04 min in all, 2 times
+   through."; on E: "About 38 min in all, 2 times through. One step is skipped on this machine."
 6. A group "Sequence":
    - an AdwSpinRow "Repeat" with the subtitle "Times through the whole sequence": from 1 to 50;
    - an AdwComboRow "When a Step Fails" with the choices "Stop the sequence" and "Go on to the next
@@ -1241,40 +1415,46 @@ Content, in order:
 7. Only for the user's own: a group with one AdwButtonRow "Delete Sequence" in the destructive
    style.
 
-The summary of a step (Main 931-938):
+The summary of a step (Main 957-964):
 
 - Cooling: "Until the temperatures settle, at most {maximum} min".
 - Any other test starts with its duration: "Until stopped"; or "{n} round" or "{n} rounds"; or the
-  time, written "10 minutes", "15 minutes", "1 hour", "8 hours", and for any other time in the short
-  form of the estimates, such as "2 h".
-- Core by Core adds ", {time} per core", for example "1 round, 3 min per core".
+  time, written "10 minutes", "15 minutes", "1 hour", "8 hours", and for any other time in the
+  duration format of the estimates, such as "2 h".
+- Core by Core adds ", {time} per core", for example "1 round, 3 min per core" or "1 round, 2 min 30
+  s per core".
 - Memory adds ", {amount}", for example "4 rounds, 30.0 GiB".
 
-Examples of whole captions on A: "10 minutes · about 10 min"; "1 round, 30.0 GiB · about 2 min"; "2
-rounds, 3 min per core · about 1 h 36 min".
+Examples of whole captions on A: "10 minutes · about 10 min"; "1 round, 30.0 GiB · about 2 min 11
+s"; "2 rounds, 3 min per core · about 1 h 36 min".
 
 "Options…" pushes the setup page of the step's test in step mode, over the sequence page: the header
-button reads "Done", the group "Before You Start" is left out, everything else is as described above
-(Main 2065). For a step whose test is unavailable on this machine the page shows only the status
-page, without "Done", so the back button is the only way out (Main 1750).
+bar has no button, changes are stored in the step at once and the back button returns to the
+sequence page; the groups "Before You Start" and "Safety and Errors" are left out, and for any step
+but the last "Until stopped" is not offered; everything else is as described above (Main 2193,
+1840-1843). For a step whose test is unavailable on this machine the page shows only the status page
+(Main 232-234, 1842).
 
 Reordering by dragging: the whole row can be dragged, not only the handle, and the handle is hidden
 from assistive technology; while a row is dragged it is dimmed; the row under the pointer shows a
 line in the accent colour at its top edge while the pointer is in its upper half, and at its bottom
 edge in its lower half; dropping moves the step to that place. "Move Up" and "Move Down" do the same
-from the keyboard. (Main 325, 1823-1831, 2088-2094; gst.css 275-277)
+from the keyboard. (Main 329, 1924-1932, 2230-2236; gst.css 282-284)
 
 Deleting, from the page or from the row's menu, asks in an AdwAlertDialog: heading "Delete
 “{name}”?", body "The sequence is removed. Results of runs that used it stay in the history.",
 responses "Cancel" (the default, also for closing) and "Delete" (destructive). After "Delete" the
-application returns to the main page and shows the toast "Sequence deleted". (Main 2087, 2185)
+application returns to the main page and shows the toast "Sequence deleted". (Main 2229, 2335)
 
-How a sequence runs (Main 980-989, 2138): a run goes through the steps in order and repeats the
-whole list as often as "Repeat" says; in the run every repetition counts as steps of its own, so
-Undervolt Check runs as 4 steps. With "Stop the sequence", the run ends as failed when an error is
-found, but only in a run of more than one step, repetitions counted; with "Go on to the next step"
-it continues with the remaining steps. The preference "Stop at the first error" ends any run at its
-first error, whatever the sequence says.
+How a sequence runs (Main 994-1017, 2284-2286): a run goes through the steps in order and repeats
+the whole list as often as "Repeat" says; in the run every repetition counts as steps of its own, so
+Undervolt Check runs as 6 steps. A step whose test is unavailable on this machine is skipped: it
+takes no time, and the run logs "Step {n} skipped: {title} is not available on this machine" (Main
+1213). With "Stop the sequence", the run ends at once as failed when an error is found, but only in
+a run of more than one step, repetitions and skipped steps counted; its sentence then says that the
+run stopped at the first error. With "Go on to the next step" it continues with the remaining steps.
+The preference "Stop at the first error" ends any run at its first error, as failed, whatever the
+sequence says.
 
 ### Prototype states for this area
 
@@ -1283,7 +1463,32 @@ nothing has run" (first-start wording, no history), "2 · Idle, with a history",
 test" (the setup page of Core by Core), "3 · Editing a sequence" (the page of Undervolt Check), "4 ·
 Warnings before the start", "13 · Start after an interrupted run" and "14 · A test unavailable here"
 (machine E, the setup page of Processor Diagnostic). The state "Cooling test result" opens, on E,
-the setup page of Cooling in its unavailable form. (Main 1948-1954, 1975-2016)
+the setup page of Cooling in its unavailable form. (Main 2058-2064, 2100-2145)
+
+#### Still differs from the decisions
+
+- Rule 3: the prototype has one duration format, so estimates show seconds below one hour ("About 12
+  min 11 s, then a plain answer.", "Takes about 7 min 48 s.", "· about 2 min 11 s") instead of the
+  short form "12 min" (Main 632-639, 1819, 1828, 1852, 1921, 1925).
+- Rule 7: Ctrl+Return also acts while a dialog is open; the key handler does not check for one (Main
+  2374-2384).
+- Rule 14: "Random" is one shuffled order, the same in every round (Main 950-956, 969-978).
+- Rule 17: "Stop the sequence" ends the run at once at the error instead of letting the failing step
+  run to its end, and it applies only to a run of more than one step, not to a single step (Main
+  2286).
+
+#### Open in the prototype
+
+- The card for an interrupted run keeps the badge shape for "Interrupted" when the run had already
+  found an error and counts as "Failed" (Main 37, 1832, 1758).
+- In the dialog "Cores to Skip" no cell counts as pressed, because only the state "Selected" is
+  marked as pressed and the tested cells now read "Tested" (Main 1276, 1904).
+- When a run ends through "Stop the sequence", its sentence says "The run stopped at the first
+  error", the wording of the preference "Stop at the first error", which may be off (Main 1249,
+  2286).
+- "Duplicate" announces "Duplicated as “{name} (Copy)”" even when that name is already used; the
+  copy is renamed to "{name} (Copy) (2)" only when its page is left, so the toast can name the
+  wrong name (Main 2228, 2081-2095).
 
 ## The run and its result
 
@@ -1295,7 +1500,7 @@ page pushed from the History. It has two modes: live (the run's phase is prepari
 stopping) and done. In the Test view it is shown only when a run exists; "Done" removes it and
 brings the chooser back. On the result page the page title is the run's title and the header bar has
 a menu button (icon "view-more", tooltip "Result Menu") with "Share Result…" and "Delete Result".
-(Main 70-72, 348-354, 2249-2255; RunView 27-221)
+(Main 70-72, 352-356, 2412-2418; RunView 27-221)
 
 Content, top to bottom:
 
@@ -1319,19 +1524,27 @@ In a narrow window (the prototype's 400 px case) everything is one column in the
 memory, package, pinned sensors, graph, errors, events, statistics, parameters); the three parts of
 the run header wrap below each other; the verdict card puts its badge above its text; card headers
 put the title above their switch; the three limit cards stack; the graph is drawn for the narrow
-width, with lower temperature and clock panels; the statistics table drops its "Average" column and
-keeps "Sensor", "Minimum" and "Maximum". (RunView 93-219; Main 1348, 1353, 1545; gst.css 81-84, 96,
-107-108, 131, 291-292, 299)
+width, with lower temperature and clock panels; the statistics table becomes two columns, "Sensor"
+and "Maximum", and each row adds a dimmed line "Min {minimum} · avg {average}" under the device's
+title, for example "Min 52.0 °C · avg 89.6 °C". (RunView 94-220; Main 1392, 1397, 1612, 1657, 1661;
+gst.css 81-84, 99, 110-111, 134, 293-298, 305)
 
-Formats used throughout: a duration is "H h MM min", "M min S s" (seconds left out when 0) or "S s",
-for example "1 h 00 min", "41 min 12 s", "9 s". A temperature is one decimal and the unit, "90.3 °C"
-or "194.8 °F", following the unit preference; the short form is a rounded number and "°", for
-example "63°". A clock is GHz with two decimals. Memory is "30.0 GiB" (no decimal from 100 GiB). An
-event time is "H:MM:SS". (Main 620-649)
+Formats used throughout: a duration has one style, rounded to the nearest unit shown: "H h MM min"
+from an hour up (rounded to the minute, minutes left out when 0), "M min SS s" (seconds with two
+digits, left out when 0) or "S s", for example "1 h", "2 h 11 min", "41 min 12 s", "12 min 05 s",
+"3 min", "9 s". The same form serves where a short duration is needed. A temperature is one decimal
+and the unit, "90.3 °C" or "194.8 °F", following the unit preference; texts stored with a run (the
+safety stop sentence, the cooling texts) keep their temperatures as numbers and are formatted in the
+current unit when shown, some of them in whole degrees ("100 °C"); the short form is a rounded
+number and "°", for example "63°". A clock is GHz with two decimals. Memory is "30.0 GiB" (no
+decimal
+from 100 GiB). A fan speed has the thousands grouped, "4,600 RPM". A load is "100 %", with a space.
+An event time is "H:MM:SS". Counts take the singular for 1 ("1 step", "1 thread", "1 self-test").
+(Main 630-666)
 
 ### Phases
 
-A run has the phases preparing, running, stopping and done. (Main 2024-2050, 2103-2111)
+A run has the phases preparing, running, stopping and done. (Main 2151-2178, 2250-2258)
 
 - **Preparing** applies while a Memory or Processor and Memory step takes its memory from the system
   (at the start of that step, also inside a sequence). The pill reads "Preparing", the memory card
@@ -1346,11 +1559,13 @@ A run has the phases preparing, running, stopping and done. (Main 2024-2050, 210
 - **Done** shows the verdict card and the result-only sections. The run is put first in the history.
 
 How a run ends decides the verdict: any error makes it "fail"; otherwise complete gives "pass", a
-stop gives "stop", a safety stop gives "abort". A freeze gives "int". (Main 2044)
+stop gives "stop", a safety stop gives "abort". With "Stop at the first error" the first error ends
+the run at once, as "fail". A freeze gives "int", or "fail" when the run had already found an error.
+(Main 2171, 2286, 1756-1760)
 
 ### Run header card (live)
 
-A card (accessible label "Run") with three parts. (RunView 29-49; Main 1385-1407)
+A card (accessible label "Run") with three parts. (RunView 29-48; Main 1432-1454)
 
 1. Title and state. The run's title as a heading (the test's title, for example "Core by Core", or
    the sequence's name, for example "Overnight"); next to it the state pill, a custom widget of a
@@ -1387,7 +1602,7 @@ The summary of a test is: Cooling "Until the temperatures settle, at most {maxMi
 "Until stopped", "{n} round" or "{n} rounds", or the duration in words ("10 minutes", "15 minutes",
 "1 hour", "8 hours", else the short form like "30 min", "2 h" or "2 h 30 min"); Core by Core adds ",
 {time} per core" (short form, "3 min"); Memory adds ", {size}". Examples: "1 round, 3 min per core",
-"4 rounds, 30.0 GiB", "1 hour". (Main 628-635, 931-938)
+"4 rounds, 30.0 GiB", "1 hour". (Main 640-641, 957-966)
 
 The "goes on" sentence is "{parts}. The run is failed; {tail}", first letter capitalised. Parts,
 joined by ", ": "{n} error(s) on {k} core(s)", "{n} memory error(s)", "{n} reported by the kernel".
@@ -1396,30 +1611,31 @@ Processor and Memory "the test goes on, to find every failing core and every mem
 other test "the test goes on to find every failing core." Examples: "1 error on 1 core. The run is
 failed; the test goes on to find every failing core.", "1 error on 1 core, 3 memory errors, 1
 reported by the kernel. The run is failed; the test goes on, to find every failing core and every
-memory error." (Main 1162-1173)
+memory error." (Main 1197-1208)
 
 #### Stopping
 
 "Stop" opens an AdwAlertDialog: heading "Stop the Test?", body "The run ends as stopped, which is
 not a pass, even without errors. Stopping takes a few seconds.", responses "Keep Testing" (default
 and close response) and "Stop" (destructive). "Stop" adds the event "Stop requested by you" and
-enters the stopping phase. The shortcuts dialog lists "Stop the Test" with Ctrl+period. (Main
-2110-2111, 2183, 457, 2326)
+enters the stopping phase. The shortcuts dialog lists "Stop the Test" with Ctrl+period; the shortcut
+opens the same dialog, but only while a run is live and not stopping. (Main 2257-2258, 2333, 461,
+2383, 2491)
 
 ### Verdict card (done)
 
 A card (accessible label "Verdict"): a round badge in the verdict's colour with its glyph, then a
 dimmed caption, the verdict as a large title, a sentence, a dimmed note and a row of pill buttons.
-(RunView 51-66; Main 650-657, 1196-1217, 1402-1414)
+(RunView 50-65; Main 667-676, 1234-1258, 1448-1462)
 
-Caption: "{run title} · {detail} · {start} · ran {duration}". The detail is "{n} steps" for a
-sequence, else the summary of the test. The start is "Today HH:MM", "Yesterday HH:MM" or like "Wed
-18 Nov 22:53". Examples: "Overnight · 4 steps · Today 22:53 · ran 2 h 11 min", "All Cores · 1 hour ·
-Today 22:01 · ran 1 h 00 min".
+Caption: "{run title} · {detail} · {start} · ran {duration}". The detail is "{n} steps" ("1 step")
+for a sequence, counting skipped steps, else the summary of the test. The start is "Today HH:MM",
+"Yesterday HH:MM" or like "Wed 18 Nov 22:53". Examples: "Overnight · 4 steps · Today 22:53 · ran 2 h
+11 min", "All Cores · 1 hour · Today 22:01 · ran 1 h".
 
 | Verdict | Glyph and colour | Title | Sentence | Note |
 |---|---|---|---|---|
-| pass | check, success | "Passed" | "No errors in {duration}[ over {n} steps]." | "No test can prove that a machine is stable. This one found no error in the time it ran." |
+| pass | check, success | "Passed" | "No errors in {duration}[ over {n} step(s)].[ {skipped}]" | "No test can prove that a machine is stable. This one found no error in the time it ran." |
 | fail | cross, error | "Failed" | see below | "The memory test cannot tell which module holds a failing address." when a memory error exists, else "A run that has found an error is failed, whatever happens after it." |
 | stop | filled square, neutral | "Stopped" | "Stopped after {duration}, no errors so far." | "Not a pass: the test did not complete." |
 | abort | exclamation mark, warning | "Aborted: {short reason}" | the reason's sentence | "Not a hardware fault: the test stopped to protect the machine." |
@@ -1429,67 +1645,100 @@ The fail sentence joins with "; " the parts "{n} error(s) on {k} core(s): core {
 {b} ({kind})", "{n} memory error(s)" and "{n} reported by the kernel", ends with "." and is
 capitalised. The kind is the first error kind seen on that core: "wrong result", "worker crashed",
 "worker hung" or "diagnostic test failed". If the run was then stopped it adds " Then stopped by you
-after {duration}."; if it was then aborted, " Then aborted: {reason sentence}". Examples: "2 errors
-on 2 cores: core 3 (wrong result), core 5 (worker crashed).", "1 error on 1 core: core 6 (wrong
-result); 1 reported by the kernel.", "3 memory errors."
+after {duration}."; if it was then aborted, " Then aborted: {reason sentence}"; if "Stop at the
+first error" ended it, " The run stopped at the first error, after {duration}."; if the machine then
+froze, " Then interrupted: the machine froze or restarted {duration} into the run[, during
+{where}]." Examples: "2 errors on 2 cores: core 3 (wrong result), core 5 (worker crashed).", "1
+error
+on 1 core: core 6 (wrong result); 1 reported by the kernel.", "3 memory errors.", "1 error on 1
+core:
+core 3 (wrong result). The run stopped at the first error, after 41 min 12 s."
+
+In the pass sentence "over {n} step(s)" appears for a run of more than one step and counts only the
+steps that ran; the skipped part, "1 step was skipped: not available on this machine." or "{k} steps
+were skipped: not available on this machine.", follows when a step of a sequence was skipped because
+its test is not available on the machine, for example, for "Undervolt Check" on E, "No errors in 38
+min over 4 steps. 2 steps were skipped: not available on this machine." (Main 1236-1238)
 
 The "where" of an interrupted run is "{test title}[ (step {i} of {n})]" followed by ", Core {N} (CPU
 {a}|CPUs {a} and {b})[ in round {r}], {duration} into its turn" or ", round {r}". Example: "The
 machine froze or restarted 2 h 11 min into the run, during Core by Core (step 2 of 4), Core 7 (CPUs
-7 and 23) in round 2, 2 min 40 s into its turn." (Main 1654-1671)
+7 and 23) in round 2, 2 min 40 s into its turn." (Main 1738-1743)
 
 Buttons:
 
 - "Done" (suggested): only in the Test view; it dismisses the run and shows the chooser. The result
   stays in the history.
-- "Run Again": always; starts a new run with the same definition and shows it in the Test view. If a
-  test is running it only shows the toast "A test is already running".
+- "Run Again": always; starts a new run with the same definition and shows it in the Test view. It
+  goes through the same warnings as any start: when something may spoil the result it first opens
+  the dialog "Start “{title}”?" ("Start the Quick Check?" for Quick Check) with "Something may spoil
+  the result:" and the list of warnings, responses "Cancel" and "Start Anyway". If a test is running
+  it only shows the toast "A test is already running".
 - "Share…": always; opens the share dialog for this run.
 
-(Main 2112-2114)
+(Main 2241-2261)
 
 ### Steps strip
 
 Shown when the run has more than one step (repeats of a sequence count as steps). A wrapping row of
 pills (accessible label "Steps of the sequence"), one per step: a state glyph and the bold label
 "{i} · {test title}", with the summary of the step as tooltip. Example: "2 · Core by Core" with
-tooltip "2 rounds, 3 min per core". State, first match wins: an error happened during the step:
-cross on the error colour; the step is the current one of a live run: triangle and an accent
-outline; the step has ended: check in the success colour (the label keeps the normal text colour);
-otherwise ring (waiting). The current step of a live run keeps its accent outline also when it has
-an error. (RunView 68-72; Main 1417-1421; gst.css 87-94)
+tooltip "2 rounds, 3 min per core". State, first match wins:
+
+- the step was skipped, because its test is not available on this machine: dash; the label becomes
+  "{i} · {test title} · Skipped", for example "3 · Processor Diagnostic · Skipped" in "Undervolt
+  Check" on E, in dimmed text of normal weight, with the tooltip "Skipped: not available on this
+  machine";
+- an error happened during the step (for the step in which the run ended, also an error at its very
+  end): cross on the error colour;
+- the step is the current one of a live run: triangle and an accent outline;
+- the run is done and ended in this step by a stop, a safety stop, a freeze or "Stop at the first
+  error": the glyph of that verdict (filled square, exclamation mark, broken line, cross) in the
+  warning colour;
+- the step has ended: check in the success colour (the label keeps the normal text colour);
+- otherwise ring (waiting).
+
+The current step of a live run keeps its accent outline also when it has an error. (RunView 67-71;
+Main 1463-1472; gst.css 87-97)
 
 ### CPU map card
 
 The card's heading is "Logical CPUs", or "Processor" when the current step is the Memory test. Its
-caption is "{T} logical CPUs on {C} cores[ in {P} packages]" plus a suffix for the value shown: " ·
-clock in GHz" (only while live), " · temperature per core", " · self-tests completed" or " ·
-utilisation". Examples: "32 logical CPUs on 16 cores · clock in GHz", "128 logical CPUs on 64 cores
-in 2 packages · clock in GHz", "20 logical CPUs on 14 cores · temperature per core". (RunView
-95-101; Main 1422-1454)
+caption is "{T} logical CPUs on {C} cores[ in {P} packages]" plus, except in the Memory test, a
+suffix for the value shown: " · clock in GHz", " · temperature per core", " · self-tests completed"
+or " · utilisation", followed by ", at the end" on a finished run. Examples: "32 logical CPUs on 16
+cores · clock in GHz", "128 logical CPUs on 64 cores in 2 packages · clock in GHz", "20 logical CPUs
+on 14 cores · temperature per core", "32 logical CPUs on 16 cores · clock in GHz, at the end".
+(RunView 94-102; Main 1473-1508)
 
 #### Value switch
 
 An AdwToggleGroup (accessible label "Value shown for each logical CPU", allowed to shrink) in the
-card header with "Clock" (default), "Temperature", "Self-Tests" and "Load". It is shown only while
-the run is live and the machine has clock information (never on E, never on a finished run). The
-choice is kept between runs. Choosing "Temperature" on a processor without a temperature per core
-(A, D) changes nothing and shows the toast "No temperature per core on this processor".
+card header with "Clock" (default), "Temperature", "Self-Tests" and "Load". "Clock" is offered only
+on a machine with clock information; on E the choices are "Temperature", "Self-Tests" and "Load",
+and "Self-Tests" stands where "Clock" was chosen. The switch is shown in every step but the Memory
+test, while live and on a finished run, which shows the last values of the chosen kind; in the
+Memory test the cells keep the kind chosen before. The choice is kept between runs. Choosing
+"Temperature" on a processor without a temperature per core (A, D, E) changes nothing and shows the
+toast "No temperature per core on this processor".
 
-- Clock: the cell shows the CPU's clock, for example "4.31"; "—" without clock information; nothing
-  on a finished run.
+- Clock: the cell shows the CPU's clock, for example "4.31" (on a finished run, its clock at the
+  end).
 - Temperature: the cell value is empty; each core box shows the core's temperature in its header,
-  short form, for example "45°" (live, B and C only).
-- Self-Tests: the number of self-tests the CPU has completed in this step; "—" in the Memory test.
-- Load: "100%" for a CPU the test is loading while running, else its utilisation such as "5%"; "—"
-  on a finished run.
+  short form, for example "45°" (B and C only; at the end on a finished run).
+- Self-Tests: the number of self-tests the CPU has completed in this step, for a CPU that ran them
+  (running, passed, failed, no errors before the stop, or waiting after a turn); empty for the
+  others.
+- Load: "100 %" for a CPU the test is loading while running, and on a finished run for a CPU the
+  test
+  loaded at the end; else its utilisation such as "5 %".
 
 #### Structure
 
 The map is a custom widget (CpuMap): packages, inside them groups of cores that share a cache,
 inside them one box per core, inside it one cell per logical CPU. A package heading (title and
 caption, in a bordered box) is shown only with more than one package. Every group has a title and a
-caption. (CpuMap 26-55; Main 1220-1240, 692-694, 745-748, 780, 812-813, 846)
+caption. (CpuMap 26-55; Main 1263-1283, 711-713, 764-767, 799, 831-832, 866)
 
 - A: "Core complex 1" and "Core complex 2", each "L3 32 MiB shared · L2 512 KiB per core", 8 cores
   each, two CPUs per core (n and n + 16).
@@ -1507,17 +1756,17 @@ kinds of cores; the rank as "★{rank}", for example "★236", only in Core by C
 "preferred cores first" and when the system ranks the core (A, B); and the temperature at the end as
 described above. Its tooltip is "Core {n}[, performance core|, efficiency core][, {temperature}][,
 preference {rank}]", for example "Core 0, performance core, 45.2 °C, preference 70". The tooltip
-names the rank whenever the system ranks the core, also when the star is not shown, and the
-temperature only when the header shows it.
+names the rank and the temperature only when the header shows them.
 
 A cell shows the state glyph, the CPU number (dimmed) and the value at the end. It is not
 interactive here. Its tooltip, also its accessible label, is "CPU {n} · Core {N}[, first thread|,
-second thread][ · {state word}][ · {clock} GHz][ · {count} self-tests][ · last {s} s ago]": the
-thread only on a core with two threads, the clock only while live with clock information, the
-self-tests in every test but Memory, the last part only while live for a running CPU and never in
-the Memory test. Examples: "CPU 0 · Core 0, first thread · Running · 2.81 GHz · 56 self-tests · last
-1 s ago", "CPU 12 · Core 24 · Running · 2.01 GHz · 57 self-tests · last 1 s ago", in the Memory test
-"CPU 0 · Core 0, first thread · Running · 4.31 GHz".
+second thread][ · {state word}][ · {clock} GHz][ · load {load}][ · {count} self-test(s)][ · last {s}
+s ago]": the thread only on a core with two threads, the clock whenever the machine has clock
+information (live, or the value at the end), the load only when "Load" is chosen, the self-tests
+only for a CPU that ran them (as for the "Self-Tests" value; never in the Memory test), the last
+part only while live for a running CPU. Examples: "CPU 0 · Core 0, first thread · Running · 2.81 GHz
+· 56 self-tests · last 1 s ago", "CPU 12 · Core 24 · Running · 2.01 GHz · 57 self-tests · last 1 s
+ago", in the Memory test "CPU 0 · Core 0, first thread · Running · 4.31 GHz".
 
 #### States
 
@@ -1534,14 +1783,15 @@ the Memory test. Examples: "CPU 0 · Core 0, first thread · Running · 2.81 GHz
 | part | "No errors before the stop" | no shape, plain cell |
 | idle | no word | no shape, neutral fill |
 
-(Main 605-613; gst.css 177-185, 298)
+(Main 612-622; gst.css 180-188, 304)
 
-Which state a CPU has (Main 1087-1110):
+Which state a CPU has (Main 1118-1145):
 
 - Core by Core: CPUs of a skipped core are "Skipped"; the second thread of a core is "Not part of
   this test" unless both threads are tested; the core whose turn it is is "Running"; a core that has
-  finished a turn is "Passed"; the others are "Waiting" while live and "Not yet tested" once the run
-  is done.
+  finished all its turns (one per round) is "Passed"; a core that has finished some of its turns is
+  "Waiting" while live and "No errors before the stop" once the run is done; a core that has had no
+  turn yet is "Waiting" while live and "Not yet tested" once the run is done.
 - Memory: the first {threads} CPUs are "Running" while the test runs; all others, and all of them
   while preparing or when done, are idle.
 - All Cores, Processor Diagnostic, Cooling, Processor and Memory: a CPU left out of the selection is
@@ -1551,50 +1801,60 @@ Which state a CPU has (Main 1087-1110):
 
 #### Legend and note
 
-Under the map a legend (accessible label "Legend") shows a small cell and the word for: Core by
-Core: "Waiting", "Running", "Passed", "Failed", "Skipped", "Not yet tested", and "Not part of this
-test" when a cell has that state; Memory: no legend; the other tests: "Running", "Failed" while
-live, "Passed", "Failed" after a completed run, "No errors before the stop", "Failed" otherwise.
-"Not selected" is added when a cell has that state. In the Memory test a note follows: "The memory
-test uses {n} threads; its result is not per CPU." (Main 1444-1449; CpuMap 50-53)
+Under the map a legend (accessible label "Legend") shows a small cell and the word for every state
+that a cell of the map has at that moment, in this order: "Waiting", "Running", "Passed", "No errors
+before the stop", "Failed", "Skipped", "Not yet tested", "Not part of this test", "Not selected".
+The idle state has no entry, so the Memory test shows only "Running" while it runs and no legend
+while it prepares or when done; with no entry there is no legend. In the Memory test a note follows:
+"The memory test uses {n} thread(s); its result is not per CPU.", for example "The memory test uses
+16 threads; its result is not per CPU." (Main 622, 1262, 1281-1282, 1501-1503; CpuMap 50-53)
 
 #### Small variant
 
-With more than 24 cores (D) the map is drawn small: core headers (name, kind, rank, temperature) are
+From 24 cores up (D) the map is drawn small: core headers (name, kind, rank, temperature) are
 hidden and each cell shows only its state shape; number and value are in the tooltip. The core boxes
 fill their group in a grid of equal columns: at least 76 px wide normally, 64 px in a narrow window,
 and in the small variant 22 px for cores with two threads or 18 px for cores with one. (Main
-1221-1225; gst.css 186-191)
+1261-1265, 1275; gst.css 189-194)
 
 ### Memory card
 
 Shown when the current step is Memory or Processor and Memory, live and done. Heading "Memory Test".
 While preparing it shows "Taken {x} of {y}" (for example "Taken 15.0 GiB of 30.0 GiB") above a
 GtkProgressBar (accessible label "Memory taken so far"). Then six values in two columns, each a
-dimmed label, a value and a dimmed line: (RunView 102-112; Main 1501-1519; gst.css 111-112)
+dimmed label, a value and a dimmed line. A value that cannot exist yet is drawn as a placeholder
+(the style .gs-placeholder: dimmed text of normal weight that says why), not like a value. (RunView
+103-113; Main 1561-1581; gst.css 114-118, 271-273)
 
 1. "Under test": the size, for example "30.0 GiB"; "of {free} free when it started".
 2. "Locked in place": for example "0.2 GiB"; "Normal: the system lets a program lock little memory.
    The rest is tested all the same."
-3. "Pattern test": "—" while preparing; "All eight, in turn" in Processor and Memory; in Memory "{k}
+3. "Pattern test": "Not started: taking the memory" (placeholder) while preparing; "All eight, in
+   turn" in Processor and Memory; in Memory "{k}
    of {n}: {name}", for example "5 of 8: Block sequential"; below "Round {r}[ of {R}]" (nothing
    while preparing and in Processor and Memory). The names in order are "Own address", "Mirror
    copy", "Random data", "Jumps", "Block sequential", "Moving inversions", "Walking bits", "Hold".
-4. "Throughput": "—" while preparing, else like "25.0 GiB/s"; below "{n} GiB moved[ so far]", from
+4. "Throughput": "Not started: taking the memory" (placeholder) while preparing, else like "25.0
+   GiB/s"; below "{n} GiB moved[ so far]", from
    1024 GiB like "4.47 TiB moved so far" ("so far" only while live; "0 GiB moved so far" while
    preparing).
 5. "Errors": "None" or the number; below "See the list below" when there are any.
-6. "System memory": "{x} available"; below "Swap {used} of {size} in use · pressure {None|Some: 12
-   %}" or "No swap · pressure None", for example "Swap 0.0 of 16.0 GiB in use · pressure None".
+6. "System memory": "{x} available"; below "Swap {used} of {size} in use · pressure {pressure}" or
+   "No swap · pressure {pressure}". The swap in use has two decimals and the pressure is "None" or
+   "Some: {p} %" with one decimal; both are live values that follow the memory taken and move during
+   the run (a finished run shows those at its end). For example "Swap 0.02 of 16.0 GiB in use ·
+   pressure None", "Swap 0.31 of 16.0 GiB in use · pressure Some: 2.6 %".
 
 ### Package card
 
-Heading "Package" while live, "Package During the Run" when done. (RunView 115-135; Main 1455-1500)
+Heading "Package" while live, "Package During the Run" when done. A value that cannot be read is
+drawn as a placeholder (the style .gs-placeholder: dimmed text of normal weight that says why), not
+like a value. (RunView 116-136; Main 1509-1560; gst.css 271-273)
 
 **Temperature.** Label "Temperature", then the value in large type and a caption. Live: the current
 value and "{sensor name}, now" (for example "Tctl, now"). Done: the highest value and "{sensor
-name}, highest during the run · average {value}". Without a temperature sensor (E): "—" and "No
-temperature sensor on this machine", with no bar and no sentence.
+name}, highest during the run · average {value}". Without a temperature sensor (E): "Not measured"
+(placeholder) and "This machine has no temperature sensor.", with no bar and no sentence.
 
 The temperature bar (a level bar with a marker) is drawn only when there is a real limit to run to:
 the limit the processor reports, or else the stop the user set in Preferences. It runs from 20 °C to
@@ -1602,7 +1862,7 @@ that limit, with a mark in the error colour at its end. The fill takes the warni
 within 5 °C of the limit. Under it are the scale labels "20°" (in Fahrenheit "68°") and "Limit {N}°"
 for a reported limit or "Stop at {N}°" for the user's stop, for example "Limit 100°", "Stop at 95°".
 With neither there is no bar. The bar and its scale are hidden from assistive technology; the value
-and the sentence carry the information. (RunView 121-124)
+and the sentence carry the information. (RunView 122-125)
 
 The sentence under the bar:
 
@@ -1614,28 +1874,34 @@ The sentence under the bar:
 - neither (A, D by default): "This processor reports no limit, and none is set: only its own
   protection applies."
 
-**Clock.** Label "Clock". Without clock information (E): "—" and "No clock information on this
-machine". Live, one kind of core: the mean, for example "3.70", and "GHz mean · highest {x}". Live,
-two kinds (B): "{P} / {E}", for example "2.80 / 2.00", and "GHz, mean of performance / efficiency
-cores · highest {x}". Done: the mean over the run and "GHz, mean over the run · highest moment {x}".
+**Clock.** Label "Clock". Without clock information (E): "Not known" (placeholder) and "This machine
+exposes no clock information." Live, one kind of core: the mean, for example "3.70", and "GHz mean ·
+highest {x}". Live, two kinds (B): "{P} / {E}", for example "2.80 / 2.00", and "GHz, mean of
+performance / efficiency cores · highest {x}". Done: the mean over the run and "GHz, mean over the
+run · highest moment {x}".
 
 **Clock against its peak.** Shown only on a machine that does not count throttling and has clock
 information (A, D), while the current step is All Cores, Cooling or Processor and Memory (not while
-it prepares). The value is "At its peak" or "Below its peak" (below when the mean clock is more than
-0.04 GHz under the peak). The line under it is, live, "{x} GHz now; the highest all-core clock in
-this run was {y} GHz." and, done, "Mean {x} GHz; the highest all-core clock in this run was {y}
-GHz." No cause is named here. Example: "Below its peak", "3.70 GHz now; the highest all-core clock
-in this run was 4.05 GHz."
+it prepares). The peak is the highest mean clock of the whole run so far, in every step. The value
+is "At its peak" or "Below its peak" (below when the compared clock is more than 0.04 GHz under the
+peak). The line under it is, live, "{x} GHz now; the highest all-core clock in this run was {y}
+GHz." and, done, "Mean {x} GHz; the highest all-core clock in this run was {y} GHz.", where the done
+mean is that of the last step only. No cause is named here. Example: "Below its peak", "3.70 GHz
+now; the highest all-core clock in this run was 4.05 GHz."
 
 **Power.** Label "Power", with the tag "Derived" when derived power is set up.
 
-- Not set up: value "Not measured"; below, the machine's sentence, plus " A current and a voltage
-  sensor of the board can give a derived value." when the board has a usable current and voltage
-  sensor (A only); then, in that case only, a button "Set Up Derived Power…" that opens the derived
-  power dialog. The machine's sentences: A "This machine has no power sensor."; B "This laptop
-  reports its power limit (45 W), not what it draws."; C "This laptop reports its power limits (25
-  W, then 15 W), not what it draws."; D "No power sensor on this machine."; E "No sensors on this
-  machine."
+- A real power sensor (D, the sensor "Processors" of the device "Power meter"): value like "{W} W"
+  (now while live, the average when done); below "{sensor name} · {device title}[, average]", for
+  example "Processors · Power meter"; no tag and no button. The sensor follows the user's name for
+  it.
+- Not set up: value "Not measured" (placeholder); below, the machine's sentence, plus " A current
+  and
+  a voltage sensor of the board can give a derived value." when the board has a usable current and
+  voltage sensor (A only); then, in that case only, a button "Set Up Derived Power…" that opens the
+  derived power dialog. The machine's sentences: A "This machine has no power sensor."; B "This
+  laptop reports its power limit (45 W), not what it draws."; C "This laptop reports its power
+  limits (25 W, then 15 W), not what it draws."; E "No sensors on this machine."
 - Set up: value like "162 W" (now while live, the average when done); below "[{the user's name for
   it}: ]{current input} × {voltage input}[, average]", for example "CPU VRM Output Current (curr1) ×
   CPU Core Voltage (in0)"; button "Change…".
@@ -1650,25 +1916,27 @@ Shown when the machine has sensors. Heading "Pinned Sensors" with the caption "L
 (live) or "Whole run · highest value" (done). With nothing pinned: "Pin sensors in the Sensors view
 to keep them in view here." Otherwise one row per pinned sensor: name, the device's title below it,
 a sparkline (the last 5 minutes while live, the whole run when done), and the value (now, or the
-highest of the run; "No value" for a sensor without one). A pinned derived power has its row only
-while derived power is set up. Values are formatted as "40.1 °C", "1247 RPM", "1.231 V", "132.0 A",
+highest of the run). A sensor without a value has "No value right now" as a placeholder (the style
+.gs-placeholder), live and on a finished run alike. A pinned derived power has its row only while
+derived power is set up. Values are formatted as "40.1 °C", "1,247 RPM", "1.231 V", "132.0 A",
 "162.0 W". On a machine without sensors (E) the card is replaced by a note with an information icon:
 "This machine has no sensors: no temperature, clock or power to show. The test still checks every
-result." (RunView 136-150; Main 1533-1543, 642-649)
+result." (RunView 137-150; Main 1600-1610, 651-659)
 
 ### Graph card
 
 A custom widget (Graph) in a card with the accessible label "Over time"; the drawing's accessible
 label is "Temperature, clock and power over the run". The live run and an opened result keep their
 range and position separately; starting a run or dismissing its result resets them. (RunView
-152-154; Graph 26-73; Main 1252-1375, 1545, 2108, 2112)
+153-155; Graph 26-73; Main 1286-1421, 1612, 2255, 2259)
 
 **Bar.** The heading "Over Time"; a button "Back to Now"; an AdwToggleGroup (accessible label "Time
 shown").
 
 - Range choices: "Whole Run" (default) always; "Last Hour" once the run is longer than 65 min; "5
   Minutes" once it is longer than 7 min. The switch is shown only with more than one choice.
-  Choosing a range returns the view to the end of the run.
+  Choosing a range returns the view to the end of the run. The switch keeps the range itself, not
+  its place in the list, so a choice survives a new choice appearing.
 - "Back to Now" is shown only in a live run, with a range other than "Whole Run", after the user
   moved the view more than a second back; it makes the view follow the run again.
 
@@ -1686,13 +1954,16 @@ scale value at the left:
    and, dashed, "Highest clock"; with two kinds "Clock · performance and efficiency cores" with
    "Performance cores, mean" and "Efficiency cores, mean" in two colours. Scale from "0 GHz".
    Without clock information: title "Clock", note "This machine exposes no clock information".
-3. Power: with derived power "Power · derived", line "Derived power", scale in W from 0. Otherwise
-   title "Power" and the note "Not measured: no power sensor, and no derived power set up" where it
-   could be set up (A), else "Not measured on this machine".
-4. One panel for each of the first three pinned sensors (a pinned derived power is left out, it has
-   its own panel): "{sensor name} · {device title}", for example "Water In · Motherboard". Scale
-   labels by kind: temperature "45°", fan "566 RPM", voltage "1.23 V", current "132 A". A sensor
-   without a value has the note "This sensor has no value right now".
+3. Power: with a real power sensor (D) "Power · {sensor name}", "Power · Processors", line named
+   after the sensor, scale in W from 0; with derived power "Power · derived", line "Derived power",
+   scale in W from 0. Otherwise title "Power" and the note "Not measured: no power sensor, and no
+   derived power set up" where it could be set up (A), else "Not measured on this machine".
+4. One panel for each of the first three pinned sensors (a pinned derived power and a pinned real
+   power sensor are left out, they have the power panel): "{sensor name} · {device title}", for
+   example "Water In · Motherboard". Scale labels are round values by kind: temperature "45°", fan
+   "2,200 RPM" (thousands grouped), voltage "1.25 V", current "140 A". The scales of fans, currents
+   and power start at zero ("0 RPM", "0 A", "0 W"). A sensor without a value has the note "This
+   sensor has no value right now".
 
 A panel with no value in the time shown has the note "No value in this time". A title too long for
 the panel ends in "…".
@@ -1701,34 +1972,35 @@ the panel ends in "…".
 temperature, labelled at its right end "Limit {T}" when it is the processor's own limit or "Stop at
 {T}" when the user set it (for example "Stop at 95.0 °C"). The scale grows to include it when the
 temperature comes within 16 degrees of it; further away the line is outside the panel and not drawn.
-There is no line when no stop is in force. (Main 1348, 1376-1377, 1278, 1283)
+There is no line when no stop is in force. (Main 1392, 1422, 1424, 1322, 1326)
 
 **Phases.** Alternating shaded bands across all panels, labelled at the top when the label fits:
 turns of Core by Core "C{core number}", memory rounds "R{n}", and in a sequence only its steps, "{i}
-· {test title}". (Main 1358-1364)
+· {test title}". (Main 1403-1409)
 
 **Marks.** A dot at the top with a line down through the panels: errors in the error colour, tooltip
 "{short error text}, at {H:MM:SS}" (for example "CPU 19 (core 3): wrong result, at 0:41:12");
-throttling in the warning colour, tooltip "The processor throttled for 14 s". (Main 1365-1366)
+throttling in the warning colour, tooltip "The processor throttled for 14 s". (Main 1410-1411)
 
 **Time axis.** Labels are "M:SS" when the run is shorter than two hours, else "H:MM", at round steps
 from 5 s to 8 h so that at most about six fit.
 
 **Readout.** Pointing at the panels draws a vertical line and a floating box beside it, on the left
 of the pointer in the right 40 % of the graph: the title "At {H:MM:SS}" and a row per line with its
-name and value ("90.3 °C", "3.7 GHz", "162 W", "—" without a value). The name of a temperature or
-pinned sensor line is the sensor's name; a panel that holds only a fixed note has no row. It
-disappears when the pointer leaves. The box is hidden from assistive technology. (Main 1303-1315;
-Graph 65-70)
+name and value ("90.3 °C", "3.7 GHz", "162 W"; without a value "No value", drawn as a placeholder
+in the style .gs-placeholder). The name of a temperature, power or pinned sensor line is the
+sensor's name; a panel that holds only a fixed note has no row. It disappears when the pointer
+leaves. The box is hidden from assistive technology. (Main 1346-1358; Graph 65-70)
 
 **Caption** under the graph, built from: "Derived power: {inputs}. " (when set up), "The strip above
-shows the whole run: click it to move the view. " (with a range), "Marks at the top: errors[ and
-throttling]. " (when there is a mark; "and throttling" on B and C), and always "Point at the graph
-for the values at a moment."
+shows the whole run: click it to move the view. " (when the strip is drawn), "Marks at the top:
+{kinds}. " (when there is a mark; the kinds are "errors", "throttling" or "errors and throttling",
+naming only the kinds that have a mark), and always "Point at the graph for the values at a moment."
+(Main 1412, 1418)
 
 ### Errors
 
-A section with the heading "Errors". (RunView 156-185; Main 1546-1555, 1113-1156)
+A section with the heading "Errors". (RunView 157-186; Main 1613-1622, 1146-1191)
 
 Without errors it is a card with a check icon and: live "None so far. Every worker checks its
 results against known answers."; a passed run "None. Every result matched its known answer."; any
@@ -1747,17 +2019,20 @@ the row opens or closes it. All are collapsed at first; a new run collapses them
   worker crashed after 45 min 6 s (segmentation fault)", "CPU 2 (core 4, first thread, performance
   core): worker hung after 40 min (no progress for 30 s)", "CPU 13 (core 25, efficiency core):
   diagnostic test failed after 5 min".
-- Subtitle: "Size {size}, {instruction set}. [{temperature}, ][{clock} GHz.]", for example "Size
-  128K, AVX2. 90.3 °C, 3.70 GHz."; for a diagnostic failure "{test}. Expected {value}, got
-  {value}.", for example "FMA3, double precision, 256-bit. Expected 0x3ff3c0ca428c59fb, got
-  0x3ff3c0ca428c59f9."
+- Subtitle: "[Size {size}, ]{instruction set}. [{temperature}, ][{clock} GHz.]", for example "Size
+  128K, AVX2. 90.3 °C, 3.70 GHz."; the size is left out for an error in the Processor Diagnostic
+  test, which has no computation size ("AVX2. 90.3 °C, 3.70 GHz."); for a diagnostic failure
+  "{test}. Expected {value}, got {value}.", for example "FMA3, double precision, 256-bit. Expected
+  0x3ff3c0ca428c59fb, got 0x3ff3c0ca428c59f9."
 - Rows: "Logical CPU" ("CPU 19"); "Physical core" ("Core 3, second thread", or only "Core 25" on a
   core with one thread); "Kind of core" ("Performance" or "Efficiency", only with two kinds); "Time
-  into the test"; then "Computation size" (for example "128K") and "Instruction set" ("AVX2"), or
-  for a diagnostic failure "Diagnostic test", "Expected", "Actual", "Bits that differ" ("Bit 1");
-  "Temperature" ("{T}, this core" with a temperature per core, "{T}, package" otherwise, "No
-  sensor"); "Clock" ("3.70 GHz" or "Not known"); for a crash "Signal" ("segmentation fault"); for a
-  hang "No progress for" ("30 s").
+  into the test"; then "Computation size" (for example "128K"; not in the Processor Diagnostic test)
+  and "Instruction set" ("AVX2"), or for a diagnostic failure "Diagnostic test", "Expected",
+  "Actual", "Bits that differ" ("Bit 1"); "Temperature" ("{T}, this core" with a temperature per
+  core, "{T}, package" otherwise, or the placeholder "Not measured: no temperature sensor"); "Clock"
+  ("3.70 GHz", or the placeholder "Not known: no clock information"); for a crash "Signal"
+  ("segmentation fault"); for a hang "No progress for" ("30 s"). A placeholder is drawn in the style
+  .gs-placeholder, dimmed and of normal weight, not like a value.
 
 **Memory errors.**
 
@@ -1777,7 +2052,7 @@ in. The kernel does not say which core."; rows "Kind" ("Machine check, corrected
 ("1").
 
 The short texts used in the event log, the graph marks and notifications are "CPU {n} (core {N}):
-{kind}", "Memory: {n} errors in “{pattern}”" and "Kernel: {kind in lower case}".
+{kind}", "Memory: {n} error(s) in “{pattern}”" and "Kernel: {kind in lower case}".
 
 #### Bit histogram
 
@@ -1786,16 +2061,16 @@ was wrong". 64 bars on a base line, bit 63 on the left and bit 0 on the right, w
 "Bit 0" under the ends. A position that was never wrong is a low neutral stub; a wrong one is a bar
 in the error colour, its height by its count, with "{n}×" above and "bit {b}" below it. Tooltips:
 "Bit {b}: {n} time(s) wrong" or "Bit {b}: never wrong". Accessible label: "Wrong bit positions: bit
-14 3 times. Bit 63 on the left, bit 0 on the right." ("none" when there is none). (RunView 170-181;
-Main 1567-1576)
+14 3 times. Bit 63 on the left, bit 0 on the right." ("none" when there is none). (RunView 171-182;
+Main 1634-1643)
 
 ### Events
 
 A section with the heading "Events": a card with rows of time (monospace, "H:MM:SS"), glyph and
 text, newest first. The eight newest are shown; with more, a flat button "Show All {n} Events" shows
 up to 400 and becomes "Show Fewer". The choice is one for the Test view and the result page;
-starting a run and opening a result return it to the eight newest. (RunView 187-195; Main 1175-1195,
-1556-1559, 2066, 2108)
+starting a run and opening a result return it to the eight newest. (RunView 188-196; Main 1210-1233,
+1623-1626, 2194, 2255)
 
 | Text | Glyph, colour |
 |---|---|
@@ -1805,19 +2080,27 @@ starting a run and opening a result return it to the eight newest. (RunView 187-
 | "Took {size} of memory; {x} GiB of it could be locked in place" | information mark |
 | "Memory round {r}[ of {R}] finished" | check, success |
 | "Step {i} finished: {test title}" (sequences) | check |
+| "Step {i} skipped: {test title} is not available on this machine" (sequences) | dash |
 | the short text of an error | cross, error |
 | "The processor throttled for 14 s" | three shortening lines, warning |
 | "Stop requested by you" | square, warning |
 | "Stopped: the window was closed" | square, warning |
+| "Stopped: GST was quit" | square, warning |
 | "Safety stop: temperature limit", "Safety stop: switched to battery", "Safety stop: short of memory" | exclamation mark, warning |
 | "Ended: passed", "Ended: failed", "Ended: stopped", "Ended: aborted", "Ended: interrupted" | the verdict's glyph; success, error, else warning |
 
 "in round {r}" appears only with more than one round. The events of a turn, of taking the memory, of
-a round and of a step appear when that part has ended, with its end as their time. A run ended by
-quitting the application logs no stop event, only "Ended: stopped". Examples: "0:27:00 Core 8
-finished its turn: no errors", "0:00:18 Took 30.0 GiB of memory; 0.2 GiB of it could be locked in
-place", "0:02:10 Memory round 1 of 4 finished", "1:00:00 Ended: failed". (Main 2036, 2111, 2144,
-2153, 2175, 2190, 2193)
+a round and of a step appear when that part has ended, with its end as their time; a skipped step
+appears at the time its turn came, the time the step before it ended. A stop logs "Stop requested by
+you" when the user confirms it and "Ended: stopped" when the workers have stopped; closing the
+window
+with the choice to stop logs "Stopped: the window was closed", and quitting during a run "Stopped:
+GST was quit", each followed by "Ended: stopped". Within the same second, "Started …" comes first
+and
+"Ended: …" last, the others in the order in which they happened. Examples: "0:27:00 Core 8 finished
+its turn: no errors", "0:00:18 Took 30.0 GiB of memory; 0.2 GiB of it could be locked in place",
+"0:02:10 Memory round 1 of 4 finished", "1:00:00 Ended: failed". (Main 2163, 2258, 2302, 2324,
+2340, 2343)
 
 ### Result-only sections
 
@@ -1827,8 +2110,10 @@ device's title under it and three monospace values. Rows, without repeats and wi
 have no value: the package sensor; the pinned sensors; the first four other temperature sensors;
 then "Mean clock" with "All logical CPUs" under it and values like "3.70 GHz" (with clock
 information); then the derived power with its inputs under the name and values like "160 W" (when
-set up). Example: "Tctl", "Processor", "52.0 °C", "89.6 °C", "90.5 °C". (RunView 197-207; Main
-1577-1593)
+set up). On a machine with a real power sensor (D) that sensor follows the package sensor, as
+"Processors" with "Power meter" under it, and there is no derived row. Names are shown in full.
+Example: "Tctl", "Processor", "52.0 °C", "89.6 °C", "90.5 °C". In a narrow window see the run view
+above. (RunView 198-208; Main 1644-1663)
 
 **Parameters.** An AdwPreferencesGroup of property rows: one per step, titled "[{i} · ]{test
 title}", with the value "{parameters}. Run by {engine}."; "When an error is found" ("Stop at the
@@ -1836,18 +2121,22 @@ first error" or "Continue, to find every failing core"); "Temperature stop" (the
 "Off: only the processor’s own protection"). The parameters are the summary of the test followed by,
 as they apply: "all sizes", "small sizes", "medium sizes" or "large sizes"; the instruction set, as
 "AVX2 (automatic)" when not chosen ("SSE2 (automatic)" on E); "in sequence", "alternating", "random
-order" or "preferred cores first"; "both threads" or "one thread per core"; "skipping {n}"; "{k} of
-{N} logical CPUs"; "{n} threads"; "{k} of 8 pattern tests". The sizes and the instruction set are
-given for All Cores, Core by Core, Processor Diagnostic and Processor and Memory; the order, the
-threads per core and the skipped cores for Core by Core; the number of logical CPUs for any test in
-which not all are selected; the threads and the pattern tests for Memory. The engine is "OpenDCDiag
+order" or "preferred cores first"; "both threads" or "one thread per core"; "skipping core {n}" or
+"skipping cores {a}, {b} and {c}" (by core number, ascending), for example "skipping cores 3 and 5";
+"{k} of {N} logical CPUs"; "{n} thread(s)"; "{k} of 8 pattern tests". The sizes are given for All
+Cores, Core by Core and Processor and Memory, the instruction set for those and Processor
+Diagnostic; the order, the threads per core and the skipped cores for Core by Core; the number of
+logical CPUs for any test but Core by Core in which not all are selected; the threads and the
+pattern tests for Memory. A step that was skipped has its row like any other. The temperature stop
+is read from the current preferences, not from the run. The engine is "OpenDCDiag
 (snapshot f428e9a)" for Processor Diagnostic, "GST memory engine 1.0.0" for Memory, "Mlucas 21.0.2
 (development snapshot de5f779, with GST’s patches) and GST memory engine 1.0.0" for Processor and
 Memory, and "Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches)" for the others.
 Examples: the row "Memory" with "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests. Run by GST
 memory engine 1.0.0."; in a sequence the row "2 · Core by Core" with "2 rounds, 3 min per core, all
 sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2 (development
-snapshot de5f779, with GST’s patches)." (RunView 208-218; Main 1561-1562, 1599-1606, 896-898)
+snapshot de5f779, with GST’s patches)." (RunView 209-218; Main 1628-1629, 1673-1680, 1669-1672,
+921-923)
 
 **Hardware and Versions.** A group with the description "A snapshot taken when the run started." and
 the rows "Processor", "Memory" (like "4 × 16 GiB DDR4-3600 (Crucial Technology
@@ -1856,13 +2145,15 @@ name, or the product's name where the firmware describes no board, then the firm
 COMPUTER INC. ROG CROSSHAIR VII HERO · American Megatrends Inc. · 4603 · 2021-09-14"), "System"
 ("Arch Linux, kernel 6.17.8-arch1-1") and "Versions" ("GST 1.0.0 · Mlucas 21.0.2 (development
 snapshot de5f779, with GST’s patches) · OpenDCDiag (snapshot f428e9a) · GST memory engine 1.0.0").
-(Main 1563, 1594-1598)
+(Main 1630, 1664-1668)
 
 ### Cooling result card
 
 Shown under the verdict of a finished run whose last step is the Cooling test and which completed,
-on a machine where the test exists (not E). (RunView 74-91; Main 1520-1532, 732-737, 769-772,
-801-804, 828-830)
+on a machine where the test exists (not E). It completes when the temperatures settle or when it
+reaches its maximum time, whichever comes first; a run ended in any other way, including by "Stop at
+the first error", shows no cooling result. (RunView 73-92; Main 1582-1599, 991, 751-756, 788-791,
+820-823, 848-850)
 
 1. Heading "What Holds This Processor Back" with the caption "Under full load a processor reaches
    one of three limits within seconds, so the result names the limit, not a maximum temperature."
@@ -1876,88 +2167,154 @@ on a machine where the test exists (not E). (RunView 74-91; Main 1520-1532, 732-
    The one that applies has an accent outline and tint, a check before its title, and the tag "This
    machine", or "This machine · inferred" when the limit was concluded from behaviour and not
    reported. The tag is drawn small, bold, in the accent colour and in capitals by its style; the
-   text itself is as written here. (gst.css 132-136)
+   text itself is as written here. (gst.css 135-139)
 3. A paragraph for this machine. A: "The processor sits at 90.2 °C and lowers its clock to stay
    there. Better cooling would make it faster." B: "The clock dropped at once to stay within the
    configured 45 W limit. The temperature settled at 72.0 °C, well below its limit of 100 °C.
    Typical for laptops." C: "Two power limits: 25 W for the first half minute, with the processor at
    92 °C, then 15 W at a steady 77 °C. The temperature never reached its limit of 100 °C." D: "Both
    processors run at their highest all-core clock and stay cool, at 71 °C. The cooling is not what
-   limits them."
-4. Only when inferred (A), a note with an information icon: "Inferred from behaviour: this processor
+   limits them." The temperatures in these texts follow the unit preference; those of B (the limit),
+   C and D are in whole degrees.
+4. Only when the test reached its maximum time before the temperatures settled, a note with a
+   warning icon: "Did not settle within {maximum} min. The limit above is the one the processor
+   reached in that time; the values below are those at the end.", for example "Did not settle within
+   20 min. The limit above is the one the processor reached in that time; the values below are those
+   at the end."
+5. Only when inferred (A), a note with an information icon: "Inferred from behaviour: this processor
    does not report its temperature limit. The temperature stopped rising at 90.2 °C while the clock
    fell from 4.05 to 3.70 GHz."
-5. A boxed list of property rows: "Sustained clock", "Highest all-core clock seen", "Power",
-   "Settling", then one row "{sensor} settled at" for each other sensor.
+6. A boxed list of property rows: "Sustained clock", "Highest all-core clock seen", "Power",
+   "Settling", then one row for each other sensor, titled "{sensor name} ({device title}) settled
+   at", or "{sensor name} ({device title}) at the end" when it did not settle. The sensor names
+   follow the user's names. A "Power" value that is not measured on A is a placeholder in the style
+   .gs-placeholder; the texts of B and C are drawn as values.
 
 | | A (temperature, inferred) | B (power) | C (power) | D (clock) |
 |---|---|---|---|---|
 | Sustained clock | "3.70 GHz" | "2.80 GHz performance, 2.00 GHz efficiency" | "2.40 to 2.70 GHz" | "3.30 GHz" |
 | Highest all-core clock seen | "4.05 GHz, in the first seconds" | "4.60 / 3.50 GHz in the first second" | "2.90 GHz in the first 30 s" | "3.30 GHz" |
-| Power | "Not measured: no power sensor, and no derived power set up", or with derived power "{W} W, derived: {inputs}" (the average of the last two minutes) | "Not measured. The limit is 45 W" | "Not measured. Limits 25 W, then 15 W" | "Not measured on this machine" |
-| Settling | "The slowest sensor, Water In, settled after 26 min." | "The package temperature settled after 7 min. The throttle counters stayed at 0." | "Settled after 4 min, once the second phase held steady." | "Settled after 10 min." |
+| Power | "Not measured: no power sensor, and no derived power set up", or with derived power "{W} W, derived: {inputs}" (the average of the last two minutes) | "Not measured. The limit is 45 W" | "Not measured. Limits 25 W, then 15 W" | "{W} W, {sensor name}", "{W} W, Processors" (the average of the last two minutes) |
+| Settling | "The slowest sensor, Water In, settled after 26 min." (the sensor's name follows the user's name) | "The package temperature settled after 7 min. The throttle counters stayed at 0." | "Settled after 4 min, once the second phase held steady." | "Settled after 10 min." |
 
-The last rows are, on A: "Water In settled at" "40.1 °C", "Water Out settled at" "41.3 °C", "CPU VRM
-Temperature settled at" "63.8 °C", "Memory modules (temp1 × 4) settled at" "45.2 to 47.6 °C", "NVMe
-Composite settled at" "41.0 °C"; on B: "NVMe Composite settled at" "36.1 °C", "ACPI temp2 settled
-at" "31.2 °C", "Wi-Fi temp1 settled at" "43.0 °C"; on C: "fan1 settled at" "4600 RPM", "temp1
-(thinkpad) settled at" "72.4 °C", "ACPI temp1 settled at" "70.1 °C"; on D: "SYS_FAN1 settled at"
-"2100 RPM", "CPUTIN settled at" "52.0 °C", "Processor 1 Tctl settled at" "69.6 °C". Example with
-derived power on A: "162 W, derived: CPU VRM Output Current (curr1) × CPU Core Voltage (in0)".
+When the test did not settle in time, "Settling" reads "Did not settle within {maximum} min" on any
+machine.
+
+The last rows are, on A: "Water In (Motherboard) settled at" "40.1 °C", "Water Out (Motherboard)
+settled at" "41.3 °C", "CPU VRM Temperature (Motherboard) settled at" "63.8 °C", "Memory modules
+(temp1 × 4) settled at" "45.2 °C to 47.6 °C", "Composite (NVMe drive) settled at" "41.0 °C"; on B:
+"Composite (NVMe drive) settled at" "36.1 °C", "temp2 (ACPI thermal zone) settled at" "31.2 °C",
+"temp1 (Wi-Fi) settled at" "43.0 °C"; on C: "fan1 (Laptop) settled at" "4,600 RPM", "temp1 (Laptop)
+settled at" "72.4 °C", "temp1 (ACPI thermal zone) settled at" "70.1 °C"; on D: "SYS_FAN1
+(Motherboard) settled at" "2,100 RPM", "CPUTIN (Motherboard) settled at" "52.0 °C", "Tctl
+(Processor 1) settled at" "69.6 °C". Not settled in time on A, the first reads "Water In
+(Motherboard) at the end" "40.1 °C". Example with derived power on A: "162 W, derived: CPU VRM
+Output
+Current (curr1) × CPU Core Voltage (in0)".
 
 ### Safety stops
 
 A safety stop ends the run at once as aborted, with a short reason (in the verdict title) and a
 sentence, and adds the event "Safety stop: {reason in lower case}". If the run already had an error
-it stays failed and the sentence is appended to the verdict. (Main 2035-2036, 2146-2155)
+it stays failed and the sentence is appended to the verdict. Every safety stop applies while the run
+prepares (takes its memory) as well as while it runs. (Main 2162-2163, 2294-2304)
 
 - Temperature: every second while preparing or running, when a stop temperature is in force and the
   package temperature reaches it. Reason "Temperature Limit"; "The processor reached {T}, its own
-  reported limit." or "The processor reached {T}, the limit set in Preferences." The stop
+  reported limit." or "The processor reached {T}, the limit set in Preferences." The {T} is stored
+  as
+  a number and shown in the current unit, for example "The processor reached 90.1 °C, the limit set
+  in Preferences." The stop
   temperature is none when the preference is off, else the user's value, else the processor's
   reported limit.
 - Battery (laptops, when "stop on battery" is on in Preferences): reason "Switched to Battery"; "The
   laptop switched to battery {duration} into the run."
-- Memory (Memory and Processor and Memory; the script means it to apply while preparing too, see
-  Questions): reason "Short of Memory"; "The system ran short of memory during the memory test: it
-  started swapping."
+- Memory (Memory and Processor and Memory, also while the memory is being taken): reason "Short of
+  Memory"; "The system ran short of memory during the memory test: it started swapping."
 
 ### Notifications sent by a run
 
 These are desktop notifications; the bubbles that show them are a tool of the prototype, which keeps
-the three newest. (Main 2043-2050, 2137, 2277-2280)
+the three newest. (Main 2170-2178, 2284, 2442-2445, 527-538)
 
 - At the end of a run, when the matching preference is on (safety stops have their own): title "Test
   Passed", "Test Failed: {n} Error(s)" (for example "Test Failed: 1 Error", "Test Failed: 3
   Errors"), "Test Stopped" or "Test Aborted: {reason}"; body "{run title}. {verdict sentence}";
   action "Show". A run that had an error before a safety stop is announced as failed, under the
-  preference for safety stops.
+  preference for the end of a run; only a run that ends as aborted is announced under the preference
+  for safety stops.
 - At the first error, when that preference is on: title "Error Found on Core {N}" or "Error Found";
-  body "{short error text}. " plus "The test stops.", "The test goes on, to count every error."
-  (memory) or "The test continues, to find every failing core."; actions "Show" and, unless the run
-  stops at the first error, "Stop Test".
+  body "{short error text}. " plus "The test stops." (when the run stops at the first error), "The
+  test goes on, to count every error." (memory), "The test continues, to find every failing core."
+  (processor) or "The test continues." (an error reported by the kernel), for example "CPU 19 (core
+  3): wrong result. The test continues, to find every failing core."; actions "Show" and, unless the
+  run stops at the first error, "Stop Test".
 - "Show" removes the notification, shows the window and the Test view. "Stop Test" does the same and
-  opens the dialog "Stop the Test?".
+  opens the dialog "Stop the Test?"; it is disabled while the run is stopping.
 
 ### Prototype tools for this area (not part of the application)
 
-The review panel simulates what a real machine would do. (Main 557-571, 1948-1953, 2121-2162)
+The review panel simulates what a real machine would do. (Main 560-581, 2058-2063, 2100-2145,
+2268-2311, 2508)
 
 - "Inject Into the Running Test": "Wrong Result", "Worker Crash", "Worker Hang", "Diagnostic
   Failure", "Memory Error", "Error Reported by the Kernel", "Throttling for 14 s". They act only on
   a run in the running phase. An error is added at the current time on a running CPU; with "stop at
-  the first error", or in a sequence that stops when a step fails, the run ends at once as failed. A
+  the first error", or in a sequence of more than one step that stops when a step fails, the run
+  ends
+  at once as failed, with the sentence that it stopped at the first error. A
   memory error has 3 errors on one bit (14, 3 and 41 in turn) and a correct second read.
 - "Safety Stops and Failures": "Reach the Temperature Limit", "Switch to Battery", "Run Short of
-  Memory", "Freeze the Machine". The first three act only on a run in the running phase. The switch
-  "On Battery" of the group "Before the Start" also triggers the battery stop while a test is live.
-  The freeze removes the run, stores it as interrupted and shows the notice about an unfinished test
+  Memory", "Freeze the Machine". The first three act on a run that is running or preparing; "Run
+  Short of Memory" only in a memory step or while the memory is being taken. The switch "On Battery"
+  of the group "Before the Start" also triggers the battery stop while a test is live. The freeze
+  removes the run, stores it as interrupted (as failed if it had found an error; see the verdict
+  card) and shows the notice about an unfinished test
   on the chooser.
 - Hints these controls show in the panel, such as "Start a test first.", "Memory errors need a
   running memory test." or "Only machines B and C count throttling. On the others GST shows the
   clock against its peak, and names no cause.", are not application texts.
-- The states 5 to 13 and "Cooling test result" of the state list, the machine switch A to E and the
-  speed switch ("1×", "10×", "60×", "600×") set up the cases described above.
+- The states 5 to 13, "Cooling test result" and "Cooling test, not settled in time" of the state
+  list, the machine switch A to E and the speed switch ("1×", "10×", "60×", "600×") set up the cases
+  described above. "Cooling test, not settled in time" always shows machine A: a passed Cooling test
+  whose maximum time was set 6 min below the time A needs to settle, 20 min against 26.
+
+#### Still differs from the decisions
+
+- Rule 4: a past result does not show what applied during its run. The package card's limit
+  sentence and bar, the graph's limit line and the row "Temperature stop" of "Parameters" read the
+  temperature stop from the current preferences, and the power of the package card, the graph, the
+  statistics and the cooling result reads the current derived power setup. (Main 1512, 1392, 1629,
+  1531-1542, 1595, 1660)
+- Rule 17: with "Stop the sequence" the first error ends the run at once, as "Stop at the first
+  error" does, instead of letting the failing step run to its end; it applies only to a sequence of
+  more than one step, and the verdict then says "The run stopped at the first error, after
+  {duration}." (Main 2286, 1249)
+- Rule 22: after "Stop at the first error" in Core by Core, the cores that had finished all their
+  turns read "Passed" and those that had no turn yet "Not yet tested"; only cores part way through
+  their rounds, and the CPUs of the other tests, read "No errors before the stop". (Main 1129-1140)
+- Rule 34: the notification for an error reported by the kernel names no count: its body is "Kernel:
+  {kind in lower case}. The test continues." (Main 2284, 1177)
+- Rule 7: Ctrl+period opens "Stop the Test?" also while another dialog is open; the handler checks
+  only that a run is live and not stopping. (Main 2383)
+- Rule 41: in the cooling result the "Power" texts of B and C ("Not measured. The limit is 45 W",
+  "Not measured. Limits 25 W, then 15 W") are drawn as values, not as placeholders. (Main 791, 823,
+  1593-1598)
+- Rule 5: the row "Memory modules (temp1 × 4) settled at" of A's cooling result is fixed text; it
+  does not follow the user's names for the module sensors. (Main 755, 1597)
+
+#### Open in the prototype
+
+- Cooling test, not settled in time (A): the paragraph and the inferred note still describe a
+  settled processor ("The processor sits at 90.2 °C …", "The temperature stopped rising at 90.2 °C
+  …"), and the rows "… at the end" show the values the settled run has, while the warning note says
+  the temperatures did not settle. (Main 752-755, 1590-1597)
+- On a finished run a pinned sensor without a value reads "No value right now", although the column
+  shows the highest value of the run. (Main 1608)
+- A skipped step of a sequence has a row in "Parameters" with "Run by {engine}." although it never
+  ran, and the verdict caption counts it in "{n} steps" while the pass sentence counts only the
+  steps
+  that ran ("over {n} steps"). (Main 1628, 1450, 1236-1237)
 
 ## The Sensors and Hardware views
 
@@ -1988,7 +2345,7 @@ Power Set Up" and "On Battery" are tools of the prototype and are not part of th
 - The view switcher lists the views as "Test", "Sensors" (icon gst-thermometer), "Hardware" (icon
   computer) and "History". Alt+2 shows the Sensors view and Alt+3 the Hardware view.
 
-(Main 2217, 2222, 2230-2241)
+(Main 2376, 2381, 2391-2401)
 
 #### Banner while a test runs
 
@@ -1997,12 +2354,15 @@ header bar, so it appears in the Sensors and Hardware views (and in History).
 
 - Title pattern: "{run title} is running, {elapsed}" followed by ", no errors so far" when no error
   was found, or ": {n} error found" for one error, or ": {n} errors found" for more.
-- {run title} is the title of the test or the name of the sequence. {elapsed} is the short duration
-  format: "{s} s" below one minute, "{m} min" below one hour, then "{h} h" or "{h} h {m} min".
-- Example: "All Cores is running, 12 min, no errors so far".
+- {run title} is the title of the test or the name of the sequence. {elapsed} is written in the one
+  duration format of the prototype (see "Number formats"), the same as everywhere else: "{s} s"
+  below
+  one minute, "{m} min" or "{m} min {ss} s" below one hour, then "{h} h" or "{h} h {mm} min".
+- Example: "All Cores is running, 12 min 05 s, no errors so far"; with errors, "All Cores is
+  running, 12 min 05 s: 1 error found".
 - Button label: "Show". It switches to the Test view.
 
-(Main 628-634, 2245)
+(Main 631-640, 2408)
 
 #### Number formats
 
@@ -2010,16 +2370,26 @@ header bar, so it appears in the Sensors and Hardware views (and in History).
   is Fahrenheit. A missing temperature is "—".
 - Rounded temperature (core boxes of the map, axis labels of graphs): integer and a degree sign,
   "52°".
-- Fan: integer and " RPM", "1248 RPM".
+- Fan: integer with the thousands grouped by a comma, and " RPM": "830 RPM", "1,248 RPM".
 - Voltage: three decimals and " V", "1.387 V".
 - Current: one decimal and " A", "8.9 A".
 - Power: one decimal and " W", "12.3 W".
-- Clock in the map: gigahertz with two decimals and no unit, "3.70"; "—" when unknown.
+- Clock in the map: gigahertz with two decimals and no unit, "3.70". Where the machine exposes no
+  clock (E) the cells of the Sensors view carry no value at all.
 - Memory sizes: one decimal below 100 and none from 100 up, with " GiB": "64.0 GiB", "256 GiB".
-- Long duration (used in "… ago"): "{h} h {mm} min", or "{m} min" with " {s} s" appended when the
-  seconds are not zero, or "{s} s".
+- Duration (used in "… ago" and in the banner): there is one style, rounded to the nearest unit it
+  shows. From one hour up it is rounded to the minute and reads "{h} h", followed by " {mm} min"
+  (two digits) when the minutes are not zero: "1 h", "2 h 07 min". Below one hour it reads "{m}
+  min",
+  followed by " {ss} s" (two digits) when the seconds are not zero: "12 min", "12 min 05 s". Below
+  one minute it reads "{s} s".
+- A value that cannot be read is written as a phrase that says why and drawn in the placeholder
+  style
+  (.gs-placeholder): dimmed text in the normal font, normal weight, not italic and not monospace,
+  never
+  in the look of a value. In a property row only the value is dimmed.
 
-(Main 622-649)
+(Main 628-659; gst.css 271-275)
 
 ### Sensors view
 
@@ -2033,7 +2403,7 @@ sensors. It uses the full content width. Its content, in order:
 5. Only when the machine has sensors: the caption about the statistics, the caption about hidden
    sensors, then one group per device.
 
-(Main 75-144, 1857-1888)
+(Main 75-144, 1960-1991)
 
 #### Empty state
 
@@ -2043,7 +2413,7 @@ system exposes no temperature, fan, voltage or power sensor here, which is usual
 machine. Tests still run, and still check every result." The Processor card still follows it. The
 two header bar buttons, the captions, the pin hint and the groups are absent.
 
-(Main 77-79, 2238)
+(Main 77-79, 2399)
 
 #### Pinned sensors card
 
@@ -2057,24 +2427,26 @@ GtkDrawingArea or similar).
   derived power only the name, "Derived power". The sensor name is the user's name when the sensor
   is renamed. A title too long for the width of the graph is cut and ends with "…".
 - Each panel has one line and two labels on its value axis, the top and the bottom of the range.
-  Label formats: temperature "40°"; fan "800 RPM" up to 999 and the bare number above ("3000");
-  voltage with two decimals, "1.39 V"; current without decimals, "9 A"; power "12 W". The range is
-  rounded outwards to steps of 5 for temperatures, 100 for fans, 0.05 for voltages and 20 for
-  current and power, after a margin of three tenths of a step is added below the lowest and above
-  the highest value (values from 36.8 to 37.2 °C give the labels "40°" and "35°").
+  Label formats: temperature "40°"; fan with grouped thousands and the unit, "800 RPM", "3,000 RPM";
+  voltage with two decimals, "1.39 V"; current without decimals, "9 A"; power "12 W". The top of the
+  range is rounded up to a step of 5 for temperatures, 100 for fans, 0.05 for voltages and 20 for
+  current and power, after a margin of three tenths of a step is added above the highest value.
+  For temperatures and voltages the bottom is rounded down the same way, after the same margin below
+  the lowest value (values from 36.8 to 37.2 °C give the labels "40°" and "35°"). For fans, currents
+  and power the bottom is always zero ("0 RPM", "0 A", "0 W").
 - A pinned sensor that has no value shows the text "This sensor has no value right now" inside its
   panel instead of a line. A panel whose samples are all missing shows "No value in this time".
 - Time axis labels, one per minute, from right to left: "now", "−1:00", "−2:00", "−3:00", "−4:00",
   "−5:00".
 - Pointing at the graph shows a vertical line and a readout: title "Now" or "{long duration} ago",
   then one row per panel that draws a line, with the sensor name and its value (temperatures with
-  one decimal and unit, the others as on the axis; "—" when missing). A panel that shows "This
-  sensor has no value right now" has no row.
+  one decimal and unit, the others as on the axis). A missing value reads "No value" in the
+  placeholder style. A panel that shows "This sensor has no value right now" has no row.
 - Caption under the graph: "The last 5 minutes. Pinned sensors also appear in the live view of a
   test."
 - Accessible label of the drawing: "Pinned sensors over the last 5 minutes".
 
-(Main 80-82, 1252-1322, 1335-1340, 1877-1885; Graph.dc.html)
+(Main 80-82, 1288-1293, 1295-1365, 1378-1383, 1980-1988; Graph.dc.html, readout 65-70)
 
 #### Hint when nothing is pinned
 
@@ -2082,7 +2454,7 @@ A dimmed line with the icon view-pin and the text "Pin a sensor to graph it here
 view while a test runs." It is shown when the machine has sensors and no pinned sensor remains
 (machine D by default).
 
-(Main 83-85, 1878)
+(Main 83-85, 1981)
 
 #### Processor card
 
@@ -2090,55 +2462,66 @@ A card with the accessible label "Processor" and the heading "Processor". Conten
 
 1. The CPU map (custom element, see "Structure card" for its anatomy) with these settings: no state
    shapes, every cell is a plain idle cell; the value of each cell is the clock of that logical CPU
-   in GHz with two decimals, or "—" when the machine exposes no clocks; preference ranks are not
-   drawn; where the machine has a temperature per core (B and C) the core box shows it as a rounded
-   temperature, "40°".
+   in GHz with two decimals, and empty when the machine exposes no clocks (E); preference ranks are
+   neither drawn nor given in tooltips in this view; where the machine has a temperature per core (B
+   and C) the core box shows it as a rounded temperature, "40°".
    - Note under the map: "Clock of every logical CPU in GHz." on A and D; "Clock of every logical
      CPU in GHz, temperature per core." on B and C; "This machine exposes no clock information." on
      E.
    - Tooltip of a core box: "Core {n}" plus ", performance core" or ", efficiency core" where cores
-     have kinds, plus ", {temperature with one decimal}" where known, plus ", preference {rank}"
-     where the system ranks the cores. Example on B: "Core 0, performance core, 39.5 °C, preference
-     70".
+     have kinds, plus ", {temperature with one decimal}" where known. Example on B: "Core 0,
+     performance core, 39.5 °C".
    - Tooltip and accessible label of a cell: "CPU {n} · Core {n}" plus ", first thread" or ", second
-     thread" when the core has two threads.
+     thread" when the core has two threads. In the small form of the map (D, see "Structure card"),
+     where the cells show no value, the tooltip ends with " · {clock} GHz", for example "CPU 64 ·
+     Core 0, second thread · {clock} GHz".
 2. A two-column list of facts (label dimmed, value beside it; in a narrow window the value goes
-   under its label). Rows, in order:
-   - "Frequency driver": the driver name, or "None: not exposed in this virtual machine".
-   - "Power mode": the mode, or "Not available".
-   - "Battery", laptops only: "Charging, 84 % · on mains power", or "Discharging, 71 %" while on
-     battery.
+   under its label). A value that says why something cannot be read is in the placeholder style.
+   Rows, in order:
+   - "Frequency driver": the driver name, or "Not exposed in this virtual machine" (placeholder).
+   - "Power mode": the system's current mode, or "Not exposed in this virtual machine"
+     (placeholder). In the prototype the mode reads "Power Saver" while the review switch "Power
+     Saver Mode" is on, on every machine that has a mode.
+   - "Battery", laptops only. On mains power: "Charging, {n} % · on mains power", "Not charging, {n}
+     % · on mains power" or "Full · on mains power"; on battery: "Discharging, {n} %". B reads
+     "Charging, 84 % · on mains power", C "Not charging, 80 % · on mains power"; with the review
+     switch "On Battery" on, B reads "Discharging, 71 %" and C "Discharging, 78 %". No machine shows
+     "Full".
    - "Throttling", only where the processor counts throttle events: "0 events since boot, package
      and every core".
-   - "Machine checks": "0 since boot", or "Not counted on this machine".
+   - "Machine checks": "0 since boot", or "Not counted on this machine" (placeholder).
    - "Memory errors": "0 since boot" where the machine reports memory errors to the system,
-     otherwise "Not reported by this machine".
+     otherwise "Not reported by this machine" (placeholder).
 3. The row that offers the derived power, separated by a line. It is shown only when a derived power
    can be set up on this machine and none is set up (see "When the setup is offered"). Content:
    heading "Power: Not Measured"; caption "This machine has no power sensor. If you know which
    current and voltage sensors belong to the processor’s regulator, GST can show their product."; a
    GtkButton "Set Up…" that opens the Derived Power dialog. Once a derived power is set up the row
-   disappears; the power is then the first group of the sensor list.
+   disappears; the power is then the first group of the sensor list. On a machine with a real power
+   sensor (D) the row is never shown; that sensor is in the sensor list like any other.
 
 Per machine: A shows "amd-pstate-epp", "Balanced", "0 since boot", "Not reported by this machine",
 and the power row. B shows "intel_pstate", "Balanced", the Battery and Throttling rows, "0 since
 boot", "0 since boot". C is like B except "Memory errors" reads "Not reported by this machine". D
-shows "acpi-cpufreq", "Performance", "0 since boot", "0 since boot". E shows "None: not exposed in
-this virtual machine", "Not available", "Not counted on this machine", "Not reported by this
-machine".
+shows "acpi-cpufreq", "Performance", "0 since boot", "0 since boot". E shows "Not exposed in this
+virtual machine" twice, "Not counted on this machine" and "Not reported by this machine", all four
+in
+the placeholder style.
 
-(Main 86-96, 1220-1240, 1859-1866)
+(Main 86-96, 577, 899-904, 1261-1283, 1761, 1962-1969)
 
 #### Captions above the groups
 
-- Statistics caption: "Minimum, average and maximum since GST started." After a reset it reads
-  "Minimum, average and maximum since you reset them, {long duration} ago.", for example "Minimum,
-  average and maximum since you reset them, 2 min ago." The reset is kept per machine.
-- Hidden caption, shown only while at least one sensor is hidden and the header toggle is off: "{n}
-  sensor is hidden. Show them with the button in the header bar." for one, "{n} sensors are hidden.
+- Statistics caption: "Minimum, average and maximum since GST started, {duration} ago.", for example
+  "Minimum, average and maximum since GST started, 12 min 05 s ago." The statistics then cover the
+  whole session of GST. After a reset it reads "Minimum, average and maximum since you reset them,
+  {duration} ago.", for example "Minimum, average and maximum since you reset them, 2 min ago." The
+  reset is kept per machine.
+- Hidden caption, shown only while at least one sensor is hidden and the header toggle is off: "1
+  sensor is hidden. Show it with the button in the header bar." for one, "{n} sensors are hidden.
   Show them with the button in the header bar." for more.
 
-(Main 98-99, 1867-1868, 1886, 2210)
+(Main 98-99, 1940, 1970-1971, 1989, 2369)
 
 #### Groups of sensors by device
 
@@ -2155,7 +2538,7 @@ sensor is not shown. Each group has the title of its device as accessible label.
   "Average", "Maximum", "Limit", and a last column without a header for the actions. All value
   columns are right aligned and monospace; minimum, average, maximum and limit are dimmed.
 
-(Main 100-104, 1869-1876)
+(Main 100-104, 1972-1979)
 
 #### A sensor row
 
@@ -2167,19 +2550,21 @@ sensor is not shown. Each group has the title of its device as accessible label.
     (the memory modules of A: "temp1 · jc42-i2c-0-18"); for the derived power this part is "{current
     input} × {voltage input}" instead;
   - "no label from the driver", only when the driver gives no label and the sensor is not renamed;
-  - "limit {raw value} discarded", only when the sensor reports an implausible limit.
-  - Examples: "temp7"; "temp1 · jc42-i2c-0-18 · no label from the driver · limit 0 °C discarded";
+  - "limit {raw value} discarded", only when the sensor reports an implausible limit. The raw value
+    is a temperature in the format of the unit preference, one decimal: "0.0 °C", or "32.0 °F".
+  - Examples: "temp7"; "temp1 · jc42-i2c-0-18 · no label from the driver · limit 0.0 °C discarded";
     "Renamed from “Water In” · temp7".
 - "Now": the current value in the format of its kind. A sensor that is present but reports nothing
-  shows "No value", dimmed and italic in the normal font, with the tooltip "The sensor is present
-  but reports nothing right now".
-- "Minimum", "Average", "Maximum": statistics since the start or the last reset, same format; "—"
-  for a sensor without a value.
+  shows "No value right now" in the placeholder style, with the tooltip "The sensor is present but
+  reports nothing right now".
+- "Minimum", "Average", "Maximum": statistics since GST started or since the last reset, same
+  format. For a sensor without a value the three cells are empty.
 - "Limit": the limit the sensor reports, in the format of the value, with the tooltip "Reported by
-  the sensor". Without a limit the cell is "—" with the tooltip "The sensor reports no limit". When
-  the reported limit was discarded the cell is "—" with the tooltip "The sensor reports {raw value}:
-  discarded as implausible" (A: "0 °C" for the four memory modules, "65261.8 °C" for "Sensor 1" and
-  "Sensor 2" of the NVMe drive).
+  the sensor". Without a limit the cell reads "None" in the placeholder style, with the tooltip "The
+  sensor reports no limit". When the reported limit was discarded the cell reads "Discarded" in the
+  placeholder style, with the tooltip "The sensor reports {raw value}: discarded as implausible" (A:
+  "0.0 °C" for the four memory modules, "65261.8 °C" for "Sensor 1" and "Sensor 2" of the NVMe
+  drive).
 - Actions, two flat buttons:
   - A GtkToggleButton with the icon view-pin, active when the sensor is pinned. Tooltip "Pin: graph
     it here and in the live view of a test" when not pinned, "Unpin" when pinned. A pinned row has a
@@ -2192,24 +2577,25 @@ sensor is not shown. Each group has the title of its device as accessible label.
   a sensor without a value the line is empty, or, when it has a limit, only " · limit {limit}" (the
   prototype keeps the leading separator; no simulated sensor is in that state).
 
-(Main 105-117, 1837-1855; gst.css 252-254, 282-289)
+(Main 105-117, 1938-1958; gst.css 255-256, 272-273, 289-296)
 
 #### Fans at zero
 
 Fan inputs that read 0 are taken out of the table of their device and summarized in one last row:
 
-- Text "{n} fan inputs read 0 RPM", caption "Nothing is connected to them, or the fan is stopped.",
-  and a GtkButton "Show".
-- "Show" appends those fans as ordinary rows below (each reads "0 RPM" in every value column and "—"
-  as limit, with its pin toggle and menu) and the button becomes "Hide". The choice is kept per
-  device and starts closed.
+- Text "{n} fan inputs read 0 RPM" ("1 fan input reads 0 RPM" for one), caption "Nothing is
+  connected to them, or the fan is stopped.", and a GtkButton "Show".
+- "Show" appends those fans as ordinary rows below and the button becomes "Hide". Each reads "0 RPM"
+  in every value column and "None" as limit, and has the same tooltips, the same third line in a
+  narrow window ("Min 0 RPM · max 0 RPM"), pin toggle and menu as any other row. The choice is kept
+  per device and starts closed.
 - The count {n} and the rows behind "Show" leave out hidden fan inputs unless "Show Hidden Sensors"
   is on (A with "CPU Fan" hidden: "5 fan inputs read 0 RPM"). The summary row is absent when no fan
   input at zero is visible.
 - Cases: A, Motherboard, 6 inputs ("CPU Fan", "CPU Optional Fan", "Chassis Fan 2", "Chassis Fan 3",
   "AIO Pump", "Water Flow"); D, Motherboard, 1 input ("SYS_FAN3").
 
-(Main 119-138, 676, 1870-1874)
+(Main 119-138, 695, 1973-1977)
 
 #### Per-row menu, renaming, hiding, pinning
 
@@ -2231,18 +2617,24 @@ Renaming opens an AdwAlertDialog:
 - A text entry with the accessible label "Sensor name", filled with the current name. Enter in the
   entry acts as "Rename".
 - Responses "Cancel" (also the close response) and "Rename" (suggested, default). The name is
-  trimmed; an empty name restores the original.
+  trimmed; an empty name restores the original, and so does a name equal to the driver's label (or,
+  without a label, to the input name): such a name does not count as a rename.
 
-Hiding removes the row and shows the toast "Sensor hidden" with the action "Undo". "Undo" shows the
-sensor again. Hidden sensors come back, dimmed, while the header toggle "Show Hidden Sensors" is on;
-their menu then offers "Show", which shows no toast. While the toggle is on, "Hide" leaves the row
-in place, dimmed, and still shows the toast.
+Hiding removes the row and shows the toast "Sensor hidden" with the action "Undo". Hiding a pinned
+sensor also unpins it, and the toast then reads "Sensor hidden and unpinned". "Undo" shows the
+sensor
+again and, if it was pinned, pins it again (at the end of the pinned list). Hidden sensors come
+back,
+dimmed, while the header toggle "Show Hidden Sensors" is on; their menu then offers "Show", which
+shows no toast and does not pin. While the toggle is on, "Hide" leaves the row in place, dimmed,
+still unpins it, and still shows the toast.
 
 Pinning adds the sensor at the end of the pinned list of this machine; activating the toggle of a
 pinned sensor removes it from the list. Neither shows a toast. Pinned sensors are graphed in the
 pinned card of this view, get their own panel in the graph of a run (the first three, the derived
-power excepted because it has its own power panel), are listed in the "Pinned Sensors" card of a
-run, and are part of the statistics of a result. Default pins in the prototype: A "Water In" and
+power and a real power sensor excepted because power has its own panel), are listed in the "Pinned
+Sensors" card of a run, and are part of the statistics of a result. Default pins in the prototype: A
+"Water In" and
 "CPU VRM Temperature"; B "Composite" of the NVMe drive; C "fan1" of the device "Laptop"; D and E
 none.
 
@@ -2250,13 +2642,14 @@ The "Pinned Sensors" card of a run (RunView) is a strip of rows, shown on every 
 sensors: heading "Pinned Sensors" with the caption "Last 5 minutes" during a run and "Whole run ·
 highest value" in a result; per pinned sensor the name, the device title as caption, a sparkline (a
 single thin line in the accent colour over that time, scaled between its own minimum and maximum),
-and the value (current during a run, highest in a result, "No value" for a sensor without one). With
-no pin it shows "Pin sensors in the Sensors view to keep them in view here."
+and the value (current during a run, highest in a result; "No value right now" in the placeholder
+style for a sensor without one). With no pin it shows "Pin sensors in the Sensors view to keep them
+in view here."
 
 Preferences, page "Data", group "Sensors", has the button row "Reset Names, Hidden Sensors and
 Pins"; it shows the toast "Sensor names, hidden sensors and pins reset".
 
-(Main 357-364, 1357, 1534-1542, 1583, 1851-1854, 2204-2211; RunView 136-146; Main 445-449)
+(Main 361-368, 1402, 1600-1609, 1650, 1954-1957, 2344, 2354-2370; RunView 137-147; Main 449-453)
 
 #### Sensors of each machine
 
@@ -2265,7 +2658,8 @@ Pins"; it shows the toast "Sensor names, hidden sensors and pins reset".
   them both labelled "CPU Core Voltage" (in0 and in11, told apart only by the subtitle); 8
   temperatures, of which only "CPU VRM Temperature" has a limit ("105.0 °C"); one current, "CPU VRM
   Output Current". "Memory modules" (caption "jc42 · 4 devices · 4 values"): four unlabelled "temp1"
-  with a device address and a discarded limit. "Graphics card" (amdgpu-pci-0b00): "edge" (limit
+  with a device address and a discarded limit ("0.0 °C"). "Graphics card" (amdgpu-pci-0b00): "edge"
+  (limit
   100.0 °C), "junction" (110.0 °C), "mem" (100.0 °C), an unlabelled "fan1". "NVMe drive"
   (nvme-pci-0100): "Composite" (limit 84.8 °C), "Sensor 1" and "Sensor 2" with discarded limits.
   "Network chip" (r8169_0_2400:00-mdio-0): unlabelled "temp1", limit 120.0 °C. "Wi-Fi"
@@ -2279,17 +2673,19 @@ Pins"; it shows the toast "Sensor names, hidden sensors and pins reset".
 - C: "Processor" (coretemp-isa-0000): "Package id 0", "Core 0", "Core 1", limit 100.0 °C. "Laptop"
   (thinkpad-isa-0000): unlabelled "fan1", "temp1" to "temp4". "ACPI thermal zone": "temp1", "temp2".
   "Wi-Fi": "temp1". "Battery": "in0", "curr1".
-- D: "Processor 0" (k10temp-pci-00c3): "Tctl". "Processor 1" (k10temp-pci-00cb): "Tctl".
-  "Motherboard" (nct6779-isa-0290, 5 values): "SYS_FAN1", "SYS_FAN2", "SYS_FAN3" at zero, "SYSTIN",
-  "CPUTIN". No limits.
+- D: "Processor 0" (k10temp-pci-00c3): "Tctl". "Processor 1" (k10temp-pci-00cb): "Tctl". "Power
+  meter" (acpi_power_meter-acpi-0, 1 value): "Processors" (power1), a real power sensor that reads
+  from about 118 W at idle to about 452 W under load. "Motherboard" (nct6779-isa-0290, 5 values):
+  "SYS_FAN1", "SYS_FAN2", "SYS_FAN3" at zero, "SYSTIN", "CPUTIN". No limits.
 - E: no devices.
 
-(Main 701-730, 759-767, 791-799, 821-826, 852, 1069)
+(Main 720-749, 778-786, 810-818, 840-846, 872, 1097)
 
 ### Derived power
 
-GST never computes power by itself. The user may name one current sensor and one voltage sensor of
-the board; their product is then shown as power, tagged "Derived", and becomes a sensor of its own,
+GST never computes power by itself. Where the machine has no real power sensor, the user may name
+one current sensor and one voltage sensor of the board; their product is then shown as power, tagged
+"Derived", and becomes a sensor of its own,
 named "Derived power", in a group "Derived". The setting is kept per machine.
 
 #### When the setup is offered
@@ -2298,34 +2694,42 @@ The setup is offered when the machine has no real power sensor and has at least 
 current sensor and one candidate voltage sensor. Candidates are all current and all voltage sensors
 except those of the battery (the prototype recognises the battery by its device, and also leaves out
 sensors it simulates specially, which among currents and voltages is only the battery's current).
-When it is not offered, the reason is one of two sentences:
+When it is not offered, the reason is one of three sentences:
 
-- The machine has a battery device: "The only current and voltage sensors are the battery’s: their
+- The machine has a real power sensor: "This machine measures power: {sensor name}.", where the name
+  follows a rename; on D "This machine measures power: Processors."
+- Otherwise, the machine has a battery device: "The only current and voltage sensors are the
+  battery’s: their
   product is the whole laptop’s power while it discharges, never the processor’s."
 - Otherwise: "This machine has no current or voltage sensor."
 
-Cases: A can set it up (1 current, 14 voltages). B and C cannot, with the battery sentence. D and E
-cannot, with the second sentence. None of the five machines has a real power sensor.
+Cases: A can set it up (1 current, 14 voltages). B and C cannot, with the battery sentence. D
+cannot,
+with the sentence about its power sensor. E cannot, with the last sentence. Only D has a real power
+sensor.
 
-(Main 1072-1083)
+(Main 1100-1113)
 
 #### Places where the setup is offered
 
 1. Sensors view, Processor card: the row "Power: Not Measured" with the button "Set Up…", as
    described above. Absent when not offered and when already set up.
-2. The package card of a run, statistic "Power" (RunView). Not set up: value "Not measured"; caption
-   is the machine's sentence (A "This machine has no power sensor."; B "This laptop reports its
-   power limit (45 W), not what it draws."; C "This laptop reports its power limits (25 W, then 15
-   W), not what it draws."; D "No power sensor on this machine."; E "No sensors on this machine."),
-   followed, only when the setup is offered, by " A current and a voltage sensor of the board can
-   give a derived value." and a button "Set Up Derived Power…". Set up: value "{watts, rounded} W"
-   with the tag "Derived" beside the word "Power"; caption "{current input} × {voltage input}",
-   prefixed with "{user's name}: " when the derived sensor is renamed and suffixed with ", average"
-   in a result; button "Change…".
+2. The package card of a run, statistic "Power" (RunView). Not set up: value "Not measured" in the
+   placeholder style; caption is the machine's sentence (A "This machine has no power sensor."; B
+   "This laptop reports its power limit (45 W), not what it draws."; C "This laptop reports its
+   power limits (25 W, then 15 W), not what it draws."; E "No sensors on this machine."), followed,
+   only when the setup is offered, by " A current and a voltage sensor of the board can give a
+   derived value." and a button "Set Up Derived Power…". Set up: value "{watts, rounded} W" with the
+   tag "Derived" beside the word "Power"; caption "{current input} × {voltage input}", prefixed with
+   "{user's name}: " when the derived sensor is renamed and suffixed with ", average" in a result;
+   button "Change…". With a real power sensor (D): value "{watts, rounded} W" (the mean over the run
+   in a result), no tag, caption "{sensor name} · {device title}", "Processors · Power meter",
+   suffixed with ", average" in a result, and no button.
 3. Preferences, page "Data", group "Sensors", AdwActionRow "Derived Power". Subtitle: "On: {current
    input} × {voltage input}" when set up; "Off. Choose a current and a voltage sensor to show their
    product as power." when offered and not set up; "Not available. {reason sentence}" when not
-   offered. A suffix GtkButton, "Set Up…" or "Change…" when set up, exists only when the setup is
+   offered, on D "Not available. This machine measures power: Processors." A suffix GtkButton, "Set
+   Up…" or "Change…" when set up, exists only when the setup is
    offered.
 4. The menu of the "Derived power" row in the Sensors view: "Change Inputs…" and "Remove".
 5. Prototype only: the review control "Derived Power Set Up" in the group "Machine Data" switches
@@ -2333,11 +2737,17 @@ cannot, with the second sentence. None of the five machines has a real power sen
 
 Once set up, power also appears as the panel "Power · derived" in the graph of a run (line named
 "Derived power", caption starting "Derived power: {inputs}. "), as a row of the result statistics,
-and in the cooling result as "{watts} W, derived: {inputs}". Without it the graph panel "Power" says
-"Not measured: no power sensor, and no derived power set up" where the setup is offered and "Not
-measured on this machine" elsewhere.
+and in the cooling result as "{watts} W, derived: {inputs}". A real power sensor (D) appears instead
+as the panel "Power · {sensor name}" ("Power · Processors", line named "Processors"), as a row of
+the
+result statistics like any sensor, and in the cooling result as "{watts} W, {sensor name}". Without
+either, the graph panel "Power" says "Not measured: no power sensor, and no derived power set up"
+where the setup is offered and "Not measured on this machine" elsewhere, and the cooling result of a
+machine without a power text of its own (A) says "Not measured: no power sensor, and no derived
+power set up" in the placeholder style.
 
-(Main 90-95, 445-448, 548, 1355-1356, 1372, 1475-1484, 1529, 1591, 2318-2322; RunView 130-131)
+(Main 90-95, 449-452, 552, 1399-1402, 1418, 1529-1543, 1593-1597, 1650, 1658-1660, 2483-2487;
+RunView 131-132)
 
 #### How an input is named
 
@@ -2346,7 +2756,7 @@ measured on this machine" elsewhere.
 "fan1 of graphics card". The pair is written "{current input} × {voltage input}", for example "CPU
 VRM Output Current (curr1) × CPU Core Voltage (in0)".
 
-(Main 1082-1083)
+(Main 1112-1113)
 
 #### The dialog
 
@@ -2386,32 +2796,34 @@ States and behaviour:
 - Closing the dialog any other way changes nothing.
 - The dialog cannot be opened where the setup is not offered.
 
-(Main 396-413, 1889-1900, 2198-2200)
+(Main 400-417, 1992-2003, 2348-2350)
 
 #### The derived sensor in the Sensors view
 
 Group "Derived", caption "Set up by you · 1 value", one row: name "Derived power" (or the user's
 name, with "Renamed from “Derived power”" first in the subtitle), subtitle "{current input} ×
-{voltage input}", values in watts with one decimal, limit "—" with the tooltip "The sensor reports
-no limit". It can be renamed, hidden and pinned like any sensor; a pin on it is ignored while the
+{voltage input}", values in watts with one decimal, limit "None" in the placeholder style with the
+tooltip "The sensor reports no limit". It can be renamed, hidden and pinned like any sensor; a pin
+on it is ignored while the
 derived power is off. In a narrow window its third line reads "Min {minimum} · max {maximum}" in
 watts. Turning the derived power off keeps the name, the hidden state and the pin of this sensor,
 and they apply again when a pair is set up later; only "Reset Names, Hidden Sensors and Pins" clears
 them.
 
-(Main 858, 1842, 1876-1877, 2200, 2211)
+(Main 878, 1944, 1979-1980, 2350, 2370)
 
 ### Hardware view
 
 The view describes the machine in read-only rows and can copy a summary as text. Its content is a
 centred column narrower than the Sensors view. It has no empty state; a value that cannot be read is
-replaced, in the place of the value, by a phrase that says why. Rows called "property row" below are
+replaced, in the place of the value, by a phrase that says why, drawn in the placeholder style (the
+value of the row dimmed, normal weight). Rows called "property row" below are
 AdwActionRow with the property style (label small above, value below). Content in order: group
 "Processor", card "Structure", group "Instruction Sets", group "Memory", then the card "Slots" and
 the group "Modules" (or one note when the firmware describes no slots), group "Machine", and the
 button "Copy as Text".
 
-(Main 146-197, 1902-1937)
+(Main 146-197, 2004-2041; gst.css 274-275)
 
 #### Group "Processor"
 
@@ -2426,11 +2838,13 @@ An AdwPreferencesGroup titled "Processor" with these property rows:
 | "Clock range, {kind in lower case}", one row per kind of core | "{low} to {high} GHz". A: "Clock range, all cores" = "0.58 to 5.09 GHz". B: "Clock range, performance cores" = "0.40 to 4.80 GHz" and "Clock range, efficiency cores" = "0.40 to 3.70 GHz". C: "0.40 to 3.40 GHz". D: "1.50 to 3.70 GHz" | A single row "Clock range" = "Not exposed in this virtual machine" (E) |
 | "Preference ranking of the cores" | A: "From 236 (cores 0 and 3) down to 166". B: "Performance cores first (70 to 66), efficiency cores 41" | "The system does not rank these cores" (C, D, E) |
 | "Microcode" | "0x0a201210" (A), "0x4123" (B), "0xf0" (C), "0x0a0011d5" (D) | "Not exposed in this virtual machine" (E) |
-| "Frequency driver and power mode" | "{driver} · {mode}": "amd-pstate-epp · Balanced" (A), "intel_pstate · Balanced" (B, C), "acpi-cpufreq · Performance" (D) | "Not exposed in this virtual machine" (E) |
+| "Frequency driver and power mode" | "{driver} · {mode}", the mode being the system's current one ("Power Saver" while the review switch "Power Saver Mode" is on): "amd-pstate-epp · Balanced" (A), "intel_pstate · Balanced" (B, C), "acpi-cpufreq · Performance" (D) | "Not exposed in this virtual machine" (E) |
 | "Configured power limits" | "Long term 45 W" (B); "15 W long term, 25 W for the first 28 s" (C) | "Not readable on AMD processors" (A, D); "Not available in this virtual machine" (E) |
 | "Test variant on this processor" | "AVX2 workers" (A to D); without AVX2: "SSE2 workers. The diagnostic test needs AVX2." (E) | |
 
-(Main 149-151, 1905-1908)
+The phrases of the last column are in the placeholder style.
+
+(Main 149-151, 1761, 2004, 2008-2011)
 
 #### Card "Structure"
 
@@ -2456,15 +2870,17 @@ Anatomy of the map (custom element; a grid of cells, or a GtkGridView per group)
 - The core boxes of a group fill its width in a grid. A box is at least 76 pixels wide (64 in a
   narrow window); in the small form it is at least 22 pixels wide where the first core has two
   threads and 18 otherwise.
-- From more than 24 cores (D) the small form is used: the core headers, the CPU numbers and the
+- From 24 cores up (D, 64 cores) the small form is used: the core headers, the CPU numbers and the
   values are dropped and only the cells remain.
 - Note under the map: "★ preference rank, as the system reports it. Cells are logical CPUs; boxes
   are cores, grouped by shared cache." on A and B; "Cells are logical CPUs; boxes are cores, grouped
   by shared cache." on C, D and E.
-- Tooltips as in the Sensors view, without temperatures: "Core 0, preference 236"; "CPU 16 · Core 0,
-  second thread"; on E "CPU 0 · Core 0".
+- Tooltips as in the Sensors view, without temperatures, and with ", preference {rank}" appended to
+  the tooltip of a core box where the system ranks the cores, since this view draws the ranks: "Core
+  0, preference 236"; "CPU 16 · Core 0, second thread"; on E "CPU 0 · Core 0". The cells carry no
+  value here, so the small form adds nothing to their tooltips.
 
-(Main 152-155, 1220-1240, 1915; CpuMap.dc.html 26-54; gst.css 157-195)
+(Main 152-155, 1261-1283, 2018; CpuMap.dc.html 26-54; gst.css 160-198)
 
 #### Group "Instruction Sets"
 
@@ -2475,8 +2891,12 @@ tests. All of them are in the copied text."
   subtitle: icon object-select (a check) and "Available", or icon action-unavailable and "Not on
   this processor". A to D: the first three available, "AVX-512" not. E: only "SSE2" available.
 - An AdwExpanderRow titled "All {n} features" (A 104, B 112, C 96, D 106, E 41) with one monospace
-  row that lists the flag names separated by spaces, for example "sse sse2 ssse3 sse4_1 sse4_2
-  popcnt aes pclmulqdq avx avx2 fma …"; on E the list has no AVX group and ends with "hypervisor".
+  row that lists all {n} flag names in the kernel's order, separated by spaces. On A, B, C and D the
+  list starts "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush" and
+  includes "fma" and "avx2"; on E it is "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca
+  cmov pat pse36 clflush mmx fxsr sse sse2 syscall nx lm rep_good nopl cpuid extd_apicid
+  tsc_known_freq pni cx16 x2apic hypervisor lahf_lm cmp_legacy svm 3dnowprefetch vmmcall arat npt",
+  without any AVX flag.
 - An AdwExpanderRow titled "Vulnerability Mitigations" with the subtitle "Mitigated: {a} · Not
   affected: {b} · Vulnerable: {c}" (A and D "10 · 9 · 0", B "8 · 12 · 0", C "11 · 6 · 1", E "2 · 14
   · 0"). It holds one property row per vulnerability, the label being its name and the value the
@@ -2485,7 +2905,7 @@ tests. All of them are in the copied text."
   "Meltdown" = "Not affected" (C: "Mitigation: PTI"); "MDS" = "Not affected" (C: "Vulnerable: clear
   CPU buffers attempted, no microcode").
 
-(Main 156-164, 1904, 1909-1914)
+(Main 156-164, 1716-1722, 2007, 2012-2017)
 
 #### Group "Memory"
 
@@ -2498,7 +2918,7 @@ An AdwPreferencesGroup titled "Memory" with four property rows:
   system" (A, C); "Yes, through {driver}. Count: {n}", that is "Yes, through igen6_edac. Count: 0"
   (B) and "Yes, through amd64_edac. Count: 0" (D); "Not available in this virtual machine" (E).
 
-(Main 165-167, 1917)
+(Main 165-167, 2020)
 
 #### Card "Slots" (slot diagram)
 
@@ -2524,7 +2944,7 @@ When the firmware describes no slots (E) the card and the group "Modules" are re
 note with the icon dialog-information: "The firmware of this virtual machine describes no memory
 modules."
 
-(Main 168-172, 188-190, 1918-1920; gst.css 257-264)
+(Main 168-172, 188-190, 2021-2023; gst.css 260-267)
 
 #### Group "Modules", SPD data and the serial number switch
 
@@ -2548,7 +2968,8 @@ what it offers, not what the machine uses: of the settings in use only the speed
   - "Rank": "Dual rank"; on D "Dual rank, registered".
   - "Temperature": "{temperature} (sensor {sensor name}, no limit)", for example "40.8 °C (sensor
     temp1, no limit)", where the module has a sensor (A; the name follows a rename); otherwise "This
-    module has no sensor" (B, C, D).
+    module has no sensor" in the placeholder style (B, C, D). The row is left out while the module's
+    sensor is hidden in the Sensors view, whatever the header toggle "Show Hidden Sensors".
   - "Serial number": the serial number, or "Hidden" while the switch is off.
 - Then what the module declares, where the kernel exposes its SPD data:
   - "Memory chips": the maker of the chips, "Micron Technology".
@@ -2569,7 +2990,7 @@ temperature and without SPD data. C has two; "ChannelA-DIMM0" has SPD data with 
 profiles and no performance profile, "ChannelB-DIMM0" has none. D has eight, without temperature and
 without SPD data. E has none.
 
-(Main 173-187, 680-685, 753-756, 784-788, 832-839, 1921-1931)
+(Main 173-187, 699-704, 772-775, 803-807, 852-859, 2024-2035)
 
 #### Group "Machine" and the versions row
 
@@ -2581,7 +3002,7 @@ An AdwPreferencesGroup titled "Machine" with these property rows:
 - "Product": likewise, "System Product Name (a placeholder from the firmware)" on A; "XPS 15 9530"
   on B.
 - "Board": "{board vendor} {board name}", "ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO"; when
-  unknown, "Not described by the firmware" (E).
+  unknown, "Not described by the firmware" in the placeholder style (E).
 - "Firmware": "{vendor} · {version} · {date as YYYY-MM-DD}", "American Megatrends Inc. · 4603 ·
   2021-09-14".
 - "System": "{distribution}, kernel {kernel release}", "Arch Linux, kernel 6.17.8-arch1-1".
@@ -2592,7 +3013,7 @@ An AdwPreferencesGroup titled "Machine" with these property rows:
   in the prototype "GST 1.0.0 · Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches) ·
   OpenDCDiag (snapshot f428e9a) · GST memory engine 1.0.0".
 
-(Main 191-193, 896-897, 1932-1934)
+(Main 191-193, 921-922, 2036-2038)
 
 #### "Copy as Text"
 
@@ -2609,6 +3030,7 @@ Processor
   {vendor}, Family {f}, model {m}, stepping {s}
   {packages, cores and threads}
   Features: SSE2 {yes|no}, AVX2 {yes|no}, FMA {yes|no}, AVX-512 {yes|no}
+  All {n} instruction-set features: {every flag, separated by spaces}
 
 Memory
   {total} total, {available} available, swap {size|none}
@@ -2623,7 +3045,9 @@ Machine
 ```
 
 There is one slot line per slot the firmware describes, filled or empty, in the firmware's order and
-with the full slot name, and none on a machine without slots. Machine A with serial numbers off:
+with the full slot name, and none on a machine without slots. The features line lists the same flags
+as the row under "All {n} features", on one line. Machine A with serial numbers off (its features
+line shortened here with "…"; the real line has all 104 flags, ending with "xsaves cqm_llc"):
 
 ```text
 Processor
@@ -2631,6 +3055,7 @@ Processor
   AuthenticAMD, Family 25, model 33, stepping 0
   1 package, 16 cores, 32 threads
   Features: SSE2 yes, AVX2 yes, FMA yes, AVX-512 no
+  All 104 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge … cqm_llc
 
 Memory
   64.0 GiB total, 34.2 GiB available, swap 16.0 GiB
@@ -2650,7 +3075,25 @@ With serial numbers on, a filled slot line ends with ", serial E1A4C3F2". Other 
 reads " P1-DIMMB1: empty" (D); B and E write "swap none"; E has no slot lines and writes " Board:
 not described".
 
-(Main 194, 1640-1646, 2058, 2212, 2232, 2240)
+(Main 194, 1716-1730, 2186, 2371, 2393, 2401)
+
+#### Still differs from the decisions
+
+- Rule 3: the prototype has one duration format only. The banner ("All Cores is running, 12 min 05
+  s, …") and the "… ago" captions use it, with seconds below one hour, where the rule asks for a
+  short form without seconds ("12 min") besides the long one. (Main 631-639, 1989, 2408)
+- Rule 41: some values that cannot be read are still not written as a phrase. For a sensor without a
+  value the cells "Minimum", "Average" and "Maximum" are empty and so is the third line in a narrow
+  window, and the row "Derived power now" of the Derived Power dialog reads "—" when an input has no
+  value. (Main 1949-1953, 2001)
+
+#### Open in the prototype
+
+- "Undo" after hiding a pinned sensor pins it again at the end of the pinned list, not at its former
+  place, so the order of the pinned graph and of the panels in the graph of a run can change. (Main
+  2356-2362)
+- A missing value has two wordings: "No value" in the readout of a graph, "No value right now" in a
+  sensor row and in the "Pinned Sensors" card of a run. (Main 1348, 1949, 1607)
 
 ## History, sharing and the dialogs
 
@@ -2661,30 +3104,37 @@ with its text format, the primary menu, and the Preferences, Keyboard Shortcuts 
 The review controls of the prototype simulate five machines (A to E) and keep one history per
 machine; the application has one machine and one history. The preset "13 · Start after an
 interrupted run" and the review button "Freeze the Machine" exist only to produce an interrupted run
-and are not part of the application.
+and are not part of the application. Neither are the review state "Cooling test, not settled in
+time" and the other review controls.
 
 ### Shared formats
 
-**Dates** (`fmtDate`). A start time on the current day reads "Today HH:MM"; on the day before,
-"Yesterday HH:MM"; anything older reads "Ddd D Mmm HH:MM", for example "Mon 30 Nov 19:49". The clock
-is 24-hour with two digits for hours and minutes, the day of the month has no leading zero, and no
-year is shown. Day names are "Sun" to "Sat", month names "Jan" to "Dec". (Main 650-657)
+**Dates** (`fmtDate`). On screen, a start time on the current day reads "Today HH:MM"; on the day
+before, "Yesterday HH:MM"; anything older reads "Ddd D Mmm HH:MM", for example "Mon 30 Nov 19:49".
+The clock is 24-hour with two digits for hours and minutes, the day of the month has no leading
+zero, and no year is shown. Day names are "Sun" to "Sat", month names "Jan" to "Dec". The shared
+text
+uses the absolute form (`fmtDateAbs`) instead, always with the year: "Ddd D Mmm YYYY, HH:MM", for
+example "Mon 30 Nov 2026, 19:49". (Main 667-676)
 
-**Durations.** Four formatters exist (Main 621-636):
+**Durations.** There is one duration style (`fmtDur`); the name `fmtDurShort`, used in the banner
+and in estimates, is the same function (Main 630-642):
 
-- Long form (`fmtDur`), used for run durations and in verdict sentences: whole seconds; from one
-  hour "H h MM min" with two-digit minutes and no seconds ("1 h 00 min", "1 h 36 min"); below that
-  "M min" plus " S s" when the seconds are not zero ("7 min 48 s", "26 min"); below a minute "S s"
-  ("42 s").
-- Short form (`fmtDurShort`), used in the banner and estimates: "H h" plus " M min" when the rounded
-  minutes are not zero ("1 h", "1 h 1 min"); from 60 s "M min" rounded; else "S s".
+- Durations: rounded to the nearest second, and from one hour to the nearest minute. From one hour
+  "H h" plus " MM min" with two-digit minutes when the minutes are not zero ("1 h", "1 h 05 min",
+  "1 h 36 min"); below that "M min" plus " SS s" with two-digit seconds when the seconds are not
+  zero
+  ("7 min 48 s", "12 min 05 s", "26 min"); below a minute "S s" ("42 s").
 - Words (`fmtWords`), used in test summaries: "10 minutes", "15 minutes", "1 hour", "8 hours" for
-  exactly 600, 900, 3600 and 28800 s, otherwise the short form.
+  exactly 600, 900, 3600 and 28800 s, otherwise the duration style above.
 - Clock form (`fmtHMS`), used in the event log: "H:MM:SS".
+
+**Counts** (`plural`, Main 640) read "<n> <word>" with the singular for one: "1 error", "1 step",
+"1 round", "1 thread", "2 errors".
 
 **Verdicts.** A verdict is a word, a shape and a colour, drawn as a pill (a 12 px glyph and the word
 on a tinted rounded rectangle) and, on a result, as a round badge with the glyph alone (Main
-605-617, gst.css 70-76, 97-102):
+612-626, gst.css 70-76, 100-105):
 
 | Verdict | Word | Shape | Colour |
 | --- | --- | --- | --- |
@@ -2698,7 +3148,7 @@ on a tinted rounded rectangle) and, on a result, as a round badge with the glyph
 
 The header bar of the main page ends with a GtkMenuButton with the icon `open-menu`, the tooltip
 "Main Menu", marked as the primary menu. The header bars of the setup, sequence and result pages do
-not carry it. Its menu has three sections (Main 2231-2236, 2241):
+not carry it. Its menu has three sections (Main 2392-2397, 2404):
 
 1. "Copy Hardware Information" (Shift+Ctrl+C): copies the hardware text and shows the toast
    "Hardware information copied".
@@ -2706,42 +3156,44 @@ not carry it. Its menu has three sections (Main 2231-2236, 2241):
 3. "Quit" (Ctrl+Q): quits. While a test runs it first shows the window again if it was hidden and
    opens an AdwAlertDialog with the heading "Quit and Stop the Test?", the body "The run ends as
    stopped, which is not a pass." and the responses "Cancel" (default and close response) and "Stop
-   and Quit" (destructive); on "Stop and Quit" the run ends as stopped, enters the history, and the
-   application quits. (Main 2180, 2193)
+   and Quit" (destructive); on "Stop and Quit" the run ends as stopped with the event "Stopped: GST
+   was
+   quit", enters the history, and the application quits. (Main 2330, 2343)
 
 ### History view
 
 The fourth view of the view switcher, titled "History" with the icon `document-open-recent`. It
 lists every finished run, including the run that has just ended and still shows in the Test view. A
-run enters the list when it ends, never while it runs. (Main 199-222, 1938-1946, 2045)
+run enters the list when it ends, never while it runs. (Main 199-222, 2042-2056, 2172)
 
 #### Header bar and banner
 
-In the History view the header bar has no buttons at its start; it holds the view switcher (in a
-narrow window the title "History", with an AdwViewSwitcherBar at the bottom) and the primary menu.
-While a test runs, an AdwBanner shows under the header bar of every view except Test. Its title is
-"<run title> is running, <short duration>" followed by ", no errors so far" or ": <n> error found" /
-": <n> errors found", for example "Core by Core is running, 28 min, no errors so far"; its button
-"Show" switches to the Test view. (Main 2237-2246)
+In the History view the header bar holds, at its start, the sort menu (see "Sorting" below), in the
+middle the view switcher (in a narrow window the title "History", with an AdwViewSwitcherBar at the
+bottom), and at its end the primary menu. While a test runs, an AdwBanner shows under the header bar
+of every view except Test. Its title is "<run title> is running, <duration>" followed by ", no
+errors so far" or ": <n> error found" / ": <n> errors found", for example "Core by Core is running,
+28 min 15 s, no errors so far" or "All Cores is running, 47 min 10 s: 2 errors found"; its button
+"Show" switches to the Test view. (Main 2398-2409)
 
 #### Empty state
 
 When there is no run, the view shows only an AdwStatusPage with the icon `document-open-recent`, the
 title "No Runs Yet" and the description "Every test you run is kept here with its full result:
 errors, graphs, events and the hardware it ran on." This is the case at the first start (preset 1),
-after "Clear History…" and after the last result is deleted. (Main 201-203, 1943, 1988)
+after "Clear History…" and after the last result is deleted. (Main 201-203, 2053, 2114)
 
 #### Caption and retention
 
 Above the table, a dimmed caption reads "<n> run on this machine, kept <period>." or "<n> runs on
 this machine, kept <period>.", where the period follows Preferences › Data › "Keep Runs": "forever",
 "for a year", "for 3 months" or "for a month". Example: "5 runs on this machine, kept forever."
-(Main 205, 1945)
+(Main 205, 2055)
 
 #### Table
 
 A card holding a table with the accessible label "Runs"; the notes name GtkColumnView for it.
-Columns, in order (Main 206-219, 1943-1944, gst.css 284):
+Columns, in order (Main 206-219, 2053-2054, gst.css 291):
 
 | Column | Header | Content |
 | --- | --- | --- |
@@ -2756,7 +3208,7 @@ example "Core by Core, Mon 30 Nov 19:49, Failed". Activating it opens the result
 selection, no row menu and no per-row button. In a wide window the columns are 150 px, the remaining
 width, 120 px, 150 px and 70 px wide; the header "Errors" is end-aligned like its values, the Date,
 Duration and Errors cells use tabular numerals, and the title and the caption under it are cut with
-an ellipsis when they do not fit. (gst.css 42, 51, 244-250, 284)
+an ellipsis when they do not fit. (gst.css 42, 51, 247-253, 291)
 
 #### Sorting
 
@@ -2767,8 +3219,18 @@ first). Activating the sorted column reverses the direction; activating another 
 ascending, except Date, which starts descending. Sort keys: Date by start time; Test or Sequence by
 title, compared as plain strings; Duration by seconds; Errors by count; Verdict in the fixed order
 Passed, Stopped, Aborted, Interrupted, Failed. Rows with equal keys keep the order of the history,
-newest first, in both directions. The sort order is not saved in the prototype. (Main 1940-1942,
-1968)
+newest first, in both directions. The sort order is not saved in the prototype. (Main 2044-2046,
+2078)
+
+The same sorting is offered, at every window width, by a GtkMenuButton at the start of the header
+bar, with the tooltip "Sort" and the icon `view-sort-descending`, or `view-sort-ascending` while the
+order is ascending. It is insensitive while the history is empty. Its menu has two sections of radio
+items bound to stateful actions: the columns "Date", "Test or Sequence", "Duration", "Verdict",
+"Errors", with the sorted column checked; and "Ascending", "Descending", with the current direction
+checked. Choosing the column already sorted keeps the direction; choosing another column sorts it
+ascending, except Date, which starts descending. Choosing a direction applies it to the sorted
+column. In a narrow window this menu is the only way to sort by Date, Duration or Errors and to
+return to the default order. (Main 2047-2052, 2402-2403)
 
 #### Narrow window
 
@@ -2776,45 +3238,60 @@ In a narrow window the table has two columns: the run and its verdict. The Date,
 columns and their headers are hidden, as is the caption under the title. Instead, a dimmed line
 under the title reads "<date> · <duration> · <n> error" / "<n> errors" / "no errors", for example
 "Mon 30 Nov 19:49 · 1 h 36 min · 1 error". Only the headers "Test or Sequence" and "Verdict" remain
-to sort by. (Main 212-216, 1944, gst.css 286-290)
+to sort by in the table; the sort menu offers every column. (Main 212-216, 2054, gst.css 293-297)
 
 #### Seeded runs in the prototype
 
-These only fill the review states (Main 1672-1685). Machine A, newest first: "Core by Core" (2
-rounds, 3 min per core), 1 h 36 min, Failed, 1 error; "Memory" (4 rounds, 30.0 GiB), 7 min 48 s,
-Passed; "Cooling", 26 min, Passed; "Overnight" (4 steps), 2 h 11 min, Interrupted; "Quick Check" (2
-steps), 12 min 11 s, Passed. Machines B to E each have "Memory" with 2 rounds from yesterday and
-"Quick Check" from a week ago, both Passed, with durations that follow the memory size (E: 42 s and
-10 min 22 s; D: 10 min 44 s and 16 min 31 s).
+These only fill the review states (Main 1762-1775); their start times are counted back from the
+moment the prototype is opened. Machine A, newest first: "Core by Core" (2 rounds, 3 min per core),
+1 h 36 min, Failed, 1 error; "Memory" (4 rounds, 30.0 GiB), 7 min 48 s, Passed; "Cooling", 26 min,
+Passed; "Overnight" (4 steps), 2 h 12 min, Interrupted; "Quick Check" (2 steps), 12 min 11 s,
+Passed. Machines B to E each have "Memory" with 2 rounds from yesterday and "Quick Check" from a
+week
+ago, both Passed, with durations that follow the memory size (B: 4 min 01 s and 12 min 16 s; C: 4
+min
+25 s and 12 min 19 s; D: 10 min 44 s and 16 min 31 s; E: 42 s and 10 min 22 s).
 
 ### Result page
 
-Opening a run pushes an AdwNavigationPage whose title is the title of the run (Main 348-354, 2066,
-2251-2255). Its AdwHeaderBar has the back button and, at the end, a GtkMenuButton with the icon
+Opening a run pushes an AdwNavigationPage whose title is the title of the run (Main 352-358, 2194,
+2414-2418). Its AdwHeaderBar has the back button and, at the end, a GtkMenuButton with the icon
 `view-more` and the tooltip "Result Menu", with two sections: "Share Result…" and "Delete Result".
 
 The content is the run view in its finished form, the same that the Test view shows after a run
-ends, with these differences and result-only parts (RunView 50-65, 197-217; Main 1401-1414,
-1542-1564):
+ends, with these differences and result-only parts (RunView 50-65, 198-218; Main 1448-1461,
+1609-1631):
 
 - The verdict card has no "Done" button. It shows the badge, a dimmed line "<title> · <detail> ·
   <date> · ran <duration>" (for example "Core by Core · 2 rounds, 3 min per core · Mon 30 Nov 19:49
   · ran 1 h 36 min"; the detail is "<n> steps" for a sequence), the verdict as a large title (for an
   aborted run "Aborted: <reason>", for example "Aborted: Temperature Limit"), the verdict sentence,
   a dimmed note, and the pill buttons "Run Again" and "Share…".
-- "Run Again" starts a new run with the same definition and switches to the Test view. While another
-  test runs it only shows the toast "A test is already running".
+- "Run Again" clears a finished run from the Test view and starts a new run with the same
+  definition, through the same warnings as every start: when something may spoil the result, an
+  AdwAlertDialog with the heading "Start “<test or sequence name>”?" ("Start the Quick Check?" for
+  the
+  quick check), the body "Something may spoil the result:" with the list of warnings, and the
+  responses "Cancel" and "Start Anyway" (suggested, default); without warnings it starts at once.
+  The new run shows in the Test view. While another test runs, "Run Again" only shows the toast "A
+  test is already running". (Main 2241-2246, 2260)
 - "Share…" and "Share Result…" open the share dialog.
 - The package card is titled "Package During the Run" and gives the highest temperature with
   "<sensor>, highest during the run · average <temperature>", and the clock as "GHz, mean over the
-  run · highest moment <GHz>". The pinned sensors card has the caption "Whole run · highest value".
+  run · highest moment <GHz>". On a machine that measures power (D) the power is the average of
+  the run, without the "Derived" tag, labelled "<sensor name> · <device>, average", for example
+  "Processors · Power meter, average". The pinned sensors card has the caption "Whole run · highest
+  value". (Main 1531-1535)
 - The errors list, when empty, reads "None. Every result matched its known answer." for a passed run
   and "None before the run ended." otherwise.
 - "Sensors During the Run": a table with the headers "Sensor", "Minimum", "Average", "Maximum",
   shown when the machine has sensors. Its rows are the same as in the shared text (see below); under
   each name a dimmed caption gives the device of the sensor, "All logical CPUs" for "Mean clock",
   and the two inputs for the derived power. The values are end-aligned and monospace. In a narrow
-  window the "Average" column is hidden. (Main 1588-1591, gst.css 285, 291-292)
+  window the table has two columns, "Sensor" and "Maximum": the "Minimum" and "Average" columns and
+  their headers are hidden, and a second dimmed line under the name reads "Min <minimum> · avg
+  <average>", for example "Min 51.9 °C · avg 72.0 °C". (Main 1649-1663; RunView 202-205; gst.css
+  292-298)
 - "Parameters" (AdwPreferencesGroup of property rows): one row per step, titled "<test title>" or
   "<n> · <test title>" in a sequence, with the value "<parameters>. Run by <engine>." (the
   parameters as in the shared text); then "When an error is found" with "Continue, to find every
@@ -2824,6 +3301,8 @@ ends, with these differences and result-only parts (RunView 50-65, 197-217; Main
   "Memory", "Board and firmware", "System" ("<distribution>, kernel <version>") and "Versions" ("GST
   1.0.0 · Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches) · OpenDCDiag (snapshot
   f428e9a) · GST memory engine 1.0.0").
+- The "Temperature stop" row reads the current preference of the machine, not the one that applied
+  during the run (Main 1629).
 
 #### Deleting a result
 
@@ -2831,13 +3310,14 @@ ends, with these differences and result-only parts (RunView 50-65, 197-217; Main
 "Delete This Result?", the body "The run and its full result are removed from the history." and the
 responses "Cancel" (default, also the close response) and "Delete" (destructive). On "Delete" the
 run is removed, the navigation returns to the main page, the Test view is cleared if it still showed
-that run, and the toast "Result deleted" appears. The toast has no "Undo" button. (Main 2115, 2186)
+that run, and the toast "Result deleted" appears. The toast has no "Undo" button. (Main 2262, 2336)
 
 ### Interrupted runs
 
 The application writes a log while it tests. A run whose log ends without an end is kept as
 interrupted, with three facts taken from the log: when the log ended, what was running, and the last
-sensor values. (Main 1654-1671)
+sensor values. A run that had already found an error when the log ended is kept as failed instead:
+an error is a result, whatever happens after it. (Main 1738-1760)
 
 - **What was running** (`whereAt`): "<test title>", plus " (step <i> of <n>)" in a sequence; during
   a core turn ", Core <N> (CPUs <a> and <b>)" (or "(CPU <a>)" for a core with one thread), " in
@@ -2846,72 +3326,89 @@ sensor values. (Main 1654-1671)
   min 40 s into its turn".
 - **Last values** (`lastValues`), in order: the package temperature when the machine has one; the
   clock, as "Core <N> clock" during a core turn and "Mean clock" otherwise, when the machine reports
-  clocks; the first voltage sensor whose label contains "Core"; the first two pinned sensors, where
-  they have a value.
+  clocks; the first voltage sensor whose label contains "Core"; the first two sensors the user had
+  pinned at that moment, leaving out the package sensor, the derived power and sensors without a
+  value. The sensors are kept as sensors with their numbers, so they are shown under the name the
+  user gives them now and in the temperature unit chosen now (`lastRows`, Main 1753-1755).
 
 **In the list.** The row has the pill "Interrupted" with the broken line, the time until the log
-ended as its duration and "None" in the Errors column (unless errors were logged before).
+ended as its duration and "None" in the Errors column. A run that had errors shows the pill
+"Failed" and its error count instead.
 
 **When opened.** The verdict title is "Interrupted", the sentence is "The machine froze or restarted
 <duration> into the run, during <what was running>." and the note is "For someone tuning a
-processor, a freeze is a result too." The event log ends with "Ended: interrupted". "Run Again",
-sharing and deleting work as for any result. (Main 1214, 1192)
+processor, a freeze is a result too." The event log ends with "Ended: interrupted". For a run that
+had errors, the title is "Failed", the sentence is the failed sentence followed by " Then
+interrupted: the machine froze or restarted <duration> into the run, during <what was running>.",
+the note is "A run that has found an error is failed, whatever happens after it." (or, with memory
+errors, "The memory test cannot tell which module holds a failing address."), and the event log ends
+with "Ended: failed". "Run Again", sharing and deleting work as for any result. (Main 1228,
+1239-1255)
 
-**At the next start.** The Test view, when no run is shown, puts a card above the quick check card
-(Main 35-48, 1739-1743). The accessible label of the card is its heading. In order: the
+**At the next start.** The card concerns only the run that was interrupted last, which is the most
+recent run. The Test view, when no run is shown, puts it above the quick check card (Main 35-48,
+1830-1834, 2133-2137). The accessible label of the card is its heading. In order: the
 warning-coloured badge with the broken line; the heading "The Last Test Did Not Finish"; the text
 "The machine froze or restarted while “<run title>” was running. GST found its log when it started
-again. For someone tuning a processor, that is a result too."; a two-column list of dimmed labels
-and values:
+again. For someone tuning a processor, that is a result too." (for a run that had errors, the last
+sentence is "It had already found an error, so the run is failed."); a two-column list of dimmed
+labels and values:
 
 - "Test": "<title>, started <date>"
 - "When the log ended": "<duration> into the run"
 - "Running": what was running
 - one row "Last <name>" per last value
 
-and the pill buttons "Open Result" (opens the result page; the card stays) and "Dismiss" (flat;
-removes the card). The card also goes away when any run starts, and it is not shown when its run has
-been deleted. In a narrow window the badge sits above the text and the list becomes one column.
+and the pill buttons "Open Result" (opens the result page and removes the card) and "Dismiss" (flat;
+removes the card). The card also goes away when any run starts and after "Clear History…", and it is
+not shown when its run has been deleted. In a narrow window the badge sits above the text and the
+list becomes one column.
 
-Cases: on A the rows are "Last Tctl" "73.7 °C", "Last Core 7 clock" "4.65 GHz", "Last CPU Core
-Voltage" "1.334 V", "Last Water In" "37.2 °C", "Last CPU VRM Temperature" "48.7 °C". On B ("Core by
-Core", one round): "Test" is "Core by Core, started Today 19:49", "When the log ended" is "15 min 40
-s into the run", "Running" is "Core by Core, Core 20 (CPUs 10 and 11), 40 s into its turn", then
-"Last Package id 0", "Last Core 20 clock", "Last Composite". On C (three rounds): "Running" is "Core
-by Core, Core 1 (CPUs 1 and 3) in round 1, 40 s into its turn", then "Last Package id 0", "Last Core
-1 clock", "Last fan1" (a fan, "3374 RPM"). On D ("All Cores"): "Running" is just "All Cores", then
-"Last Tctl" and "Last Mean clock". On E, with no sensors and no clocks, the list ends after
-"Running".
+Cases, from the preset (a run started three hours before, so "started Today <HH:MM>"; the values
+move
+a little with the simulated time): on A ("Core by Core", one round) "When the log ended" is "17 min
+40 s into the run", "Running" is "Core by Core, Core 5 (CPUs 5 and 21), 2 min 40 s into its turn",
+then "Last Tctl" "73.5 °C", "Last Core 5 clock" "4.68 GHz", "Last CPU Core Voltage" "1.333 V", "Last
+Water In" "37.4 °C", "Last CPU VRM Temperature" "48.6 °C". On B ("Core by Core", one round): "When
+the
+log ended" is "15 min 40 s into the run", "Running" is "Core by Core, Core 20 (CPUs 10 and 11), 40 s
+into its turn", then "Last Package id 0", "Last Core 20 clock", "Last Composite". On C (three
+rounds): "When the log ended" is "3 min 40 s into the run", "Running" is "Core by Core, Core 1 (CPUs
+1 and 3) in round 1, 40 s into its turn", then "Last Package id 0", "Last Core 1 clock", "Last fan1"
+(a fan, "3,374 RPM"). On D ("All Cores", "30 min 30 s into the run"): "Running" is just "All Cores",
+then "Last Tctl" and "Last Mean clock". On E, with no sensors and no clocks, the list ends after
+"Running". The seeded "Overnight" run on A is interrupted too, but has no card.
 
 ### Share dialog
 
 An AdwDialog, 600 wide, titled "Share “<run title>”", with an AdwHeaderBar. It opens from "Share…"
-on a verdict card (Test view or result page) and from "Share Result…". (Main 366-381, 2114,
-2261-2262, 2303-2306)
+on a verdict card (Test view or result page) and from "Share Result…". (Main 370-385, 2261,
+2424-2425, 2468-2471)
 
 Content in order:
 
 1. A dimmed paragraph: "Text that reads well when pasted into a forum or a support request. No
    serial numbers and no host name unless you add them."
 2. The text preview: a framed, read-only, monospace view (GtkTextView) that wraps long lines and
-   scrolls beyond a fixed height (300 px in the prototype; gst.css 279). It changes at once when a
+   scrolls beyond a fixed height (300 px in the prototype; gst.css 286). It changes at once when a
    switch below changes.
-3. A boxed list with two AdwSwitchRows: "Include the Host Name", with the host name as subtitle
-   ("threadripper" on A, "xps" on B, "t460" on C, "render01" on D, "fedora-vm" on E); and "Include
-   Serial Numbers" with the subtitle "Of the memory modules". Both are off by default and are the
-   same settings as Preferences › Data › "Sharing Results": a change here is kept.
+3. A boxed list with two AdwSwitchRows, in the same order as in Preferences: "Include Serial
+   Numbers" with the subtitle "Of the memory modules"; and "Include the Host Name", with the host
+   name as subtitle ("threadripper" on A, "xps" on B, "t460" on C, "render01" on D, "fedora-vm" on
+   E). Both are off by default and are the same settings as Preferences › Data › "Sharing Results":
+   a change here is kept.
 4. End-aligned buttons: "Save as JSON…" and "Copy Text" (suggested).
 
 "Copy Text" copies the previewed text to the clipboard and shows the toast "Result copied as text";
 the dialog stays open. "Save as JSON…" closes the dialog and shows the toast "Saved as
-gst-result-<YYYY-MM-DD>.json", with the start date of the run. The prototype shows neither a file
-chooser nor the content of the JSON file.
+gst-result-<YYYY-MM-DD>.json", with the start date of the run (taken in UTC). The prototype shows
+neither a file chooser nor the content of the JSON file. (Main 2470)
 
 #### Text format
 
 The text is plain: lines end with a newline, blocks are separated by one empty line, and there is no
 trailing newline. Indentation is two spaces, four for the serial lines and the memory error details.
-(Main 1609-1639)
+(Main 1683-1715)
 
 ```text
 GST 1.0.0 · <run title>: <VERDICT>
@@ -2943,55 +3440,69 @@ Sensors during the run (min / avg / max)
 Which parts are optional or repeat:
 
 - " on <host name>" appears only with "Include the Host Name".
-- "Test" has one line per step; the number "<i>. " appears only when the run has more than one step.
+- "Test" has one line per step of the sequence, including a step that was skipped because its test
+  is not available on the machine; the number "<i>. " appears only when the run has more than one
+  step.
 - The block "Errors" appears only when the run has errors, with one group per error.
 - The block "Cooling" appears only for a completed Cooling test on a machine that has a cooling
-  result; <limit> is "temperature", "power" or "clock", and " (inferred)" is added when the limit
-  was inferred from behaviour.
+  result (not for one ended by an error, a stop or a safety stop); <limit> is "temperature", "power"
+  or "clock", and " (inferred)" is added when the limit was inferred from behaviour. When the
+  temperatures did not settle within the maximum time of the test, the line ends with " Did not
+  settle within <maximum> min."
 - The serial line appears once per filled memory slot, only with "Include Serial Numbers".
 - <board> is the board, or the product name when the board is not described.
 - The block "Sensors during the run (min / avg / max)" appears only when there is at least one row
-  (not on E); <name> is cut or padded with spaces to exactly 24 characters.
+  (not on E); <name> is never cut and is padded with spaces to the length of the longest name of
+  the block plus two, so that the values line up (24 characters on A, 14 on B and C, 12 on D).
 
 The variable parts:
 
 - **<VERDICT>**: the verdict word in upper case; for an aborted run with its reason: "ABORTED:
   TEMPERATURE LIMIT", "ABORTED: SWITCHED TO BATTERY", "ABORTED: SHORT OF MEMORY".
-- **Verdict sentence** (Main 1196-1214), the same as on the verdict card:
-  - Passed: "No errors in <duration>." or "No errors in <duration> over <n> steps."
+- **Verdict sentence** (Main 1234-1258), the same as on the verdict card:
+  - Passed: "No errors in <duration>." or "No errors in <duration> over <n> steps.", where <n>
+    counts the steps that ran ("over 1 step" when only one did); when steps were skipped, followed
+    by
+    " 1 step was skipped: not available on this machine." or " <n> steps were skipped: not available
+    on this machine."
   - Failed: up to three parts joined by "; " and closed by a full stop: "<n> error on 1 core: core
     <N> (<kind>)" / "<n> errors on <m> cores: core <N> (<kind>), core <N> (<kind>)", "<n> memory
     error" / "<n> memory errors", "<n> reported by the kernel". The kinds are "wrong result",
     "worker crashed", "worker hung", "diagnostic test failed". If the run was then stopped: " Then
     stopped by you after <duration>."; if a safety stop followed: " Then aborted: <reason
-    sentence>".
+    sentence>"; if the run stopped at the first error: " The run stopped at the first error, after
+    <duration>."; if the machine then froze: " Then interrupted: the machine froze or restarted
+    <duration> into the run, during <what was running>."
   - Stopped: "Stopped after <duration>, no errors so far."
   - Aborted: the reason sentence, for example "The processor reached 90.1 °C, the limit set in
-    Preferences." or "The laptop switched to battery 23 min into the run."
+    Preferences." or "The laptop switched to battery 23 min into the run." A temperature in it is
+    stored as a number and follows the unit chosen when the text is shown ("194.2 °F").
   - Interrupted: as given above.
-- **Start date and duration**: the date format and the long duration form given above.
-- **Parameters** (`paramText`, Main 931-938, 1599-1606), a comma-separated list:
+- **Start date and duration**: the absolute date with the year and the duration style given above,
+  for example "Mon 30 Nov 2026, 19:49, ran 1 h 36 min".
+- **Parameters** (`paramText`, Main 957-964, 1669-1680), a comma-separated list:
   - the summary: for Cooling "Until the temperatures settle, at most <n> min"; otherwise "Until
     stopped", "<n> round" / "<n> rounds" or the duration in words; Core by Core adds "<short
     duration> per core"; Memory adds the amount, for example "30.0 GiB" (one decimal below 100 GiB,
     none from 100);
-  - for All Cores, Core by Core, Processor Diagnostic, and Processor and Memory: "all sizes", "small
-    sizes", "medium sizes" or "large sizes", then the instruction set, as "AVX2 (automatic)" or
-    "SSE2 (automatic)" when chosen automatically, else its name;
+  - for All Cores, Core by Core, and Processor and Memory: "all sizes", "small sizes", "medium
+    sizes" or "large sizes"; for these and Processor Diagnostic, which has no size, the instruction
+    set, as "AVX2 (automatic)" or "SSE2 (automatic)" when chosen automatically, else its name;
   - for Core by Core: "in sequence", "alternating", "random order" or "preferred cores first"; "both
-    threads" or "one thread per core"; "skipping <n>" when cores are skipped;
-  - "<k> of <N> logical CPUs" when only some CPUs were chosen;
-  - for Memory: "<n> threads", "<k> of 8 pattern tests". Processor and Memory gets neither these nor
-    the amount of memory: its line reads like "Processor and Memory: 1 hour, all sizes, AVX2
-    (automatic)".
-- **Errors** (Main 1133-1155, 1617-1624), one group each:
+    threads" or "one thread per core"; when cores are skipped, "skipping core <N>" or "skipping
+    cores <N>, <N> and <N>", by core number in ascending order;
+  - except for Core by Core, "<k> of <N> logical CPUs" when only some CPUs were chosen;
+  - for Memory: "<n> thread" / "<n> threads", "<k> of 8 pattern tests". Processor and Memory gets
+    neither these nor the amount of memory: its line reads like "Processor and Memory: 1 hour, large
+    sizes, AVX2 (automatic)" (its size defaults to large).
+- **Errors** (Main 1168-1191, 1691-1698), one group each:
   - A processor error: " <CPU name>: <kind> after <duration>.", with " (segmentation fault)" (the
     signal) for a crash or " (no progress for 30 s)" for a hang inserted before the full stop; then
     one line, also indented by two spaces: "Size <size>, <instruction set>. <temperature>, <clock>
     GHz." For a diagnostic failure the second line is "<diagnostic test>. Expected <value>, got
     <value>." The temperature is left out on a machine without a temperature sensor and the clock on
     a machine without clock information; on E the line is "Size 16K, SSE2. ", ending with a space.
-    The CPU name (`cpuName`, Main 872-878) is "CPU <n> (core <N>" plus ", first thread" or ", second
+    The CPU name (`cpuName`, Main 892-898) is "CPU <n> (core <N>" plus ", first thread" or ", second
     thread" when the core has two threads, plus ", performance core" or ", efficiency core" on a
     processor with two kinds of cores, then ")": "CPU 3 (core 3, first thread)", "CPU 13 (core 25,
     efficiency core)", "CPU 2 (core 4, first thread, performance core)", "CPU 1 (core 1)". The
@@ -3005,15 +3516,18 @@ The variable parts:
 - **Memory summary**: "<n> × <size> GiB <type>-<speed> (<manufacturer> <part number>)", for example
   "2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOD)"; without module information "<total> · no
   module information", for example "4.0 GiB · no module information" (E).
-- **Sensors** (`statsRows`, Main 1582-1593): the package temperature sensor; then the pinned
-  sensors; then the first four other temperature sensors that have a value, in the order in which
-  the machine lists its sensors, device by device; each sensor once (one of the four that is already
-  pinned is not replaced by a fifth), a sensor without a value is skipped, and each is under the
-  name the user gave it; then "Mean clock" in GHz with two decimals when the machine reports clocks,
-  for example "1.88 GHz / 2.17 GHz / 2.54 GHz"; then the derived power when it is set up, under its
-  name ("Derived power" unless renamed), in whole watts, for example "Derived power 13 W / 52 W / 55
-  W". Values use the unit preference: temperatures with one decimal and " °C" or " °F", fans "<n>
-  RPM", voltages three decimals and " V", currents one decimal and " A", power one decimal and " W".
+- **Sensors** (`statsRows`, Main 1649-1663): the package temperature sensor; on a machine that
+  measures power, its power sensor (D: "Processors", for example "Processors  118.1 W / 187.9 W /
+  201.7 W"); then the pinned sensors; then the first four other temperature sensors that have a
+  value, in the order in which the machine lists its sensors, device by device; each sensor once
+  (one of the four that is already pinned is not replaced by a fifth), a sensor without a value is
+  skipped, and each is under the name the user gave it; then "Mean clock" in GHz with two decimals
+  when the machine reports clocks, for example "1.88 GHz / 2.17 GHz / 2.54 GHz"; then, on a machine
+  without a power sensor, the derived power when it is set up, under its name ("Derived power"
+  unless renamed), in whole watts, for example "13 W / 52 W / 55 W". Values use the unit preference:
+  temperatures with one decimal and " °C" or " °F", fans "<n> RPM" with a comma between thousands
+  ("3,264 RPM"), voltages three decimals and " V", currents one decimal and " A", power one decimal
+  and " W".
 
 #### Example
 
@@ -3022,7 +3536,7 @@ Machine A, the failed "Core by Core" run, with both switches on:
 ```text
 GST 1.0.0 · Core by Core: FAILED
 1 error on 1 core: core 3 (wrong result).
-Mon 30 Nov 19:49, ran 1 h 36 min on threadripper
+Mon 30 Nov 2026, 19:49, ran 1 h 36 min on threadripper
 
 Test
   Core by Core: 2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
@@ -3055,16 +3569,18 @@ Sensors during the run (min / avg / max)
 
 With both switches off, the third line ends after "ran 1 h 36 min" and the four serial lines are
 absent. Other first lines, for comparison: "GST 1.0.0 · Overnight: INTERRUPTED" followed by "The
-machine froze or restarted 2 h 11 min into the run, during Core by Core (step 2 of 4), Core 7 (CPUs
+machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPUs
 7 and 23) in round 2, 2 min 40 s into its turn."; and for a sequence the test lines read " 1. All
 Cores: 10 minutes, all sizes, AVX2 (automatic)" and " 2. Memory: 1 round, 30.0 GiB, 16 threads, 8 of
 8 pattern tests". The Cooling block on A reads " Limited by temperature (inferred). Sustained 3.70
-GHz, highest 4.05 GHz, in the first seconds."
+GHz, highest 4.05 GHz, in the first seconds."; in the review state "Cooling test, not settled in
+time" (a Cooling test with at most 20 min) it reads " Limited by temperature (inferred). Sustained
+3.70 GHz, highest 4.05 GHz, in the first seconds. Did not settle within 20 min."
 
 ### Preferences dialog
 
 An AdwPreferencesDialog with two pages. It opens from the primary menu and with Ctrl+,. Every change
-applies at once. (Main 414-452, 1955-1958, 2308-2320)
+applies at once. (Main 418-456, 2065-2068, 2473-2487)
 
 #### Page "General" (icon `preferences-system`)
 
@@ -3076,22 +3592,25 @@ applies at once. (Main 414-452, 1955-1958, 2308-2320)
 **Group "Safety Stops"**, description "A safety stop ends a run as aborted. It is not a hardware
 fault."
 
-- An AdwSwitchRow for the temperature stop, which depends on the machine (Main 2310-2311, 1376):
+- An AdwSwitchRow for the temperature stop, which depends on the machine (Main 1422-1423,
+  1896-1898, 2475-2476):
   - The processor reports a limit (B and C, 100 °C): title "Stop at the Processor’s Limit", subtitle
     "This processor reports a limit of 100.0 °C." (in Fahrenheit "212.0 °F"). On by default. No
     further row.
   - The processor reports no limit but has a temperature sensor (A and D): title "Stop Above a
     Temperature", subtitle "This processor reports no limit. Without a value, only its own
     protection applies." Off by default. Below it an AdwSpinRow "Stop At, °C", range 50 to 110, no
-    step given (1), showing 95 until a value is set. The spin row is shown whether the switch is on
-    or off; changing it stores the value and turns the switch on.
+    step given (1), showing 95 until a value is set. With Fahrenheit chosen, the title is "Stop At,
+    °F" and the range and the value are converted and rounded to whole degrees (122 to 230, 203);
+    a value entered is stored in Celsius. The spin row is shown whether the switch is on or off;
+    changing it stores the value and turns the switch on.
   - No temperature sensor (E): title "Stop Above a Temperature", subtitle "This machine has no
     temperature sensor." The switch is off and insensitive; no spin row.
-  - Effect: while a test runs and the stop is on, the run is aborted as soon as the package
-    temperature reaches the limit, with the reason "Temperature Limit" and the sentence "The
-    processor reached <temperature>, its own reported limit." or "…, the limit set in Preferences."
-    The setting also drives the "Temperature stop" row of a result and the limit texts of the
-    package card.
+  - Effect: while a test runs, also while a memory test is still taking its memory, and the stop is
+    on, the run is aborted as soon as the package temperature reaches the limit, with the reason
+    "Temperature Limit" and the sentence "The processor reached <temperature>, its own reported
+    limit." or "…, the limit set in Preferences." The setting also drives the "Temperature stop" row
+    of a result and the limit texts of the package card.
 - AdwSwitchRow "Stop When a Laptop Switches to Battery": on by default, shown on every machine. When
   on, a run is aborted with the reason "Switched to Battery" and the sentence "The laptop switched
   to battery <duration> into the run."
@@ -3108,39 +3627,45 @@ fault."
   "GST stays reachable through its icon in the top bar."; otherwise "Not available on this desktop:
   it has no tray. GST asks instead." or "Not available on this desktop: background running is not
   allowed. GST asks instead." The row stays sensitive in every case.
-- Effect when the window is closed during a test (Main 2163-2178): with "Stop the test" the run ends
-  as stopped, with the event "Stopped: the window was closed", and the application quits. With
-  "Ask", or whenever the desktop cannot keep GST in the background, an AdwAlertDialog "A Test Is
-  Running" offers "Keep Window Open" (default and close response), "Keep Testing in the Background"
-  (suggested, only where that is possible) and "Stop Test and Close" (destructive); its body is
-  "Closing the window ends the test unless GST keeps it running in the background.", "This desktop
-  has no tray, so the test can’t go on without its window." or "This desktop doesn’t allow GST to
-  run in the background, so the test can’t go on without its window." Otherwise the window hides,
-  the test goes on, and the notification "GST Keeps Testing" appears, with the body "<run title>
-  goes on in the background. The GST icon in the top bar shows the window or stops the test." and
-  the buttons "Show" and "Stop Test" (Main 2051, 2278).
+- Effect when the window is closed during a test (Main 2312-2328, 2338-2342): with "Stop the test"
+  the run ends as stopped, with the event "Stopped: the window was closed", and the application
+  quits. With "Ask", or whenever the desktop cannot keep GST in the background, an AdwAlertDialog "A
+  Test Is Running" offers "Keep Window Open" (default and close response), "Keep Testing in the
+  Background" (suggested, only where that is possible) and "Stop Test and Close" (destructive); its
+  body is "Closing the window ends the test unless GST keeps it running in the background.", "This
+  desktop has no tray, so the test can’t go on without its window." or "This desktop doesn’t allow
+  GST to run in the background, so the test can’t go on without its window." Otherwise the window
+  hides, the test goes on, and the notification "GST Keeps Testing" appears, with the body "<run
+  title> goes on in the background. The GST icon in the top bar shows the window or stops the test."
+  and the buttons "Show" and "Stop Test". It is sent whenever the window hides during a run, also
+  through "Keep Testing in the Background" in the dialog, whatever the notification switches say
+  (Main 2179, 2326-2327, 2341).
+- After "Stop the test" or "Stop Test and Close", the run stays the run of the Test view, so when
+  GST
+  is launched again the Test view shows its result.
 - When the desktop has no tray and also does not allow background running, the subtitle of the row
-  names the missing tray, while the body of the dialog names the missing permission (Main 2164,
-  2314).
+  names the missing tray, while the body of the dialog names the missing permission (Main 2313,
+  2479).
 - When no test runs, closing the window only hides it: GST stays running where the desktop has a
-  tray and allows background running, and quits otherwise (Main 2173).
+  tray and allows background running, and quits otherwise (Main 2322).
 
-**Group "Notifications"**: three AdwSwitchRows, all on by default (Main 2046-2047, 2137).
+**Group "Notifications"**: three AdwSwitchRows, all on by default (Main 2173-2175, 2284).
 
-- "End of a Run", subtitle "With its verdict": the notification when a run ends in any way but a
-  safety stop, titled "Test Passed", "Test Stopped" or "Test Failed: <n> Error" / "<n> Errors". Its
+- "End of a Run", subtitle "With its verdict": the notification when a run ends, except a run that
+  a safety stop aborted, titled "Test Passed", "Test Stopped" or "Test Failed: <n> Error" / "<n>
+  Errors". A run that had failed and was then aborted by a safety stop notifies here, as failed. Its
   body is "<run title>. <verdict sentence>" and its button is "Show".
 - "First Error": the notification at the first error of a run, titled "Error Found on Core <N>" for
   a processor error and "Error Found" for a memory error or one reported by the kernel. Its body is
   the short form of the error ("CPU 19 (core 3): wrong result", "Memory: 3 errors in “Moving
   inversions”", "Kernel: machine check, corrected"), a full stop, and "The test stops." when the run
-  stops at the first error, "The test goes on, to count every error." for a memory error, otherwise
-  "The test continues, to find every failing core." Its buttons are "Show" and, unless the test
-  stops, "Stop Test".
-- "Safety Stop": the notification when a safety stop ends the run, titled "Test Aborted: <reason>"
-  (or "Test Failed: …" when the run already had errors), with the same body and button as "End of a
-  Run". "Show" on any notification shows the window on the Test view; "Stop Test" also opens the
-  "Stop the Test?" dialog (Main 2278).
+  stops at the first error, "The test goes on, to count every error." for a memory error, "The test
+  continues, to find every failing core." for a processor error, and "The test continues." for an
+  error reported by the kernel. Its buttons are "Show" and, unless the test stops, "Stop Test".
+- "Safety Stop": the notification when a safety stop aborts a run that had no errors, titled "Test
+  Aborted: <reason>", with the same body and button as "End of a Run". "Show" on any notification
+  shows the window on the Test view; "Stop Test" also opens the "Stop the Test?" dialog, and is
+  insensitive while the run is stopping (Main 2443).
 
 #### Page "Data" (icon `document-open-recent`)
 
@@ -3151,8 +3676,11 @@ fault."
 - AdwButtonRow "Clear History…" (destructive): closes Preferences and opens an AdwAlertDialog with
   the heading "Clear the History?", the body "Every result on this machine is deleted, with its
   errors, graphs and events." and the responses "Cancel" (default and close response) and "Clear
-  History" (destructive). On confirmation every run is removed and the toast "History cleared"
-  appears; there is no undo. (Main 2301, 2187)
+  History" (destructive). On confirmation every run of the machine is removed, the Test view is
+  cleared if it shows a finished run, the card for an interrupted run goes away, the navigation
+  returns to the main page, and the toast "History cleared" appears; there is no undo. A running
+  test
+  is not touched. (Main 2466, 2337)
 
 **Group "Sharing Results"**, description "What a copied or saved result includes."
 
@@ -3160,7 +3688,7 @@ fault."
 - AdwSwitchRow "Include the Host Name": off by default. Both are the settings of the share dialog;
   neither has a subtitle here. They do not govern "Copy Hardware Information": that text never
   carries the host name, and its serial numbers follow the switch "Show Serial Numbers" of the
-  Hardware view (Main 174, 1640-1645, 2212).
+  Hardware view (Main 174, 1723-1729, 2371).
 
 **Group "Sensors"**
 
@@ -3169,17 +3697,20 @@ fault."
   × <voltage sensor>" once set up, for example "On: CPU VRM Output Current (curr1) × CPU Core
   Voltage (in0)"; and where it cannot be set up, "Not available. The only current and voltage
   sensors are the battery’s: their product is the whole laptop’s power while it discharges, never
-  the processor’s." (B, C) or "Not available. This machine has no current or voltage sensor." (D,
-  E). Only where it can be set up, the row has a suffix button, "Set Up…" or, once set up,
-  "Change…", which opens the derived power dialog. (Main 446-447, 1079-1083, 2318-2320)
+  the processor’s." (B, C), "Not available. This machine measures power: Processors." (D, which has
+  a
+  real power sensor; the name follows the user's name for it) or "Not available. This machine has no
+  current or voltage sensor." (E). Only where it can be set up, the row has a suffix button, "Set
+  Up…" or, once set up, "Change…", which opens the derived power dialog. (Main 450-451, 1109-1113,
+  2483-2485)
 - AdwButtonRow "Reset Names, Hidden Sensors and Pins": acts at once, without confirmation; sensor
   names return to the driver's, hidden sensors show again, the pins return to their initial set, and
-  the toast "Sensor names, hidden sensors and pins reset" appears. (Main 2211)
+  the toast "Sensor names, hidden sensors and pins reset" appears. (Main 2370)
 
 ### Keyboard Shortcuts dialog
 
-An AdwShortcutsDialog, opened from the primary menu and with Ctrl+?. Three sections (Main 454-472,
-2326, 2215-2223):
+An AdwShortcutsDialog, opened from the primary menu and with Ctrl+?. Three sections (Main 458-476,
+2491, 2374-2384):
 
 | Section | Title | Keys |
 | --- | --- | --- |
@@ -3198,11 +3729,14 @@ An AdwShortcutsDialog, opened from the primary menu and with Ctrl+?. Three secti
 Alt+1 to Alt+4 also return to the main page when a setup, sequence or result page is open. Ctrl+W
 closes the window with the behaviour described under "Background". Ctrl+Q behaves like "Quit" in the
 menu. Shift+Ctrl+C copies the hardware text from any view and any page, with the toast "Hardware
-information copied".
+information copied". Ctrl+Return starts the quick check like its button, through the same warnings
+dialog ("Start the Quick Check?") when something may spoil the result. Ctrl+. opens the "Stop the
+Test?" dialog while a test runs and is not already stopping; otherwise it does nothing. The
+prototype handles the keys on the window and does not check whether a dialog is open.
 
 ### About dialog
 
-An AdwAboutDialog, opened with "About GST" (Main 474, 2323-2328):
+An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
 
 - Application icon: the GST icon. Application name: "GST". Developer name: "Roberto Leinardi".
   Version: "1.0.0".
@@ -3225,364 +3759,41 @@ An AdwAboutDialog, opened with "About GST" (Main 474, 2323-2328):
 - Legal sections: "Mlucas, with changes by the GST project", "© Ernst W. Mayer", licence
   GPL-2.0-or-later; "OpenDCDiag", "© Intel Corporation", licence Apache-2.0.
 
-## Gaps found in the prototype
+#### Still differs from the decisions
 
-Listed by the extraction, with line references into the prototype. The rules in [Decisions on the
-gaps](#decisions-on-the-gaps) settle them; they are kept so that each decision can be traced to what
-prompted it.
+- Rule 3: the prototype has one duration style only; `fmtDurShort` is `fmtDur`, so the banner and
+  the
+  estimates show seconds ("Core by Core is running, 28 min 15 s, no errors so far") instead of a
+  short form such as "28 min" (Main 639, 2408).
+- Rule 4: the "Temperature stop" row of a result reads the current preference of the machine (Main
+  1629), and the derived power row of "Sensors During the Run" and of the shared text uses the
+  derived power set up now (Main 1660), not what was stored with the run.
+- Rule 7: the keys are handled on the window wrapper with no check for an open dialog, so the
+  shortcuts also act while a dialog is open (Main 23, 2374-2384).
+- Rule 48: "Keep Runs" changes only the caption of the History view; no run is deleted at start or
+  at any other time (Main 2055, 2481).
+- Rule 50: "Save as JSON…" only closes the dialog and shows the toast; there is no file chooser and
+  no file, and the privacy switches have nothing to act on (Main 2470).
 
-### The window and the desktop
+#### Open in the prototype
 
-1. **Shortcuts without a handler.** The shortcuts dialog lists "Start the Quick Check" (Ctrl+Return)
-   and "Stop the Test" (Ctrl+.), but the key handler implements neither. It is not defined whether
-   Ctrl+Return goes through the warnings dialog, or whether Ctrl+. opens "Stop the Test?". (Main
-   456-457, 2215-2223, 2326)
-2. **Tray icon after a run that was stopped or aborted.** Every finished run that did not pass gets
-   the error icon (the cross), also Stopped and Aborted, which are not errors. (Main 2266)
-3. **The background notification and the preference "End of a Run".** When the window hides
-   directly, "GST Keeps Testing" is sent only if "End of a Run" is on; when it hides through the
-   dialog, it is always sent. No preference names this notification. (Main 2177, 2191)
-4. **"Hide GST" in the tray menu** runs the rules of closing the window. With the preference "Stop
-   the test" it stops the test and quits; with "Ask" it opens the dialog. (Main 2274, 2175-2176)
-5. **Closing the window with no test running** leaves GST running in the tray when there is one. The
-   notes describe only the case during a test. (Main 2173; Notes 54)
-6. **The "Start" submenu of the tray** starts the Quick Check without the warnings dialog that the
-   button in the window shows. (Main 2272-2275, 2098-2101)
-7. **Text of the first-error notification.** For an error reported by the kernel it says "The test
-   continues, to find every failing core." For a sequence set to stop at a failed step it says that
-   the test continues although the run ends in the same moment. (Main 2137-2138)
-8. **Which preference gates the notification of a failed run that is then aborted.** The title is
-   "Test Failed: <n> Errors", but the switch that is consulted is "Safety Stop". (Main 2044-2047)
-9. **Body of the close dialog.** When the desktop has no tray and also denies background running,
-   only the denial is named, while the subtitle of the preference names only the missing tray ("Not
-   available on this desktop: it has no tray. GST asks instead."). The text is also chosen from the
-   state before the dialog opens, so the state "15 · Window closed, no tray" can show the denial
-   text if "Background Running Allowed" was off just before. (Main 2164, 2014, 2314)
-10. **Quit against close.** "Stop Test and Close" logs the event "Stopped: the window was closed";
-    "Stop and Quit" logs no event. Both end the run at once, without the stopping phase that "Stop"
-    has. (Main 2190, 2193)
-11. **After "Stop Test and Close"** GST is not running, but the end-of-run notification with "Show"
-    is still there, and "Show" starts GST with the result in the Test view. Whether a new launch
-    opens on that result is not stated. (Main 2190, 2278)
-12. **Temperature unit.** The row "Stop At, °C" and its range 50 to 110 do not follow the unit. The
-    text of the state "12 · Aborted" on machine A ("90.1 °C") and the cooling texts of the machine
-    data are fixed strings in Celsius. (Main 290, 421, 2001, 733-736)
-13. **Plural in the dashed box.** It writes ", 1 errors"; the tray writes ", 1 error". The box is
-    not part of the application. (Main 2291, 2267)
-14. **Breakpoint and minimum size.** The prototype shows two widths, 1220 and 400 pixels, and no
-    width at which the layout changes, and no minimum size. (Main 2282)
-15. **Sorting the history when narrow.** With the headers "Date", "Duration" and "Errors" hidden,
-    the default sort by date cannot be chosen again once it was changed. (Main 1942-1943; gst.css
-    288)
-16. **High contrast** is asked for in the brief and not shown. (brief 489)
-17. **"Stop Test" while the run is already stopping.** The item "Stop Test" of the tray menu and the
-    button "Stop Test" of a notification stay available in the stopping phase. They open "Stop the
-    Test?" again, and "Stop" then logs a second event "Stop requested by you" and starts the wait
-    again. (Main 2111, 2271, 2274, 2278)
-18. **Length of the runs in the states 11 and 12.** A Memory run of 4 rounds lasts 7 min 48 s on A,
-    7 min 31 s on B, 8 min 37 s on C, 19 min 10 s on D and 1 min 23 s on E. The state "11 · Stopped
-    by the user" shows it stopped after 12 min, which is past its end on every machine but D, and
-    the state "12 · Aborted by a safety stop" shows it aborted after 2 min 32 s on E, also past its
-    end. (Main 1998, 2003)
-19. **No singular in the short text of a memory error.** The first-error notification writes
-    "Memory: <n> errors in “<pattern test>”" for every count, while the title of the same error in
-    the run view has "1 error". The prototype only ever injects a count of 3. (Main 1117, 1136,
-    1138)
+- Rule 33 reads "Quitting logs the same with "Stopped: GST was quit"". After "Stop and Quit" the
+  prototype logs "Stopped: GST was quit" and "Ended: stopped" without "Stop requested by you"; the
+  stop on closing the window logs "Stopped: the window was closed" the same way (Main 2324, 2340,
+  2343). Whether "Stop requested by you" belongs before these is not settled.
+- The designer reported that the history sort menu always uses the descending icon, but the
+  prototype switches to `view-sort-ascending` while the order is ascending (Main 2049). The text
+  above follows the prototype.
+- The card for an interrupted run that had errors still shows the warning-coloured badge with the
+  broken line, while its text, the list and the result say Failed (Main 37, 1832).
+- "Run Again" on the verdict card of the Test view clears the finished run before the warnings
+  dialog opens, so "Cancel" in that dialog leaves the Test view without the result (Main 2260).
+- In the shared text, a step skipped because its test is not available is listed under "Test" like
+  a step that ran, with no mark; only the verdict sentence says how many steps were skipped (Main
+  1237, 1690).
+- On D, two sensors are both named "Tctl" (devices "Processor 0" and "Processor 1"). In "Sensors
+  During the Run" the device caption tells them apart, but the shared text shows two identical
+  "Tctl" lines (Main 1650-1655, 1712).
+- The date in the toast "Saved as gst-result-<YYYY-MM-DD>.json" is the start date in UTC, which can
+  differ from the local date shown everywhere else for runs started near midnight (Main 2470).
 
-### The Test view and setting up tests
-
-1. The shortcut Ctrl+Return for "Start the Quick Check" is listed (Main 456, 2326), but the key
-   handler has no case for it (Main 2215-2223). It is open whether it goes through the warning
-   dialog like the button.
-2. The warning "A test is already running" and the disabled "Start" buttons cannot be reached in the
-   prototype, because the idle content and its pages are replaced by the run while one exists (Main
-   2295). With that warning shown, "Start" is disabled (Main 1750), which contradicts the group's
-   description "The test still starts if you want it to." (Main 241).
-3. Sequences start without any check of the conditions: "Start" in the row's menu and on the
-   sequence page call the start directly (Main 1732, 1816, 2095), while the quick check asks first
-   (Main 2098-2101) and a single test lists the warnings on its page.
-4. Processor Diagnostic shows the group "Processor" with "Computation Size", a notion of the other
-   engine (Main 887, 258-265), and Cooling, which runs on Mlucas, shows no such group (Main 891).
-5. Processor and Memory is described as "large computations" (Main 893-894), but its default for
-   "Computation Size" is "All sizes, in turn" (Main 907).
-6. The subtitle of "Order" ends with a full stop where the cores are not ranked and without one
-   where they are (Main 1772).
-7. On E the default of "Memory to Test, GiB" (2.5) is above the row's maximum (2) (Main 849, 1775).
-   The condition "Little memory is free" changes neither the subtitle nor the maximum of that row
-   (Main 1713, 1775).
-8. "Stop At, °C" shows 95 while no value is stored; the stop that then applies is none, since only a
-   stored value or a reported limit counts (Main 1789, 1793, 1376). In Preferences, changing the
-   value also turns the switch on (Main 2311); here it does not. The title names °C although
-   Fahrenheit can be chosen and the subtitle follows the unit (Main 290, 1791).
-9. A custom time of exactly 15, 60 or 480 minutes turns the choice into the fixed time and hides
-   "Minutes" (Main 1755, 1761). With a minimum of 1 and a step of 5 the row steps through 1, 6, 11.
-10. The summary of a step rounds the time per core to whole minutes from one minute up, so 1.5
-    minutes reads "2 min per core" (Main 628-634, 935).
-11. A step whose test is unavailable reads "skipped", but its time is counted in the totals and
-    nothing in the script skips it when the sequence runs (Main 1824, 1699, 982).
-12. A step set to "Until stopped" makes every later step and every repetition unreachable (Main
-    968-975); the page only says "Runs until stopped: a step has no end." (Main 1820).
-13. "Random" is a fixed shuffle in the prototype and the same in every round (Main 928, 947).
-    Whether each round is shuffled anew is not defined.
-14. In "Settled When", sensors without a label give identical entries: A lists "temp1 · Memory
-    modules" four times (Main 1785).
-15. "Pattern Tests" reads "{n} of 8, in your order" also when the order is unchanged and only some
-    are off, and "Runs {position}" counts the tests that are off (Main 1777, 1780).
-16. The two "last run" texts differ: the test rows lower "Today" and "Yesterday" and end with a full
-    stop, the quick-check card does neither (Main 1723, 1738). The card finds its last run by the
-    title "Quick Check" (Main 1735), so a user's sequence of that name would count.
-17. "Undervolt Check" is in the starting data as the user's own sequence (Main 921). It is not clear
-    whether the application ships it or whether it is only sample data. Its order "Preferred cores
-    first" has no choice on C, D and E, where the row shows "In sequence" (Main 1771).
-18. In step mode the page still shows "Safety and Errors", which are preferences of the application
-    and not of the step (Main 288, 2065). Leaving with the back button drops the changes without a
-    question (Main 2067, 2073).
-19. The name of a sequence may be empty or equal to another one; nothing checks it (Main 1817,
-    2087).
-20. "Cores to Skip" lists the cores in the order they were clicked, not by number (Main 1774, 2080).
-21. "Stop the sequence" ends the run at the moment of the error, not at the end of the step, and it
-    has no effect on a sequence of one step that is not repeated (Main 2138).
-22. The default of "Threads" is capped at 16 without an explanation in the interface (Main 908).
-23. In the dialog "Cores to Skip" the cores that will be tested carry the state word "Selected"
-    (Main 1805-1806, 613).
-24. The group "Safety and Errors" says "The same settings as in Preferences.", but the subtitles of
-    the temperature switch differ: here "The processor reports a limit of {temperature}." and "…
-    Without a value here, only its own protection applies." (Main 1791), in Preferences "This
-    processor reports a limit of {temperature}." and "… Without a value, only its own protection
-    applies." (Main 2310).
-25. Core by Core shows "Logical CPUs" next to "Cores to Skip" and "Load Both Threads of a Core". The
-    simulation ignores the chosen logical CPUs for this test (Main 1035, 1090-1099), so how the
-    three combine is not defined.
-26. The notes of the prototype give the small form of the map for "64 cores and more" (Notes 61);
-    the script switches to it above 24 cores (Main 1221, 1806).
-27. The "Last {name}" pairs of the card for an interrupted run use the machine's sample pins and the
-    driver's names, not the user's pins and names (Main 1662, 1665, 1967). Which sensors the
-    application records there is open.
-
-### The run and its result
-
-1. Small CPU map: the script switches at more than 24 cores (Main 1221); the notes say "From 24
-   cores up" in one place and "A small variant for 64 cores and more" in another.
-2. Cooling progress: the simulation knows when the temperatures settle, so the header shows "{time}
-   left" (Main 965, 1397) and the text "Ends when settled, at most {maxMin} min" (Main 1398) is
-   never reached. Which is intended? A Cooling run that reaches its maximum time without settling is
-   not modelled: it would end as a completed pass with the full cooling card.
-3. Stop at the first error ends the run through the "complete" path (Main 2138): the verdict
-   sentence does not say the test was cut short, and the other CPUs show "Passed". A Cooling test
-   cut short this way also shows the full cooling result card (Main 1521).
-4. In the steps strip, the step during which a run was stopped, aborted or interrupted without an
-   error is drawn as waiting (Main 1418-1419).
-5. While Processor and Memory prepares, cells are "Waiting" but the legend lists only "Running" and
-   "Failed" (Main 1105, 1445).
-6. In Core by Core with several rounds a core turns "Passed" after its first turn and stays so while
-   it waits for the next round (Main 1097-1098).
-7. The cell tooltip gives "{n} self-tests" also for CPUs that are "Not part of this test", skipped
-   or waiting; the count is per core there (Main 1427, 1441).
-8. The value switch is hidden on a finished run, but the last choice still applies: with "Clock" the
-   cells are empty and the caption has no suffix, with "Load" they show "—" (Main 1433-1436,
-   1453-1454). On E the caption says " · clock in GHz" although the cells show "—".
-9. The short memory error text always says "errors", also for one (Main 1138); the title
-   distinguishes (Main 1136).
-10. The preset "Stopped by the user" logs "Stopped by you" (Main 1998); a real stop logs "Stop
-    requested by you" (Main 2111), then "Ended: stopped".
-11. Events of the same second keep their insertion order, so "Ended: …" can stand below a "finished"
-    event of that second (Main 1193).
-12. On a machine without a reported limit, the safety stop switched on without a value gives no stop
-    (Main 1376), while Preferences shows 95 as the value (Main 2311).
-13. A past result draws its limit line, temperature bar, "Temperature stop" row and derived power
-    from the current preferences, not from values stored with the run (Main 1348, 1458, 1562, 1591).
-14. Fan values drop the unit above 999 RPM in the graph scale and in the readout (Main 1336).
-15. "Load" writes "100%" (Main 1433) but memory pressure writes "12 %" (Main 1509). The pressure and
-    swap-in-use values never change in the prototype: nothing sets the state they read (Main 1509,
-    1517, 1982).
-16. "Clock against its peak" says "in this run" but takes the peak of the current step (Main
-    1492-1497). On a finished run the Clock value is a single mean also for a processor with two
-    kinds of cores (Main 1474).
-17. The caption of the graph says "errors and throttling" on B and C whenever any mark exists, also
-    with only errors (Main 1372).
-18. The shortcut "Stop the Test" (Ctrl+period) is listed (Main 457, 2326) but the prototype's key
-    handler does not act on it (Main 2215-2223).
-19. "When an error is found" reads "Continue, to find every failing core" also for a run of only the
-    Memory test (Main 1562).
-20. The caption of the verdict writes "{n} steps" for every sequence, so a sequence of one step
-    reads "1 steps" (Main 1403).
-21. The range switch of the graph stores the position of the choice, not the range: a view on "5
-    Minutes" (second of two choices) turns into "Last Hour" when the run passes 65 min and that
-    choice is inserted before it (Main 1343-1346, 1369).
-22. The caption of the graph says "The strip above shows the whole run: click it to move the view. "
-    with any range, also on a machine without a temperature, where no strip is drawn (Main
-    1371-1372).
-23. The cell tooltip always writes "self-tests", so one completed self-test reads "1 self-tests"
-    (Main 1441).
-24. The memory safety stop accepts a step that is preparing (Main 2152), but the control acts only
-    in the running phase (Main 2148), so the prototype never shows it while the memory is being
-    taken. Should a real run stop then?
-25. A sequence ends at its first step that runs until stopped: the later steps are not scheduled
-    (Main 969-975). The steps strip then has fewer pills than the "of {n}" in the header caption and
-    the "{n} steps" of the verdict caption, and the "Parameters" list still has a row for every step
-    (Main 1386, 1403, 1417, 1561).
-26. The notes say that in a narrow window tables become two columns; the table "Sensors During the
-    Run" keeps three, "Sensor", "Minimum" and "Maximum" (Notes 53; gst.css 291-292).
-27. The first-error notification says "The test continues, to find every failing core." for every
-    error that is not a memory error, also for one reported by the kernel, which names no core (Main
-    2137).
-
-### The Sensors and Hardware views
-
-1. Processor card, power row (Main 1864-1866 against line 90): the script prepares texts for the
-   state with a derived power ("Derived Power: {n} W", "{inputs}. Shown as power wherever power
-   appears, tagged Derived.", button "Change…"), but the row is shown only while no derived power is
-   set up, so these texts never appear. Should the row stay, with these texts, once the derived
-   power is set up?
-2. Fans at zero (Main 1873): the text does not handle one input; machine D shows "1 fan inputs read
-   0 RPM".
-3. Hidden caption (Main 1867-1868, 1876): for one sensor it reads "1 sensor is hidden. Show them
-   with the button in the header bar." The count also leaves out the derived power: hiding it
-   removes the group "Derived" without any caption, although "Show Hidden Sensors" brings it back.
-4. A hidden sensor that is pinned stays in the pinned graph and in the pinned strip of a run (Main
-   1877 and 1534 do not look at the hidden state). Intended?
-5. Instruction Sets (Main 156 against 1641): the description says "All of them are in the copied
-   text.", but the copied text lists only the four named features. The copied text also leaves out
-   clock ranges, microcode, power limits, memory error reporting, SPD data, graphics, drives and the
-   versions, and does not mark the placeholder vendor and product of machine A.
-6. "All {n} features" (Main 1910-1911): the title gives counts of 41 to 112 while the list under it
-   has 43 names (30 on E), so the list is sample data. On A to D the string ends with a stray space
-   where "hypervisor" was removed.
-7. Small map in the Sensors view (Main 1221, 1232, 1859; gst.css 187-189; Notes "From 24 cores up"):
-   on machine D the cells show no value and the tooltip of a cell does not contain the clock either,
-   so the clocks announced by the note "Clock of every logical CPU in GHz." cannot be read anywhere.
-   The designer's notes say the value is in the tooltip.
-8. Package subtitle (Main 745, 1239): the header of a package is drawn only with several packages,
-   so the subtitle of B's only package, "L3 24 MiB shared by all cores", is never shown, and B's map
-   does not say what shares the L3 cache. The same holds for A's "One package".
-9. Values that cannot be read (Main 1901): each row carries a flag "missing", but the template
-   ignores it, so a phrase such as "Not readable on AMD processors" looks like any other value. A
-   style ".gs-placeholder" exists in gst.css (line 268) and is unused.
-10. Module temperature (Main 1924): the words "no limit" in "{temperature} (sensor {name}, no
-    limit)" are fixed text; a module sensor with a plausible limit is not modelled.
-11. Dialog defaults (Main 695, 2198-2199): on machine A the dialog preselects a pair stored with the
-    machine data ("CPU VRM Output Current" and "CPU Core Voltage", in0), while the dialog's own text
-    says GST cannot tell which sensors belong to the regulator. The general rule in the script is
-    the first current and the first voltage candidate.
-12. A real power sensor (Main 1081): the setup is withheld when the machine has one, but no
-    simulated machine has one, so the prototype does not show how measured power appears in the
-    Processor card or in the sensor list.
-13. Serial numbers (Main 174, 2212 against 442): "Copy as Text" follows the switch "Show Serial
-    Numbers" of the Hardware view, not the preference "Include Serial Numbers" of the group "Sharing
-    Results". Confirm that these are meant to be independent.
-14. Rows of fans at zero once shown (Main 124-136 against 105-117): they lack the narrow-window
-    line, the tooltip of the value and the tooltip of the limit that ordinary rows have.
-15. Discarded limits (Main 721-727, 1845-1846): the raw value is a fixed string ("0 °C", "65261.8
-    °C") and is not converted when the unit is Fahrenheit, while real limits are.
-16. Reset in Preferences (Main 2211): it clears names and hidden sensors of every machine but
-    restores the pins of the shown machine only, and to the prototype's defaults; the application
-    has no such defaults unless it defines some.
-17. Statistics "since GST started" (Main 1838): the prototype computes them over the last 600
-    simulated seconds; the wording implies the whole session.
-18. Battery row (Main 1861): "Charging, 84 % · on mains power" and "Discharging, 71 %" are sample
-    texts; the patterns for a full battery or one that is neither charging nor discharging are not
-    given.
-19. Dialog items (Main 1894-1895): a candidate sensor without a value would print "null" after the
-    separator; no simulated candidate is in that state.
-20. Preference rank in tooltips (Main 1228): the tooltip of a core includes ", preference {rank}" in
-    the Sensors view too, where the rank is not drawn.
-21. Reason when the setup is not offered (Main 1079 against 1081): the sentence is chosen only by
-    the presence of a battery device. A machine with a real power sensor, or one with voltage
-    sensors but no current sensor, would read "This machine has no current or voltage sensor.",
-    which is wrong for both; a laptop with a real power sensor would get the battery sentence.
-22. Threshold of the small map (Main 1221 against Notes "From 24 cores up"): the script uses the
-    small form with more than 24 cores, the designer's notes say from 24 cores up. No simulated
-    machine has exactly 24 cores.
-23. Power mode (Main 1861 and 1907 against 573 and 1710): the rows "Power mode" and "Frequency
-    driver and power mode" keep the fixed mode of the machine ("Balanced") while the prototype's
-    condition "Power Saver Mode" is on and the Test view warns "Power Saver mode is on". Should
-    these rows follow the mode the system is in?
-24. Renaming a sensor to the driver's own label (Main 2209, 1843): any name that is not empty is
-    stored, so the row then reads "Renamed from “Water In”" under the name "Water In" and offers
-    "Restore Name". Should a name equal to the driver's count as no rename?
-25. Pinned graph of a value at zero (Main 1245-1250, 1336-1337): the margin under the lowest value
-    goes below zero, so a pinned fan input at 0 RPM gets the axis labels "100 RPM" and "-100 RPM",
-    and the battery current at 0.0 A gets "20 A" and "-20 A". Should the axis of fans, currents and
-    power stop at zero?
-26. Module temperature of a hidden sensor (Main 1922-1924): the row "Temperature" of a module in the
-    Hardware view follows a rename of the sensor but ignores that the sensor is hidden in the
-    Sensors view. Intended?
-
-### History, sharing and the dialogs
-
-1. **No row menu, no delete from the list, no undo.** The history rows have no menu and no delete
-   action (Main 210-218); a run is deleted only from the "Result Menu" of its page, with a
-   confirmation and a toast without "Undo" (Main 2115, 2186). The notes' "Pin toggle and menu per
-   row" describes the sensor tables. If a row menu or an undo is wanted, the prototype does not
-   define it.
-2. **Retention is only a label.** "Keep Runs" changes the caption (Main 1945) and nothing else; the
-   prototype never removes old runs and does not say when they are removed or whether the user is
-   told.
-3. **JSON export is undefined.** "Save as JSON…" only shows a toast with a file name (Main 2305): no
-   file chooser, no schema, and it is not shown whether the two privacy switches apply to the file
-   (the Preferences description "What a copied or saved result includes." suggests they do). The
-   date in the file name comes from the UTC date of the start.
-4. **Relative dates in shared text.** The third line of the text uses the display date (Main 1613),
-   so a text copied today reads "Today 19:49", and no line carries a year.
-5. **Indentation of error details.** The detail line of a processor error is indented by two spaces,
-   like its title, while memory details are indented by four (Main 1620-1622).
-6. **Sensor names in the text.** Names are cut or padded to exactly 24 characters (Main 1636), so a
-   longer name is truncated and runs into its value without a space. Two sensors with the same name
-   give two identical labels (machine D prints "Tctl" twice).
-7. **Memory summary assumes equal modules.** It describes all filled slots by the first one (Main
-   1597).
-8. **"1 steps".** The caption of a sequence in the list has no singular (Main 1944, 1403). The same
-   holds for "<n> threads" in the parameters of a memory test (Main 1604) and for the memory error
-   in the "First Error" notification, which always reads "errors" (Main 1138).
-9. **Temperature stop without a value.** On A and D the spin row shows 95 while no value is stored,
-   and turning the switch on without touching the spin row sets no limit at all (Main 1376, 2311);
-   the subtitle "Without a value, only its own protection applies." may intend exactly this, but the
-   row then reads as "on, 95".
-10. **Spin row and Fahrenheit.** "Stop At, °C" keeps its title, range and value in Celsius when the
-    unit is Fahrenheit (Main 421), while the neighbouring subtitle converts.
-11. **Stored settings of a past run.** The rows "Temperature stop" and the limit texts on a past
-    result are computed from the current preferences, not from what applied during that run (Main
-    1562, 1458).
-12. **"End of a Run" and the background notification.** The notification "GST Keeps Testing" is
-    suppressed when "End of a Run" is off if the window hides directly (Main 2177), but not when the
-    user chose "Keep Testing in the Background" in the dialog (Main 2191).
-13. **Shortcuts not wired.** Ctrl+Return and Ctrl+. are listed in the dialog but the prototype
-    handles neither (Main 2215-2223); presumably they act like "Start Quick Check" (with its warning
-    dialog) and "Stop" (with its confirmation). "Copy Hardware Information" is listed under "Views".
-14. **Interrupted step in the steps strip.** On an interrupted sequence the step that was running is
-    drawn like a step that never started (the "Waiting" ring); nothing marks where the run broke off
-    (Main 1417-1420).
-15. **Last values of an interrupted run.** They use the driver's sensor names and the initial pins,
-    not the user's names and pins (Main 1660-1666), unlike every other place.
-16. **"The Last Test" on machine A.** In preset 13 the card presents the seeded "Overnight" run from
-    a week ago although three newer runs are in the history (Main 2008-2010); in the application the
-    card can only concern the most recent run. "Open Result" leaves the card in place; whether it
-    should dismiss it is not stated.
-17. **Sorting in a narrow window.** Only "Test or Sequence" and "Verdict" can be chosen there
-    (gst.css 288-290); the default date order cannot be restored once changed.
-18. **Two duration styles.** The long form pads minutes and truncates ("1 h 01 min", "2 h 11 min"
-    for 7900 s); the short form does not pad and rounds ("1 h 1 min", "2 h 12 min") (Main 622-634).
-19. **Order of the privacy switches.** The share dialog lists the host name first, Preferences the
-    serial numbers first (Main 372-373, 442-443).
-20. **Reset of pins.** "Reset Names, Hidden Sensors and Pins" restores the machine's seeded pins
-    (Main 2211); what the initial pins are in the application is defined with the Sensors view, not
-    here.
-21. **Clear History and the run still shown.** "Clear History" removes every run from the list but
-    leaves a finished run on the Test view, where it can still be shared and run again although it
-    is no longer in the history (Main 2187, 2261); "Delete Result" clears the Test view in the same
-    situation (Main 2186).
-22. **Errors before an interruption.** A run that had found errors and was then interrupted keeps
-    the verdict "Interrupted" and a sentence that does not mention the errors; only the Errors
-    column and the errors list show them (Main 1669, 1214). Everywhere else a run with an error is
-    failed, "whatever happens after it" (Main 1210, 2044).
-23. **Processor and Memory in the shared text.** Its parameters name neither the amount of memory
-    nor the threads and pattern tests of its memory part (Main 1601-1604).
-24. **Detail line of a processor error without sensors.** The line ends with ". " on a machine
-    without temperature and clock, and would end with ", " with a temperature but no clock (Main
-    1154).
-25. **Two switches for serial numbers.** "Include Serial Numbers" governs the shared result; the
-    copied hardware text follows "Show Serial Numbers" of the Hardware view instead (Main 2212,
-    2262).
-26. **Unit of an abort sentence.** The sentence of a temperature stop is stored as text when the run
-    is aborted (Main 2036), so it keeps the unit that was set then, while every other temperature of
-    a past result follows the current unit.

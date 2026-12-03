@@ -65,7 +65,7 @@ body{margin:0}
   <sc-if value="{{g.hasReadout}}" hint-placeholder-val="{{ false }}">
     <div class="gs-readout" style="{{g.readout.style}}" aria-hidden="true">
       <b>{{g.readout.title}}</b>
-      <sc-for list="{{g.readout.rows}}" as="x" hint-placeholder-count="3"><div class="gs-readout-row"><span>{{x.label}}</span><b>{{x.value}}</b></div></sc-for>
+      <sc-for list="{{g.readout.rows}}" as="x" hint-placeholder-count="3"><div class="gs-readout-row"><span>{{x.label}}</span><b class="{{x.cls}}">{{x.value}}</b></div></sc-for>
     </div>
   </sc-if>
   <sc-if value="{{g.hasCaption}}" hint-placeholder-val="{{ false }}"><p class="caption gs-dim">{{g.caption}}</p></sc-if>

@@ -40,16 +40,19 @@ body{margin:0}
     <li><b>Sequences</b>: Quick Check and Overnight are built in and can be duplicated, not changed. The user’s own sequences can be created, edited, reordered by dragging, duplicated and deleted.</li>
     <li><b>Memory pattern tests</b>, in order: Own address, Mirror copy, Random data, Jumps, Block sequential, Moving inversions, Walking bits, Hold.</li>
     <li><b>Verdicts</b> are a word, a shape and a colour: Passed (check), Failed (cross), Stopped (square), Aborted (exclamation mark), Interrupted (broken line).</li>
-    <li><b>States of a logical CPU</b>: Not yet tested (dashed outline, no shape), Waiting (ring), Running (triangle), Passed (check), Failed (cross on the error colour), Skipped (dash on a hatched cell), Not part of this test (diagonal slash, dimmed), No errors before the stop (a plain cell, no shape). When choosing CPUs: Selected (check) and Not selected (dashed outline).</li>
+    <li><b>States of a logical CPU</b>: Not yet tested (dashed outline, no shape), Waiting (ring; in Core by Core also between a core’s rounds), Running (triangle), Passed (check; in Core by Core only after all of a core’s rounds), Failed (cross on the error colour), Skipped (dash on a hatched cell), Not part of this test (diagonal slash, dimmed), No errors before the stop (a plain cell, no shape). When choosing CPUs: Selected (check) and Not selected (dashed outline). When choosing cores to skip: Tested (check) and Skipped. The legend lists the states that are on the map at that moment.</li>
   </ul>
 
   <h2>Rules a screen does not show by itself</h2>
   <ul>
     <li><b>Throttling.</b> The word appears only where the processor counts it (machines B and C). Elsewhere the package card shows “Clock against its peak”, at its peak or below it, for All Cores, Cooling, and Processor and Memory only, and names no cause. The cause is named only in the cooling result, tagged “inferred” where it is.</li>
     <li><b>Temperature bar.</b> Drawn only up to a real limit: the processor’s own (“Limit 100°”) or the stop the user set (“Stop at 90°”). With no limit there is no bar, only the value and a sentence that no limit is reported.</li>
-    <li><b>Derived power.</b> GST never derives power by itself; it reads “Not measured” until the user chooses one current and one voltage sensor of the board in a dialog. Battery sensors are never offered, and no setup is offered where a real power sensor exists. The setup is found where power is missing: the package card, the Processor card of the Sensors view, and Preferences › Data › Sensors. Once set up, power is tagged “Derived”, names both inputs, and is a sensor of its own in a “Derived” group.</li>
+    <li><b>Derived power.</b> GST never derives power by itself; it reads “Not measured” until the user chooses one current and one voltage sensor of the board in a dialog. Battery sensors are never offered, and no setup is offered where a real power sensor exists (machine D); there power is a sensor like any other, without the “Derived” tag. The setup is found where power is missing: the package card, the Processor card of the Sensors view, and Preferences › Data › Sensors. Once set up, power is tagged “Derived”, names both inputs, and is a sensor of its own in a “Derived” group.</li>
     <li><b>Errors.</b> Each processor error is named by the CPU and core it ran on; a run with an error is failed, whatever happens after it. Memory errors give the address and bits, never a module. A safety stop ends a run as aborted, which is not a hardware fault.</li>
-    <li><b>From 24 cores up</b>, the cells of the CPU map drop their value and keep their state shape; the value is in the tooltip.</li>
+    <li><b>From 24 cores up</b>, the cells of the CPU map drop their value and keep their state shape; the value is in the tooltip, in the Sensors view too. The preference rank is in a tooltip only where the view draws it.</li>
+    <li><b>Numbers and units.</b> A space between number and unit (“100 %”, “1,200 RPM”). With °F every temperature converts, stored sentences and limits included. One duration style, rounded: “2 h 12 min”, “12 min 05 s”. Counts have a singular. Shared text uses absolute dates with the year, and the user’s sensor names in full. A value that cannot be read is dimmed and says why.</li>
+    <li><b>Starting.</b> The warnings before a start apply to every start: a test, a sequence from its page or menu, the tray, the shortcut. While a test runs, Start is disabled. Only the last step of a sequence can run until stopped; a step whose test this machine lacks is skipped and left out of the estimate.</li>
+    <li><b>Ending.</b> “Stop at the first error” ends the run as failed. A run that found an error stays failed when it is then aborted or interrupted. A cooling test that reaches its maximum time without settling passes if there were no errors, and says it did not settle.</li>
     <li><b>Narrow window.</b> Tables become two columns, the sensor or run and its value or verdict, with the rest under the name. Card headers stack their title above their switches.</li>
     <li><b>Closing the window during a test.</b> With a tray and background running allowed, the window hides, the test goes on, one notification says so, and the tray menu shows or stops it. Without a tray, or with background running denied, a dialog offers to keep the window open or to stop the test and close. Preferences can make GST always ask, or always stop.</li>
   </ul>
@@ -58,27 +61,27 @@ body{margin:0}
   <p class="dim">The derived power setup is a stock dialog with combo rows. Everything else is a libadwaita or GTK widget as the design system has it: header bar, view switcher and bar, navigation view, preferences groups and rows, combo, spin, switch and expander rows, buttons, toggle groups, progress bar, spinner, banner, toast, dialogs, preferences, shortcuts and about dialogs, status pages and cards (the <b>card</b> style class).</p>
   <table>
     <tr><th>Element</th><th>What it draws</th><th>Cost</th></tr>
-    <tr><td>CPU map</td><td>One cell per logical CPU, grouped in boxes by core, by shared cache and by package. A cell shows a state shape, the CPU number and a value (clock, temperature, self-tests or load). A clickable variant chooses CPUs or cores to skip. Kind (P/E), preference rank and core temperature in the core box. A small variant for 64 cores and more.</td><td>Cheap to medium: a grid of cells, or a GridView per group</td></tr>
+    <tr><td>CPU map</td><td>One cell per logical CPU, grouped in boxes by core, by shared cache and by package. A cell shows a state shape, the CPU number and a value (clock, temperature, self-tests or load). A clickable variant chooses CPUs or cores to skip. Kind (P/E), preference rank and core temperature in the core box. A small variant from 24 cores up.</td><td>Cheap to medium: a grid of cells, or a GridView per group</td></tr>
     <tr><td>State glyphs</td><td>Nine 12 px shapes for the states: triangle, check, cross, square, exclamation, ring, dash, diagonal slash (not part of this test), broken line, plus a clock for preparing.</td><td>Symbolic icons</td></tr>
     <tr><td>State pill</td><td>A glyph and a word on a tinted rounded rectangle, for verdicts and the running state.</td><td>Cheap</td></tr>
     <tr><td>Verdict badge</td><td>A 56 px circle in the semantic colour with the verdict’s glyph.</td><td>Cheap</td></tr>
     <tr><td>Graph over time</td><td>Stacked panels on one time axis (temperature with its limit line, clock with mean and highest, power, pinned sensors), shaded phases (core turns, memory rounds, sequence steps) with labels, marks for errors and throttling, a readout under the pointer, an overview strip of the whole run with the visible window, and a range switch. Panels with no data say why in the panel.</td><td>More work: readout and overview strip</td></tr>
     <tr><td>Sparkline</td><td>The last 5 minutes of a pinned sensor, in a row.</td><td>Cheap</td></tr>
-    <tr><td>Temperature bar</td><td>The package temperature on a scale from 20 °C to a real limit, the processor’s or the user’s stop, marked at its end. Not drawn when there is no limit.</td><td>Cheap: a level bar with a marker</td></tr>
+    <tr><td>Temperature bar</td><td>The package temperature on a scale from 20° to a real limit, the processor’s or the user’s stop, marked at its end. Not drawn when there is no limit.</td><td>Cheap: a level bar with a marker</td></tr>
     <tr><td>Limit cards</td><td>The cooling result as three cards, the one that applies outlined, checked and tagged, with “inferred” where it is.</td><td>Cheap: cards with style classes</td></tr>
     <tr><td>Bit histogram</td><td>64 bars below the detail rows of a memory error, bit 63 on the left; wrong positions in the error colour with their count and bit number.</td><td>Cheap</td></tr>
     <tr><td>Slot diagram</td><td>Memory slots, filled or empty, with size, type and name.</td><td>Cheap</td></tr>
-    <tr><td>Sensor and history tables</td><td>Multi-column tables with aligned monospace values; history columns sort. Pin toggle and menu per row.</td><td>ColumnView</td></tr>
-    <tr><td>Steps strip</td><td>The steps of a sequence as pills, with their state shapes.</td><td>Cheap: a wrap box of pills</td></tr>
+    <tr><td>Sensor and history tables</td><td>Multi-column tables with aligned monospace values; history columns sort, also from a sort menu in the header bar. Pin toggle and menu per row.</td><td>ColumnView</td></tr>
+    <tr><td>Steps strip</td><td>The steps of a sequence as pills, with their state shapes; a skipped step says so, and the step in which a run ended early shows how it ended.</td><td>Cheap: a wrap box of pills</td></tr>
     <tr><td>Event log</td><td>Rows of time, glyph and text, newest first, with “show all”.</td><td>ListView</td></tr>
     <tr><td>Sequence steps</td><td>Rows with a drag handle, number, icon, summary and a menu; drag and drop to reorder.</td><td>ListBox with drag and drop</td></tr>
     <tr><td>Result text preview</td><td>The text a result is shared as, in a monospace framed view.</td><td>TextView</td></tr>
-    <tr><td>Icons</td><td>Application icon; symbolic icons for the tests (chip, cores, memory, thermometer, list, fan, chip and memory, lightning) and the four tray states.</td><td>Artwork</td></tr>
+    <tr><td>Icons</td><td>Application icon; symbolic icons for the tests (chip, cores, memory, thermometer, list, fan, chip and memory, lightning) and the tray states: idle, running, an error, and one shape per verdict of the last run.</td><td>Artwork</td></tr>
   </table>
   <p class="dim">Prototype only, not part of GST: the review controls, the drawn top bar with its tray menu and notification bubbles, and the dashed box that stands for a closed window.</p>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":2400}}'>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":900,"height":2600}}'>
 class Component extends DCLogic {
   renderVals() { return {}; }
 }

@@ -83,9 +83,10 @@ body{margin:0}
         </sc-for>
       </div>
       <p class="body">{{rv.cool.text}}</p>
+      <sc-if value="{{rv.cool.unsettled}}" hint-placeholder-val="{{ false }}"><div class="gs-note"><span><x-import component-from-global-scope="Adw.Icon" name="dialog-warning"></x-import></span><span>{{rv.cool.unsettledText}}</span></div></sc-if>
       <sc-if value="{{rv.cool.inferred}}" hint-placeholder-val="{{ false }}"><div class="gs-note"><span><x-import component-from-global-scope="Adw.Icon" name="dialog-information"></x-import></span><span>{{rv.cool.inferredText}}</span></div></sc-if>
       <x-import component-from-global-scope="Adw.BoxedList">
-        <sc-for list="{{rv.cool.rows}}" as="x" hint-placeholder-count="6"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+        <sc-for list="{{rv.cool.rows}}" as="x" hint-placeholder-count="6"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}" class-name="{{x.cls}}"></x-import></sc-for>
       </x-import>
     </section>
   </sc-if>
@@ -106,7 +107,7 @@ body{margin:0}
             <div class="gs-col" style="gap: 8px"><span class="body">{{rv.mem.prepText}}</span><x-import component-from-global-scope="Adw.ProgressBar" value="{{rv.mem.prepValue}}" label="Memory taken so far"></x-import></div>
           </sc-if>
           <div class="gs-stats">
-            <sc-for list="{{rv.mem.rows}}" as="m" hint-placeholder-count="6"><div class="gs-stat"><span class="caption gs-dim">{{m.label}}</span><span class="gs-mid">{{m.value}}</span><span class="caption gs-dim">{{m.sub}}</span></div></sc-for>
+            <sc-for list="{{rv.mem.rows}}" as="m" hint-placeholder-count="6"><div class="gs-stat"><span class="caption gs-dim">{{m.label}}</span><span class="{{m.cls}}">{{m.value}}</span><span class="caption gs-dim">{{m.sub}}</span></div></sc-for>
           </div>
         </section>
       </sc-if>
@@ -116,7 +117,7 @@ body{margin:0}
         <span class="heading">{{rv.pkg.title}}</span>
         <div class="gs-stat">
           <span class="caption gs-dim">Temperature</span>
-          <span class="gs-big">{{rv.pkg.temp}}</span>
+          <span class="{{rv.pkg.tempCls}}">{{rv.pkg.temp}}</span>
           <span class="caption gs-dim">{{rv.pkg.tempLbl}}</span>
           <sc-if value="{{rv.pkg.hasGauge}}" hint-placeholder-val="{{ true }}">
             <div class="gs-gauge" aria-hidden="true"><span class="{{rv.pkg.fillCls}}" style="{{rv.pkg.fill}}"></span><sc-if value="{{rv.pkg.hasMark}}" hint-placeholder-val="{{ false }}"><span class="gs-gauge-mark" style="{{rv.pkg.mark}}"></span></sc-if></div>
@@ -125,9 +126,9 @@ body{margin:0}
           <sc-if value="{{rv.pkg.hasLimitText}}" hint-placeholder-val="{{ true }}"><p class="caption">{{rv.pkg.limitText}}</p></sc-if>
         </div>
         <div class="gs-stats">
-          <div class="gs-stat is-wide"><span class="caption gs-dim">Clock</span><span class="gs-mid">{{rv.pkg.clock}}</span><span class="caption gs-dim">{{rv.pkg.clockLbl}}</span></div>
+          <div class="gs-stat is-wide"><span class="caption gs-dim">Clock</span><span class="{{rv.pkg.clockCls}}">{{rv.pkg.clock}}</span><span class="caption gs-dim">{{rv.pkg.clockLbl}}</span></div>
           <sc-if value="{{rv.pkg.showPeak}}" hint-placeholder-val="{{ false }}"><div class="gs-stat is-wide"><span class="caption gs-dim">Clock against its peak</span><span class="gs-mid">{{rv.pkg.peak}}</span><span class="caption gs-dim">{{rv.pkg.peakLbl}}</span></div></sc-if>
-          <div class="gs-stat is-wide"><span class="caption gs-dim">Power<sc-if value="{{rv.pkg.hasPowerTag}}" hint-placeholder-val="{{ false }}"><span class="gs-tag">{{rv.pkg.powerTag}}</span></sc-if></span><span class="gs-mid">{{rv.pkg.power}}</span><span class="caption gs-dim">{{rv.pkg.powerLbl}}</span>
+          <div class="gs-stat is-wide"><span class="caption gs-dim">Power<sc-if value="{{rv.pkg.hasPowerTag}}" hint-placeholder-val="{{ false }}"><span class="gs-tag">{{rv.pkg.powerTag}}</span></sc-if></span><span class="{{rv.pkg.powerCls}}">{{rv.pkg.power}}</span><span class="caption gs-dim">{{rv.pkg.powerLbl}}</span>
             <sc-if value="{{rv.pkg.canSetup}}" hint-placeholder-val="{{ false }}"><div style="margin-top: 6px"><x-import component-from-global-scope="Adw.Button" label="{{rv.pkg.setupLabel}}" on-click="{{rv.pkg.onSetup}}"></x-import></div></sc-if>
           </div>
           <sc-if value="{{rv.pkg.showThr}}" hint-placeholder-val="{{ false }}"><div class="gs-stat is-wide"><span class="caption gs-dim">Throttling</span><span class="gs-mid">{{rv.pkg.throttle}}</span><span class="caption gs-dim">{{rv.pkg.throttleLbl}}</span></div></sc-if>
@@ -139,7 +140,7 @@ body{margin:0}
           <sc-if value="{{rv.pinned.empty}}" hint-placeholder-val="{{ false }}"><p class="caption gs-dim">Pin sensors in the Sensors view to keep them in view here.</p></sc-if>
           <div class="gs-plist">
             <sc-for list="{{rv.pinned.rows}}" as="p" hint-placeholder-count="2">
-              <div class="gs-prow"><div class="gs-sname"><span>{{p.label}}</span><span class="caption gs-dim">{{p.sub}}</span></div><svg viewBox="0 0 64 20" aria-hidden="true"><path class="gs-spark" d="{{p.d}}"></path></svg><span class="gs-pv">{{p.value}}</span></div>
+              <div class="gs-prow"><div class="gs-sname"><span>{{p.label}}</span><span class="caption gs-dim">{{p.sub}}</span></div><svg viewBox="0 0 64 20" aria-hidden="true"><path class="gs-spark" d="{{p.d}}"></path></svg><span class="{{p.cls}}">{{p.value}}</span></div>
             </sc-for>
           </div>
         </section>
@@ -164,7 +165,7 @@ body{margin:0}
             <x-import component-from-global-scope="Adw.BoxedList">
               <x-import component-from-global-scope="Adw.ActionRow" title="{{e.title}}" subtitle="{{e.sub}}" icon="dialog-error" activatable="{{yes}}" on-activate="{{e.onToggle}}" suffix="{{e.suffix}}"></x-import>
               <sc-if value="{{e.expanded}}" hint-placeholder-val="{{ false }}">
-                <sc-for list="{{e.rows}}" as="x" hint-placeholder-count="6"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}"></x-import></sc-for>
+                <sc-for list="{{e.rows}}" as="x" hint-placeholder-count="6"><x-import component-from-global-scope="Adw.PropertyRow" title="{{x.label}}" value="{{x.value}}" class-name="{{x.cls}}"></x-import></sc-for>
               </sc-if>
             </x-import>
             <sc-if value="{{e.hasHist}}" hint-placeholder-val="{{ false }}">
@@ -198,9 +199,9 @@ body{margin:0}
       <section class="gs-col gs-span" aria-label="Sensors during the run">
         <span class="heading">Sensors During the Run</span>
         <div class="card gs-table">
-          <div class="gs-tr is-head gs-stgrid"><span>Sensor</span><span class="gs-td-end">Minimum</span><span class="gs-td-end">Average</span><span class="gs-td-end">Maximum</span></div>
+          <div class="gs-tr is-head gs-stgrid"><span>Sensor</span><span class="gs-td-end gs-hide-n">Minimum</span><span class="gs-td-end gs-hide-n">Average</span><span class="gs-td-end">Maximum</span></div>
           <sc-for list="{{rv.stats.rows}}" as="x" hint-placeholder-count="5">
-            <div class="gs-tr gs-stgrid"><div class="gs-sname"><span>{{x.name}}</span><span class="caption gs-dim">{{x.sub}}</span></div><span class="gs-val">{{x.min}}</span><span class="gs-val">{{x.avg}}</span><span class="gs-val">{{x.max}}</span></div>
+            <div class="gs-tr gs-stgrid"><div class="gs-sname"><span>{{x.name}}</span><span class="caption gs-dim">{{x.sub}}</span><span class="caption gs-dim gs-show-n">{{x.narrowLine}}</span></div><span class="gs-val gs-hide-n">{{x.min}}</span><span class="gs-val gs-hide-n">{{x.avg}}</span><span class="gs-val">{{x.max}}</span></div>
           </sc-for>
         </div>
       </section>
