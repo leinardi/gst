@@ -17,18 +17,25 @@
 
 use serde::Serialize;
 
-use crate::root::Root;
+use crate::{features::Features, root::Root, topology::Topology};
 
 /// What the machine looks like at one moment. Private values are not part of its serialisation.
-#[derive(Clone, Debug, Default, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize)]
 #[non_exhaustive]
-pub struct Snapshot {}
+pub struct Snapshot {
+    /// The structure of the processor.
+    pub topology: Topology,
+    /// What the processor is and can do.
+    pub features: Features,
+}
 
 impl Snapshot {
     /// Reads a snapshot through `root`.
     #[must_use]
     pub fn read(root: &Root) -> Self {
-        let _ = root;
-        Self {}
+        Self {
+            topology: Topology::read(root),
+            features: Features::read(root),
+        }
     }
 }

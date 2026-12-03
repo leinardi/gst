@@ -19,7 +19,9 @@ use std::fmt;
 
 use serde::Serialize;
 
-use crate::root::{Bound, Failure};
+use std::str::FromStr;
+
+use crate::root::{Bound, Failure, Root};
 
 /// A value, or no value with the reason.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -87,6 +89,8 @@ pub enum Reason {
     },
     /// The contents do not have the expected form.
     Malformed,
+    /// The value is outside what any machine has.
+    Implausible,
 }
 
 impl From<Failure> for Reason {
@@ -117,7 +121,20 @@ impl fmt::Display for Reason {
             }
             Self::Unreadable { errno: None } => formatter.write_str("unreadable"),
             Self::Malformed => formatter.write_str("malformed"),
+            Self::Implausible => formatter.write_str("implausible value"),
         }
+    }
+}
+
+/// The small attribute at `path` (a sysfs file of one value), trimmed and parsed; a value that
+/// does not parse is [`Reason::Malformed`].
+pub(crate) fn read_attribute<T: FromStr>(root: &Root, path: &str) -> Reading<T> {
+    match root.read_text(path, Bound::ATTRIBUTE) {
+        Ok(text) => text
+            .trim()
+            .parse()
+            .map_or(Reading::NoValue(Reason::Malformed), Reading::Value),
+        Err(failure) => Reading::NoValue(failure.into()),
     }
 }
 

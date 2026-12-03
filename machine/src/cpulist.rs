@@ -61,6 +61,45 @@ impl CpuList {
     }
 }
 
+impl Ord for CpuList {
+    /// By the ranges, as pairs of first and last CPU; the ranges are kept merged and sorted, so this
+    /// agrees with equality.
+    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
+        let pairs = |list: &Self| -> Vec<(u32, u32)> {
+            list.ranges
+                .iter()
+                .map(|range| (*range.start(), *range.end()))
+                .collect()
+        };
+        pairs(self).cmp(&pairs(other))
+    }
+}
+
+impl PartialOrd for CpuList {
+    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
+        Some(self.cmp(other))
+    }
+}
+
+impl FromIterator<u32> for CpuList {
+    fn from_iter<I: IntoIterator<Item = u32>>(cpus: I) -> Self {
+        let mut cpus: Vec<u32> = cpus.into_iter().collect();
+        cpus.sort_unstable();
+        cpus.dedup();
+        let mut ranges: Vec<RangeInclusive<u32>> = Vec::new();
+        for cpu in cpus {
+            if let Some(last) = ranges.last_mut()
+                && last.end().checked_add(1) == Some(cpu)
+            {
+                *last = *last.start()..=cpu;
+            } else {
+                ranges.push(cpu..=cpu);
+            }
+        }
+        Self { ranges }
+    }
+}
+
 impl FromStr for CpuList {
     type Err = ParseCpuListError;
 
@@ -148,6 +187,12 @@ mod tests {
     fn merges_overlapping_ranges() {
         let list: CpuList = "4-7,0-4,9".parse().unwrap();
         assert_eq!(list.to_string(), "0-7,9");
+    }
+
+    #[test]
+    fn collects_into_ranges() {
+        let list: CpuList = [8, 1, 0, 2, 3, 10, 11, 3].into_iter().collect();
+        assert_eq!(list.to_string(), "0-3,8,10-11");
     }
 
     #[test]

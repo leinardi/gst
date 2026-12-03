@@ -30,4 +30,6 @@ doc-valid-idents = [
     "..",
     # The library under GTK, named in the crate docs of the members that must not depend on it.
     "GLib",
+    # The processor diagnostic, named in the docs of machine::features.
+    "OpenDCDiag",
 ]

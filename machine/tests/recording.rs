@@ -19,16 +19,15 @@
 // The whole crate is test code: its helpers may unwrap, as the tests do.
 #![cfg(test)]
 
-mod common;
 #[path = "../examples/capture/write.rs"]
 mod write;
 
 use std::{collections::BTreeMap, fs, path::Path, process::Command};
 
-use common::Tree;
 use machine::{
     Bound, Failure, Outcome, Root,
     recording::{Recorder, Recording},
+    test_util::Tree,
 };
 
 /// What the test reader saw: one line per operation.

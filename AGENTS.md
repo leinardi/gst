@@ -104,7 +104,7 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
   argument on each item that needs it; the one other exception is in `engine`, for starting and
   ending processes (architecture.md).
 - `machine`, `engine` and `ramtest` depend on no GLib or GTK crate; `machine` starts no process
-  and writes nothing.
+  and writes nothing (but the temporary trees of its `test-util` feature, for tests).
 - Nothing blocks the GTK main thread. Engines, sensors and file I/O run in their own processes,
   threads or async tasks; the UI reaches them through channels.
 - Engines run as the user, never as root, and their output is untrusted input: only the documented

@@ -19,7 +19,6 @@
 // The whole crate is test code: its helpers may unwrap, as the tests do.
 #![cfg(test)]
 
-mod common;
 #[path = "../examples/capture/publish.rs"]
 mod publish;
 #[path = "../examples/capture/write.rs"]
@@ -27,11 +26,11 @@ mod write;
 
 use std::{fmt::Write as _, fs, path::Path};
 
-use common::Tree;
 use machine::{
     Bound, Root,
     recording::Recording,
     redact::{self, SerialClass},
+    test_util::Tree,
     validate::{FindingKind, Shape},
 };
 use publish::CaptureError;

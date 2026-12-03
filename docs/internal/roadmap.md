@@ -169,7 +169,12 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
    aarch64, the choice of the Mlucas build, whether OpenDCDiag is available, the mitigations. Done
    when: DW, plus hand-built trees for a hybrid Intel CPU, an AMD CPU with two cache groups and an
    aarch64 `cpuinfo` give the expected topology, core kinds, build choice and availability of the
-   diagnostic.
+   diagnostic. **Done** on 2026-12-04:
+   `machine::topology` and `machine::features` in the snapshot, with the trees `intel-hybrid`,
+   `amd-two-ccx` and `aarch64` of `machine/tests/trees/`; a generated 512-CPU `cpuinfo` (over 1
+   MiB) is read whole, and one over its bound gives "input larger than expected" and no build
+   choice. Core kinds without the hybrid PMUs are grouped by `cpuinfo_max_freq`, not by CPPC
+   `highest_perf`, which AMD sets per core (236 to 166 on the 5950X) as a preference, not a kind.
 3. **(code) Clock, load, counters, power source**: `cpuinfo_avg_freq`, else the average of
    `scaling_cur_freq`; `/proc/stat`; `thermal_throttle`; interrupts; EDAC; machine checks;
    `power_supply`; powercap. Done when: DW, plus two snapshots of a hand-built tree give the
