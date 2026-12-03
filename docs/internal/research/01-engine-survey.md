@@ -45,8 +45,8 @@ overclocking tools:
 | FIRESTARTER `--error-detection` | GPL-3 | v2.2 | Compares register hashes between neighbouring threads: needs 2+ threads, so no single-core test; per-model payload table | Skip |
 | Google cpu-check | Apache-2.0 | Dormant since 2021 | Hash, compress, AES, copy, hop to another CPU, compare | Design reference only |
 | Google SiliFuzz | Apache-2.0 | Active | Expected states come from a corpus per microarchitecture | Not viable: a table to maintain |
-| HPL | BSD with advertising clause | | Residual check | Skip: needs MPI and BLAS; the check is easy to write on `faer` |
-| Prime95/mprime, y-cruncher | Not open, not bundleable | | The community reference | Reference for comparison in spikes only |
+| HPL | BSD with advertising clause |  | Residual check | Skip: needs MPI and BLAS; the check is easy to write on `faer` |
+| Prime95/mprime, y-cruncher | Not open, not bundleable |  | The community reference | Reference for comparison in spikes only |
 
 Details that matter for the candidates (source):
 

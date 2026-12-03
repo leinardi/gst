@@ -1,0 +1,130 @@
+# Adapted from swarm-device-access/.pre-commit-config.yaml at 4cd31c4cea79 (same author).
+#
+# commit-msg as well as pre-commit, so that `make pre-commit-install` installs
+# the conventional-commit check too.
+#
+# Only the hooks that need nothing of this repository's own code yet. The Rust hooks arrive with the
+# workspace (M0 task 2), the Blueprint and Meson formatters with the Meson scaffold (task 3), the
+# Flatpak manifest linter with the manifests (task 4).
+default_install_hook_types: [pre-commit, commit-msg]
+
+# Outside the rewrite's rules until they go: the legacy Python application and its tooling (M8), the
+# flatpak submodule, the spikes (kept as the record), the exported interface prototype, the legacy
+# Markdown that M5 and M8 rewrite, and the retired build files that M0 task 3 deletes (build.sh fails
+# shellcheck). scripts/check-license-headers.sh lists files itself and carries the same list
+# (EXCLUDED_PREFIXES, EXCLUDED_PATHS): change both together.
+exclude: |
+  (?x)^(
+    gst/|
+    \.pycharm/|
+    \.gitlab/|
+    flatpak/|
+    spikes/|
+    art/prototype/|
+    requirements\.txt$|
+    mypy\.ini$|
+    pylintrc$|
+    flatpak$|
+    README\.md$|
+    CHANGELOG\.md$|
+    RELEASING\.md$|
+    build\.sh$|
+    run\.sh$|
+    scripts/make_local_manifest\.py$|
+    scripts/meson_post_install\.py$
+  )
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      # Fixtures are byte-for-byte captures (engine output, sysfs files, SPD
+      # dumps), and a formatter that tidies them makes them prove something
+      # other than what was captured.
+      - id: end-of-file-fixer
+        exclude: (^|/)testdata/
+      - id: trailing-whitespace
+        exclude: (^|/)testdata/
+      - id: check-yaml
+      - id: check-json
+      - id: check-toml
+      - id: check-xml
+      - id: check-added-large-files
+  - repo: https://github.com/checkmake/checkmake.git
+    rev: v0.3.2
+    hooks:
+      - id: checkmake
+  - repo: https://github.com/rhysd/actionlint
+    rev: v1.7.12
+    hooks:
+      - id: actionlint
+        name: actionlint
+        files: ^\.github/workflows/.*\.(yml|yaml)$
+        args: ["-shellcheck", "shellcheck -S error"]
+      - id: actionlint
+        alias: actionlint-oneline
+        name: actionlint (one line per one error)
+        files: ^\.github/workflows/.*\.(yml|yaml)$
+        args: ["-oneline", "-shellcheck", "shellcheck -S error"]
+        stages: [manual]
+  - repo: https://github.com/DavidAnson/markdownlint-cli2
+    rev: v0.24.2
+    hooks:
+      - id: markdownlint-cli2
+        additional_dependencies:
+          - markdownlint-rule-table-format@1.0.3
+  # Pinned rather than taken from the system, so a developer machine and CI run the same release.
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+        args: ["-x"]
+      - id: shellcheck
+        alias: shellcheck-diff-output
+        name: shellcheck (diff output)
+        args: ["-f", "diff", "-x"]
+        stages: [manual]
+      - id: shellcheck
+        alias: shellcheck-json-output
+        name: shellcheck (json output)
+        args: ["-f", "json", "-x"]
+        stages: [manual]
+  - repo: local
+    hooks:
+      - id: prettier-yaml
+        name: prettier-yaml
+        entry: prettier
+        language: node
+        additional_dependencies: ["prettier@3.9.9"]
+        files: \.(yml|yaml)$
+        args: ["--write"]
+      # Every source file carries the GPL-3.0-or-later header (scripts/check-license-headers.sh
+      # says which files are governed). Reads the whole tree, so it always runs; pinned to one
+      # stage because always_run makes a hook eligible at every installed stage, and commit-msg is
+      # one of them.
+      - id: check-license-headers
+        name: license headers
+        entry: scripts/check-license-headers.sh
+        language: system
+        pass_filenames: false
+        always_run: true
+        stages: [pre-commit]
+  - repo: https://github.com/adrienverge/yamllint
+    rev: v1.38.0
+    hooks:
+      - id: yamllint
+      - id: yamllint
+        alias: yamllint-parsable
+        name: "yamllint (parsable output)"
+        args: ["--format", "parsable"]
+        stages: [manual]
+  # From 1.0.0 on, the release version is derived from the commit types since the
+  # last tag, so a message nobody can classify is a release nobody can version.
+  # With --force-scope: every commit here names a scope, and AGENTS.md requires one.
+  - repo: https://github.com/compilerla/conventional-pre-commit
+    rev: v4.5.0
+    hooks:
+      - id: conventional-pre-commit
+        stages: [commit-msg]
+        args: ["--force-scope"]

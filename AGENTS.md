@@ -1,0 +1,123 @@
+# AGENTS.md
+
+## What this is
+
+GST is a GNOME desktop application that stress-tests the processor and the memory of a Linux
+machine, watches the machine while the tests run and turns what the test engines report into a
+verdict. It is distributed through Flathub as `com.leinardi.gst`.
+
+The application is being rewritten from Python + GTK 3 to Rust + gtk4-rs + libadwaita on the
+`rust-rewrite` branch, which becomes the trunk at `1.0.0`. The legacy `0.7.x` Python sources stay
+in `gst/`, unbuilt and outside the hooks, until M8 removes them. What to build is in
+[`docs/architecture.md`](docs/architecture.md) and the interface specification
+[`docs/internal/ui.md`](docs/internal/ui.md); the order of the work, task by task, is in
+[`docs/internal/roadmap.md`](docs/internal/roadmap.md); why is in the research
+([`docs/internal/research/README.md`](docs/internal/research/README.md)).
+
+The repository has, so far, only the tooling of M0 task 1. The Cargo workspace (`gst`, `engine`,
+`machine`, `ramtest`, `meta`), the Meson build and the Flatpak manifests arrive with the
+following tasks, and this file grows with them.
+
+## Common commands
+
+```bash
+make check         # pre-commit on all files: the authoritative local gate
+make check-stage   # pre-commit on staging area only
+make pre-commit-install  # install the pre-commit and commit-msg hooks
+make help          # every target with its one-line description
+```
+
+The Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/` on first run. To
+refresh: `make mk-common-update`. Repo-local targets go in their own `.mk/<fragment>.mk`, listed in
+the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
+
+### Generated or vendored: never hand-edit
+
+- `.mk/{help,pre-commit}.mk` and `scripts/bootstrap-mk-common.sh`: fetched from make-common (under
+  its MIT license) and refreshed with `make mk-common-update`; a change is ported upstream.
+
+## Conventions worth knowing
+
+- Every Rust and shell source, the Makefile and the repo-local `.mk` fragments carry the
+  GPL-3.0-or-later header (the IntelliJ `GPL-3.0-or-later` copyright profile), with the year of the
+  file's first commit, after any shebang. `scripts/check-license-headers.sh` (the
+  `check-license-headers` hook) checks the whole tree; make-common's files and Rust fixtures under
+  `testdata/` are exempt. A file reused from another project of the same author under another
+  licence adds a provenance comment below the header (`Adapted from <repo>/<path> at <commit>,
+  originally <MIT|Apache-2.0>-licensed, Copyright (c) <year> Roberto Leinardi`), complete, and
+  never the original licence block. GX52 is the same author and licence: a file taken from it keeps
+  its header and any provenance comment it already has.
+- Outside the hooks until they go: the Python tree (`gst/`, `requirements.txt`, `mypy.ini`,
+  `pylintrc`, `.pycharm/`, `.gitlab/`), the `flatpak/` submodule, `spikes/`, `art/prototype/`,
+  the legacy `README.md`, `CHANGELOG.md` and `RELEASING.md`, and the retired build files. The list
+  is the `exclude` of `.pre-commit-config.yaml` and, because the licence checker lists files
+  itself, `EXCLUDED_PREFIXES` and `EXCLUDED_PATHS` in `scripts/check-license-headers.sh`: change
+  both together.
+- GObject type names use the prefix `Stress` (`StressApplication`, `StressWindow`), never `Gst`,
+  which belongs to GStreamer.
+- `unsafe_code` is denied for the whole workspace. `ramtest` (the memory test worker) is the only
+  member that uses `unsafe`, on the items that need it, each with its safety argument; the one other
+  exception is in `engine`, for starting and ending processes (architecture.md).
+- `machine`, `engine` and `ramtest` depend on no GLib or GTK crate; `machine` starts no process
+  and writes nothing.
+- Nothing blocks the GTK main thread. Engines, sensors and file I/O run in their own processes,
+  threads or async tasks; the UI reaches them through channels.
+- Engines run as the user, never as root, and their output is untrusted input: only the documented
+  signals become a verdict.
+- Every user-visible string is translatable from the first commit, and every interactive widget
+  has an accessible label.
+- The app ID is `com.leinardi.gst`; development builds use `com.leinardi.gst.Devel` so both can be
+  installed side by side.
+- Prose in Markdown wraps at 100 columns (markdownlint in `make check`).
+
+## Project skills
+
+Skills live in `.agents/skills/` (symlinked as `.claude/skills`). Load them before the work, not
+after review:
+
+- `adversarial-review` — for any review request ("review my diff", "is this ready to merge").
+
+For Rust and GTK code, also load the user-level `gtk-rs-development` and `rust-best-practices`
+skills (and `gtk-rs-review` / `rust-review` when reviewing).
+
+## Quality rules not enforced by tooling
+
+- **Reuse before writing.** Check the workspace for an existing helper before adding one, and
+  check GX52 for a component that can be taken over instead of rewritten.
+- **Deletion smell.** Removing a user-visible surface (a setting, a test option, a documented
+  behaviour) and flipping its test to assert absence needs a line in `docs/**` that retires it; a
+  commit message is not enough.
+- **Suppressions show their work.** A new `#[expect(...)]` or `# shellcheck disable=` explains
+  why the fix does not apply here, not which rule fired; `#[expect]` carries it in
+  `reason = "..."`.
+
+## Validation matrix
+
+Run before considering an edit done. `make check` applies to every row.
+
+| You edited | Run |
+| --- | --- |
+| `scripts/check-license-headers.sh` | `scripts/check-license-headers.sh`, and once on a scratch copy with a governed file stripped of its header (it must fail) |
+| `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `make help` |
+| `.github/**` | `make check` (actionlint, yamllint, prettier) |
+| `clippy.toml`, `rustfmt.toml`, `rust-toolchain.toml`, `deny.toml` | `make check` (check-toml) |
+| `.markdownlint-cli2.yaml`, `.yamllint.yaml`, `.prettierrc.json`, `.prettierignore`, `checkmake.ini`, `.editorconfig` | `make check` |
+| `.claude/settings.json` | `make check` (check-json); run its hook once by editing a `.rs` file in Claude Code |
+| `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
+| `docs/**/*.md`, other Markdown | prose wraps at 100 columns (markdownlint in `make check`) |
+| `.agents/skills/**` | the Markdown row |
+
+## Commit messages
+
+All commits MUST be Conventional Commits 1.0.0 **with a scope**:
+`<type>(<scope>)[!]: <description>`, optional blank-line body and footers. Enforced by the
+`conventional-pre-commit` `commit-msg` hook (`--force-scope`). Types: `feat`, `fix`, `docs`,
+`test`, `refactor`, `perf`, `build`, `ci`, `chore`, `style`, `revert`. Breaking changes use `!`
+before `:` or a `BREAKING CHANGE:` footer. Examples: `build(tooling): copy the tooling of GX52`,
+`ci(dependabot): group cargo updates`.
+
+From `1.0.0` on, release versions are derived from the commits since the last tag, as in GX52, so
+a wrong type ships a wrong version: `feat` is a minor, `fix` a patch, `!` a major, and every other
+type bumps nothing. Pick the type by whether the change should ship, not by what kind of change it
+is. Milestones land in `rust-rewrite` as merge commits, so every commit counts, not just the pull
+request title.

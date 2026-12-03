@@ -174,18 +174,18 @@ default. (source) The `--filesystem=/sys:ro` of the current manifest only adds `
 | Data | Path or API | Notes |
 | --- | --- | --- |
 | Sensors | `/sys/class/hwmon/hwmon*/` with `*_label`, `*_max`, `*_crit` | Iterate all chips; do not whitelist drivers. Label quality depends on the kernel driver |
-| Frequency | `cpufreq/policy*/scaling_cur_freq`, `cpuinfo_{min,max}_freq`, `scaling_driver`, `scaling_governor` | |
+| Frequency | `cpufreq/policy*/scaling_cur_freq`, `cpuinfo_{min,max}_freq`, `scaling_driver`, `scaling_governor` |  |
 | Preferred cores | `amd_pstate_prefcore_ranking`, `acpi_cppc/highest_perf` | Vendor-neutral through CPPC |
 | P-core / E-core | `/sys/bus/event_source/devices/cpu_core/cpus` and `cpu_atom/cpus`, `cpu_capacity`, CPUID leaf 0x1A | Untested: no hybrid machine at hand |
-| Topology and cache | `cpu*/topology/*`, `cpu*/cache/index*/*` | |
-| CPU identity | CPUID, `/proc/cpuinfo` flags and bugs | |
+| Topology and cache | `cpu*/topology/*`, `cpu*/cache/index*/*` |  |
+| CPU identity | CPUID, `/proc/cpuinfo` flags and bugs |  |
 | Thermal throttling | `cpu*/thermal_throttle/*_throttle_count`, `*_total_time_ms` | **Intel only**; absent on the AMD test machine (local). Fallback: frequency drop under constant load near `temp*_crit` |
 | Pressure | `/proc/pressure/{cpu,memory,io}` | Useful to keep the RAM test from triggering the OOM killer |
 | Memory modules | udev database, `MEMORY_DEVICE_n_*` properties on `/sys/devices/virtual/dmi/id` | Section 4.5 |
 | DIMM temperature | `jc42` (DDR4), `spd5118` (DDR5) hwmon | When the driver is bound |
 | GPU | amdgpu sysfs and hwmon, DRM fdinfo, i915/xe hwmon; NVML for NVIDIA | NVML comes from the NVIDIA runtime extension and may lag the host driver (unverified) |
 | Storage temperature | `nvme` and `drivetemp` hwmon | SMART through UDisks2 on the system bus (unverified) |
-| Battery, AC | `/sys/class/power_supply`, UPower | |
+| Battery, AC | `/sys/class/power_supply`, UPower |  |
 
 ### 4.3 Root-only or blocked
 
@@ -377,12 +377,12 @@ engines.
 | `/proc` statistics | `procfs`, or `sysinfo` | `sysinfo` is very active; `procfs` slower |
 | CPUID | `raw-cpuid` | Pure Rust, no model database |
 | udev properties | `udev` crate, or parse `/run/udev/data` | The `udev` crate links libudev |
-| Affinity | `rustix` or `nix` | |
-| D-Bus, portals | `zbus`, `ashpd` | |
+| Affinity | `rustix` or `nix` |  |
+| D-Bus, portals | `zbus`, `ashpd` |  |
 | NVIDIA | `nvml-wrapper`, loaded at run time | Optional |
-| AMD GPU | `amdgpu-sysfs` (from LACT) or plain sysfs | |
-| GPU compute | `wgpu` or `ash` | |
-| Math for the engine | `rustfft`, `faer`, `rug` (LGPL, GMP), `multiversion` | |
+| AMD GPU | `amdgpu-sysfs` (from LACT) or plain sysfs |  |
+| GPU compute | `wgpu` or `ash` |  |
+| Math for the engine | `rustfft`, `faer`, `rug` (LGPL, GMP), `multiversion` |  |
 
 Avoid: libcpuid (model database), `hwlocality` (still alpha), `heim`, `perf-event` (blocked).
 

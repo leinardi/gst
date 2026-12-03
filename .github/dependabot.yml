@@ -1,0 +1,30 @@
+version: 2
+
+# Adapted from swarm-device-access/.github/dependabot.yml at 4cd31c4cea79. No docker ecosystem:
+# there is no image. The Flatpak runtime (org.gnome.Platform), the rust-stable SDK extension and the
+# pinned engine commits have no Dependabot ecosystem and are bumped by hand. The cargo ecosystem
+# arrives with the workspace (M0 task 2).
+updates:
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["dependencies", "ci"]
+    groups:
+      github-actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: "pre-commit"
+    directory: "/"
+    schedule:
+      interval: "monthly"
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["dependencies", "ci"]
+    groups:
+      pre-commit-hooks:
+        patterns:
+          - "*"

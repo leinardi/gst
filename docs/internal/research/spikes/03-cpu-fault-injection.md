@@ -42,26 +42,26 @@ cores, 588 trials in total.
 
 | Engine | Mode | Trials | Detected | Crash | Masked | Hang | Delay, median / max |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Mlucas SSE2 | control | 12 | 0 | 0 | 12 | 0 | |
-| | simd | 60 | 16 | 3 | 41 | 0 | 4.1 / 5.4 s |
-| | mem | 48 | 23 | 0 | 25 | 0 | 1.4 / 5.0 s |
-| | gpr | 24 | 2 | 10 | 11 | 1 | 1.7 / 2.7 s |
-| Mlucas AVX2 | control | 12 | 0 | 0 | 12 | 0 | |
-| | simd | 60 | 21 | 0 | 39 | 0 | 2.0 / 3.3 s |
-| | mem | 48 | 17 | 1 | 30 | 0 | 1.6 / 3.8 s |
-| | gpr | 24 | 2 | 8 | 13 | 1 | 1.8 / 3.2 s |
-| OpenDCDiag | control | 12 | 0 | 0 | 12 | 0 | |
-| | simd | 60 | 18 | 0 | 41 | 1 | see below |
-| | mem | 48 | 32 | 0 | 16 | 0 | |
-| | gpr | 24 | 19 | 0 | 5 | 0 | |
-| mprime SSE | control | 6 | 0 | 0 | 6 | 0 | |
-| | simd | 36 | 16 | 0 | 20 | 0 | 0.5 / 0.8 s |
-| | mem | 24 | 13 | 1 | 10 | 0 | 0.6 / 0.9 s |
-| | gpr | 12 | 1 | 3 | 8 | 0 | 0.9 s |
-| mprime FMA3 | control | 6 | 0 | 0 | 6 | 0 | |
-| | simd | 36 | 13 | 0 | 23 | 0 | 0.5 / 0.9 s |
-| | mem | 24 | 7 | 0 | 17 | 0 | 0.6 / 0.9 s |
-| | gpr | 12 | 1 | 5 | 6 | 0 | 0.2 s |
+| Mlucas SSE2 | control | 12 | 0 | 0 | 12 | 0 |  |
+|  | simd | 60 | 16 | 3 | 41 | 0 | 4.1 / 5.4 s |
+|  | mem | 48 | 23 | 0 | 25 | 0 | 1.4 / 5.0 s |
+|  | gpr | 24 | 2 | 10 | 11 | 1 | 1.7 / 2.7 s |
+| Mlucas AVX2 | control | 12 | 0 | 0 | 12 | 0 |  |
+|  | simd | 60 | 21 | 0 | 39 | 0 | 2.0 / 3.3 s |
+|  | mem | 48 | 17 | 1 | 30 | 0 | 1.6 / 3.8 s |
+|  | gpr | 24 | 2 | 8 | 13 | 1 | 1.8 / 3.2 s |
+| OpenDCDiag | control | 12 | 0 | 0 | 12 | 0 |  |
+|  | simd | 60 | 18 | 0 | 41 | 1 | see below |
+|  | mem | 48 | 32 | 0 | 16 | 0 |  |
+|  | gpr | 24 | 19 | 0 | 5 | 0 |  |
+| mprime SSE | control | 6 | 0 | 0 | 6 | 0 |  |
+|  | simd | 36 | 16 | 0 | 20 | 0 | 0.5 / 0.8 s |
+|  | mem | 24 | 13 | 1 | 10 | 0 | 0.6 / 0.9 s |
+|  | gpr | 12 | 1 | 3 | 8 | 0 | 0.9 s |
+| mprime FMA3 | control | 6 | 0 | 0 | 6 | 0 |  |
+|  | simd | 36 | 13 | 0 | 23 | 0 | 0.5 / 0.9 s |
+|  | mem | 24 | 7 | 0 | 17 | 0 | 0.6 / 0.9 s |
+|  | gpr | 12 | 1 | 5 | 6 | 0 | 0.2 s |
 
 SIMD flips made while the thread was executing the engine's own code (not a library), noticed as
 an error or a crash:

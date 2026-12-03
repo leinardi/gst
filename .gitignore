@@ -1,13 +1,10 @@
-build/
-*.egg-info/
-*.egg
-*.py[cod]
-__pycache__/
-*.so
-*~
-*.glade#
-*.iml
-*.iws
+# OS files
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# IntelliJ: only the shared code style, the copyright profile and its scopes, the inspection
+# profiles, the file templates and the VCS mappings are tracked
 .idea/*
 !.idea/codeStyleSettings.xml
 !.idea/checkstyle-idea.xml
@@ -17,8 +14,50 @@ __pycache__/
 !.idea/inspectionProfiles/
 !.idea/scopes/
 !.idea/vcs.xml
+*.iml
+*.iws
+
+# Other editors
+.vscode/
+*.code-workspace
+*.swp
+*~
+
+# Tool caches
+.cache/
+
+# Claude Code: the shared settings and the skills symlink are tracked; local settings
+# (settings.local.json) and session state never are.
+.claude/*
+!.claude/settings.json
+!.claude/skills
+
+# --- Rust build outputs ---
+/target/
+
+# --- Meson build directories ---
+/_build/
+build/
+/builddir/
+
+# --- Flatpak ---
+.flatpak-builder/
+/_flatpak/
+/flatpak-build/
+/repo/
+*.flatpak
+
+# --- gettext ---
+*.mo
+
+# --- Legacy Python application (until M8) ---
+*.egg-info/
+*.egg
+*.py[cod]
+__pycache__/
+*.so
+*.glade#
 *.autosave
 /.mypy_cache/
 .dmypy.json
 /venv/
-.flatpak-builder/

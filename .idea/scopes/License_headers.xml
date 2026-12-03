@@ -1,0 +1,3 @@
+<component name="DependencyValidationManager">
+  <scope name="License headers" pattern="(file:*.rs||file:*.sh||file:.mk/*.mk||file:Makefile)&amp;&amp;!file:scripts/bootstrap-mk-common.sh&amp;&amp;!file:.mk/help.mk&amp;&amp;!file:.mk/pre-commit.mk&amp;&amp;!file:testdata//*.rs&amp;&amp;!file:*/testdata//*.rs&amp;&amp;!file:target//*&amp;&amp;!file:_build//*&amp;&amp;!file:_flatpak//*&amp;&amp;!file:.flatpak-builder//*&amp;&amp;!file:gst//*&amp;&amp;!file:spikes//*&amp;&amp;!file:flatpak//*&amp;&amp;!file:build.sh&amp;&amp;!file:run.sh" />
+</component>

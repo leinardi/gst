@@ -64,18 +64,19 @@ The skeleton that becomes `0.99.0`.
 
 1. **(code) Tooling from GX52**, at its current head: the Makefile and its `.mk` fragments;
    pre-commit with markdownlint, yamllint, the licence headers and Conventional Commits;
-   `[workspace.lints]`, `clippy.toml`, `rustfmt.toml`, `deny.toml`, and `rust-toolchain.toml`
-   pinned to the Rust of the GNOME 51 SDK extension; Dependabot, `CODEOWNERS`, the GitHub issue
+   `clippy.toml`, `rustfmt.toml`, `deny.toml`, and `rust-toolchain.toml` pinned to the Rust of the
+   GNOME 51 SDK extension; Dependabot, `CODEOWNERS`, the GitHub issue
    and pull request templates; `AGENTS.md` with its validation matrix; the `adversarial-review`
    skill with GST's trust boundaries (engine output, configuration files, SPD, sysfs);
    `CONTRIBUTING.md` rewritten, `SECURITY.md`. The Python tree is excluded from the hooks until
    M8. Done when: the bootstrap checks of this task pass, and `make help` lists the targets.
-2. **(code) Workspace**: the five members (`gst`, `engine`, `machine`, `ramtest`, `meta`) as
-   stubs, edition 2024; `unsafe_code` denied for the whole workspace, `ramtest` exempt (task 3 of
-   M3 adds the one other exception). The `meta` tests: one version source, licence headers, every
-   member opts into the workspace lints, the links of the documents, and the hook that runs that
-   last test; the version and workflow tests wait for tasks 3 and 5. Done when: the bootstrap
-   checks of this task pass, and a member without `[lints] workspace = true` fails `meta`.
+2. **(code) Workspace**: the five members (`gst`, `engine`, `machine`, `ramtest`, `meta`) as stubs,
+   edition 2024, with `[workspace.lints]` (which needs the workspace); `unsafe_code` denied for the
+   whole workspace, `ramtest` exempt (task 3 of M3 adds the one other exception). The `meta` tests:
+   one version source, licence headers, every member opts into the workspace lints, the links of the
+   documents, and the hook that runs that last test; the version and workflow tests wait for tasks 3
+   and 5. Done when: the bootstrap checks of this task pass, and a member without
+   `[lints] workspace = true` fails `meta`.
 3. **(code) Meson scaffold** with the `gtk-rs-new-app` skill, and the `meta` version test across
    Cargo, Meson and the metainfo, whose three inputs first exist here. It **replaces** the Python
    build files: the root, `data/` and `bin/` Meson files, `build.sh`, `run.sh`, `scripts/*.py`, the

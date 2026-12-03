@@ -1,0 +1,34 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+indent_style = space
+insert_final_newline = true
+trim_trailing_whitespace = true
+max_line_length = 150
+
+# IntelliJ IDEA-specific settings
+ij_continuation_indent_size = 4
+ij_formatter_off_tag = @formatter:off
+ij_formatter_on_tag = @formatter:on
+ij_formatter_tags_enabled = true
+ij_smart_tabs = false
+ij_visual_guides = 80, 120, 150
+ij_wrap_on_typing = false
+
+[*.{yml,yaml}]
+indent_size = 2
+
+# The canonical formats of the blueprint-format and meson-format hooks: Blueprint two spaces,
+# meson format's default four.
+[*.blp]
+indent_size = 2
+
+[{meson.build,meson.options}]
+indent_size = 4
+
+[*.md]
+max_line_length = 100
+# IntelliJ only knows the aligned table style; markdownlint-cli2 formats tables compact.
+ij_markdown_format_tables = false

@@ -24,7 +24,7 @@ unless they say otherwise.
 | M3 again | The profile model redone to fit the interface | 5 |
 | M5 interface | Every view | 39 |
 | M6 tray and background | `ksni` tray, Background portal | 2 |
-| M7 virtual mouse | | 6 |
+| M7 virtual mouse |  | 6 |
 | M8 release pipeline | Workflows, scripts, screenshots, `0.99.0` on the Flathub beta branch | 26 |
 | M9 and `1.0.0` | Legacy tree removed, branch renamed to `main`, `1.0.0` | 12 |
 
