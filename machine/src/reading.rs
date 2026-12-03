@@ -102,6 +102,10 @@ pub enum Reason {
     Implausible,
     /// The file is there, but has no entry for this item.
     NotListed,
+    /// The machine does not expose the SPD of these modules.
+    NotExposed,
+    /// An SPD image was found, but no slot is identified as its own.
+    SlotUnknown,
 }
 
 impl From<Failure> for Reason {
@@ -134,6 +138,8 @@ impl fmt::Display for Reason {
             Self::Malformed => formatter.write_str("malformed"),
             Self::Implausible => formatter.write_str("implausible value"),
             Self::NotListed => formatter.write_str("not listed"),
+            Self::NotExposed => formatter.write_str("not exposed for these modules"),
+            Self::SlotUnknown => formatter.write_str("SPD found, slot unknown"),
         }
     }
 }

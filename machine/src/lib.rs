@@ -26,6 +26,7 @@ pub mod counters;
 pub mod cpulist;
 pub mod features;
 pub mod load;
+pub mod memory;
 pub mod power;
 mod private;
 mod reading;
@@ -34,7 +35,7 @@ pub mod redact;
 mod root;
 pub mod sensors;
 mod snapshot;
-mod spd;
+pub mod spd;
 #[cfg(feature = "test-util")]
 pub mod test_util;
 pub mod topology;

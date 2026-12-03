@@ -18,8 +18,8 @@
 use serde::Serialize;
 
 use crate::{
-    clock::Clocks, counters::Counters, features::Features, load::Load, power::Power, root::Root,
-    sensors::Sensors, topology::Topology,
+    clock::Clocks, counters::Counters, features::Features, load::Load, memory::Memory,
+    power::Power, root::Root, sensors::Sensors, topology::Topology,
 };
 
 /// What the machine looks like at one moment. Private values are not part of its serialisation.
@@ -40,6 +40,8 @@ pub struct Snapshot {
     pub power: Power,
     /// The hwmon sensors.
     pub sensors: Sensors,
+    /// Memory, its modules and their SPD.
+    pub memory: Memory,
 }
 
 impl Snapshot {
@@ -54,6 +56,7 @@ impl Snapshot {
             counters: Counters::read(root, &topology.online),
             power: Power::read(root),
             sensors: Sensors::read(root),
+            memory: Memory::read(root),
             topology,
         }
     }

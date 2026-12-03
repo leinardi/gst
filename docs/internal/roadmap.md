@@ -199,6 +199,11 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
 5. **(code) Memory**: `meminfo`, pressure, the modules from the udev database, the SPD files. Done
    when: DW, plus a tree with populated and empty slots gives one entry per slot, and absent SPD
    files give the reason "not exposed for these modules".
+   **Done** on 2026-12-04: `machine::memory` in the snapshot, with the identity decoding of
+   `machine::spd` (type, length, base CRCs, JEP106 manufacturer with its parity, serial). An image
+   is assigned only when its valid serial and manufacturer equal those of exactly one slot; on the
+   development machine the four DDR4 images go to their slots by serial, and `0-0051` belongs to
+   the third slot, not the second. Redaction keeps exactly the udev fields the reader uses.
 6. **(code) SPD decoder** for DDR4 and DDR5 with XMP and EXPO, as pure functions. Done when: DW,
    plus real and published images decode to their documented values, and arbitrary bytes never make
    it panic (property test).

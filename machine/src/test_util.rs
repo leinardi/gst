@@ -15,6 +15,7 @@
 
 //! Synthetic roots for tests (feature `test-util`): a temporary directory standing for `/`.
 
+use crate::spd::crc16;
 use std::{fs, os::unix::fs::symlink, path::Path};
 
 use tempfile::TempDir;
@@ -79,4 +80,43 @@ impl Default for Tree {
     fn default() -> Self {
         Self::new()
     }
+}
+
+/// A DDR4 SPD image of 512 bytes with valid CRCs, the manufacturer bytes `manufacturer`
+/// (continuation count and code, with their parity bits), the serial `serial` and the part number
+/// `part` (up to 20 bytes); everything else is zero.
+#[must_use]
+pub fn ddr4_image(manufacturer: [u8; 2], serial: [u8; 4], part: &str) -> Vec<u8> {
+    let mut image = vec![0_u8; 512];
+    image[2] = 0x0C;
+    image[320..322].copy_from_slice(&manufacturer);
+    image[325..329].copy_from_slice(&serial);
+    let part = part.as_bytes();
+    let length = part.len().min(20);
+    image[329..349].fill(b' ');
+    image[329..329 + length].copy_from_slice(&part[..length]);
+    set_crc(&mut image, 0..126, 126);
+    set_crc(&mut image, 128..254, 254);
+    image
+}
+
+/// A DDR5 SPD image of 1024 bytes with a valid base CRC, as [`ddr4_image`] for DDR5.
+#[must_use]
+pub fn ddr5_image(manufacturer: [u8; 2], serial: [u8; 4], part: &str) -> Vec<u8> {
+    let mut image = vec![0_u8; 1024];
+    image[2] = 0x12;
+    image[512..514].copy_from_slice(&manufacturer);
+    image[517..521].copy_from_slice(&serial);
+    let part = part.as_bytes();
+    let length = part.len().min(30);
+    image[521..551].fill(b' ');
+    image[521..521 + length].copy_from_slice(&part[..length]);
+    set_crc(&mut image, 0..510, 510);
+    image
+}
+
+/// Writes the CRC of `covered` at `at`, least significant byte first.
+pub fn set_crc(image: &mut [u8], covered: std::ops::Range<usize>, at: usize) {
+    let crc = crc16(&image[covered]).to_le_bytes();
+    image[at..at + 2].copy_from_slice(&crc);
 }

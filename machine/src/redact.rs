@@ -32,7 +32,10 @@ use std::{
     fmt,
 };
 
-use crate::spd;
+use crate::{
+    memory::{UDEV_ARRAY_KEYS, UDEV_DEVICE_FIELDS},
+    spd,
+};
 
 /// What an unmatchable memory serial is replaced with; the matcher treats it as no identity.
 pub const UNMATCHABLE: &str = "UNMATCHABLE";
@@ -98,32 +101,6 @@ fn parse_hex_serial(text: &str) -> Option<[u8; 4]> {
     u32::from_str_radix(digits, 16).ok().map(u32::to_be_bytes)
 }
 
-/// The udev properties of the DMI device the readers use; every other line is dropped.
-const UDEV_ARRAY_KEYS: [&str; 2] = ["MEMORY_ARRAY_NUM_DEVICES", "MEMORY_ARRAY_MAX_CAPACITY"];
-/// The fields of `MEMORY_DEVICE_<n>_<field>` the readers use.
-const UDEV_DEVICE_FIELDS: [&str; 20] = [
-    "PRESENT",
-    "SIZE",
-    "FORM_FACTOR",
-    "LOCATOR",
-    "BANK_LOCATOR",
-    "TYPE",
-    "TYPE_DETAIL",
-    "SPEED_MTS",
-    "CONFIGURED_SPEED_MTS",
-    "MANUFACTURER",
-    "MODULE_MANUFACTURER_ID",
-    "PART_NUMBER",
-    "SERIAL_NUMBER",
-    "RANK",
-    "DATA_WIDTH",
-    "TOTAL_WIDTH",
-    "MINIMUM_VOLTAGE",
-    "MAXIMUM_VOLTAGE",
-    "CONFIGURED_VOLTAGE",
-    "MEMORY_TECHNOLOGY",
-];
-
 /// The field of a `MEMORY_DEVICE_<n>_<field>` key.
 pub(crate) fn udev_device_field(key: &str) -> Option<&str> {
     let rest = key.strip_prefix("MEMORY_DEVICE_")?;
@@ -131,6 +108,14 @@ pub(crate) fn udev_device_field(key: &str) -> Option<&str> {
     (!number.is_empty() && number.bytes().all(|byte| byte.is_ascii_digit())).then_some(field)
 }
 
+/// `N` of a `MEMORY_DEVICE_<n>_<field>` key.
+pub(crate) fn udev_device_field_index(key: &str) -> Option<u32> {
+    let rest = key.strip_prefix("MEMORY_DEVICE_")?;
+    let (number, _) = rest.split_once('_')?;
+    number.parse().ok()
+}
+
+/// Whether a udev property is one the memory reader uses.
 fn udev_key_allowed(key: &str) -> bool {
     UDEV_ARRAY_KEYS.contains(&key)
         || udev_device_field(key).is_some_and(|field| UDEV_DEVICE_FIELDS.contains(&field))

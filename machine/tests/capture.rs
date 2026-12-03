@@ -27,7 +27,7 @@ mod write;
 use std::{fmt::Write as _, fs, path::Path};
 
 use machine::{
-    Bound, Root,
+    Bound, Reading, Root,
     recording::Recording,
     redact::{self, SerialClass},
     test_util::Tree,
@@ -441,4 +441,49 @@ fn an_eeprom_of_no_known_layout_is_not_published() {
         "{findings:?}"
     );
     assert_nothing_published(parent.path());
+}
+
+/// A machine with one slot of serial `slot_serial` and one DDR4 image of serial `image_serial`.
+fn one_module(slot_serial: &str, image_serial: [u8; 4]) -> Tree {
+    let tree = Tree::new();
+    tree.file(
+        "/run/udev/data/+dmi:id",
+        format!(
+            "E:MEMORY_ARRAY_NUM_DEVICES=1\nE:MEMORY_DEVICE_0_PRESENT=1\nE:MEMORY_DEVICE_0_SIZE=8589934592\n\
+             E:MEMORY_DEVICE_0_MODULE_MANUFACTURER_ID=Bank 6, Hex 0x9B\nE:MEMORY_DEVICE_0_SERIAL_NUMBER={slot_serial}\n"
+        ),
+    )
+    .file(&format!("{I2C}/0-0050/eeprom"), machine::test_util::ddr4_image([0x85, 0x9B], image_serial, "M471A1K43DB1-CWE"))
+    .link("/sys/bus/i2c/drivers/ee1004/0-0050", "../../../../devices/pci0000:00/0000:00:14.0/i2c-0/0-0050");
+    tree
+}
+
+#[test]
+fn images_that_identify_nothing_stay_unassigned_through_capture_and_replay() {
+    for (slot, image) in [
+        ("00000000", [0; 4]),
+        ("Not Specified", [0x1A, 0x2B, 0x3C, 0x4D]),
+        ("AB-1234", [0x1A, 0x2B, 0x3C, 0x4D]),
+    ] {
+        let tree = one_module(slot, image);
+        let (_parent, out) = output(&tree);
+        publish::capture(tree.path(), &out, machine::Snapshot::read)
+            .unwrap_or_else(|err| panic!("{slot}: {err}"));
+        let snapshot = machine::Snapshot::read(&Recording::load(&out).unwrap().into_root());
+        let Reading::Value(images) = &snapshot.memory.images else {
+            panic!("{slot}: no images");
+        };
+        assert_eq!(
+            images[0].slot,
+            Reading::NoValue(machine::Reason::SlotUnknown),
+            "{slot}"
+        );
+        assert!(
+            matches!(images[0].identity, Reading::Value(_)),
+            "{slot}: the image itself is valid"
+        );
+        for (path, contents) in files(&out) {
+            assert!(!contains(&contents, b"AB-1234"), "{path}");
+        }
+    }
 }
