@@ -183,8 +183,11 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
   failed on every ARMv8 machine tried, GitHub's arm64 runners and qemu-aarch64 alike: the radix-32
   carry ignored the request for its most accurate mode near the largest exponent of an FFT length.
   Patch 0005 fixes it, and the self-test then has the roundoff of x86. Still open: the small
-  self-tests at 100 iterations also fail `128,32,32` at 256K and `192,32,32` at 384K on ARM, where
-  x86 passes, so the FFT lengths and radix sets the stress test uses on ARM have to allow for it.
+  self-tests (`-s s`, 100 iterations, 256K to 1920K, measured before patch 0005) fail or warn on
+  16 of 127 radix sets on ARM and on none on x86, with the leading radices 20, 32, 40, 60, 128, 192,
+  320, 960 and 1024. All of them run at the largest exponent of their FFT length, where ARMv8 lacks
+  the accurate carry, so the FFT lengths, exponents and radix sets the stress test uses on ARM have
+  to allow for it.
   The AVX-512 binary at run time stays untested: no machine has it.
 - Memory engine: filling paced by memory pressure, stopping within a pass, chaining patterns
   as "verify, then write the next".
