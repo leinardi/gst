@@ -40,8 +40,8 @@ implementation is planned, and dated results are appended as tasks finish, as in
 
 ## Before M0
 
-- **`docs/internal/ui.md`**: the specification of every view, page, dialog and state, written from
-  the final prototype. Needed for M4 and M6, not for M0 to M3.
+- **`docs/internal/ui.md`**: done on 2026-12-03, the specification of every view, page, dialog and
+  state, written from the final prototype.
 - **The detailed plan** of M0 to M3: tasks with their "done when", in this document.
 
 ## M0: project setup

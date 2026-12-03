@@ -25,8 +25,9 @@ The brief for the designer of the interface is
 exists, the states and what GTK can draw. The prototype designed from it is in
 [`art/prototype`](../../../art/prototype), with the design notes in `Notes.dc.html`.
 
-What is built from all this is described in [../../architecture.md](../../architecture.md), and
-the order of the work in [../roadmap.md](../roadmap.md).
+What is built from all this is described in [../../architecture.md](../../architecture.md), the
+interface view by view in [../ui.md](../ui.md), and the order of the work in
+[../roadmap.md](../roadmap.md).
 
 The tools behind the spikes are in [`spikes/`](../../../spikes) at the top of the repository,
 one directory per spike with its own README. Their raw results are outside the repository, in
@@ -190,5 +191,4 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 
 ## Next
 
-1. `docs/internal/ui.md`: the specification of every view, written from the prototype.
-2. The detailed plan of the first milestones in the [roadmap](../roadmap.md).
+1. The detailed plan of the first milestones in the [roadmap](../roadmap.md).

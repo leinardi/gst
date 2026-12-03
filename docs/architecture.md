@@ -241,8 +241,8 @@ one anonymous mapping, eight pattern tests in short rounds.
 
 - **Size**: by default what is available less a reserve (a tenth of the memory, at least 1 GiB in
   the spike; the lower bound has to shrink on a machine with little memory). **Threads**: one per
-  core by default, as the spike concluded; the prototype's default is capped at 16, which `ui.md`
-  settles.
+  core by default, as the spike concluded; the prototype's cap at 16 is dropped
+  ([ui.md](internal/ui.md#tests-and-sequences)).
 - A separate process, so that it is what the kernel kills first when memory runs out
   (`oom_score_adj` at its highest), and so that the application can kill it.
 - It takes its memory in steps and lets memory pressure pace the filling; then it samples swap and
@@ -319,8 +319,7 @@ The elements that are not stock widgets, from the design notes of the prototype:
 
 A verdict or a state is never told by colour alone: it is a word, a shape and a colour.
 
-The complete specification of every view is `internal/ui.md`, to be written from the prototype
-before the interface milestones.
+The complete specification of every view is [internal/ui.md](internal/ui.md).
 
 ## Persistence
 
