@@ -302,7 +302,15 @@ DDR5 decoder is tested with the published images only.
 1. **(code) From the spike into `ramtest/`**: the eight tests of [spike
    2](research/spikes/04-ram-engine.md), rounds, checkpoints, the error record; every `unsafe` block
    with its safety argument. Done when: DW, plus the 208 checkpoint flips of the spike are all
-   reported, in debug and release builds.
+   reported, in debug and release builds. **Done** on 2026-12-04: `ramtest` is a library with the
+   `gst-ramtest` binary (modules `cli`, `clock`, `output`, `patterns`, `protocol`, `record`,
+   `region`, `run`, `system`), the mapping through `rustix` and the pattern loops through
+   volatile reads and writes, each `unsafe` item with its `#[expect]` and safety argument; the
+   spike's `crate` backend, its comparison code and its signal handler are not carried. The 52
+   checkpoints of round 3, four flips each, give 208 flips, all reported with the right bit and
+   address (a copied flip also with the flipped word as its source), with `cargo test` and
+   `cargo test --release`. Meson installs `gst-ramtest` into `libexecdir`, and
+   `scripts/check-flatpak-app.sh` checks it is in `/app/libexec`.
 2. **(code) Protocol**: the lines `started`, `progress`, `error` and `done`, the commands on
    standard input, the exit statuses 0, 1, 2 and 3, details for the first few hundred errors and
    counts with a bit histogram for all of them, `oom_score_adj` at its maximum, a stop checked every

@@ -1,0 +1,216 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The events the worker writes, one JSON object per line, each with `"event"` and
+//! `"version"`.
+
+use std::time::Duration;
+
+use serde::{Serialize, Serializer};
+
+use crate::record::ErrorRecord;
+
+/// The version of the protocol, in every line.
+pub const VERSION: u32 = 1;
+
+/// One line of output: the event and the protocol version.
+#[derive(Debug, Serialize)]
+pub struct Line<'event> {
+    #[serde(flatten)]
+    event: &'event Event,
+    version: u32,
+}
+
+impl<'event> Line<'event> {
+    /// The line that carries `event`.
+    #[must_use]
+    pub fn new(event: &'event Event) -> Self {
+        Self {
+            event,
+            version: VERSION,
+        }
+    }
+}
+
+/// An address, written as a hexadecimal string.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Address(pub usize);
+
+impl Serialize for Address {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&format_args!("{:#x}", self.0))
+    }
+}
+
+/// A 64-bit word, written as a hexadecimal string of 16 digits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Word(pub u64);
+
+impl Serialize for Word {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        serializer.collect_str(&format_args!("{:#018x}", self.0))
+    }
+}
+
+/// What a second read of a wrong word gave.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reread {
+    /// The same wrong value: the word holds it.
+    Same,
+    /// The expected value: the first read went wrong, not the word.
+    Correct,
+    /// Neither.
+    Other,
+}
+
+/// How a run ended.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum Reason {
+    /// Every round asked for ran, or the time limit was reached.
+    Complete,
+    /// Asked to stop.
+    Stopped,
+    /// The limit of errors was reached.
+    ErrorsLimit,
+    /// The system or the worker went into swap.
+    Swap,
+    /// The memory pressure rose too far.
+    Pressure,
+}
+
+/// The mapping or a part of it, from `start` up to but not including `end`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Range {
+    /// The first byte.
+    pub start: Address,
+    /// One past the last byte.
+    pub end: Address,
+}
+
+/// One event of the run.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+#[serde(tag = "event", rename_all = "kebab-case")]
+pub enum Event {
+    /// The tests begin.
+    Started {
+        /// Bytes under test.
+        bytes: u64,
+        /// Worker threads.
+        threads: usize,
+        /// The tests of a round, in order.
+        tests: Vec<&'static str>,
+        /// The seed of the random data.
+        seed: u64,
+        /// The mapping under test.
+        mapping: Range,
+        /// Bytes locked in memory.
+        locked_bytes: u64,
+        /// Whether transparent huge pages were asked for and the kernel took the advice.
+        huge_pages: bool,
+        /// The worker's `oom_score_adj`, when it could be set.
+        oom_score_adj: Option<i32>,
+    },
+    /// Once a second while the tests run.
+    Progress {
+        /// Seconds since the start.
+        seconds: f64,
+        /// Bytes written and read so far.
+        bytes: u64,
+        /// Bytes per second over the last second.
+        rate: u64,
+        /// Wrong words so far.
+        errors: u64,
+        /// The worker's own memory in swap, in KiB.
+        swap_kib: u64,
+        /// The memory pressure `some avg10`, in percent.
+        pressure: f64,
+        /// `MemAvailable`, in KiB.
+        available_kib: u64,
+        /// The worker's memory in transparent huge pages, in KiB.
+        huge_pages_kib: u64,
+    },
+    /// One wrong word, for the first errors up to the detail limit.
+    Error {
+        /// Seconds since the start.
+        seconds: f64,
+        /// The test that found it.
+        test: &'static str,
+        /// The thread that found it.
+        thread: usize,
+        /// The round of that thread.
+        round: u64,
+        /// The virtual address of the wrong word.
+        address: Address,
+        /// For a copy test, the address the word was copied from.
+        source: Option<Address>,
+        /// The value due.
+        expected: Word,
+        /// The value read.
+        actual: Word,
+        /// The bits that differ.
+        difference: Word,
+        /// What a second read gave.
+        reread: Word,
+        /// The second read compared with the first.
+        reread_kind: Reread,
+    },
+    /// The last line.
+    Done {
+        /// How the run ended.
+        reason: Reason,
+        /// Seconds since the start.
+        seconds: f64,
+        /// Wrong words found, all of them.
+        errors: u64,
+        /// For each bit position that was ever wrong, `[bit, count]`.
+        bit_histogram: Vec<[u64; 2]>,
+        /// Rounds completed by every thread.
+        rounds: u64,
+        /// Bytes written and read.
+        bytes: u64,
+    },
+}
+
+impl Event {
+    /// The `error` event of `record`, found at `at`.
+    #[must_use]
+    pub fn error(record: &ErrorRecord, at: Duration) -> Self {
+        Self::Error {
+            seconds: at.as_secs_f64(),
+            test: record.test,
+            thread: record.thread,
+            round: record.round,
+            address: Address(record.address),
+            source: record.source.map(Address),
+            expected: Word(record.expected),
+            actual: Word(record.actual),
+            difference: Word(record.difference()),
+            reread: Word(record.reread),
+            reread_kind: record.reread_kind(),
+        }
+    }
+}
+
+/// The non-zero entries of a bit histogram, as `[bit, count]` pairs.
+#[must_use]
+pub fn histogram_pairs(histogram: &[u64; 64]) -> Vec<[u64; 2]> {
+    (0u64..)
+        .zip(histogram)
+        .filter(|&(_, &count)| count > 0)
+        .map(|(bit, &count)| [bit, count])
+        .collect()
+}

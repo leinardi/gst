@@ -576,7 +576,15 @@ fn cargo_test_split_rules() {
         cargo_test_split_problems(&jobs, &meson_tests, &members),
         Vec::<String>::new()
     );
-    let without_ramtest = meson_tests.replacen("        '-p',\n        'ramtest',\n", "", 1);
+    // Edits inside the cargo-test block only: the cargo-build target above it names ramtest too.
+    let in_cargo_test = |from: &str, to: &str| {
+        let at = meson_tests
+            .find("'cargo-test'")
+            .expect("src/meson.build has a cargo-test");
+        let (head, tail) = meson_tests.split_at(at);
+        format!("{head}{}", tail.replacen(from, to, 1))
+    };
+    let without_ramtest = in_cargo_test("        '-p',\n        'ramtest',\n", "");
     assert_ne!(
         without_ramtest, meson_tests,
         "the sample is the file itself"
@@ -586,10 +594,9 @@ fn cargo_test_split_rules() {
         problems.len() == 1 && problems[0].contains("ramtest"),
         "{problems:#?}"
     );
-    let ghost = meson_tests.replacen(
+    let ghost = in_cargo_test(
         "        'ramtest',\n",
         "        'ramtest',\n        '-p',\n        'ghost',\n",
-        1,
     );
     assert_ne!(ghost, meson_tests, "the sample is the file itself");
     let problems = cargo_test_split_problems(&jobs, &ghost, &members);
