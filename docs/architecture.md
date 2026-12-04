@@ -41,7 +41,7 @@ GX52.
 | Member | Kind | Purpose | May depend on |
 | --- | --- | --- | --- |
 | `.` (`gst`) | binary | The application: GTK, libadwaita, tray, portals | everything below |
-| `engine/` | library | Tests, sequences, engine drivers, supervisor, verdicts, safety stops, cooling analysis, run records | `machine` |
+| `engine/` | library, binary `gst-engine-guard` | Tests, sequences, engine drivers, supervisor, verdicts, safety stops, cooling analysis, run records | `machine` |
 | `machine/` | library | Reads the machine: topology, CPU features, sensors, counters, memory modules, SPD, firmware names | nothing of ours |
 | `ramtest/` | binary `gst-ramtest` | The memory test worker | nothing of ours |
 | `meta/` | tests | Tests of the repository itself, as in GX52 | nothing of ours |
@@ -55,8 +55,9 @@ Rules the compiler enforces through these boundaries:
 - `unsafe_code` is denied for the whole workspace, and every member opts into the workspace lints,
   so an exception is made item by item with `#[expect(unsafe_code, reason = "...")]`. `ramtest` is
   the only member with such items: it maps memory and reads it back in ways the compiler must not
-  optimise away. Every block states its safety argument. One more `unsafe` is allowed, in
-  `engine`, see [Starting and ending processes](#starting-and-ending-processes).
+  optimise away. Every block states its safety argument. `engine` starts and ends processes
+  without any (see [Starting and ending processes](#starting-and-ending-processes)), and the
+  `unsafe_items` meta-test keeps the exceptions in `ramtest`.
 
 Mlucas and OpenDCDiag are not Cargo members. They are modules of the Flatpak manifest, built from
 pinned commits ([spike 5](internal/research/spikes/07-engine-modules.md)).
@@ -253,16 +254,59 @@ sends `RunEvent`s to whoever listens.
 
 ### Starting and ending processes
 
-- Engines are found in the package's `libexec` directory, a build constant. A development build
-  outside Flatpak can point to another directory through an environment variable; an engine that is
-  not found makes its tests unavailable, with that reason.
-- Every child gets its own process group and working directory below a temporary directory of the
-  run.
-- **Children must not outlive the application.** In Flatpak the sandbox sees to it. Outside, a child
-  that writes to a pipe nobody reads dies at its next report; for the one that hangs, the child asks
-  the kernel to kill it when its parent dies (`PR_SET_PDEATHSIG`). That needs a `pre_exec` hook,
-  which is the single `unsafe` in this crate. The kernel ties the signal to the thread that started
-  the child, here the supervisor thread, which lives exactly as long as its run.
+- Engines and the guard are found in the package's `libexec` directory, a build constant; a
+  development build outside Flatpak points to another directory through `GST_LIBEXEC_DIR`
+  (`process::libexec_dir`). An engine that is not found makes its tests unavailable, with that
+  reason.
+- Every engine runs under a **guard**, `gst-engine-guard` (a binary of `engine`, installed in
+  `libexec`), because the kernel's parent-death signal reaches only a direct child and is cleared
+  across `fork`, while OpenDCDiag runs its tests in subprocesses. The supervisor starts the guard in
+  a new process group of its own, so the group's id is the guard's pid and is known the moment the
+  spawn returns, with standard input, output and error piped (the engine inherits them, so the
+  worker's standard input keeps its single reader) and a working directory of its own below the
+  run's temporary directory. Two FIFOs in that directory are the guard's channels
+  (`process::protocol`): control, from the supervisor (`term <ms>`, `kill`), and status, from the
+  guard (`ready <pid>`, `failed owner|lease|spawn|stopped`, and one last `outcome <exit|signal>
+  <number> <engine|term|kill|owner> <ms>`). The supervisor opens both for reading and writing, so no
+  open blocks and the guard sees end of file on the control channel only once the supervisor is
+  gone.
+- The guard, in this order: asks for SIGHUP when its parent dies; catches SIGTERM and SIGHUP (a
+  caught handler is reset by `exec`, while an ignored signal would stay ignored in the engine) and
+  unblocks both (a launcher may have blocked them, and the mask survives `exec`); becomes a child
+  subreaper; opens its channels; takes a shared lease on the engines lock, on a descriptor without
+  close-on-exec, so the engine and everything it starts hold the lease until the last of them has
+  exited; checks that its parent is still the owner it was given, and that no stop arrived
+  meanwhile; and only then starts the engine in its own process group and writes `ready`. A guard
+  that finds its owner gone or a stop pending starts nothing and says so.
+- **The guard alone ends engines.** `term` sends SIGTERM to the group, waits the grace, then sends
+  SIGKILL; `kill`, end of file on the control channel or SIGHUP (the owner is gone), and SIGTERM to
+  the guard itself, kill at once. Processes are found in `/proc` but signalled only through pidfds,
+  once the process the pidfd opened has been checked to have the listed start time and to belong
+  still to the group or the guard, so a reused pid is never hit. Whatever ended the engine, the
+  guard then kills and reaps every process left in its group and every one reparented to it, pass
+  after pass until none is left, releases its lease and writes the outcome. The supervisor takes the
+  engine's end from that line, never from the guard's exit status.
+- The supervisor is a child subreaper too. A guard that has not written `ready` within the startup
+  bound, 10 s (`process::STARTUP_BOUND`; a guard answers in milliseconds), is killed. A guard that
+  dies before its outcome, at any point, is the one case where the supervisor kills an engine:
+  SIGKILL to the guard's process group (its id cannot be reused while the guard's zombie is not
+  reaped, so the guard is reaped only after), then it kills and reaps whatever was reparented to it
+  from below the guard (in the group, or holding the lease), and the step ends Aborted ("The
+  engine's supervisor process failed"), or Failed when an error was already received. The engines
+  lock stays held until the last of those processes is gone.
+- The kernel ties the parent-death signal to the thread that started the guard, so the supervisor
+  starts guards from the thread that lives as long as its run; a guard whose thread ends ends its
+  engine, as when the owner dies.
+- No `unsafe`: `rustix` for the pidfds, FIFOs, locks and waits, `nix` for the signal mask,
+  `signal-hook` for the caught handlers. In Flatpak the sandbox's process namespace also ends
+  everything with the application.
+- The report channel of Mlucas is a FIFO in its working directory, given as `-report <fifo>`
+  (`process::Report`). The supervisor opens it for reading, non-blocking, before the spawn, then a
+  write end of its own, so the reader never sees end of file while Mlucas has not opened it yet or
+  between its writes. The end of the reports is decided by the process, not the FIFO: once the guard
+  has reported the engine's exit, the supervisor closes its write end and drains the FIFO to end of
+  file, so a line written just before the exit is read. Standard output is drained into a small ring
+  buffer, never parsed.
 
 ### Verdicts and state
 
@@ -641,8 +685,6 @@ that runs a test from the command line and prints its events.
 
 Left open on purpose, each settled by the first task that needs it:
 
-- The report channel of Mlucas. A FIFO needs no descriptor passed to the child; the spike tested an
-  inherited descriptor in the sandbox and names the FIFO only as possible.
 - How the supervisor waits on many pipes and children at once. `async-io` is already in the tree;
   the test is 256 fake engines.
 - The bound of the watchdog per computation size.

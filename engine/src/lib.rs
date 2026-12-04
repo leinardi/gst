@@ -20,5 +20,6 @@ pub mod driver;
 pub mod estimate;
 pub mod inventory;
 pub mod plan;
+pub mod process;
 pub mod sequence;
 pub mod test;

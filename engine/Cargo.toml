@@ -39,10 +39,22 @@ thiserror = "2"
 toml = "1.2.3"
 # A line an engine parser does not understand is logged once.
 tracing = "0.1.44"
+# The guard: its signal mask (rustix's is unsafe), its caught SIGTERM and SIGHUP, and the pidfds,
+# FIFOs, locks and waits of starting and ending engines (docs/architecture.md, "Starting and ending
+# processes").
+nix = { version = "0.31.4", default-features = false, features = ["signal"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "process"] }
+signal-hook = { version = "0.3.18", default-features = false }
+
+[features]
+# The guard's test-only hooks, for the crate's own tests (dev-dependencies below).
+test-util = []
 
 # The machine captures and synthetic trees, and temporary directories for the files; proptest for
 # the parsers.
 [dev-dependencies]
+# The crate itself with test-util, so the guard its integration tests run has its hooks.
+engine = { path = ".", features = ["test-util"] }
 machine = { path = "../machine", features = ["test-util"] }
 proptest = "1"
 tempfile = "3.27.0"

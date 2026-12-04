@@ -41,8 +41,8 @@ repository = "https://github.com/leinardi/gst"
 # not inherit it otherwise), and every clippy run is workspace-wide.
 [workspace.lints.rust]
 # deny, not forbid: only #[expect] can lift a denied lint. ramtest lifts it on the items that map and
-# read memory, and engine on the one hook that starts processes (docs/architecture.md, "Workspace");
-# each with its reason.
+# read memory (docs/architecture.md, "Workspace"), each with its reason, and no other member does
+# (the unsafe_items meta-test).
 unsafe_code = "deny"
 
 [workspace.lints.clippy]

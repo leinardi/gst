@@ -20,7 +20,8 @@ engines report into verdicts; `machine/` reads the machine; `ramtest/` is the me
 `gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
 templates, a GResource bundle, a GSettings schema and gettext; so far it shows an empty window.
-`engine` is a stub; `ramtest`, installed into `libexec`, is being built in M2. The Flatpak
+`engine` is being built in M3; its engine guard `gst-engine-guard` and `ramtest` are installed
+into `libexec`. The Flatpak
 manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules
 (`build-aux/modules/`, Mlucas with the patches in `build-aux/patches/mlucas/`, OpenDCDiag on
 x86-64), which install into `/app/libexec`.
@@ -102,8 +103,8 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
   `[lints] workspace = true` (the `workspace_lints` meta-test checks it) and adds no lint table of
   its own. `unsafe_code` is denied for the whole workspace. `ramtest` (the memory test worker) is
   the only member that uses `unsafe`, with `#[expect(unsafe_code, reason = "...")]` and a safety
-  argument on each item that needs it; the one other exception is in `engine`, for starting and
-  ending processes (architecture.md).
+  argument on each item that needs it (the `unsafe_items` meta-test). `engine` starts and ends
+  processes through the safe APIs of `rustix`, `nix` and `signal-hook` (architecture.md).
 - `machine`, `engine` and `ramtest` depend on no GLib or GTK crate; `machine` starts no process
   and writes nothing (but the temporary trees of its `test-util` feature, for tests).
 - Nothing blocks the GTK main thread. Engines, sensors and file I/O run in their own processes,

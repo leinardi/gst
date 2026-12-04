@@ -434,14 +434,32 @@ maintainer's choice.
    cut are a prefix of the whole; a cut log has no `exit`); a failure after 30 MB of healthy
    output is reported by both line parsers. A last line without its newline is counted as cut and
    not parsed, so a log cut at `result: pa` gives no result.
-3. **(code) Processes**: a process group, a working directory below the run's temporary directory,
-   `PR_SET_PDEATHSIG` in `pre_exec`, the engines from `libexec` with an override by environment
-   variable, the report channel of Mlucas (a FIFO or an inherited descriptor, settled here in the
-   sandbox). The `pre_exec` hook is the only item of `engine` with
-   `#[expect(unsafe_code, reason = ...)]`: the workspace's deny stays in force everywhere else, and
-   `meta` checks that no other item of `engine` carries the exception. Done when: DW, plus the
-   chosen channel carries reports in the Devel Flatpak, and outside Flatpak a child is gone after
-   the thread that started it ends and after the test process is killed with SIGKILL.
+3. **(code) Processes**: every engine runs under a guard, `gst-engine-guard` (a binary of `engine`,
+   installed in `libexec`), in a new process group of its own and a working directory below the
+   run's temporary directory; the guard alone ends its engine (SIGTERM, the grace, SIGKILL, through
+   pidfds), sweeps and reaps what the engine left, holds a shared lease on the engines lock for as
+   long as any of its processes lives, and reports the engine's end on a status FIFO. The engines
+   come from `libexec` with an override by environment variable; the report channel of Mlucas is a
+   FIFO (settled here). No item of `engine` is `unsafe`: the workspace's deny stays in force
+   everywhere but `ramtest`, and `meta` checks it. Done when: DW, plus the report FIFO carries
+   Mlucas's reports in the Devel Flatpak, and outside Flatpak an engine and its grandchildren (one
+   in its group, one after `setsid`) are gone after the thread that started the guard ends and after
+   the test process is killed with SIGKILL, with the guard's failures, a stop while it starts and
+   the engines lock covered as the plan of M3 lists. **Done** on 2026-12-04: `engine::process`
+   (`Launch`, `Guarded`, `Report`, the status protocol and the `/proc` sweep) and
+   `engine::process::guard`, written into
+   [architecture.md](../architecture.md#starting-and-ending-processes) with the startup bound of 10
+   s; `nix` (the signal mask) and `signal-hook` (caught SIGTERM and SIGHUP) beside `rustix`.
+   `engine/tests/process.rs` runs `/bin/sh` engines: the outcome tells exit 1, SIGSEGV and a
+   requested `term`; an engine ends on SIGTERM within the grace also when a launcher blocked and
+   ignored SIGTERM and SIGHUP; `term` and `kill` leave no process in the group and none of the
+   grandchildren, and a stop sent while the guard starts means it starts nothing; an owner killed
+   with SIGKILL and a spawning thread that ends leave nothing; a guard killed before `ready` takes
+   only its own engine, a guard killed after `ready` holds the lock through its engine until the
+   cleanup, a paused guard whose owner died starts nothing, and a missing guard is an error; a
+   report FIFO opened two seconds late, never opened, or written just before the exit is read
+   completely; and the bundled Mlucas reports through the FIFO, strict in the Devel Flatpak's tests.
+   The `meta` test `unsafe_items` refuses a real exception of `ramtest` copied into `engine`.
 4. **(code) Fake engines**: a test binary that follows a script: pass, fail, exit, crash, hang,
    ignore a stop, garbage, flood, "hung but chattering" (no valid report, endless malformed lines),
    and for `gst-ramtest` "valid `done`, then killed by a signal" and "valid `done`, then exit 2",
