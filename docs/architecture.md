@@ -210,8 +210,9 @@ common events: progress, error, ended.
 | OpenDCDiag | One, with `--cpuset` and `--retest-on-failure=0` | Its YAML log on a pipe | a test with `result: fail`, with the logical CPU and, for wrong data, expected and actual values |
 | Memory | `gst-ramtest`, one process | JSON lines on its standard output | an `error` event: address (both addresses for a copy test), expected, actual, bits, second read, test, thread |
 
-- Mlucas text output goes to a small ring buffer kept for diagnosis; its start-up text is on
-  standard output and never parsed.
+- Mlucas text output goes to a small ring buffer (4 KiB, with every engine's standard error) kept
+  for diagnosis and attached to a crash or a hang; its start-up text is on standard output and never
+  parsed.
 - `-shift 0` is always passed with `-loop`. Other shifts fail on a healthy CPU.
 - A round-off rejection (`"status":"roundoff"`) is not an error.
 - The cooling test and the processor half of Processor and Memory are Mlucas plans: every logical
@@ -237,20 +238,98 @@ common events: progress, error, ended.
 
 ### The supervisor
 
-One supervisor thread per run owns the engine processes. It starts them as the plan says, reads all
-their pipes on one thread (no thread per child: a machine can have 256 logical CPUs), applies the
-watchdog, takes the samples of the `Sampler`, applies the safety stops, writes the run record, and
-sends `RunEvent`s to whoever listens.
+One supervisor thread per run (`engine::supervisor`) owns the engine processes. It starts them as
+the plan says, reads all their pipes on one thread (no thread per child: a machine can have 256
+logical CPUs), applies the watchdog, takes the samples of the `Sampler`, and sends `RunEvent`s,
+each tagged with the run's generation and the time on the run's clock, to whoever listens; commands
+(`Stop`, and `End` for a Cooling run whose temperatures settled) come in on a channel.
 
-- **Watchdog**: per process, the time since its last report line against a bound derived from the
-  size of its computation. It looks at reports, never at CPU use ([spike
-  5](internal/research/spikes/07-engine-modules.md)).
+- **One thread, `poll(2)`**: the thread that starts every guard (the kernel ties a guard's
+  parent-death signal to it) waits on every pipe, report FIFO, status channel and guard pidfd at
+  once, at most 50 ms at a time so that commands, samples and the clock are seen, and lives until
+  every engine has ended and been reaped. Settled here instead of an `async-io` executor: one thread
+  already owns every descriptor and nothing else in the run would be asynchronous; 256 fake engines
+  start, run and stop within the bound (`engine/tests/supervisor.rs`). The thread raises its soft
+  limit of open files to the hard limit, since each engine holds several.
+- **Fairness**: at most 64 KiB per stream per turn, so a flooding engine starves neither the others,
+  the clock nor a stop; valid output past every cap is still parsed.
+- **Positive evidence**: a Mlucas slice counts only once it has reported a verified radix set
+  (`passed`, or `roundoff` with a correct residue); the rotation to the next length and the
+  scheduled end wait for one, within the watchdog: a process that keeps reporting radix sets it
+  skipped, and verifies nothing for longer than the watchdog, is killed and counts as "nothing
+  verified". A CPU passes only when every process it ran passed. OpenDCDiag passes only with exit 0,
+  `exit: pass`, at least one `result: pass` and no `result: fail` (every test skipped is "nothing
+  verified", never a pass). The worker passes with the rule of [its
+  protocol](#the-workers-protocol). Before a result is final, the process's pipes and FIFO are
+  drained to end of file.
 - **Continue after an error** is the default: a Mlucas process that failed is restarted on its CPU
-  unless "stop at the first error" is set; the CPU stays failed.
-- **Stopping** is a state of its own. The supervisor asks, waits a bounded time, then kills; a
-  killed worker is never an error.
-- **Time** comes from an injected monotonic clock and wall clock. Reading the time directly is
-  banned by clippy, as in GX52.
+  at the next length unless "stop at the first error" is set; the CPU stays failed. After three
+  failed processes in a row on one CPU (`RESTARTS`) it is not started again for the rest of the
+  run, so a binary that dies at its start is not started on every turn of the loop. An engine that
+  could not be started or whose guard failed aborts the run, and so does a memory worker that backed
+  off ("Short of Memory"), which in Processor and Memory stops the CPU load too. In Processor and
+  Memory the worker's end is the run's scheduled end.
+- **Errors reported by the kernel**: a rise between two samples of an EDAC corrected or uncorrected
+  count, of the `MCE` or of the `DFR` interrupts is an error of its own kind, with the counter and
+  the rise. No engine owns it: it belongs to the unit `Machine`, which ends Failed, and it counts
+  as the first error for "stop at the first error".
+- **Stopping** is a state of its own: `term` with the grace to the guard of Mlucas and OpenDCDiag,
+  `stop` on the worker's standard input and `kill` to its guard one second later; a killed process
+  is never an error, but a run that had an error stays Failed.
+- **Time** comes from the injected clock (`machine::time::Clock`); every deadline and bound is read
+  on it, so a test with a fake clock decides a hang when its clock says so. Reading the time
+  directly is banned by clippy, as in GX52.
+
+The bounds, settled here (`supervisor::Bounds::DEFAULT`). The Mlucas watchdog comes from the
+development machine alone for now: the measurement on the slowest machine at hand (laptop 2, an
+i7-6600U) was deferred on 2026-12-04 to a later task, which may raise it.
+
+| Bound | Value | Source |
+| --- | --- | --- |
+| Mlucas watchdog, rotation up to 32K | 12 s | slowest radix set under an all-core load 1.3 s (32 processes of `mlucas-sse2` at 32K, 5950X, Devel Flatpak), times 4, at least the 12 s of [spike 5](internal/research/spikes/07-engine-modules.md) |
+| Mlucas watchdog, up to 256K | 30 s | 7.6 s at 256K, the same way, times 4 |
+| Mlucas watchdog, above | 35 s | 8.3 s at 2048K (100 iterations), the same way, times 4 |
+| OpenDCDiag deadline | its `-T` plus 60 s | it ran past `-T` by up to 12.4 s (`-T 10s` on one CPU, three runs) and by 3.5 s (`-T 20s` on 32 CPUs) |
+| OpenDCDiag without a new test or result | 360 s | its own per-test timeout, 300 s in its header (`timing`), plus 60 s |
+| Worker silence | 5 s | it writes a line every second in every phase |
+| Guard startup | 10 s | `process::STARTUP_BOUND` |
+| Grace between SIGTERM and SIGKILL | 5 s | Mlucas exits within 0.06 s of SIGTERM, OpenDCDiag within 0.007 s |
+| Worker between `stop` and `kill` | 1 s | [its protocol](#the-workers-protocol) |
+
+The **termination table** (`supervisor::judge`), one for the drivers and the campaign's reference
+classifier alike, by the guard's outcome (who ended the process, how) and why the supervisor asked:
+
+| End of a Mlucas process | Outcome for the process | The CPU when nothing else failed |
+| --- | --- | --- |
+| `term` for rotation, after verified work | slice accepted, next length follows | as its other slices; a rotation that meets the scheduled end is a pass, one that meets a stop is a stop |
+| `term` at the scheduled end (time, rounds, a turn, the trial's dwell), after verified work | pass | Passed |
+| `term` for a user stop or a safety stop | not an error | "No errors before the stop" |
+| any `term` before verified work | not an error, not a pass | "No errors before the stop" |
+| `kill` by the watchdog | hang | Failed |
+| `kill` after the watchdog's time without verified work, the process still reporting | nothing verified | "Nothing verified" when it is the CPU's only end |
+| own exit 1, or a `failed` line | wrong result | Failed |
+| own death by a signal | crash | Failed |
+| own exit with any other status, 0 included (`-loop 0` never ends by itself) | unexpected exit, "worker crashed" | Failed |
+
+OpenDCDiag and the worker follow the same split: a scheduled end with the driver's positive
+evidence passes, a stop is "no errors before the stop", anything the engine did by itself outside
+its documented completion is an error of its kind (OpenDCDiag's own exit 1 with `exit: fail` is a
+diagnostic failure; a worker's valid `done` followed by a signal or another status, Aborted).
+
+### One run at a time
+
+One active run per user, and its lock lives as long as its engines (`engine::lock`): two lock
+files in `$XDG_RUNTIME_DIR/gst/`. The supervisor holds `active-run.lock` exclusively for the
+run; every guard holds `engines.lock` shared, through a descriptor its engine inherits, from before
+it starts its engine until it has reaped everything. A start takes `active-run.lock` and then
+`engines.lock`, both exclusively and without waiting, and releases the second before it spawns its
+guards: a start while another run is live is refused ("A test is already running"), and one while
+the engines of a run whose owner was killed are still ending is refused ("The previous test is
+still ending"). The guarantee holds within one **lock domain**, the runtime directory as the process
+sees it: every launch of one installed Flatpak sees the same one (two launches of the Devel
+Flatpak contend, `engine/tests/supervisor.rs`), the Devel and the stable application see the same
+path but different directories, and a native build has its own, so across domains nothing is
+enforced. The application and the harness share it.
 
 ### Starting and ending processes
 
@@ -685,8 +764,5 @@ that runs a test from the command line and prints its events.
 
 Left open on purpose, each settled by the first task that needs it:
 
-- How the supervisor waits on many pipes and children at once. `async-io` is already in the tree;
-  the test is 256 fake engines.
-- The bound of the watchdog per computation size.
 - Whether a cell of the CPU map is a widget of its own on machines with hundreds of CPUs, or the map
   draws itself.

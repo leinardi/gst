@@ -48,6 +48,9 @@
 //! - `all-skipped` (OpenDCDiag): every test skipped, exit 0.
 //! - `done-then-kill` (worker): a valid `done` `complete`, then death by SIGKILL.
 //! - `swap` (worker): an error, then `done` `swap`, exit 1.
+//! - `fail-then-ignore-stop` (Mlucas, worker): a failure, then valid progress every 100 ms while
+//!   SIGTERM and `stop` change nothing.
+//! - `skip-only` (Mlucas): a skipped radix set every 100 ms for ever, never verified work.
 //!
 //! A command line it does not understand, or a script that does not fit the driver, exits 64; a
 //! failure of the fake itself (a reader that is gone, a report it cannot open, Mlucas without
@@ -72,6 +75,8 @@ const MLUCAS_FAIL: &str = include_str!("../../tests/testdata/engines/mlucas-fail
 const OPENDCDIAG_PASS: &str = include_str!("../../tests/testdata/engines/opendcdiag-pass.log");
 const OPENDCDIAG_FAIL: &str = include_str!("../../tests/testdata/engines/opendcdiag-fail.log");
 const OPENDCDIAG_SKIP: &str = include_str!("../../tests/testdata/engines/opendcdiag-skip.log");
+/// A radix set Mlucas skipped: valid, never verified work.
+const MLUCAS_SKIPPED: &str = r#"{"type":"radix_set","pass":0,"number":"M1327099","fft_k":64,"radix_set":2,"radices":[64,32,16],"iters":1000,"status":"skipped","error":null,"max_err":null,"seconds":0.0}"#;
 const GARBAGE: &str = include_str!("../../tests/testdata/engines/garbage.txt");
 
 /// The exit code of a command line the fake does not understand.
@@ -148,6 +153,8 @@ enum Script {
     AllSkipped,
     DoneThenKill,
     Swap,
+    FailThenIgnoreStop,
+    SkipOnly,
 }
 
 impl Script {
@@ -171,6 +178,8 @@ impl Script {
             "all-skipped" => Self::AllSkipped,
             "done-then-kill" => Self::DoneThenKill,
             "swap" => Self::Swap,
+            "fail-then-ignore-stop" => Self::FailThenIgnoreStop,
+            "skip-only" => Self::SkipOnly,
             _ => return None,
         })
     }
@@ -178,9 +187,10 @@ impl Script {
     /// Whether the script makes sense for the driver.
     const fn fits(self, driver: Driver) -> bool {
         match self {
-            Self::FifoLate | Self::FifoNever => matches!(driver, Driver::Mlucas),
+            Self::FifoLate | Self::FifoNever | Self::SkipOnly => matches!(driver, Driver::Mlucas),
             Self::AllSkipped => matches!(driver, Driver::OpenDcDiag),
             Self::DoneThenKill | Self::Swap => matches!(driver, Driver::Ramtest),
+            Self::FailThenIgnoreStop => !matches!(driver, Driver::OpenDcDiag),
             Self::Pass
             | Self::Run
             | Self::Fail
@@ -313,16 +323,16 @@ impl Fake {
                 forever()
             }
             Script::Hang => forever(),
-            Script::IgnoreStop => {
-                signal_hook::flag::register(
-                    signal_hook::consts::SIGTERM,
-                    Arc::new(AtomicBool::new(false)),
-                )?;
-                loop {
-                    self.progress(1)?;
-                    thread::sleep(PACE);
-                }
+            Script::FailThenIgnoreStop => {
+                self.progress(1)?;
+                self.failure_line()?;
+                self.ignore_stops()
             }
+            Script::IgnoreStop => self.ignore_stops(),
+            Script::SkipOnly => loop {
+                self.write_line(MLUCAS_SKIPPED)?;
+                thread::sleep(PACE);
+            },
             Script::Garbage => {
                 self.write(GARBAGE)?;
                 Ok(0)
@@ -367,6 +377,32 @@ impl Fake {
                 self.write_line(&done("swap", 1, 0))?;
                 Ok(1)
             }
+        }
+    }
+
+    /// Valid progress every 100 ms for ever, with SIGTERM caught and `stop` never read.
+    fn ignore_stops(&mut self) -> io::Result<u8> {
+        signal_hook::flag::register(
+            signal_hook::consts::SIGTERM,
+            Arc::new(AtomicBool::new(false)),
+        )?;
+        loop {
+            self.progress(1)?;
+            thread::sleep(PACE);
+        }
+    }
+
+    /// One failure, with no end after it: Mlucas's `failed` line, the worker's `error`.
+    fn failure_line(&mut self) -> io::Result<()> {
+        match self.driver {
+            Driver::Mlucas => {
+                let failed = MLUCAS_FAIL
+                    .lines()
+                    .find(|line| line.contains("\"failed\""))
+                    .unwrap_or_default();
+                self.write_line(failed)
+            }
+            Driver::OpenDcDiag | Driver::Ramtest => self.write_line(&memory_error()),
         }
     }
 

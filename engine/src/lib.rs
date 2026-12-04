@@ -19,7 +19,9 @@
 pub mod driver;
 pub mod estimate;
 pub mod inventory;
+pub mod lock;
 pub mod plan;
 pub mod process;
 pub mod sequence;
+pub mod supervisor;
 pub mod test;

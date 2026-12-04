@@ -481,8 +481,26 @@ maintainer's choice.
    commands in. Done when: DW, plus the matrix of scripts gives the expected events; "hung but
    chattering" ends as a hang, since malformed lines never feed the watchdog; "error, then stop, no
    answer within the bound, SIGKILL" ends Failed; 256 fake engines run and stop within the stop
-   bound; and with the supervisor's process killed with SIGKILL (outside
-   Flatpak), no fake engine is left after a short wait.
+   bound; and with the supervisor's process killed with SIGKILL (outside Flatpak), no fake engine is
+   left after a short wait. **Done** on 2026-12-04: `engine::supervisor` (one thread per run waiting
+   with `poll(2)` on every pipe, FIFO, status channel and guard, settled instead of `async-io`; at
+   most 64 KiB per stream per turn), `supervisor::judge` (the termination table of the plan of M3,
+   for the three drivers), `supervisor::event` (`RunEvent`, tagged with the generation and the run's
+   clock) and `engine::lock` (`active-run.lock` and `engines.lock` in `$XDG_RUNTIME_DIR/gst/`). The
+   bounds are in [architecture.md](../architecture.md#the-supervisor) with their measurements: the
+   Mlucas watchdog of 12, 30 and 35 s from the slowest radix set under an all-core load on the
+   development machine, times 4 (laptop 2 deferred by the user to a later task), the OpenDCDiag
+   deadline `-T` plus 60 s and 360 s without a new test, 5 s of worker silence, a grace of 5 s.
+   `engine/tests/supervisor.rs` runs the matrix of fake scripts under the three drivers, stops
+   within their bounds (a flood among them, its valid output past every cap parsed; an error then an
+   unanswered stop ends Failed), Short of Memory stopping the CPU load, the first error stopping the
+   run, the rotation and the restart after an error, Core by Core in turn order, a hang decided on a
+   fake clock, kernel counters, 256 engines, a supervisor killed with SIGKILL leaving no engine and
+   no overlapping start, two racing starts, and two launches of the installed Devel Flatpak
+   contending for the same lock. A Mlucas that verifies nothing is ended within the watchdog, a CPU
+   failing three times in a row is not started again, and a kernel error fails the unit `Machine`
+   and stops a run set to stop at the first error. The fake engine gained `fail-then-ignore-stop`
+   and `skip-only`.
 6. **(code) `RunState`**: phases, the states of the CPUs, error kinds with temperature and clock,
    throttling events, sequence steps, verdicts, all through `RunState::apply(&RunEvent)`. Done when:
    DW, plus a property test shows that Failed never changes back.
