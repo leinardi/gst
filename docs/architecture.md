@@ -411,7 +411,7 @@ input that can be wrong.
 
 | What | How |
 | --- | --- |
-| `machine` | Recorded trees of the five machines the research measured (a desktop, two laptops, two servers) as fixtures; every reader runs against each. The `capture` example of the crate records a tree, strips serial numbers and publishes it only once it holds no private value and replays to its snapshot |
+| `machine` | Recorded trees of the five machines the research measured (a desktop, two laptops, two servers) as fixtures; every reader runs against each. The `capture` example of the crate records a tree, strips serial numbers and publishes it only once it holds no private value and replays to its snapshot. `scripts/compare-machine.sh` reads the host, the Devel Flatpak and the host again and compares them (`machine::compare`): stable fields equal, live ones equal in presence and reason |
 | `machine::spd` | Byte images of real modules and the published examples |
 | Planning, verdicts, safety stops, cooling result | Unit tests of pure functions; recorded series |
 | Supervisor | Fake engines: small test programs that follow a script (pass, fail, exit, crash, hang, ignore a stop), run by the real supervisor with a fake clock |

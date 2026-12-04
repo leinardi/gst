@@ -5,7 +5,7 @@ model		: 78
 model name	: Intel(R) Core(TM) i7-6600U CPU @ 2.60GHz
 stepping	: 3
 microcode	: 0xf0
-cpu MHz		: 1699.001
+cpu MHz		: 1500.363
 cache size	: 4096 KB
 physical id	: 0
 siblings	: 4
@@ -33,7 +33,7 @@ model		: 78
 model name	: Intel(R) Core(TM) i7-6600U CPU @ 2.60GHz
 stepping	: 3
 microcode	: 0xf0
-cpu MHz		: 1700.412
+cpu MHz		: 1500.062
 cache size	: 4096 KB
 physical id	: 0
 siblings	: 4
@@ -61,7 +61,7 @@ model		: 78
 model name	: Intel(R) Core(TM) i7-6600U CPU @ 2.60GHz
 stepping	: 3
 microcode	: 0xf0
-cpu MHz		: 1700.423
+cpu MHz		: 1501.783
 cache size	: 4096 KB
 physical id	: 0
 siblings	: 4
@@ -89,7 +89,7 @@ model		: 78
 model name	: Intel(R) Core(TM) i7-6600U CPU @ 2.60GHz
 stepping	: 3
 microcode	: 0xf0
-cpu MHz		: 1699.999
+cpu MHz		: 1499.989
 cache size	: 4096 KB
 physical id	: 0
 siblings	: 4

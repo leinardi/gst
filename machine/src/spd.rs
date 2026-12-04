@@ -64,6 +64,10 @@ pub(crate) struct Layout {
     pub(crate) serial: Range<usize>,
     /// The module part number, ASCII padded with spaces.
     pub(crate) part_number: Range<usize>,
+    /// The manufacturer's specific data, free form, where some write a lot or serial code as text,
+    /// and the reserved bytes after it, up to the XMP or EXPO block: DDR4 bytes 353 to 383, DDR5
+    /// 555 to 639. No CRC covers them, and the decoder reads nothing from them.
+    pub(crate) manufacturer_data: Range<usize>,
 }
 
 /// DDR4: the base block (bytes 0 to 125, CRC at 126) and the second one (128 to 253, CRC at 254).
@@ -81,6 +85,7 @@ pub(crate) fn layout(image: &[u8]) -> Option<Layout> {
             date: 323..325,
             serial: 325..329,
             part_number: 329..349,
+            manufacturer_data: 353..384,
         }),
         (Some(DDR5), 1024) => Some(Layout {
             memory_type: MemoryType::Ddr5,
@@ -89,6 +94,7 @@ pub(crate) fn layout(image: &[u8]) -> Option<Layout> {
             date: 515..517,
             serial: 517..521,
             part_number: 521..551,
+            manufacturer_data: 555..640,
         }),
         _ => None,
     }

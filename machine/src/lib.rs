@@ -19,9 +19,11 @@
 //!
 //! Every read goes through a [`Root`], the directory that stands for `/`, so that a recorded tree
 //! ([`recording`]) is as good as a live one. Every item is a [`Reading`]: a value, or no value with
-//! the [`Reason`]. Serial numbers are [`Private`].
+//! the [`Reason`]. Serial numbers are [`Private`]. [`compare`] tells what a sandbox reads
+//! differently from the host.
 
 pub mod clock;
+pub mod compare;
 pub mod counters;
 pub mod cpulist;
 pub mod features;

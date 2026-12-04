@@ -424,22 +424,26 @@ fn sentinel_serials_pass_unchanged_and_an_unmatchable_one_is_replaced() {
     assert_eq!(replayed.assigned, [None, None]);
 }
 #[test]
-fn an_identifier_in_the_manufacturer_bytes_of_an_spd_image_is_not_published() {
+fn the_manufacturer_bytes_of_an_spd_image_are_published_zeroed() {
     let mut image = ddr4([0; 4]);
     image[353..367].copy_from_slice(b"S4EWNX0R123456");
+    image[367..376].copy_from_slice(b"421701686");
+    image[381] = 0xDD;
     let tree = machine(&[], &[image]);
-    let (parent, out) = output(&tree);
-    let Err(CaptureError::Findings(findings)) = publish::capture(tree.path(), &out, read) else {
-        panic!("published");
-    };
-    assert!(
-        findings.iter().any(|finding| matches!(
-            &finding.kind,
-            FindingKind::Shape { shape: Shape::AlphanumericRun, text } if text == "S4EWNX0R123456"
-        )),
-        "{findings:?}"
-    );
-    assert_nothing_published(parent.path());
+    let (_parent, out) = output(&tree);
+    publish::capture(tree.path(), &out, read).unwrap();
+    let eeproms: Vec<_> = files(&out)
+        .into_iter()
+        .filter(|(path, _)| path.ends_with("/eeprom"))
+        .collect();
+    assert_eq!(eeproms.len(), 1);
+    for (path, contents) in eeproms {
+        assert!(contents[353..384].iter().all(|byte| *byte == 0), "{path}");
+    }
+    for (path, contents) in files(&out) {
+        assert!(!contains(&contents, b"S4EWNX0R123456"), "{path}");
+        assert!(!contains(&contents, b"421701686"), "{path}");
+    }
 }
 
 #[test]

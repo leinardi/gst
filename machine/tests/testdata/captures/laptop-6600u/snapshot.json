@@ -336,7 +336,7 @@
           "id": 0,
           "current": {
             "value": {
-              "khz": 1700507,
+              "khz": 1500095,
               "source": "momentary"
             }
           },
@@ -360,7 +360,7 @@
           "id": 1,
           "current": {
             "value": {
-              "khz": 1699459,
+              "khz": 1500473,
               "source": "momentary"
             }
           },
@@ -384,7 +384,7 @@
           "id": 2,
           "current": {
             "value": {
-              "khz": 1699934,
+              "khz": 1500012,
               "source": "momentary"
             }
           },
@@ -408,7 +408,7 @@
           "id": 3,
           "current": {
             "value": {
-              "khz": 1700005,
+              "khz": 1499987,
               "source": "momentary"
             }
           },
@@ -434,13 +434,13 @@
   "load": {
     "total": {
       "value": {
-        "user": 16490,
-        "nice": 761,
-        "system": 6070,
-        "idle": 87049,
-        "iowait": 1097,
+        "user": 20631,
+        "nice": 1081,
+        "system": 12746,
+        "idle": 520002,
+        "iowait": 1222,
         "irq": 0,
-        "softirq": 158,
+        "softirq": 204,
         "steal": 0
       }
     },
@@ -448,49 +448,49 @@
       "value": {
         "0": {
           "value": {
-            "user": 4159,
-            "nice": 67,
-            "system": 1526,
-            "idle": 21840,
-            "iowait": 286,
+            "user": 4764,
+            "nice": 75,
+            "system": 3259,
+            "idle": 130532,
+            "iowait": 299,
             "irq": 0,
-            "softirq": 18,
+            "softirq": 20,
             "steal": 0
           }
         },
         "1": {
           "value": {
-            "user": 3758,
-            "nice": 21,
-            "system": 1604,
-            "idle": 22102,
-            "iowait": 268,
+            "user": 5232,
+            "nice": 29,
+            "system": 3679,
+            "idle": 129522,
+            "iowait": 286,
             "irq": 0,
-            "softirq": 135,
+            "softirq": 172,
             "steal": 0
           }
         },
         "2": {
           "value": {
-            "user": 3745,
-            "nice": 25,
-            "system": 1452,
-            "idle": 22392,
-            "iowait": 265,
+            "user": 4498,
+            "nice": 32,
+            "system": 2757,
+            "idle": 131268,
+            "iowait": 325,
             "irq": 0,
-            "softirq": 3,
+            "softirq": 8,
             "steal": 0
           }
         },
         "3": {
           "value": {
-            "user": 4827,
-            "nice": 646,
-            "system": 1487,
-            "idle": 20714,
-            "iowait": 276,
+            "user": 6136,
+            "nice": 944,
+            "system": 3049,
+            "idle": 128678,
+            "iowait": 311,
             "irq": 0,
-            "softirq": 1,
+            "softirq": 3,
             "steal": 0
           }
         }
@@ -632,10 +632,10 @@
             "value": "Charging"
           },
           "current_ua": {
-            "value": 640000
+            "value": 504000
           },
           "voltage_uv": {
-            "value": 8403000
+            "value": 8416000
           },
           "power_uw": {
             "no_value": {
@@ -978,7 +978,7 @@
                   }
                 },
                 "value": {
-                  "value": 8403
+                  "value": 8416
                 },
                 "limits": []
               },
@@ -996,7 +996,7 @@
                   }
                 },
                 "value": {
-                  "value": 640
+                  "value": 504
                 },
                 "limits": []
               }
@@ -1025,7 +1025,7 @@
                   "value": "Package id 0"
                 },
                 "value": {
-                  "value": 35000
+                  "value": 33000
                 },
                 "limits": [
                   {
@@ -1056,7 +1056,7 @@
                   "value": "Core 0"
                 },
                 "value": {
-                  "value": 35000
+                  "value": 31000
                 },
                 "limits": [
                   {
@@ -1087,7 +1087,7 @@
                   "value": "Core 1"
                 },
                 "value": {
-                  "value": 35000
+                  "value": 33000
                 },
                 "limits": [
                   {
@@ -1133,7 +1133,7 @@
                   }
                 },
                 "value": {
-                  "value": 29000
+                  "value": 27000
                 },
                 "limits": []
               }
@@ -1164,7 +1164,7 @@
                   }
                 },
                 "value": {
-                  "value": 34000
+                  "value": 31000
                 },
                 "limits": []
               },
@@ -1182,7 +1182,7 @@
                   }
                 },
                 "value": {
-                  "value": 31000
+                  "value": 28000
                 },
                 "limits": []
               },
@@ -1218,7 +1218,7 @@
                   }
                 },
                 "value": {
-                  "value": 21000
+                  "value": 22000
                 },
                 "limits": []
               },
@@ -1297,7 +1297,7 @@
     "info": {
       "value": {
         "total_bytes": 33531654144,
-        "available_bytes": 30724476928,
+        "available_bytes": 30784114688,
         "swap_total_bytes": 2147479552,
         "swap_free_bytes": 2147479552
       }
@@ -1308,13 +1308,13 @@
           "avg10_hundredths": 0,
           "avg60_hundredths": 0,
           "avg300_hundredths": 0,
-          "total_us": 2148
+          "total_us": 2150
         },
         "full": {
           "avg10_hundredths": 0,
           "avg60_hundredths": 0,
           "avg300_hundredths": 0,
-          "total_us": 107
+          "total_us": 109
         }
       }
     },

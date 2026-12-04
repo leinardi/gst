@@ -43,11 +43,12 @@ use machine::{
 };
 use serde_json::Value;
 
-const CAPTURES: [&str; 4] = [
+const CAPTURES: [&str; 5] = [
     "desktop-5950x",
     "laptop-13700h",
     "laptop-6600u",
     "nas-5655g",
+    "nas-e2124g",
 ];
 
 fn manifest_dir() -> &'static Path {
@@ -121,13 +122,13 @@ fn no_capture_holds_a_serial() {
                 }
             } else if file == "eeprom" {
                 // Where the serial and the manufacturing date sit depends on the memory type.
-                let (serial_at, date_at) = match contents.get(2) {
-                    Some(0x0C) => (325..329, 323..325),
-                    Some(0x12) => (517..521, 515..517),
+                let (serial_at, date_at, vendor_bytes) = match contents.get(2) {
+                    Some(0x0C) => (325..329, 323..325, 353..384),
+                    Some(0x12) => (517..521, 515..517, 555..640),
                     other => panic!("{name}: {path}: memory type {other:02x?}"),
                 };
                 assert!(
-                    contents.len() >= serial_at.end,
+                    contents.len() >= vendor_bytes.end,
                     "{name}: {path}: {} bytes",
                     contents.len()
                 );
@@ -145,6 +146,11 @@ fn no_capture_holds_a_serial() {
                     contents[date_at],
                     [0, 0],
                     "{name}: {path}: the date is zeroed"
+                );
+                let data = &contents[vendor_bytes];
+                assert!(
+                    data.iter().all(|byte| *byte == 0) || data.iter().all(|byte| *byte == 0xFF),
+                    "{name}: {path}: the manufacturer's data is zeroed"
                 );
                 serial_places += 1;
             } else if [
@@ -343,13 +349,16 @@ fn the_desktop_spd_images_decode_to_what_the_modules_declare() {
 
 #[test]
 fn an_image_goes_to_a_slot_only_when_a_serial_points_there() {
-    // The NAS: two of its four modules have an image, each matched by its serial.
-    let snapshot = replayed("nas-5655g");
-    let Reading::Value(images) = &snapshot.memory.images else {
-        panic!("no images");
-    };
-    let assigned: Vec<_> = images.iter().map(|image| image.slot).collect();
-    assert_eq!(assigned, [Reading::Value(1), Reading::Value(3)]);
+    // The NASes: two of four modules, then one of four, have an image, each matched by its serial.
+    for (name, slots) in [("nas-5655g", &[1, 3][..]), ("nas-e2124g", &[0][..])] {
+        let snapshot = replayed(name);
+        let Reading::Value(images) = &snapshot.memory.images else {
+            panic!("{name}: no images");
+        };
+        let assigned: Vec<_> = images.iter().map(|image| image.slot).collect();
+        let expected: Vec<_> = slots.iter().copied().map(Reading::Value).collect();
+        assert_eq!(assigned, expected, "{name}");
+    }
     // The Dell: two identical modules whose firmware serials are zeros. The one image decodes,
     // and goes to neither slot, though its part number fits both.
     let snapshot = replayed("laptop-6600u");
@@ -376,4 +385,25 @@ fn an_image_goes_to_a_slot_only_when_a_serial_points_there() {
             .iter()
             .all(|slot| matches!(slot.spd, Reading::NoValue(_)))
     );
+}
+
+#[test]
+fn each_capture_compared_with_itself_is_equal_and_a_changed_limit_is_not() {
+    for name in CAPTURES {
+        let host = json(&replayed(name));
+        let mut sandbox = host.clone();
+        sandbox["system"]["os"]["value"]["path"] = Value::from("/run/host/os-release");
+        let comparison = machine::compare::triple(&host, &sandbox, &host);
+        assert_eq!(
+            comparison.outcome,
+            machine::compare::Outcome::Equal,
+            "{name}: {comparison:?}"
+        );
+        sandbox["topology"]["cpus"][0]["id"] = Value::from(999);
+        assert_eq!(
+            machine::compare::triple(&host, &sandbox, &host).outcome,
+            machine::compare::Outcome::Difference,
+            "{name}"
+        );
+    }
 }

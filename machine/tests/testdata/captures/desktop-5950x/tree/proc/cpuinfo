@@ -5,7 +5,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3785.795
+cpu MHz		: 3729.699
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -33,7 +33,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3700.417
+cpu MHz		: 4693.697
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -61,7 +61,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3856.635
+cpu MHz		: 3720.731
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -89,7 +89,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 4685.392
+cpu MHz		: 3667.548
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -117,7 +117,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3735.126
+cpu MHz		: 3648.405
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -145,7 +145,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3768.410
+cpu MHz		: 3754.898
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -173,7 +173,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3705.652
+cpu MHz		: 3711.033
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -201,7 +201,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3725.483
+cpu MHz		: 3323.914
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -229,7 +229,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3599.605
+cpu MHz		: 3566.413
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -257,7 +257,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3596.971
+cpu MHz		: 1746.460
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -285,7 +285,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3596.839
+cpu MHz		: 3595.703
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -313,7 +313,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3600.381
+cpu MHz		: 3599.491
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -341,7 +341,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3599.534
+cpu MHz		: 3605.461
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -369,7 +369,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3596.469
+cpu MHz		: 3564.739
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -397,7 +397,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 1746.460
+cpu MHz		: 3571.088
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -425,7 +425,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3588.919
+cpu MHz		: 3592.080
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -453,7 +453,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3790.909
+cpu MHz		: 3730.172
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -481,7 +481,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3763.357
+cpu MHz		: 4628.116
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -509,7 +509,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3704.325
+cpu MHz		: 3704.867
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -537,7 +537,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 4654.596
+cpu MHz		: 3728.169
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -565,7 +565,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3745.367
+cpu MHz		: 3724.472
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -593,7 +593,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3772.602
+cpu MHz		: 3723.200
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -621,7 +621,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3799.209
+cpu MHz		: 3732.408
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -649,7 +649,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3771.423
+cpu MHz		: 1746.460
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -677,7 +677,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 1746.460
+cpu MHz		: 3589.450
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -705,7 +705,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 1746.460
+cpu MHz		: 3595.949
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -733,7 +733,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3594.478
+cpu MHz		: 1746.460
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -761,7 +761,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3537.308
+cpu MHz		: 3664.404
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -817,7 +817,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3600.826
+cpu MHz		: 1746.460
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32
@@ -845,7 +845,7 @@ model		: 33
 model name	: AMD Ryzen 9 5950X 16-Core Processor
 stepping	: 2
 microcode	: 0xa201213
-cpu MHz		: 3587.514
+cpu MHz		: 3572.566
 cache size	: 512 KB
 physical id	: 0
 siblings	: 32

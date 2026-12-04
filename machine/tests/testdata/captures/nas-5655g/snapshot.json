@@ -614,7 +614,7 @@
           "id": 0,
           "current": {
             "value": {
-              "khz": 3557872,
+              "khz": 3560011,
               "source": "momentary"
             }
           },
@@ -640,7 +640,7 @@
           "id": 1,
           "current": {
             "value": {
-              "khz": 3553565,
+              "khz": 3554454,
               "source": "momentary"
             }
           },
@@ -666,7 +666,7 @@
           "id": 2,
           "current": {
             "value": {
-              "khz": 3550144,
+              "khz": 3546561,
               "source": "momentary"
             }
           },
@@ -692,7 +692,7 @@
           "id": 3,
           "current": {
             "value": {
-              "khz": 3547357,
+              "khz": 4441579,
               "source": "momentary"
             }
           },
@@ -718,7 +718,7 @@
           "id": 4,
           "current": {
             "value": {
-              "khz": 4441680,
+              "khz": 3551665,
               "source": "momentary"
             }
           },
@@ -744,7 +744,7 @@
           "id": 5,
           "current": {
             "value": {
-              "khz": 3554433,
+              "khz": 3552159,
               "source": "momentary"
             }
           },
@@ -770,7 +770,7 @@
           "id": 6,
           "current": {
             "value": {
-              "khz": 3550804,
+              "khz": 4090293,
               "source": "momentary"
             }
           },
@@ -796,7 +796,7 @@
           "id": 7,
           "current": {
             "value": {
-              "khz": 3552253,
+              "khz": 3550703,
               "source": "momentary"
             }
           },
@@ -822,7 +822,7 @@
           "id": 8,
           "current": {
             "value": {
-              "khz": 3551294,
+              "khz": 3547611,
               "source": "momentary"
             }
           },
@@ -848,7 +848,7 @@
           "id": 9,
           "current": {
             "value": {
-              "khz": 3552982,
+              "khz": 4430881,
               "source": "momentary"
             }
           },
@@ -874,7 +874,7 @@
           "id": 10,
           "current": {
             "value": {
-              "khz": 4425569,
+              "khz": 3551666,
               "source": "momentary"
             }
           },
@@ -900,7 +900,7 @@
           "id": 11,
           "current": {
             "value": {
-              "khz": 3547642,
+              "khz": 3546102,
               "source": "momentary"
             }
           },
@@ -928,13 +928,13 @@
   "load": {
     "total": {
       "value": {
-        "user": 35043768,
-        "nice": 5798298,
-        "system": 35253881,
-        "idle": 8348901311,
-        "iowait": 20999759,
+        "user": 35049699,
+        "nice": 5799161,
+        "system": 35264354,
+        "idle": 8350151437,
+        "iowait": 21008414,
         "irq": 0,
-        "softirq": 3990846,
+        "softirq": 3991614,
         "steal": 0
       }
     },
@@ -942,145 +942,145 @@
       "value": {
         "0": {
           "value": {
-            "user": 3742089,
-            "nice": 698912,
-            "system": 3829778,
-            "idle": 692287906,
-            "iowait": 2712037,
+            "user": 3742686,
+            "nice": 698977,
+            "system": 3830716,
+            "idle": 692391494,
+            "iowait": 2712874,
             "irq": 0,
-            "softirq": 749540,
+            "softirq": 749881,
             "steal": 0
           }
         },
         "1": {
           "value": {
-            "user": 2945434,
-            "nice": 373619,
-            "system": 2690497,
-            "idle": 696602425,
-            "iowait": 1568715,
+            "user": 2945890,
+            "nice": 373693,
+            "system": 2691310,
+            "idle": 696706818,
+            "iowait": 1569378,
             "irq": 0,
-            "softirq": 100544,
+            "softirq": 100563,
             "steal": 0
           }
         },
         "2": {
           "value": {
-            "user": 3113334,
-            "nice": 443598,
-            "system": 2879181,
-            "idle": 695937483,
-            "iowait": 1788934,
+            "user": 3113871,
+            "nice": 443666,
+            "system": 2880065,
+            "idle": 696041747,
+            "iowait": 1789551,
             "irq": 0,
-            "softirq": 82698,
+            "softirq": 82713,
             "steal": 0
           }
         },
         "3": {
           "value": {
-            "user": 2397960,
-            "nice": 326948,
-            "system": 2334993,
-            "idle": 698205087,
-            "iowait": 1006481,
+            "user": 2398368,
+            "nice": 327006,
+            "system": 2335744,
+            "idle": 698309533,
+            "iowait": 1007257,
             "irq": 0,
-            "softirq": 62799,
+            "softirq": 62811,
             "steal": 0
           }
         },
         "4": {
           "value": {
-            "user": 1890190,
-            "nice": 253830,
-            "system": 2040924,
-            "idle": 699521861,
-            "iowait": 627444,
+            "user": 1890483,
+            "nice": 253864,
+            "system": 2041589,
+            "idle": 699626911,
+            "iowait": 627829,
             "irq": 0,
-            "softirq": 46063,
+            "softirq": 46071,
             "steal": 0
           }
         },
         "5": {
           "value": {
-            "user": 3469259,
-            "nice": 727614,
-            "system": 3821828,
-            "idle": 693510478,
-            "iowait": 2493667,
+            "user": 3469957,
+            "nice": 727718,
+            "system": 3822888,
+            "idle": 693613273,
+            "iowait": 2495364,
             "irq": 0,
-            "softirq": 87207,
+            "softirq": 87220,
             "steal": 0
           }
         },
         "6": {
           "value": {
-            "user": 3253603,
-            "nice": 1023732,
-            "system": 4320335,
-            "idle": 692886135,
-            "iowait": 2577705,
+            "user": 3254206,
+            "nice": 1023912,
+            "system": 4321556,
+            "idle": 692989312,
+            "iowait": 2578916,
             "irq": 0,
-            "softirq": 79964,
+            "softirq": 79978,
             "steal": 0
           }
         },
         "7": {
           "value": {
-            "user": 2584152,
-            "nice": 352058,
-            "system": 2394800,
-            "idle": 697637783,
-            "iowait": 1283697,
+            "user": 2584582,
+            "nice": 352092,
+            "system": 2395604,
+            "idle": 697742385,
+            "iowait": 1284263,
             "irq": 0,
-            "softirq": 65026,
+            "softirq": 65038,
             "steal": 0
           }
         },
         "8": {
           "value": {
-            "user": 3118530,
-            "nice": 370766,
-            "system": 2638200,
-            "idle": 695392524,
-            "iowait": 1807401,
+            "user": 3119033,
+            "nice": 370812,
+            "system": 2639024,
+            "idle": 695496888,
+            "iowait": 1807919,
             "irq": 0,
-            "softirq": 683857,
+            "softirq": 683942,
             "steal": 0
           }
         },
         "9": {
           "value": {
-            "user": 2581562,
-            "nice": 280237,
-            "system": 2257468,
-            "idle": 697193458,
-            "iowait": 1110152,
+            "user": 2581963,
+            "nice": 280280,
+            "system": 2258165,
+            "idle": 697298322,
+            "iowait": 1110458,
             "irq": 0,
-            "softirq": 667007,
+            "softirq": 667103,
             "steal": 0
           }
         },
         "10": {
           "value": {
-            "user": 2237069,
-            "nice": 223992,
-            "system": 2087241,
-            "idle": 698014758,
-            "iowait": 949432,
+            "user": 2237439,
+            "nice": 224022,
+            "system": 2087892,
+            "idle": 698119700,
+            "iowait": 949795,
             "irq": 0,
-            "softirq": 651879,
+            "softirq": 651950,
             "steal": 0
           }
         },
         "11": {
           "value": {
-            "user": 3710583,
-            "nice": 722986,
-            "system": 3958632,
-            "idle": 691711407,
-            "iowait": 3074090,
+            "user": 3711217,
+            "nice": 723115,
+            "system": 3959798,
+            "idle": 691815049,
+            "iowait": 3074806,
             "irq": 0,
-            "softirq": 714259,
+            "softirq": 714340,
             "steal": 0
           }
         }
@@ -1251,7 +1251,7 @@
                   "value": "Composite"
                 },
                 "value": {
-                  "value": 38850
+                  "value": 41850
                 },
                 "limits": [
                   {
@@ -1289,7 +1289,7 @@
                   "value": "Sensor 1"
                 },
                 "value": {
-                  "value": 38850
+                  "value": 41850
                 },
                 "limits": [
                   {
@@ -1433,7 +1433,7 @@
                   "value": "Sensor 2"
                 },
                 "value": {
-                  "value": 38850
+                  "value": 39850
                 },
                 "limits": [
                   {
@@ -1477,7 +1477,7 @@
                   "value": "Tctl"
                 },
                 "value": {
-                  "value": 41125
+                  "value": 40500
                 },
                 "limits": []
               }
@@ -1508,7 +1508,7 @@
                   }
                 },
                 "value": {
-                  "value": 36500
+                  "value": 36750
                 },
                 "limits": [
                   {
@@ -1561,7 +1561,7 @@
                   }
                 },
                 "value": {
-                  "value": 36000
+                  "value": 36250
                 },
                 "limits": [
                   {
@@ -1612,7 +1612,7 @@
                   "value": "edge"
                 },
                 "value": {
-                  "value": 36000
+                  "value": 35000
                 },
                 "limits": []
               },
@@ -1660,7 +1660,7 @@
                   "value": "PPT"
                 },
                 "value": {
-                  "value": 6000000
+                  "value": 9000000
                 },
                 "limits": []
               }
@@ -1691,7 +1691,7 @@
                   }
                 },
                 "value": {
-                  "value": 33000
+                  "value": 34000
                 },
                 "limits": [
                   {
@@ -1751,7 +1751,7 @@
                   }
                 },
                 "value": {
-                  "value": 34000
+                  "value": 35000
                 },
                 "limits": [
                   {
@@ -1811,7 +1811,7 @@
                   }
                 },
                 "value": {
-                  "value": 35000
+                  "value": 36000
                 },
                 "limits": [
                   {
@@ -1871,7 +1871,7 @@
                   }
                 },
                 "value": {
-                  "value": 35000
+                  "value": 36000
                 },
                 "limits": [
                   {
@@ -1931,7 +1931,7 @@
                   }
                 },
                 "value": {
-                  "value": 34000
+                  "value": 35000
                 },
                 "limits": [
                   {
@@ -1991,7 +1991,7 @@
                   }
                 },
                 "value": {
-                  "value": 34000
+                  "value": 35000
                 },
                 "limits": [
                   {
@@ -2034,7 +2034,7 @@
     "info": {
       "value": {
         "total_bytes": 66772488192,
-        "available_bytes": 15985643520,
+        "available_bytes": 13219876864,
         "swap_total_bytes": 0,
         "swap_free_bytes": 0
       }
@@ -2045,13 +2045,13 @@
           "avg10_hundredths": 0,
           "avg60_hundredths": 0,
           "avg300_hundredths": 0,
-          "total_us": 83537942
+          "total_us": 83566847
         },
         "full": {
           "avg10_hundredths": 0,
           "avg60_hundredths": 0,
           "avg300_hundredths": 0,
-          "total_us": 81176157
+          "total_us": 81203714
         }
       }
     },

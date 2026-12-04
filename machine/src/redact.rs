@@ -308,7 +308,8 @@ impl Redactor {
         })
     }
 
-    /// An SPD image: the serial replaced unless it is a sentinel, a date that is set zeroed.
+    /// An SPD image: the serial replaced unless it is a sentinel, a date that is set zeroed, and the
+    /// manufacturer's specific data zeroed unless it is blank.
     fn spd(&mut self, contents: &[u8], layout: &spd::Layout) -> Vec<u8> {
         let mut image = contents.to_vec();
         if let Some(serial) = image.get_mut(layout.serial.clone())
@@ -323,6 +324,12 @@ impl Redactor {
             && !date.iter().all(|byte| *byte == 0xFF)
         {
             date.fill(0);
+        }
+        if let Some(data) = image.get_mut(layout.manufacturer_data.clone())
+            && !data.iter().all(|byte| *byte == 0)
+            && !data.iter().all(|byte| *byte == 0xFF)
+        {
+            data.fill(0);
         }
         image
     }
@@ -393,6 +400,29 @@ mod tests {
                 "{other:?}"
             );
         }
+    }
+
+    #[test]
+    fn zeroes_the_manufacturer_data_of_an_spd_image() {
+        let mut redactor = Redactor::new();
+        let path = "/sys/devices/pci0000:00/0000:00:1f.4/i2c-0/0-0050/eeprom";
+        let mut image = ddr4([0x12, 0x34, 0x56, 0x78]);
+        image[353..365].copy_from_slice(b"TD07N4928I04");
+        image[384..386].copy_from_slice(&[0x0C, 0x4A]);
+        let redacted = redactor.redact(path, &image);
+        assert!(redacted[353..384].iter().all(|byte| *byte == 0));
+        assert_eq!(redacted[329..349], image[329..349], "the part number stays");
+        assert_eq!(redacted[384..386], [0x0C, 0x4A], "the XMP header stays");
+        let mut image = ddr5([0x12, 0x34, 0x56, 0x78]);
+        image[555..567].copy_from_slice(b"TD07N4928I04");
+        image[640..642].copy_from_slice(&[0x0C, 0x4A]);
+        let redacted = redactor.redact(path, &image);
+        assert!(redacted[555..640].iter().all(|byte| *byte == 0));
+        assert_eq!(redacted[640..642], [0x0C, 0x4A]);
+        // Blank data, all zeros or all 0xFF, is left as it is.
+        let mut image = ddr4([0, 0, 0, 0]);
+        image[353..384].fill(0xFF);
+        assert_eq!(redactor.redact(path, &image)[353..384], image[353..384]);
     }
 
     #[test]

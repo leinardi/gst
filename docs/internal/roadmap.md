@@ -261,18 +261,34 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
    nothing; `amdgpu` keeps 6 channels on the desktop and 4 on the NAS where the table counted 7
    and 5 paths. The dispatch-only `capture` job of `ci.yaml` on `ubuntu-26.04-arm` is ready for
    the aarch64 tree; `ci_gates` accepts a job whose only condition is a manual dispatch as no
-   gate. **Open**: the E-2124G NAS, off on 2026-12-04, and the run of the aarch64 job, held at
-   the user's request.
+   gate. The E-2124G NAS (`nas-e2124g`) followed the same day, and with it the redaction of
+   the SPD manufacturer's data and the reserved bytes after it (DDR4 bytes 353 to 383, DDR5 555 to
+   639), where its Hynix module
+   keeps a lot code and the desktop's Crucial ones a number in ASCII; every capture was retaken
+   with it. **Open**: the run of the aarch64 job, held at the user's request.
 
-**Done when** every reader passes against the trees of the five machines the research measured, and
-the values agree with [the table of spike 4](research/spikes/06-data-coverage-table.md). Also, the
-Devel Flatpak and the host, read in the same minute, agree: the stable fields (topology, features,
-sensor identities and limits, memory modules, system) are equal except where spike 4 says the
-sandbox hides them, and the live fields (clocks, load, counters, pressure, sensor values) agree in
-whether a value is there and, when it is not, in the reason.
+**Done when** every reader passes against the captures of the five machines the research measured
+(`machine/tests/testdata/captures/`), the aarch64 one and the hand-built NAS trees, and the rows of
+[the table of spike 4](research/spikes/06-data-coverage-table.md) for each captured machine pass
+(`machine/tests/expectations/`). Also, the Devel Flatpak and the host agree:
+`scripts/compare-machine.sh <capture>` reads a triple, the host (`capture --snapshot`), the
+sandbox (`gst harness machine`) and the host again, and `capture --compare`
+(`machine::compare::triple`) tells **equal** (0); **difference** (1), a stable field (topology,
+features, sensor identities and limits, memory modules, system) the sandbox reads otherwise than
+both host reads, beyond the os-release path spike 4 expects; **suspect** (4), a live field (clocks,
+load counters, counters, memory totals and pressure, sensor values, power supply state) whose
+presence or reason differs in the sandbox alone; **state change** (2), the host reads disagree.
+A difference fails at once; any other outcome is retried, up to three triples; a suspect found
+again in another triple is a difference (`capture --recurring`). It passes with an equal triple
+and no difference; with neither it is **inconclusive** (3), which does not pass.
 
-**By hand**: capture the five machines (the two laptops and the two TrueNAS machines over SSH, each
-asked first). SPD images of DDR5 modules with EXPO or XMP 3.0, if a machine exposes them.
+**Result** on 2026-12-04: equal on the first triple on the development machine and on laptop 1
+(13700H, where the Devel bundle was installed for the run and removed after it), the only field
+apart the expected os-release path. Laptop 2 has no Devel Flatpak and was not compared. **Open**:
+the aarch64 capture (task 9) and CI green on the pull request.
+
+**By hand**: the five machines are captured (task 9). No machine exposes a DDR5 SPD image, so the
+DDR5 decoder is tested with the published images only.
 
 ## M2: the memory worker
 

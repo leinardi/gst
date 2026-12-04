@@ -5,7 +5,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 400.000
+cpu MHz		: 716.771
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -61,7 +61,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 752.906
+cpu MHz		: 399.643
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -117,7 +117,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 400.000
+cpu MHz		: 1800.000
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -145,7 +145,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 400.470
+cpu MHz		: 400.000
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -173,7 +173,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 2109.488
+cpu MHz		: 400.000
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -229,7 +229,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 608.409
+cpu MHz		: 425.516
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -257,7 +257,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 790.548
+cpu MHz		: 400.000
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -285,7 +285,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 400.000
+cpu MHz		: 675.809
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -397,7 +397,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 400.000
+cpu MHz		: 399.622
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -425,7 +425,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 400.000
+cpu MHz		: 400.289
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -453,7 +453,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 1000.191
+cpu MHz		: 400.000
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -481,7 +481,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 400.000
+cpu MHz		: 463.754
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20
@@ -509,7 +509,7 @@ model		: 186
 model name	: 13th Gen Intel(R) Core(TM) i7-13700H
 stepping	: 2
 microcode	: 0x6134
-cpu MHz		: 400.000
+cpu MHz		: 436.995
 cache size	: 24576 KB
 physical id	: 0
 siblings	: 20

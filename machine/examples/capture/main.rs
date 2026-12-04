@@ -19,6 +19,13 @@
 //!   redacted tree, `recording.json` and `snapshot.json` as `<out-dir>`, which must not exist.
 //! - `capture --snapshot` prints the snapshot as JSON, without recording: the same schema as
 //!   `gst harness machine`, on a host without GTK.
+//! - `capture --compare <host-before> <sandbox> <host-after>` compares three snapshot files
+//!   (`machine::compare::triple`), prints the comparison as JSON and exits with its status: 0
+//!   equal, 1 difference, 2 state change, 4 suspect.
+//! - `capture --recurring <comparison>...` prints, as JSON, the suspects found in at least two of
+//!   the comparison files (`machine::compare::recurring`), and exits with 1 when there is one.
+//!
+//! Any failure (a usage error, a file that cannot be read or parsed) exits with 5.
 //!
 //! It needs no GTK, so a static build (`make machine-capture`) runs on any x86-64 Linux.
 
@@ -26,41 +33,89 @@ mod publish;
 mod write;
 
 use std::{
-    env,
+    env, fs,
     io::{self, Write},
     path::Path,
     process::ExitCode,
 };
 
-use machine::{Root, Snapshot};
+use machine::{
+    Root, Snapshot,
+    compare::{self, Comparison},
+};
+use serde::de::DeserializeOwned;
 
-const USAGE: &str = "usage: capture <out-dir> | capture --snapshot";
+/// The exit status of a failure (a usage error, a file that cannot be read or parsed): one no
+/// comparison outcome uses, so a broken input is never taken for a difference.
+const FAILED: u8 = 5;
+
+const USAGE: &str = "usage: capture <out-dir> | capture --snapshot | \
+                     capture --compare <host-before> <sandbox> <host-after> | \
+                     capture --recurring <comparison>...";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["--snapshot"] => print_snapshot(),
+        ["--compare", before, sandbox, after] => compare_triple([before, sandbox, after]),
+        ["--recurring", ref comparisons @ ..] if !comparisons.is_empty() => {
+            find_recurring(comparisons)
+        }
         [out_dir] if !out_dir.starts_with('-') => {
             publish::capture(Path::new("/"), Path::new(out_dir), Snapshot::read)
+                .map(|()| 0)
                 .map_err(|err| err.to_string())
         }
         _ => Err(USAGE.to_owned()),
     };
     match result {
-        Ok(()) => ExitCode::SUCCESS,
+        Ok(status) => ExitCode::from(status),
         Err(message) => {
             // Nothing more can be reported if standard error is gone.
             let _ = writeln!(io::stderr().lock(), "capture: {}", message.trim_end());
-            ExitCode::FAILURE
+            ExitCode::from(FAILED)
         }
     }
 }
 
-fn print_snapshot() -> Result<(), String> {
+fn print_snapshot() -> Result<u8, String> {
     let json =
         publish::to_json(&Snapshot::read(&Root::live("/"))).map_err(|err| err.to_string())?;
+    print(&json).map(|()| 0)
+}
+
+fn compare_triple(paths: [&str; 3]) -> Result<u8, String> {
+    let [before, sandbox, after] =
+        [paths[0], paths[1], paths[2]].map(read_json::<serde_json::Value>);
+    let comparison = compare::triple(&before?, &sandbox?, &after?);
+    print(&to_json(&comparison)?)?;
+    Ok(comparison.outcome.exit_status())
+}
+
+fn find_recurring(paths: &[&str]) -> Result<u8, String> {
+    let comparisons = paths
+        .iter()
+        .map(|path| read_json::<Comparison>(path))
+        .collect::<Result<Vec<_>, _>>()?;
+    let recurring = compare::recurring(&comparisons);
+    print(&to_json(&recurring)?)?;
+    Ok(u8::from(!recurring.is_empty()))
+}
+
+fn read_json<T: DeserializeOwned>(path: &str) -> Result<T, String> {
+    let text = fs::read_to_string(path).map_err(|err| format!("{path}: {err}"))?;
+    serde_json::from_str(&text).map_err(|err| format!("{path}: {err}"))
+}
+
+fn to_json(value: &impl serde::Serialize) -> Result<String, String> {
+    serde_json::to_string_pretty(value)
+        .map(|json| json + "\n")
+        .map_err(|err| err.to_string())
+}
+
+fn print(text: &str) -> Result<(), String> {
     io::stdout()
         .lock()
-        .write_all(json.as_bytes())
+        .write_all(text.as_bytes())
         .map_err(|err| err.to_string())
 }

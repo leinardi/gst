@@ -906,7 +906,7 @@
           "id": 0,
           "current": {
             "value": {
-              "khz": 400000,
+              "khz": 716771,
               "source": "kernel_average"
             }
           },
@@ -954,7 +954,7 @@
           "id": 2,
           "current": {
             "value": {
-              "khz": 884350,
+              "khz": 774247,
               "source": "kernel_average"
             }
           },
@@ -1002,7 +1002,7 @@
           "id": 4,
           "current": {
             "value": {
-              "khz": 400000,
+              "khz": 1800031,
               "source": "kernel_average"
             }
           },
@@ -1026,7 +1026,7 @@
           "id": 5,
           "current": {
             "value": {
-              "khz": 400470,
+              "khz": 400000,
               "source": "kernel_average"
             }
           },
@@ -1050,7 +1050,7 @@
           "id": 6,
           "current": {
             "value": {
-              "khz": 2702966,
+              "khz": 400000,
               "source": "kernel_average"
             }
           },
@@ -1098,7 +1098,7 @@
           "id": 8,
           "current": {
             "value": {
-              "khz": 400360,
+              "khz": 396320,
               "source": "kernel_average"
             }
           },
@@ -1122,7 +1122,7 @@
           "id": 9,
           "current": {
             "value": {
-              "khz": 790548,
+              "khz": 400000,
               "source": "kernel_average"
             }
           },
@@ -1146,7 +1146,7 @@
           "id": 10,
           "current": {
             "value": {
-              "khz": 400000,
+              "khz": 596561,
               "source": "kernel_average"
             }
           },
@@ -1242,7 +1242,7 @@
           "id": 14,
           "current": {
             "value": {
-              "khz": 400000,
+              "khz": 399622,
               "source": "kernel_average"
             }
           },
@@ -1266,7 +1266,7 @@
           "id": 15,
           "current": {
             "value": {
-              "khz": 400000,
+              "khz": 400317,
               "source": "kernel_average"
             }
           },
@@ -1290,7 +1290,7 @@
           "id": 16,
           "current": {
             "value": {
-              "khz": 1000191,
+              "khz": 400000,
               "source": "kernel_average"
             }
           },
@@ -1314,7 +1314,7 @@
           "id": 17,
           "current": {
             "value": {
-              "khz": 400000,
+              "khz": 449175,
               "source": "kernel_average"
             }
           },
@@ -1338,7 +1338,7 @@
           "id": 18,
           "current": {
             "value": {
-              "khz": 400000,
+              "khz": 638121,
               "source": "kernel_average"
             }
           },
@@ -1388,13 +1388,13 @@
   "load": {
     "total": {
       "value": {
-        "user": 9231,
-        "nice": 4752,
-        "system": 4313,
-        "idle": 424164,
-        "iowait": 1500,
+        "user": 11564,
+        "nice": 4931,
+        "system": 5594,
+        "idle": 2052008,
+        "iowait": 1903,
         "irq": 0,
-        "softirq": 97,
+        "softirq": 118,
         "steal": 0
       }
     },
@@ -1402,23 +1402,23 @@
       "value": {
         "0": {
           "value": {
-            "user": 402,
-            "nice": 94,
-            "system": 177,
-            "idle": 21115,
-            "iowait": 59,
+            "user": 474,
+            "nice": 96,
+            "system": 200,
+            "idle": 102546,
+            "iowait": 61,
             "irq": 0,
-            "softirq": 12,
+            "softirq": 19,
             "steal": 0
           }
         },
         "1": {
           "value": {
-            "user": 291,
-            "nice": 20,
-            "system": 96,
-            "idle": 21789,
-            "iowait": 30,
+            "user": 302,
+            "nice": 23,
+            "system": 108,
+            "idle": 103237,
+            "iowait": 184,
             "irq": 0,
             "softirq": 9,
             "steal": 0
@@ -1426,11 +1426,11 @@
         },
         "2": {
           "value": {
-            "user": 483,
-            "nice": 163,
-            "system": 236,
-            "idle": 21171,
-            "iowait": 124,
+            "user": 564,
+            "nice": 170,
+            "system": 303,
+            "idle": 102561,
+            "iowait": 144,
             "irq": 0,
             "softirq": 8,
             "steal": 0
@@ -1438,47 +1438,47 @@
         },
         "3": {
           "value": {
-            "user": 352,
-            "nice": 87,
-            "system": 103,
-            "idle": 21688,
-            "iowait": 13,
+            "user": 361,
+            "nice": 88,
+            "system": 114,
+            "idle": 103285,
+            "iowait": 31,
             "irq": 0,
-            "softirq": 1,
+            "softirq": 3,
             "steal": 0
           }
         },
         "4": {
           "value": {
-            "user": 1298,
-            "nice": 1393,
-            "system": 471,
-            "idle": 18785,
-            "iowait": 200,
+            "user": 2233,
+            "nice": 1409,
+            "system": 696,
+            "idle": 99090,
+            "iowait": 231,
             "irq": 0,
-            "softirq": 1,
+            "softirq": 3,
             "steal": 0
           }
         },
         "5": {
           "value": {
-            "user": 434,
+            "user": 465,
             "nice": 281,
-            "system": 173,
-            "idle": 21220,
-            "iowait": 118,
+            "system": 207,
+            "idle": 102754,
+            "iowait": 130,
             "irq": 0,
-            "softirq": 4,
+            "softirq": 5,
             "steal": 0
           }
         },
         "6": {
           "value": {
-            "user": 1116,
-            "nice": 1076,
-            "system": 427,
-            "idle": 19376,
-            "iowait": 152,
+            "user": 1799,
+            "nice": 1200,
+            "system": 644,
+            "idle": 99745,
+            "iowait": 214,
             "irq": 0,
             "softirq": 14,
             "steal": 0
@@ -1486,10 +1486,10 @@
         },
         "7": {
           "value": {
-            "user": 395,
+            "user": 408,
             "nice": 889,
-            "system": 192,
-            "idle": 20655,
+            "system": 205,
+            "idle": 102252,
             "iowait": 108,
             "irq": 0,
             "softirq": 4,
@@ -1498,11 +1498,11 @@
         },
         "8": {
           "value": {
-            "user": 473,
-            "nice": 200,
-            "system": 253,
-            "idle": 21138,
-            "iowait": 117,
+            "user": 581,
+            "nice": 202,
+            "system": 354,
+            "idle": 102421,
+            "iowait": 146,
             "irq": 0,
             "softirq": 2,
             "steal": 0
@@ -1510,10 +1510,10 @@
         },
         "9": {
           "value": {
-            "user": 273,
+            "user": 275,
             "nice": 33,
-            "system": 114,
-            "idle": 21802,
+            "system": 121,
+            "idle": 103444,
             "iowait": 23,
             "irq": 0,
             "softirq": 4,
@@ -1522,11 +1522,11 @@
         },
         "10": {
           "value": {
-            "user": 563,
-            "nice": 170,
-            "system": 223,
-            "idle": 21112,
-            "iowait": 108,
+            "user": 655,
+            "nice": 180,
+            "system": 291,
+            "idle": 102475,
+            "iowait": 124,
             "irq": 0,
             "softirq": 1,
             "steal": 0
@@ -1534,23 +1534,23 @@
         },
         "11": {
           "value": {
-            "user": 216,
+            "user": 218,
             "nice": 64,
-            "system": 102,
-            "idle": 21776,
+            "system": 114,
+            "idle": 103389,
             "iowait": 57,
             "irq": 0,
-            "softirq": 15,
+            "softirq": 22,
             "steal": 0
           }
         },
         "12": {
           "value": {
-            "user": 344,
-            "nice": 59,
-            "system": 257,
-            "idle": 21460,
-            "iowait": 92,
+            "user": 389,
+            "nice": 62,
+            "system": 324,
+            "idle": 102962,
+            "iowait": 101,
             "irq": 0,
             "softirq": 0,
             "steal": 0
@@ -1558,23 +1558,23 @@
         },
         "13": {
           "value": {
-            "user": 368,
+            "user": 421,
             "nice": 35,
-            "system": 312,
-            "idle": 21452,
-            "iowait": 50,
+            "system": 383,
+            "idle": 102964,
+            "iowait": 60,
             "irq": 0,
-            "softirq": 6,
+            "softirq": 7,
             "steal": 0
           }
         },
         "14": {
           "value": {
-            "user": 353,
+            "user": 381,
             "nice": 32,
-            "system": 221,
-            "idle": 21573,
-            "iowait": 34,
+            "system": 262,
+            "idle": 103143,
+            "iowait": 41,
             "irq": 0,
             "softirq": 10,
             "steal": 0
@@ -1582,11 +1582,11 @@
         },
         "15": {
           "value": {
-            "user": 323,
+            "user": 365,
             "nice": 27,
-            "system": 199,
-            "idle": 21646,
-            "iowait": 38,
+            "system": 275,
+            "idle": 103166,
+            "iowait": 45,
             "irq": 0,
             "softirq": 0,
             "steal": 0
@@ -1594,11 +1594,11 @@
         },
         "16": {
           "value": {
-            "user": 354,
-            "nice": 29,
-            "system": 191,
-            "idle": 21625,
-            "iowait": 41,
+            "user": 383,
+            "nice": 31,
+            "system": 245,
+            "idle": 103178,
+            "iowait": 47,
             "irq": 0,
             "softirq": 0,
             "steal": 0
@@ -1606,11 +1606,11 @@
         },
         "17": {
           "value": {
-            "user": 389,
-            "nice": 22,
-            "system": 183,
-            "idle": 21594,
-            "iowait": 54,
+            "user": 415,
+            "nice": 24,
+            "system": 222,
+            "idle": 103151,
+            "iowait": 58,
             "irq": 0,
             "softirq": 0,
             "steal": 0
@@ -1618,11 +1618,11 @@
         },
         "18": {
           "value": {
-            "user": 358,
+            "user": 392,
             "nice": 32,
-            "system": 176,
-            "idle": 21627,
-            "iowait": 45,
+            "system": 235,
+            "idle": 103179,
+            "iowait": 50,
             "irq": 0,
             "softirq": 0,
             "steal": 0
@@ -1630,11 +1630,11 @@
         },
         "19": {
           "value": {
-            "user": 435,
-            "nice": 39,
-            "system": 197,
-            "idle": 21548,
-            "iowait": 27,
+            "user": 475,
+            "nice": 44,
+            "system": 283,
+            "idle": 103056,
+            "iowait": 39,
             "irq": 0,
             "softirq": 0,
             "steal": 0
@@ -2027,7 +2027,7 @@
             "value": "Charging"
           },
           "current_ua": {
-            "value": 663000
+            "value": 425000
           },
           "voltage_uv": {
             "value": 16865000
@@ -2226,7 +2226,7 @@
                   }
                 },
                 "value": {
-                  "value": 35000
+                  "value": 31000
                 },
                 "limits": []
               },
@@ -2244,7 +2244,7 @@
                   }
                 },
                 "value": {
-                  "value": 35000
+                  "value": 31000
                 },
                 "limits": []
               }
@@ -2293,7 +2293,7 @@
                   }
                 },
                 "value": {
-                  "value": 663
+                  "value": 425
                 },
                 "limits": []
               }
@@ -2322,7 +2322,7 @@
                   "value": "Composite"
                 },
                 "value": {
-                  "value": 24850
+                  "value": 23850
                 },
                 "limits": [
                   {
@@ -2360,7 +2360,7 @@
                   "value": "Sensor 1"
                 },
                 "value": {
-                  "value": 24850
+                  "value": 23850
                 },
                 "limits": [
                   {
@@ -2391,7 +2391,7 @@
                   "value": "Sensor 2"
                 },
                 "value": {
-                  "value": 26850
+                  "value": 24850
                 },
                 "limits": [
                   {
@@ -2507,7 +2507,7 @@
                   "value": "Package id 0"
                 },
                 "value": {
-                  "value": 34000
+                  "value": 29000
                 },
                 "limits": [
                   {
@@ -2538,7 +2538,7 @@
                   "value": "Core 0"
                 },
                 "value": {
-                  "value": 28000
+                  "value": 23000
                 },
                 "limits": [
                   {
@@ -2569,7 +2569,7 @@
                   "value": "Core 4"
                 },
                 "value": {
-                  "value": 26000
+                  "value": 22000
                 },
                 "limits": [
                   {
@@ -2600,7 +2600,7 @@
                   "value": "Core 8"
                 },
                 "value": {
-                  "value": 27000
+                  "value": 23000
                 },
                 "limits": [
                   {
@@ -2631,7 +2631,7 @@
                   "value": "Core 12"
                 },
                 "value": {
-                  "value": 27000
+                  "value": 22000
                 },
                 "limits": [
                   {
@@ -2662,7 +2662,7 @@
                   "value": "Core 16"
                 },
                 "value": {
-                  "value": 27000
+                  "value": 23000
                 },
                 "limits": [
                   {
@@ -2693,7 +2693,7 @@
                   "value": "Core 20"
                 },
                 "value": {
-                  "value": 26000
+                  "value": 22000
                 },
                 "limits": [
                   {
@@ -2724,7 +2724,7 @@
                   "value": "Core 24"
                 },
                 "value": {
-                  "value": 32000
+                  "value": 27000
                 },
                 "limits": [
                   {
@@ -2755,7 +2755,7 @@
                   "value": "Core 25"
                 },
                 "value": {
-                  "value": 32000
+                  "value": 27000
                 },
                 "limits": [
                   {
@@ -2786,7 +2786,7 @@
                   "value": "Core 26"
                 },
                 "value": {
-                  "value": 33000
+                  "value": 27000
                 },
                 "limits": [
                   {
@@ -2817,7 +2817,7 @@
                   "value": "Core 27"
                 },
                 "value": {
-                  "value": 33000
+                  "value": 27000
                 },
                 "limits": [
                   {
@@ -2848,7 +2848,7 @@
                   "value": "Core 28"
                 },
                 "value": {
-                  "value": 30000
+                  "value": 26000
                 },
                 "limits": [
                   {
@@ -2879,7 +2879,7 @@
                   "value": "Core 29"
                 },
                 "value": {
-                  "value": 30000
+                  "value": 25000
                 },
                 "limits": [
                   {
@@ -2910,7 +2910,7 @@
                   "value": "Core 30"
                 },
                 "value": {
-                  "value": 29000
+                  "value": 25000
                 },
                 "limits": [
                   {
@@ -2941,7 +2941,7 @@
                   "value": "Core 31"
                 },
                 "value": {
-                  "value": 29000
+                  "value": 25000
                 },
                 "limits": [
                   {
@@ -3001,7 +3001,7 @@
     "info": {
       "value": {
         "total_bytes": 66067886080,
-        "available_bytes": 63067103232,
+        "available_bytes": 63341600768,
         "swap_total_bytes": 0,
         "swap_free_bytes": 0
       }

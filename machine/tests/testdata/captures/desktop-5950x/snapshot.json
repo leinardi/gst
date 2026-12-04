@@ -1245,7 +1245,7 @@
           "id": 0,
           "current": {
             "value": {
-              "khz": 3453761,
+              "khz": 3748548,
               "source": "kernel_average"
             }
           },
@@ -1271,7 +1271,7 @@
           "id": 1,
           "current": {
             "value": {
-              "khz": 3695855,
+              "khz": 4709322,
               "source": "kernel_average"
             }
           },
@@ -1297,7 +1297,7 @@
           "id": 2,
           "current": {
             "value": {
-              "khz": 3941932,
+              "khz": 3720731,
               "source": "kernel_average"
             }
           },
@@ -1323,7 +1323,7 @@
           "id": 3,
           "current": {
             "value": {
-              "khz": 3176788,
+              "khz": 3640228,
               "source": "kernel_average"
             }
           },
@@ -1349,7 +1349,7 @@
           "id": 4,
           "current": {
             "value": {
-              "khz": 3735126,
+              "khz": 3735927,
               "source": "kernel_average"
             }
           },
@@ -1375,7 +1375,7 @@
           "id": 5,
           "current": {
             "value": {
-              "khz": 3188502,
+              "khz": 3767904,
               "source": "kernel_average"
             }
           },
@@ -1401,7 +1401,7 @@
           "id": 6,
           "current": {
             "value": {
-              "khz": 3685909,
+              "khz": 3634703,
               "source": "kernel_average"
             }
           },
@@ -1427,7 +1427,7 @@
           "id": 7,
           "current": {
             "value": {
-              "khz": 3189567,
+              "khz": 3323914,
               "source": "kernel_average"
             }
           },
@@ -1453,7 +1453,7 @@
           "id": 8,
           "current": {
             "value": {
-              "khz": 3582783,
+              "khz": 1746460,
               "source": "kernel_average"
             }
           },
@@ -1479,7 +1479,7 @@
           "id": 9,
           "current": {
             "value": {
-              "khz": 3588638,
+              "khz": 1746460,
               "source": "kernel_average"
             }
           },
@@ -1505,7 +1505,7 @@
           "id": 10,
           "current": {
             "value": {
-              "khz": 3603434,
+              "khz": 3590227,
               "source": "kernel_average"
             }
           },
@@ -1531,7 +1531,7 @@
           "id": 11,
           "current": {
             "value": {
-              "khz": 3588413,
+              "khz": 3599491,
               "source": "kernel_average"
             }
           },
@@ -1557,7 +1557,7 @@
           "id": 12,
           "current": {
             "value": {
-              "khz": 3589765,
+              "khz": 3592344,
               "source": "kernel_average"
             }
           },
@@ -1583,7 +1583,7 @@
           "id": 13,
           "current": {
             "value": {
-              "khz": 3570525,
+              "khz": 1746460,
               "source": "kernel_average"
             }
           },
@@ -1635,7 +1635,7 @@
           "id": 15,
           "current": {
             "value": {
-              "khz": 3588919,
+              "khz": 3592080,
               "source": "kernel_average"
             }
           },
@@ -1661,7 +1661,7 @@
           "id": 16,
           "current": {
             "value": {
-              "khz": 3741281,
+              "khz": 3730172,
               "source": "kernel_average"
             }
           },
@@ -1687,7 +1687,7 @@
           "id": 17,
           "current": {
             "value": {
-              "khz": 3189187,
+              "khz": 4709847,
               "source": "kernel_average"
             }
           },
@@ -1713,7 +1713,7 @@
           "id": 18,
           "current": {
             "value": {
-              "khz": 3810358,
+              "khz": 3653493,
               "source": "kernel_average"
             }
           },
@@ -1739,7 +1739,7 @@
           "id": 19,
           "current": {
             "value": {
-              "khz": 3343624,
+              "khz": 3728169,
               "source": "kernel_average"
             }
           },
@@ -1765,7 +1765,7 @@
           "id": 20,
           "current": {
             "value": {
-              "khz": 3745367,
+              "khz": 3724472,
               "source": "kernel_average"
             }
           },
@@ -1791,7 +1791,7 @@
           "id": 21,
           "current": {
             "value": {
-              "khz": 3709652,
+              "khz": 3723200,
               "source": "kernel_average"
             }
           },
@@ -1817,7 +1817,7 @@
           "id": 22,
           "current": {
             "value": {
-              "khz": 3748700,
+              "khz": 3732408,
               "source": "kernel_average"
             }
           },
@@ -1843,7 +1843,7 @@
           "id": 23,
           "current": {
             "value": {
-              "khz": 3771423,
+              "khz": 3675370,
               "source": "kernel_average"
             }
           },
@@ -1869,7 +1869,7 @@
           "id": 24,
           "current": {
             "value": {
-              "khz": 1746460,
+              "khz": 3600209,
               "source": "kernel_average"
             }
           },
@@ -1895,7 +1895,7 @@
           "id": 25,
           "current": {
             "value": {
-              "khz": 1746460,
+              "khz": 3598434,
               "source": "kernel_average"
             }
           },
@@ -1921,7 +1921,7 @@
           "id": 26,
           "current": {
             "value": {
-              "khz": 3594478,
+              "khz": 1746460,
               "source": "kernel_average"
             }
           },
@@ -1947,7 +1947,7 @@
           "id": 27,
           "current": {
             "value": {
-              "khz": 1746460,
+              "khz": 3664404,
               "source": "kernel_average"
             }
           },
@@ -1999,7 +1999,7 @@
           "id": 29,
           "current": {
             "value": {
-              "khz": 3564017,
+              "khz": 1746460,
               "source": "kernel_average"
             }
           },
@@ -2025,7 +2025,7 @@
           "id": 30,
           "current": {
             "value": {
-              "khz": 3587514,
+              "khz": 3572566,
               "source": "kernel_average"
             }
           },
@@ -2079,13 +2079,13 @@
   "load": {
     "total": {
       "value": {
-        "user": 9267940,
-        "nice": 25723,
-        "system": 1669038,
-        "idle": 151096196,
-        "iowait": 91502,
+        "user": 9511134,
+        "nice": 29987,
+        "system": 1763153,
+        "idle": 165970294,
+        "iowait": 96386,
         "irq": 0,
-        "softirq": 80887,
+        "softirq": 87071,
         "steal": 0
       }
     },
@@ -2093,131 +2093,131 @@
       "value": {
         "0": {
           "value": {
-            "user": 1562288,
-            "nice": 3250,
-            "system": 87668,
-            "idle": 3385547,
-            "iowait": 3636,
+            "user": 1586884,
+            "nice": 3512,
+            "system": 99350,
+            "idle": 3812563,
+            "iowait": 3775,
             "irq": 0,
-            "softirq": 307,
+            "softirq": 6299,
             "steal": 0
           }
         },
         "1": {
           "value": {
-            "user": 346981,
-            "nice": 1323,
-            "system": 69727,
-            "idle": 4614806,
-            "iowait": 3818,
+            "user": 360598,
+            "nice": 1463,
+            "system": 74114,
+            "idle": 5070200,
+            "iowait": 3975,
             "irq": 0,
-            "softirq": 159,
+            "softirq": 268,
             "steal": 0
           }
         },
         "2": {
           "value": {
-            "user": 225142,
-            "nice": 263,
-            "system": 43124,
-            "idle": 4795450,
-            "iowait": 2191,
+            "user": 229844,
+            "nice": 296,
+            "system": 45624,
+            "idle": 5263636,
+            "iowait": 2288,
             "irq": 0,
-            "softirq": 63,
+            "softirq": 66,
             "steal": 0
           }
         },
         "3": {
           "value": {
-            "user": 589557,
-            "nice": 3705,
-            "system": 114958,
-            "idle": 4348482,
-            "iowait": 3714,
+            "user": 622450,
+            "nice": 4500,
+            "system": 121984,
+            "idle": 4781526,
+            "iowait": 3951,
             "irq": 0,
-            "softirq": 80,
+            "softirq": 84,
             "steal": 0
           }
         },
         "4": {
           "value": {
-            "user": 263336,
-            "nice": 527,
-            "system": 51456,
-            "idle": 4752890,
-            "iowait": 2836,
+            "user": 271835,
+            "nice": 595,
+            "system": 54546,
+            "idle": 5216821,
+            "iowait": 2920,
             "irq": 0,
-            "softirq": 50,
+            "softirq": 54,
             "steal": 0
           }
         },
         "5": {
           "value": {
-            "user": 406856,
-            "nice": 2000,
-            "system": 77092,
-            "idle": 4576338,
-            "iowait": 3609,
+            "user": 425008,
+            "nice": 2227,
+            "system": 82001,
+            "idle": 5027830,
+            "iowait": 3771,
             "irq": 0,
-            "softirq": 48,
+            "softirq": 50,
             "steal": 0
           }
         },
         "6": {
           "value": {
-            "user": 237308,
-            "nice": 364,
-            "system": 46239,
-            "idle": 4787602,
-            "iowait": 2364,
+            "user": 243048,
+            "nice": 406,
+            "system": 48989,
+            "idle": 5254928,
+            "iowait": 2452,
             "irq": 0,
-            "softirq": 29,
+            "softirq": 30,
             "steal": 0
           }
         },
         "7": {
           "value": {
-            "user": 278744,
-            "nice": 1042,
-            "system": 53263,
-            "idle": 4735240,
-            "iowait": 2731,
+            "user": 287022,
+            "nice": 1146,
+            "system": 56446,
+            "idle": 5199229,
+            "iowait": 2872,
             "irq": 0,
-            "softirq": 29,
+            "softirq": 30,
             "steal": 0
           }
         },
         "8": {
           "value": {
-            "user": 263377,
-            "nice": 717,
-            "system": 56484,
-            "idle": 4751141,
-            "iowait": 2726,
+            "user": 273217,
+            "nice": 798,
+            "system": 60778,
+            "idle": 5212288,
+            "iowait": 3009,
             "irq": 0,
-            "softirq": 43,
+            "softirq": 45,
             "steal": 0
           }
         },
         "9": {
           "value": {
-            "user": 239292,
-            "nice": 389,
-            "system": 49906,
-            "idle": 4784368,
-            "iowait": 2733,
+            "user": 245973,
+            "nice": 423,
+            "system": 53334,
+            "idle": 5249927,
+            "iowait": 2926,
             "irq": 0,
-            "softirq": 29,
+            "softirq": 30,
             "steal": 0
           }
         },
         "10": {
           "value": {
-            "user": 191106,
-            "nice": 125,
-            "system": 33884,
-            "idle": 4854773,
-            "iowait": 1599,
+            "user": 193816,
+            "nice": 132,
+            "system": 35929,
+            "idle": 5326501,
+            "iowait": 1650,
             "irq": 0,
             "softirq": 15,
             "steal": 0
@@ -2225,59 +2225,59 @@
         },
         "11": {
           "value": {
-            "user": 189795,
-            "nice": 122,
-            "system": 36617,
-            "idle": 4853710,
-            "iowait": 1321,
-            "irq": 0,
-            "softirq": 16,
-            "steal": 0
-          }
-        },
-        "12": {
-          "value": {
-            "user": 216140,
-            "nice": 273,
-            "system": 42801,
-            "idle": 4817825,
-            "iowait": 2025,
-            "irq": 0,
-            "softirq": 21,
-            "steal": 0
-          }
-        },
-        "13": {
-          "value": {
-            "user": 209186,
-            "nice": 205,
-            "system": 40952,
-            "idle": 4827911,
-            "iowait": 1913,
+            "user": 192477,
+            "nice": 131,
+            "system": 38615,
+            "idle": 5325433,
+            "iowait": 1407,
             "irq": 0,
             "softirq": 17,
             "steal": 0
           }
         },
+        "12": {
+          "value": {
+            "user": 220621,
+            "nice": 289,
+            "system": 45446,
+            "idle": 5286677,
+            "iowait": 2213,
+            "irq": 0,
+            "softirq": 22,
+            "steal": 0
+          }
+        },
+        "13": {
+          "value": {
+            "user": 213117,
+            "nice": 227,
+            "system": 43393,
+            "idle": 5297659,
+            "iowait": 2057,
+            "irq": 0,
+            "softirq": 18,
+            "steal": 0
+          }
+        },
         "14": {
           "value": {
-            "user": 199651,
-            "nice": 189,
-            "system": 38520,
-            "idle": 4841185,
-            "iowait": 1546,
+            "user": 202990,
+            "nice": 203,
+            "system": 40752,
+            "idle": 5311897,
+            "iowait": 1695,
             "irq": 0,
-            "softirq": 19,
+            "softirq": 20,
             "steal": 0
           }
         },
         "15": {
           "value": {
-            "user": 180105,
-            "nice": 130,
-            "system": 33956,
-            "idle": 4868479,
-            "iowait": 932,
+            "user": 182145,
+            "nice": 137,
+            "system": 35756,
+            "idle": 5341286,
+            "iowait": 1005,
             "irq": 0,
             "softirq": 15,
             "steal": 0
@@ -2285,179 +2285,179 @@
         },
         "16": {
           "value": {
-            "user": 375440,
-            "nice": 4042,
-            "system": 59737,
-            "idle": 4629664,
-            "iowait": 3178,
+            "user": 405631,
+            "nice": 5391,
+            "system": 64585,
+            "idle": 5068684,
+            "iowait": 3252,
             "irq": 0,
-            "softirq": 57,
+            "softirq": 60,
             "steal": 0
           }
         },
         "17": {
           "value": {
-            "user": 252551,
-            "nice": 615,
-            "system": 48440,
-            "idle": 4562451,
-            "iowait": 3648,
+            "user": 259300,
+            "nice": 685,
+            "system": 51056,
+            "idle": 5028718,
+            "iowait": 3787,
             "irq": 0,
-            "softirq": 76661,
+            "softirq": 76663,
             "steal": 0
           }
         },
         "18": {
           "value": {
-            "user": 198446,
-            "nice": 212,
-            "system": 37851,
-            "idle": 4834794,
-            "iowait": 3484,
+            "user": 201579,
+            "nice": 226,
+            "system": 39740,
+            "idle": 5305864,
+            "iowait": 3630,
             "irq": 0,
-            "softirq": 31,
+            "softirq": 32,
             "steal": 0
           }
         },
         "19": {
           "value": {
-            "user": 400906,
-            "nice": 2941,
-            "system": 69908,
-            "idle": 4594733,
-            "iowait": 3619,
+            "user": 414518,
+            "nice": 3639,
+            "system": 73053,
+            "idle": 5053017,
+            "iowait": 3727,
             "irq": 0,
-            "softirq": 46,
+            "softirq": 48,
             "steal": 0
           }
         },
         "20": {
           "value": {
-            "user": 218254,
-            "nice": 335,
-            "system": 39711,
-            "idle": 4811933,
-            "iowait": 4701,
+            "user": 222165,
+            "nice": 376,
+            "system": 41650,
+            "idle": 5282140,
+            "iowait": 4876,
             "irq": 0,
-            "softirq": 64,
+            "softirq": 65,
             "steal": 0
           }
         },
         "21": {
           "value": {
-            "user": 268340,
-            "nice": 1025,
-            "system": 47239,
-            "idle": 4752235,
-            "iowait": 4382,
+            "user": 274788,
+            "nice": 1061,
+            "system": 49555,
+            "idle": 5219277,
+            "iowait": 4618,
             "irq": 0,
-            "softirq": 31,
+            "softirq": 32,
             "steal": 0
           }
         },
         "22": {
           "value": {
-            "user": 205770,
-            "nice": 235,
-            "system": 37443,
-            "idle": 4828829,
-            "iowait": 4191,
+            "user": 209006,
+            "nice": 292,
+            "system": 39247,
+            "idle": 5299942,
+            "iowait": 4316,
             "irq": 0,
-            "softirq": 17,
+            "softirq": 18,
             "steal": 0
           }
         },
         "23": {
           "value": {
-            "user": 227959,
-            "nice": 353,
-            "system": 40082,
-            "idle": 4802541,
-            "iowait": 4332,
+            "user": 232177,
+            "nice": 413,
+            "system": 42029,
+            "idle": 5272437,
+            "iowait": 4467,
             "irq": 0,
-            "softirq": 21,
+            "softirq": 22,
             "steal": 0
           }
         },
         "24": {
           "value": {
-            "user": 210251,
-            "nice": 336,
-            "system": 36403,
-            "idle": 4831704,
-            "iowait": 2430,
+            "user": 214007,
+            "nice": 347,
+            "system": 38248,
+            "idle": 5302382,
+            "iowait": 2626,
             "irq": 0,
-            "softirq": 17,
+            "softirq": 18,
             "steal": 0
           }
         },
         "25": {
           "value": {
-            "user": 205508,
-            "nice": 166,
-            "system": 34811,
-            "idle": 4838407,
-            "iowait": 2514,
+            "user": 208431,
+            "nice": 171,
+            "system": 36511,
+            "idle": 5310169,
+            "iowait": 2672,
             "irq": 0,
-            "softirq": 16,
+            "softirq": 17,
             "steal": 0
           }
         },
         "26": {
           "value": {
-            "user": 166652,
-            "nice": 95,
-            "system": 163299,
-            "idle": 4738949,
-            "iowait": 1376,
+            "user": 168600,
+            "nice": 106,
+            "system": 164798,
+            "idle": 5212117,
+            "iowait": 1451,
             "irq": 0,
-            "softirq": 8,
+            "softirq": 9,
             "steal": 0
           }
         },
         "27": {
           "value": {
-            "user": 183378,
-            "nice": 136,
-            "system": 38560,
-            "idle": 4851080,
-            "iowait": 2156,
+            "user": 185539,
+            "nice": 146,
+            "system": 40234,
+            "idle": 5323529,
+            "iowait": 2356,
             "irq": 0,
-            "softirq": 2872,
+            "softirq": 2909,
             "steal": 0
           }
         },
         "28": {
           "value": {
-            "user": 199942,
-            "nice": 152,
-            "system": 37804,
-            "idle": 4840375,
-            "iowait": 2887,
+            "user": 202561,
+            "nice": 165,
+            "system": 39511,
+            "idle": 5312451,
+            "iowait": 3031,
             "irq": 0,
-            "softirq": 24,
+            "softirq": 25,
             "steal": 0
           }
         },
         "29": {
           "value": {
-            "user": 193619,
-            "nice": 169,
-            "system": 35021,
-            "idle": 4850324,
-            "iowait": 2952,
+            "user": 195954,
+            "nice": 175,
+            "system": 36610,
+            "idle": 5322754,
+            "iowait": 3195,
             "irq": 0,
-            "softirq": 15,
+            "softirq": 16,
             "steal": 0
           }
         },
         "30": {
           "value": {
-            "user": 187907,
-            "nice": 156,
-            "system": 33985,
-            "idle": 4857622,
-            "iowait": 2980,
+            "user": 190012,
+            "nice": 169,
+            "system": 35567,
+            "idle": 5330386,
+            "iowait": 3168,
             "irq": 0,
             "softirq": 42,
             "steal": 0
@@ -2465,13 +2465,13 @@
         },
         "31": {
           "value": {
-            "user": 174141,
-            "nice": 119,
-            "system": 32082,
-            "idle": 4874795,
-            "iowait": 2962,
+            "user": 175807,
+            "nice": 127,
+            "system": 33687,
+            "idle": 5348011,
+            "iowait": 3233,
             "irq": 0,
-            "softirq": 15,
+            "softirq": 16,
             "steal": 0
           }
         }
@@ -2729,7 +2729,7 @@
                   "value": "Composite"
                 },
                 "value": {
-                  "value": 37850
+                  "value": 34850
                 },
                 "limits": [
                   {
@@ -2767,7 +2767,7 @@
                   "value": "Sensor 1"
                 },
                 "value": {
-                  "value": 37850
+                  "value": 34850
                 },
                 "limits": [
                   {
@@ -2798,7 +2798,7 @@
                   "value": "Sensor 2"
                 },
                 "value": {
-                  "value": 39850
+                  "value": 35850
                 },
                 "limits": [
                   {
@@ -2844,7 +2844,7 @@
                   }
                 },
                 "value": {
-                  "value": 48500
+                  "value": 45000
                 },
                 "limits": [
                   {
@@ -2881,7 +2881,7 @@
                   "value": "Tctl"
                 },
                 "value": {
-                  "value": 56625
+                  "value": 70375
                 },
                 "limits": []
               },
@@ -2897,7 +2897,7 @@
                   "value": "Tccd1"
                 },
                 "value": {
-                  "value": 48500
+                  "value": 50750
                 },
                 "limits": []
               },
@@ -2913,7 +2913,7 @@
                   "value": "Tccd2"
                 },
                 "value": {
-                  "value": 40250
+                  "value": 39750
                 },
                 "limits": []
               }
@@ -2956,7 +2956,7 @@
                   }
                 },
                 "value": {
-                  "value": 40500
+                  "value": 36000
                 },
                 "limits": [
                   {
@@ -3009,7 +3009,7 @@
                   }
                 },
                 "value": {
-                  "value": 38250
+                  "value": 34750
                 },
                 "limits": [
                   {
@@ -3062,7 +3062,7 @@
                   }
                 },
                 "value": {
-                  "value": 40750
+                  "value": 36250
                 },
                 "limits": [
                   {
@@ -3115,7 +3115,7 @@
                   }
                 },
                 "value": {
-                  "value": 38750
+                  "value": 34250
                 },
                 "limits": [
                   {
@@ -3199,7 +3199,7 @@
                   "value": "CPU Temperature"
                 },
                 "value": {
-                  "value": 55000
+                  "value": 71000
                 },
                 "limits": []
               },
@@ -3215,7 +3215,7 @@
                   "value": "CPU Socket Temperature"
                 },
                 "value": {
-                  "value": 39000
+                  "value": 41000
                 },
                 "limits": []
               },
@@ -3231,7 +3231,7 @@
                   "value": "Motherboard Temperature"
                 },
                 "value": {
-                  "value": 32000
+                  "value": 27000
                 },
                 "limits": []
               },
@@ -3247,7 +3247,7 @@
                   "value": "Chipset Temperature"
                 },
                 "value": {
-                  "value": 48000
+                  "value": 45000
                 },
                 "limits": []
               },
@@ -3263,7 +3263,7 @@
                   "value": "Tsensor 1 Temperature"
                 },
                 "value": {
-                  "value": 28000
+                  "value": 23000
                 },
                 "limits": []
               },
@@ -3279,7 +3279,7 @@
                   "value": "CPU VRM Temperature"
                 },
                 "value": {
-                  "value": 42000
+                  "value": 41000
                 },
                 "limits": []
               },
@@ -3295,7 +3295,7 @@
                   "value": "Water In"
                 },
                 "value": {
-                  "value": 33000
+                  "value": 32000
                 },
                 "limits": []
               },
@@ -3311,7 +3311,7 @@
                   "value": "Water Out"
                 },
                 "value": {
-                  "value": 30000
+                  "value": 29000
                 },
                 "limits": []
               },
@@ -3343,7 +3343,7 @@
                   "value": "Chassis Fan 1"
                 },
                 "value": {
-                  "value": 466
+                  "value": 383
                 },
                 "limits": []
               },
@@ -3391,7 +3391,7 @@
                   "value": "HAMP Fan"
                 },
                 "value": {
-                  "value": 637
+                  "value": 571
                 },
                 "limits": []
               },
@@ -3407,7 +3407,7 @@
                   "value": "Water Pump"
                 },
                 "value": {
-                  "value": 1313
+                  "value": 2732
                 },
                 "limits": []
               },
@@ -3471,7 +3471,7 @@
                   "value": "CPU Core Voltage"
                 },
                 "value": {
-                  "value": 970
+                  "value": 1395
                 },
                 "limits": []
               },
@@ -3519,7 +3519,7 @@
                   "value": "VDDP Voltage"
                 },
                 "value": {
-                  "value": 371
+                  "value": 382
                 },
                 "limits": []
               },
@@ -3551,7 +3551,7 @@
                   "value": "+12V Voltage"
                 },
                 "value": {
-                  "value": 11990
+                  "value": 11936
                 },
                 "limits": []
               },
@@ -3599,7 +3599,7 @@
                   "value": "VBAT Voltage"
                 },
                 "value": {
-                  "value": 3183
+                  "value": 3161
                 },
                 "limits": []
               },
@@ -3647,7 +3647,7 @@
                   "value": "CPU Core Voltage"
                 },
                 "value": {
-                  "value": 1435
+                  "value": 1416
                 },
                 "limits": []
               },
@@ -3695,7 +3695,7 @@
                   "value": "CPU VRM Output Current"
                 },
                 "value": {
-                  "value": 40000
+                  "value": 41000
                 },
                 "limits": []
               }
@@ -3724,7 +3724,7 @@
                   "value": "edge"
                 },
                 "value": {
-                  "value": 36000
+                  "value": 44000
                 },
                 "limits": [
                   {
@@ -3748,7 +3748,7 @@
                   "value": "junction"
                 },
                 "value": {
-                  "value": 38000
+                  "value": 47000
                 },
                 "limits": [
                   {
@@ -3772,7 +3772,7 @@
                   "value": "mem"
                 },
                 "value": {
-                  "value": 48000
+                  "value": 56000
                 },
                 "limits": [
                   {
@@ -3829,7 +3829,7 @@
                   "value": "vddgfx"
                 },
                 "value": {
-                  "value": 50
+                  "value": 724
                 },
                 "limits": []
               },
@@ -3845,7 +3845,7 @@
                   "value": "PPT"
                 },
                 "value": {
-                  "value": 9000000
+                  "value": 21000000
                 },
                 "limits": []
               }
@@ -3859,9 +3859,9 @@
     "info": {
       "value": {
         "total_bytes": 65155424256,
-        "available_bytes": 30857170944,
+        "available_bytes": 28023455744,
         "swap_total_bytes": 17179865088,
-        "swap_free_bytes": 15387582464
+        "swap_free_bytes": 15353577472
       }
     },
     "pressure": {
@@ -3870,13 +3870,13 @@
           "avg10_hundredths": 0,
           "avg60_hundredths": 0,
           "avg300_hundredths": 0,
-          "total_us": 6040571
+          "total_us": 6297346
         },
         "full": {
           "avg10_hundredths": 0,
           "avg60_hundredths": 0,
           "avg300_hundredths": 0,
-          "total_us": 3059674
+          "total_us": 3316161
         }
       }
     },
