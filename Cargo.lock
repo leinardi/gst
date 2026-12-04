@@ -164,11 +164,14 @@ name = "engine"
 version = "0.0.0"
 dependencies = [
  "machine",
+ "proptest",
  "serde",
+ "serde_json",
  "serde_path_to_error",
  "tempfile",
  "thiserror",
  "toml",
+ "tracing",
 ]
 
 [[package]]

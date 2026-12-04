@@ -216,6 +216,23 @@ common events: progress, error, ended.
 - The cooling test and the processor half of Processor and Memory are Mlucas plans: every logical
   CPU, small sizes for heat, large sizes next to the memory test.
 - What an engine prints is untrusted input, see [Untrusted input](#untrusted-input).
+- **The parsers** (`engine::driver`) read a stream line by line through one `Reader`, which keeps at
+  most one line (1 KiB for Mlucas, 16 KiB for OpenDCDiag, whose `cpu-mask` has a character per CPU,
+  1 MiB for the worker, whose `progress` names every thread), discards a longer line up to its
+  newline and counts it, and reads any amount: a failure after hours of healthy output is still
+  seen. A line it does not understand is counted and logged once; a last line without its newline
+  was cut, and is counted, never parsed. Mlucas's lines and the worker's are JSON objects read into
+  typed values: a line with an unknown type, event or status, a `failed` line whose error code is
+  not `ERR_` and capitals, digits or underscores, or a worker line of a version other than 1 is
+  unknown, not guessed. OpenDCDiag's log is read by an incremental line parser for the part GST
+  uses, not by a YAML library, because the document is incomplete until its end and a crash leaves
+  it cut (the heat spike's 514-line file): `- test:` starts an entry, `result:` gives its result,
+  `fail:`, the threads whose `state` is `failed` with their `logical` CPU and the `data-miscompare`
+  fields are kept for a failed entry (the whole `cpu-mask`, at most 64 threads and 8 miscompares,
+  each value at most 128 bytes, and a count of what is beyond) and handed out when the entry ends or
+  the log does, and `exit:` ends the log. Other lines are known by their YAML shape and skipped; a
+  line of no such shape is unknown. Each fixture is in `engine/tests/testdata/engines/`, with its
+  source.
 
 ### The supervisor
 
@@ -628,7 +645,6 @@ Left open on purpose, each settled by the first task that needs it:
   inherited descriptor in the sandbox and names the FIFO only as possible.
 - How the supervisor waits on many pipes and children at once. `async-io` is already in the tree;
   the test is 256 fake engines.
-- The parser for OpenDCDiag's YAML log.
 - The bound of the watchdog per computation size.
 - Whether a cell of the CPU map is a widget of its own on machines with hundreds of CPUs, or the map
   draws itself.

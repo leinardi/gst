@@ -1,0 +1,1077 @@
+command-line: 'opendcdiag --cpuset=2 -T 1s -Y -o - --retest-on-failure=0 -e eigen_gemm_double14 -e zlib'
+version: opendcdiag-f428e9a0108f
+os: Linux 7.0.0-44-generic
+runtime: glibc 2.44
+openssl: null
+timing: { duration: 1000.000, timeout: 300000.000 }
+virtualization-state: { container: flatpak }
+cpu-info:
+- { logical: 2, package: 0, numa_node: 0, module: 2, core: 2, thread: 0, family: 25, model: 0x1, stepping: 2, microcode: 0xa201213, ppin: null }   # 0
+cache-info:
+  L1:
+    size: { instruction: 32768, data: 32768 }
+  L2:
+    size: { unified: 524288 }
+  L3:
+    size: { unified: 33554432 }
+    breakdown:
+    - { size: 33554432, starting_cpu: 2, count: 1 }
+test-plans:
+  fullsocket: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+  core_groups: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+  heuristic: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+tests:
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:84901bc663b69695db4fe82b331cfef47b6fe4399c49696a24b017d4cce3010b', iteration: 0, retry: false }
+  time-at-start: { elapsed:      0.000, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     10.000, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 9.967
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:33a50268e9c3bc3077ea096390ba915c7b6fe4399c49696a24b017d4cce3010b', iteration: 1, retry: false }
+  time-at-start: { elapsed:     10.000, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     18.001, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.168
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:dfb9d5dcf69f26c4a12bf45b98dbbb257b6fe4399c49696a24b017d4cce3010b', iteration: 2, retry: false }
+  time-at-start: { elapsed:     19.001, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     27.001, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.131
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:aab9859a7c5184a08ff2be007432af127b6fe4399c49696a24b017d4cce3010b', iteration: 3, retry: false }
+  time-at-start: { elapsed:     27.001, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     35.002, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.150
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:375a9e20fd63d1c1d0c7492e355fde697b6fe4399c49696a24b017d4cce3010b', iteration: 4, retry: false }
+  time-at-start: { elapsed:     35.002, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     43.002, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.155
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:80ace3a5cf1a0338fd2036702d6106487b6fe4399c49696a24b017d4cce3010b', iteration: 5, retry: false }
+  time-at-start: { elapsed:     43.002, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     51.003, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.178
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:50a077763801803bb01587d8e5de4d307b6fe4399c49696a24b017d4cce3010b', iteration: 6, retry: false }
+  time-at-start: { elapsed:     51.003, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     59.003, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.171
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:4af9e9afa2faa2a9c18b21d1f2cc1a947b6fe4399c49696a24b017d4cce3010b', iteration: 7, retry: false }
+  time-at-start: { elapsed:     59.003, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     68.004, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.215
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:64dd98cc748dba49c4af76b4713327547b6fe4399c49696a24b017d4cce3010b', iteration: 8, retry: false }
+  time-at-start: { elapsed:     68.004, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     76.004, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.235
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:02feead9af2ddce43fc00903b0531cc17b6fe4399c49696a24b017d4cce3010b', iteration: 9, retry: false }
+  time-at-start: { elapsed:     76.004, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     84.005, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.156
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:9fc8c18912d5d6ad0cff21f33283c7f27b6fe4399c49696a24b017d4cce3010b', iteration: 10, retry: false }
+  time-at-start: { elapsed:     84.005, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:     92.005, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.077
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:a7275db84e5ad3af0190516852072a6a7b6fe4399c49696a24b017d4cce3010b', iteration: 11, retry: false }
+  time-at-start: { elapsed:     92.005, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    100.006, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.143
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:c93eb9b6ebfe4346bdf0bd2ba08fce2b7b6fe4399c49696a24b017d4cce3010b', iteration: 12, retry: false }
+  time-at-start: { elapsed:    100.006, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    109.006, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.224
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:87a07e7d1f6bd3d1498c5ccb31a36f617b6fe4399c49696a24b017d4cce3010b', iteration: 13, retry: false }
+  time-at-start: { elapsed:    109.006, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    117.007, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.213
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:71b732f0fc5d9c1881af991c1b4acbe17b6fe4399c49696a24b017d4cce3010b', iteration: 14, retry: false }
+  time-at-start: { elapsed:    117.007, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    125.007, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.209
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:e485df8effa611c4d3c367742be01fb57b6fe4399c49696a24b017d4cce3010b', iteration: 15, retry: false }
+  time-at-start: { elapsed:    125.007, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    133.008, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.196
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:950fdc921b41e18c52aa93398728d5297b6fe4399c49696a24b017d4cce3010b', iteration: 16, retry: false }
+  time-at-start: { elapsed:    133.008, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    142.009, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.226
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:c8821a497aefbdb19a2d98ae9219bd987b6fe4399c49696a24b017d4cce3010b', iteration: 17, retry: false }
+  time-at-start: { elapsed:    142.009, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    150.009, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.181
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:caae950f018dd2cb428e67faf9e09e607b6fe4399c49696a24b017d4cce3010b', iteration: 18, retry: false }
+  time-at-start: { elapsed:    150.009, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    158.010, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.282
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:21e5b7c6326c80107124af554a407ab07b6fe4399c49696a24b017d4cce3010b', iteration: 19, retry: false }
+  time-at-start: { elapsed:    158.010, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    166.010, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.176
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:f45e89d9eec71490012bb1053a2c909d7b6fe4399c49696a24b017d4cce3010b', iteration: 20, retry: false }
+  time-at-start: { elapsed:    166.010, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    174.011, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.186
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:d95af451910d2fe988bcef46aead8be47b6fe4399c49696a24b017d4cce3010b', iteration: 21, retry: false }
+  time-at-start: { elapsed:    174.011, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    183.011, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.200
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:c5fc18bcc6949f13b281019589059f237b6fe4399c49696a24b017d4cce3010b', iteration: 22, retry: false }
+  time-at-start: { elapsed:    183.011, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    191.012, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.223
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:102ff2da45f6d3b027c08db1a363c5c67b6fe4399c49696a24b017d4cce3010b', iteration: 23, retry: false }
+  time-at-start: { elapsed:    191.012, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    199.012, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.292
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:db72111064ee136adff61b3c49a191ed7b6fe4399c49696a24b017d4cce3010b', iteration: 24, retry: false }
+  time-at-start: { elapsed:    199.012, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    207.013, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.195
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:9039cfc497dc34e3d5d5a2d9ec34a6b67b6fe4399c49696a24b017d4cce3010b', iteration: 25, retry: false }
+  time-at-start: { elapsed:    208.013, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    216.013, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.215
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:5e18a4b9aab78ef6911730615014b2227b6fe4399c49696a24b017d4cce3010b', iteration: 26, retry: false }
+  time-at-start: { elapsed:    216.013, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    224.014, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.216
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:bce1b341b511a1ee2347387b7035e78f7b6fe4399c49696a24b017d4cce3010b', iteration: 27, retry: false }
+  time-at-start: { elapsed:    224.014, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    232.014, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.203
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:586f98f5c1e3b1278c3e05156e2eaf707b6fe4399c49696a24b017d4cce3010b', iteration: 28, retry: false }
+  time-at-start: { elapsed:    232.014, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    240.015, now: !!timestamp '2026-12-04T18:12:06Z' }
+  test-runtime: 8.190
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:a6cbba5f3e2360fe35b0818c9b2d56637b6fe4399c49696a24b017d4cce3010b', iteration: 29, retry: false }
+  time-at-start: { elapsed:    240.015, now: !!timestamp '2026-12-04T18:12:06Z' }
+  result: pass
+  time-at-end:   { elapsed:    249.015, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.204
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:aee8e892af290f742f317c3471c61d307b6fe4399c49696a24b017d4cce3010b', iteration: 30, retry: false }
+  time-at-start: { elapsed:    249.015, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    257.016, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.197
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:48ee89b3d71d551cc0f236fb49effd287b6fe4399c49696a24b017d4cce3010b', iteration: 31, retry: false }
+  time-at-start: { elapsed:    257.016, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    265.016, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.205
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:1955440639dff17f0ac1985a3198e08c7b6fe4399c49696a24b017d4cce3010b', iteration: 32, retry: false }
+  time-at-start: { elapsed:    265.016, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    273.017, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.172
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:53328e4ebefc6b1be9a46d9f5981ba637b6fe4399c49696a24b017d4cce3010b', iteration: 33, retry: false }
+  time-at-start: { elapsed:    273.017, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    281.017, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.191
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:b646d774db5d0c60ba32dda6803461bc7b6fe4399c49696a24b017d4cce3010b', iteration: 34, retry: false }
+  time-at-start: { elapsed:    282.017, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    290.018, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.168
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:9784d0aced0e9b4921b68c7e79a71dab7b6fe4399c49696a24b017d4cce3010b', iteration: 35, retry: false }
+  time-at-start: { elapsed:    290.018, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    298.018, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.193
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:9064a9b1d1e689466a5e1b92bd24ce7c7b6fe4399c49696a24b017d4cce3010b', iteration: 36, retry: false }
+  time-at-start: { elapsed:    298.018, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    306.019, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.205
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:8df27f984b894170f3ea708315a2bcff7b6fe4399c49696a24b017d4cce3010b', iteration: 37, retry: false }
+  time-at-start: { elapsed:    306.019, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    314.019, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.210
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:7482860450065dcaf3f56c8991c1e3297b6fe4399c49696a24b017d4cce3010b', iteration: 38, retry: false }
+  time-at-start: { elapsed:    314.019, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    323.020, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.190
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:00764dfae80cf39786f576170b37f9997b6fe4399c49696a24b017d4cce3010b', iteration: 39, retry: false }
+  time-at-start: { elapsed:    323.020, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    331.021, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.201
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:724d209d34984af9726d976a2f5f03b87b6fe4399c49696a24b017d4cce3010b', iteration: 40, retry: false }
+  time-at-start: { elapsed:    331.021, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    339.021, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.200
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:d54c5defcdfa59b9c02e5d450c4846057b6fe4399c49696a24b017d4cce3010b', iteration: 41, retry: false }
+  time-at-start: { elapsed:    339.021, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    347.022, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.220
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:2d89ef8b2ba72b78a72c9db3f567e92c7b6fe4399c49696a24b017d4cce3010b', iteration: 42, retry: false }
+  time-at-start: { elapsed:    347.022, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    356.022, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.221
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:1b9c4faad54592776b3bb40975350eb67b6fe4399c49696a24b017d4cce3010b', iteration: 43, retry: false }
+  time-at-start: { elapsed:    356.022, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    364.023, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.244
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:4fdef6aca0df2a650a9ae9b6da09df247b6fe4399c49696a24b017d4cce3010b', iteration: 44, retry: false }
+  time-at-start: { elapsed:    364.023, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    372.023, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.225
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:f9d898429beabe4ee65e22a4eef448967b6fe4399c49696a24b017d4cce3010b', iteration: 45, retry: false }
+  time-at-start: { elapsed:    372.023, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    380.024, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.200
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:c3dd6ca62237f50490bedbfad8a9d42e7b6fe4399c49696a24b017d4cce3010b', iteration: 46, retry: false }
+  time-at-start: { elapsed:    380.024, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    388.024, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.196
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:1a8f6a0a2461a86a286f09089d0701d57b6fe4399c49696a24b017d4cce3010b', iteration: 47, retry: false }
+  time-at-start: { elapsed:    388.024, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    397.025, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.210
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:0c08ae2c08d7a62a1811e44b1736e3387b6fe4399c49696a24b017d4cce3010b', iteration: 48, retry: false }
+  time-at-start: { elapsed:    397.025, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    405.025, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.195
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:e031cf4901246a4b6bc55808f0ac47697b6fe4399c49696a24b017d4cce3010b', iteration: 49, retry: false }
+  time-at-start: { elapsed:    405.025, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    413.026, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.194
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:6ba5f7b40ea2a59e4bc03833afcc1e217b6fe4399c49696a24b017d4cce3010b', iteration: 50, retry: false }
+  time-at-start: { elapsed:    413.026, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    421.026, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.160
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:3190b364fb961045e726222ff15f2c1d7b6fe4399c49696a24b017d4cce3010b', iteration: 51, retry: false }
+  time-at-start: { elapsed:    421.026, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    430.027, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.212
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:7299793bb263b67b5e78240dead270737b6fe4399c49696a24b017d4cce3010b', iteration: 52, retry: false }
+  time-at-start: { elapsed:    430.027, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    438.027, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.178
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:5417b9319e0c7d01c779ee7d69a6968c7b6fe4399c49696a24b017d4cce3010b', iteration: 53, retry: false }
+  time-at-start: { elapsed:    438.027, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    446.028, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.213
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:6eb4c6471c59bdc4f5b8dd0f2e04f7f17b6fe4399c49696a24b017d4cce3010b', iteration: 54, retry: false }
+  time-at-start: { elapsed:    446.028, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    454.028, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.222
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:7884d1d0c315b28a5672549b2e2bd3437b6fe4399c49696a24b017d4cce3010b', iteration: 55, retry: false }
+  time-at-start: { elapsed:    454.028, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    462.029, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.170
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:c91b6fab163d5bde15c4a92f6c213d187b6fe4399c49696a24b017d4cce3010b', iteration: 56, retry: false }
+  time-at-start: { elapsed:    462.029, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    471.029, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.181
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:cd3f4ff0733dda5c3ff6df50aaa8b3477b6fe4399c49696a24b017d4cce3010b', iteration: 57, retry: false }
+  time-at-start: { elapsed:    471.029, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    479.030, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.223
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:4d85a207be79f1cc5d876d99140f83607b6fe4399c49696a24b017d4cce3010b', iteration: 58, retry: false }
+  time-at-start: { elapsed:    479.030, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    487.031, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.209
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:8b6fa236cb2347e9571584dace3a1cef7b6fe4399c49696a24b017d4cce3010b', iteration: 59, retry: false }
+  time-at-start: { elapsed:    487.031, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    495.031, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.212
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:eb203ba2d05e03842da09abfd58f802b7b6fe4399c49696a24b017d4cce3010b', iteration: 60, retry: false }
+  time-at-start: { elapsed:    495.031, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    504.032, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.264
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:13143600b09436a3a7ec82887b105bd27b6fe4399c49696a24b017d4cce3010b', iteration: 61, retry: false }
+  time-at-start: { elapsed:    504.032, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    512.032, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.223
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:41d659fe5a019769d66695eb5ae687047b6fe4399c49696a24b017d4cce3010b', iteration: 62, retry: false }
+  time-at-start: { elapsed:    512.032, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    520.033, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.233
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:3a98420e02131cfa68fef279cbc062657b6fe4399c49696a24b017d4cce3010b', iteration: 63, retry: false }
+  time-at-start: { elapsed:    520.033, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    528.033, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.020
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:23d8c7cca51d0caf7ac3c7d71279ba877b6fe4399c49696a24b017d4cce3010b', iteration: 64, retry: false }
+  time-at-start: { elapsed:    528.033, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    536.034, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.264
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:115cc81f5d5f6f2cf535672316ff5cc87b6fe4399c49696a24b017d4cce3010b', iteration: 65, retry: false }
+  time-at-start: { elapsed:    536.034, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    545.034, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.236
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:43149b252f2c7cf95028bff912f52d6c7b6fe4399c49696a24b017d4cce3010b', iteration: 66, retry: false }
+  time-at-start: { elapsed:    545.034, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    553.035, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.254
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:84df6fce0d78a2c73e913afad96ca2887b6fe4399c49696a24b017d4cce3010b', iteration: 67, retry: false }
+  time-at-start: { elapsed:    553.035, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    561.035, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.275
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:5e0c4b770042cdbec587ef760892a9aa7b6fe4399c49696a24b017d4cce3010b', iteration: 68, retry: false }
+  time-at-start: { elapsed:    561.035, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    570.036, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.230
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:ccb9da61459fa4fabfe86a9e30d0e6687b6fe4399c49696a24b017d4cce3010b', iteration: 69, retry: false }
+  time-at-start: { elapsed:    570.036, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    578.036, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.242
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:dccabfb7976cb108de8cb6b17c9bdc0e7b6fe4399c49696a24b017d4cce3010b', iteration: 70, retry: false }
+  time-at-start: { elapsed:    578.036, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    586.037, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.189
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:793048fb143172421aad5e8f7090ad0c7b6fe4399c49696a24b017d4cce3010b', iteration: 71, retry: false }
+  time-at-start: { elapsed:    586.037, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    594.037, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.250
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:f85a3c804d292661a50805435109415a7b6fe4399c49696a24b017d4cce3010b', iteration: 72, retry: false }
+  time-at-start: { elapsed:    594.037, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    603.038, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.238
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:d87c0f535f99eb662f7df7f1414db51e7b6fe4399c49696a24b017d4cce3010b', iteration: 73, retry: false }
+  time-at-start: { elapsed:    603.038, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    611.038, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.189
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:8a032df83beac4cb75d15818a9c1a3357b6fe4399c49696a24b017d4cce3010b', iteration: 74, retry: false }
+  time-at-start: { elapsed:    611.038, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    619.039, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.200
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:e92c68614a8862e14ab178f64d4f7d437b6fe4399c49696a24b017d4cce3010b', iteration: 75, retry: false }
+  time-at-start: { elapsed:    619.039, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    627.039, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.196
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:b627735778e1b8f9b942dc9f6a451a6a7b6fe4399c49696a24b017d4cce3010b', iteration: 76, retry: false }
+  time-at-start: { elapsed:    627.039, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    635.040, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.201
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:70594391720b4b8d2c299ae6300d61007b6fe4399c49696a24b017d4cce3010b', iteration: 77, retry: false }
+  time-at-start: { elapsed:    635.040, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    644.041, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.226
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:7fd8509f86f3d1f9e3076230bf2a3a787b6fe4399c49696a24b017d4cce3010b', iteration: 78, retry: false }
+  time-at-start: { elapsed:    644.041, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    652.041, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.247
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:c5feab901bdc854ef81cf578456f18447b6fe4399c49696a24b017d4cce3010b', iteration: 79, retry: false }
+  time-at-start: { elapsed:    652.041, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    660.042, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.224
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:40f43e9eab49bb7108334b83edfe3ef67b6fe4399c49696a24b017d4cce3010b', iteration: 80, retry: false }
+  time-at-start: { elapsed:    660.042, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    668.042, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.211
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:d59c6d2ebf70aaab83831dd0ba1a0b627b6fe4399c49696a24b017d4cce3010b', iteration: 81, retry: false }
+  time-at-start: { elapsed:    668.042, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    677.043, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.291
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:80930086b9ce88d7442587a19a2ff89e7b6fe4399c49696a24b017d4cce3010b', iteration: 82, retry: false }
+  time-at-start: { elapsed:    677.043, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    685.043, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.205
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:609d91ff74e64e66402acd932e9da0a47b6fe4399c49696a24b017d4cce3010b', iteration: 83, retry: false }
+  time-at-start: { elapsed:    685.043, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    693.044, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.245
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:bd2d00f36127ffee66ae0c76bfc34f8a7b6fe4399c49696a24b017d4cce3010b', iteration: 84, retry: false }
+  time-at-start: { elapsed:    693.044, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    701.044, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.206
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:40f13779e7ef663a7b52b49c8142b5ad7b6fe4399c49696a24b017d4cce3010b', iteration: 85, retry: false }
+  time-at-start: { elapsed:    702.044, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    710.045, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.189
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:0bda9741cc0f8d6f08fcae1ac13db32a7b6fe4399c49696a24b017d4cce3010b', iteration: 86, retry: false }
+  time-at-start: { elapsed:    710.045, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    718.045, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.236
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:b67a5e072f4dd6770de5e8603a7069d67b6fe4399c49696a24b017d4cce3010b', iteration: 87, retry: false }
+  time-at-start: { elapsed:    718.045, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    726.046, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.201
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:b4bc6564fa2018e4cfd8254e841dc7077b6fe4399c49696a24b017d4cce3010b', iteration: 88, retry: false }
+  time-at-start: { elapsed:    726.046, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    734.046, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.245
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:4213f4ace0b4773cf8d7186a5fb50b7c7b6fe4399c49696a24b017d4cce3010b', iteration: 89, retry: false }
+  time-at-start: { elapsed:    734.046, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    743.047, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.234
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:12be344ded58784e9671c0b039d044cd7b6fe4399c49696a24b017d4cce3010b', iteration: 90, retry: false }
+  time-at-start: { elapsed:    743.047, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    751.047, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.251
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:4b1af4c8308f97f0b8c7b6495a8eecfa7b6fe4399c49696a24b017d4cce3010b', iteration: 91, retry: false }
+  time-at-start: { elapsed:    751.047, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    759.048, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.224
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:f0c5cf90e37b0fa5e4b888c5e5ba5b8e7b6fe4399c49696a24b017d4cce3010b', iteration: 92, retry: false }
+  time-at-start: { elapsed:    759.048, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    767.048, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.228
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:c6eff16153abc6cc7da98f1d445163fc7b6fe4399c49696a24b017d4cce3010b', iteration: 93, retry: false }
+  time-at-start: { elapsed:    768.048, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    776.049, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.201
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:6d3a1f9427e090ab4345bd28903e411e7b6fe4399c49696a24b017d4cce3010b', iteration: 94, retry: false }
+  time-at-start: { elapsed:    776.049, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    784.049, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.210
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:33765b020ce5b08c7fec824cc30c7d237b6fe4399c49696a24b017d4cce3010b', iteration: 95, retry: false }
+  time-at-start: { elapsed:    784.049, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    792.050, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.205
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:a316b2e1ba5d25acdfaae5b616a6b9f47b6fe4399c49696a24b017d4cce3010b', iteration: 96, retry: false }
+  time-at-start: { elapsed:    792.050, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    800.050, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.222
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:dd32d1d72efc8e7cc9ae6b47fa25ad267b6fe4399c49696a24b017d4cce3010b', iteration: 97, retry: false }
+  time-at-start: { elapsed:    800.050, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    809.051, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.315
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:a1a3695b52019f54ea41b9894a03c61d7b6fe4399c49696a24b017d4cce3010b', iteration: 98, retry: false }
+  time-at-start: { elapsed:    809.051, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    817.052, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.256
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:69fbf1168faad22f65f1628419f082ee7b6fe4399c49696a24b017d4cce3010b', iteration: 99, retry: false }
+  time-at-start: { elapsed:    817.052, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    825.052, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.272
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:ff18867fd61154c38513b00484b24a687b6fe4399c49696a24b017d4cce3010b', iteration: 100, retry: false }
+  time-at-start: { elapsed:    825.052, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    834.053, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.250
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:68116aece8f6387f22ab4d594c6fbe987b6fe4399c49696a24b017d4cce3010b', iteration: 101, retry: false }
+  time-at-start: { elapsed:    834.053, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    842.053, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.227
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:92d6f4db77319e972abc456fcf17e2787b6fe4399c49696a24b017d4cce3010b', iteration: 102, retry: false }
+  time-at-start: { elapsed:    842.053, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    850.054, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.246
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:65bb6f22e37c02fac9fce4a4612b88387b6fe4399c49696a24b017d4cce3010b', iteration: 103, retry: false }
+  time-at-start: { elapsed:    850.054, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    858.054, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.227
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:bfbe629922e7f510085a07ab1213312e7b6fe4399c49696a24b017d4cce3010b', iteration: 104, retry: false }
+  time-at-start: { elapsed:    858.054, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    867.055, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.255
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:3831ba125101f87aa35550dc283e17c77b6fe4399c49696a24b017d4cce3010b', iteration: 105, retry: false }
+  time-at-start: { elapsed:    867.055, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    875.055, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.255
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:64a3688803b9ff87d31829233107e1c67b6fe4399c49696a24b017d4cce3010b', iteration: 106, retry: false }
+  time-at-start: { elapsed:    875.055, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    883.056, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.223
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:16c0677cbaa40321ee9f07d0772c8a097b6fe4399c49696a24b017d4cce3010b', iteration: 107, retry: false }
+  time-at-start: { elapsed:    883.056, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    891.056, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.241
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:eaef787e77828ae89f1343b9e384282e7b6fe4399c49696a24b017d4cce3010b', iteration: 108, retry: false }
+  time-at-start: { elapsed:    891.056, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    900.057, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.257
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:70d117c02de987da4f91466cbc83c9357b6fe4399c49696a24b017d4cce3010b', iteration: 109, retry: false }
+  time-at-start: { elapsed:    900.057, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    908.057, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.218
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:377abeb9c84e442abfab7df10393842d7b6fe4399c49696a24b017d4cce3010b', iteration: 110, retry: false }
+  time-at-start: { elapsed:    908.057, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    916.058, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.241
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:0269c7f7f8d2a7d80017b06ff5bb6e1e7b6fe4399c49696a24b017d4cce3010b', iteration: 111, retry: false }
+  time-at-start: { elapsed:    916.058, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    925.058, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.262
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:c4296516e2214516602caa9fffa045d47b6fe4399c49696a24b017d4cce3010b', iteration: 112, retry: false }
+  time-at-start: { elapsed:    925.058, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    933.059, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.270
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:bb359edc0dc69548ae2b749ca1cd18577b6fe4399c49696a24b017d4cce3010b', iteration: 113, retry: false }
+  time-at-start: { elapsed:    933.059, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    941.059, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.265
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:ba00688c0a0d9f43727aaef1fd4688467b6fe4399c49696a24b017d4cce3010b', iteration: 114, retry: false }
+  time-at-start: { elapsed:    941.059, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    949.060, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.259
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:5443fab987b2eb151591a93fbba663167b6fe4399c49696a24b017d4cce3010b', iteration: 115, retry: false }
+  time-at-start: { elapsed:    949.060, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    958.061, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.258
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:f60887338707e8858e8fdb84b168a7377b6fe4399c49696a24b017d4cce3010b', iteration: 116, retry: false }
+  time-at-start: { elapsed:    958.061, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    966.061, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.238
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:88f6bfacb89febe1598dc798d3a2355d7b6fe4399c49696a24b017d4cce3010b', iteration: 117, retry: false }
+  time-at-start: { elapsed:    966.061, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    974.062, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.269
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:141bb8eba4afc72c17efe54b696726867b6fe4399c49696a24b017d4cce3010b', iteration: 118, retry: false }
+  time-at-start: { elapsed:    974.062, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    983.062, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.257
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:825302046a4e2a50569429d4babd0e0f7b6fe4399c49696a24b017d4cce3010b', iteration: 119, retry: false }
+  time-at-start: { elapsed:    983.062, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    991.063, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.216
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:ffa0136aa71b091af73fc7b7beaa11947b6fe4399c49696a24b017d4cce3010b', iteration: 120, retry: false }
+  time-at-start: { elapsed:    991.063, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:    999.063, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 8.266
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'AES:594fac2e3b60597dc4bed4e2183cad4a7b6fe4399c49696a24b017d4cce3010b', iteration: 121, retry: false }
+  time-at-start: { elapsed:    999.063, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:   1003.063, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 4.011
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:03110e500e79470e5436c36f498316837b6fe4399c49696a24b017d4cce3010b', iteration: 0, retry: false }
+  time-at-start: { elapsed:   1008.064, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:   1122.071, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 113.946
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:8efd5aefca72bc684b1e70be2f94002f7b6fe4399c49696a24b017d4cce3010b', iteration: 1, retry: false }
+  time-at-start: { elapsed:   1122.071, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:   1203.076, now: !!timestamp '2026-12-04T18:12:07Z' }
+  test-runtime: 80.986
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:cd1020295ea3d342c4db2e0cd15f63427b6fe4399c49696a24b017d4cce3010b', iteration: 2, retry: false }
+  time-at-start: { elapsed:   1203.076, now: !!timestamp '2026-12-04T18:12:07Z' }
+  result: pass
+  time-at-end:   { elapsed:   1306.083, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 102.633
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:19b94586a2cb9191cdc7c5d06d0620027b6fe4399c49696a24b017d4cce3010b', iteration: 3, retry: false }
+  time-at-start: { elapsed:   1306.083, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1366.087, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 60.060
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:3803e1094a622cdd1be08110bf9be2787b6fe4399c49696a24b017d4cce3010b', iteration: 4, retry: false }
+  time-at-start: { elapsed:   1366.087, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1467.093, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 100.995
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:208f8ef58af4767064e51f4bea44d5967b6fe4399c49696a24b017d4cce3010b', iteration: 5, retry: false }
+  time-at-start: { elapsed:   1467.093, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1532.097, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 65.388
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:8476dcbff57df9e5c7bf8eb1c7794baf7b6fe4399c49696a24b017d4cce3010b', iteration: 6, retry: false }
+  time-at-start: { elapsed:   1532.097, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1605.102, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 72.866
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:bf87fdcce879e2f02d49001c422d95707b6fe4399c49696a24b017d4cce3010b', iteration: 7, retry: false }
+  time-at-start: { elapsed:   1605.102, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1691.107, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 85.569
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:98e46f569d91405b24b33028a9ceaed37b6fe4399c49696a24b017d4cce3010b', iteration: 8, retry: false }
+  time-at-start: { elapsed:   1691.107, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1733.110, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 41.977
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:0d5a81bac24b41785f51aadff7cdf56d7b6fe4399c49696a24b017d4cce3010b', iteration: 9, retry: false }
+  time-at-start: { elapsed:   1733.110, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1815.115, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 82.031
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:9016873cac104dc1cdb6a24cd8ec73a97b6fe4399c49696a24b017d4cce3010b', iteration: 10, retry: false }
+  time-at-start: { elapsed:   1815.115, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1921.122, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 106.440
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:171d54d4132595ce63cbc2210d1b815e7b6fe4399c49696a24b017d4cce3010b', iteration: 11, retry: false }
+  time-at-start: { elapsed:   1921.122, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   1973.125, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 51.264
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:bcd689980356cb6e88e5854059e43a067b6fe4399c49696a24b017d4cce3010b', iteration: 12, retry: false }
+  time-at-start: { elapsed:   1973.125, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   2081.132, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 108.164
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:81beb46edc461a3234cb556856f719b67b6fe4399c49696a24b017d4cce3010b', iteration: 13, retry: false }
+  time-at-start: { elapsed:   2081.132, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   2139.136, now: !!timestamp '2026-12-04T18:12:08Z' }
+  test-runtime: 58.222
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:3f868317e109f91502d7035fbbad8e457b6fe4399c49696a24b017d4cce3010b', iteration: 14, retry: false }
+  time-at-start: { elapsed:   2139.136, now: !!timestamp '2026-12-04T18:12:08Z' }
+  result: pass
+  time-at-end:   { elapsed:   2245.143, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 105.683
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:87fbd4008c76a695db80dd8699fecc767b6fe4399c49696a24b017d4cce3010b', iteration: 15, retry: false }
+  time-at-start: { elapsed:   2245.143, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2283.145, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 37.836
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:e4681a893012f386f996fba37a3b64817b6fe4399c49696a24b017d4cce3010b', iteration: 16, retry: false }
+  time-at-start: { elapsed:   2283.145, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2362.150, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 78.939
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:ea924e5cdb1489e0d64fffacabae9a227b6fe4399c49696a24b017d4cce3010b', iteration: 17, retry: false }
+  time-at-start: { elapsed:   2362.150, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2476.157, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 114.353
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:feae1b7a907ae1122a0563c7ef7cd17c7b6fe4399c49696a24b017d4cce3010b', iteration: 18, retry: false }
+  time-at-start: { elapsed:   2476.157, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2519.160, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 42.663
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:887d58ee05676b30a356e7d6603a80fa7b6fe4399c49696a24b017d4cce3010b', iteration: 19, retry: false }
+  time-at-start: { elapsed:   2519.160, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2582.164, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 63.566
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:c530e125673f4afbc51b4528e4a1d1177b6fe4399c49696a24b017d4cce3010b', iteration: 20, retry: false }
+  time-at-start: { elapsed:   2582.164, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2681.170, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 98.793
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:2d61e02866f47e11d26e79f1f0d7870a7b6fe4399c49696a24b017d4cce3010b', iteration: 21, retry: false }
+  time-at-start: { elapsed:   2681.170, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2785.177, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 104.200
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:db745d8d6352b7df24a3e8e0b70567c17b6fe4399c49696a24b017d4cce3010b', iteration: 22, retry: false }
+  time-at-start: { elapsed:   2785.177, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2856.181, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 70.239
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:f118f882b76f6e49271a6b8e60744b097b6fe4399c49696a24b017d4cce3010b', iteration: 23, retry: false }
+  time-at-start: { elapsed:   2856.181, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2892.184, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 36.685
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:bf05101488622abd70bb863e1dd172607b6fe4399c49696a24b017d4cce3010b', iteration: 24, retry: false }
+  time-at-start: { elapsed:   2892.184, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   2976.189, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 83.665
+- test: zlib
+  details: { quality: production, description: "Zlib compression test -  Zlib compression and decompression with random data (level 6)" }
+  state: { seed: 'AES:1a34a5749078d27874a279277517d20d7b6fe4399c49696a24b017d4cce3010b', iteration: 25, retry: false }
+  time-at-start: { elapsed:   2976.189, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   3024.192, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 47.848
+- test: smi_count
+  details: { quality: production, description: "Counts SMI events" }
+  state: { seed: 'AES:9ab8ef7b350bef7aaa6fa6ecbc46ba997b6fe4399c49696a24b017d4cce3010b', iteration: 0, retry: false }
+  time-at-start: { elapsed:   3029.192, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: skip
+  skip-category: Runtime
+  skip-reason: 'Could not read msr'
+  time-at-end:   { elapsed:   3029.192, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 0.008
+- test: mce_check
+  details: { quality: production, description: "Machine Check Exceptions/Events count" }
+  state: { seed: 'AES:a70316229db2c7d58c083111a3eae4907b6fe4399c49696a24b017d4cce3010b', iteration: 0, retry: false }
+  time-at-start: { elapsed:   3029.192, now: !!timestamp '2026-12-04T18:12:09Z' }
+  result: pass
+  time-at-end:   { elapsed:   3030.193, now: !!timestamp '2026-12-04T18:12:09Z' }
+  test-runtime: 1.240
+# Loop iteration 1 finished, average time 3041.75 ms, total 3041.75 ms
+exit: pass

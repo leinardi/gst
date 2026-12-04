@@ -1,0 +1,3 @@
+{"type":"radix_set","pass":0,"number":"M5152643","fft_k":256,"radix_set":0,"radices":[256,16,32],"iters":1000,"status":"passed","error":null,"max_err":0.312500000,"seconds":2.806}
+{"type":"radix_set","pass":0,"number":"M5152643","fft_k":256,"radix_set":1,"radices":[128,32,32],"iters":1000,"status":"failed","error":"ERR_CARRY","max_err":0.312500000,"seconds":null}
+{"type":"done","passes":0,"failed":1}

@@ -420,7 +420,20 @@ maintainer's choice.
    Unknown lines are counted, sizes are capped, nothing panics. The fixtures are recorded from the
    engines in the Devel Flatpak. Done when: DW, plus fixtures for a pass, a failure, a round-off
    error, truncated output and garbage each map to the expected events, and no input makes a parser
-   panic (property tests).
+   panic (property tests). **Done** on 2026-12-04: `engine::driver` with `stream` (the capped line
+   reader and the ring buffer for text kept for diagnosis), `mlucas`, `opendcdiag` (an
+   incremental line parser, not a YAML library, settled here and written into
+   [architecture.md](../architecture.md#engine-drivers)) and `ramtest` (protocol version 1;
+   `done.reason` kept apart from the exit status). Fixtures in `engine/tests/testdata/engines/`:
+   a Mlucas pass and a round-off rejection and an OpenDCDiag pass and an all-skipped run recorded
+   in the Devel Flatpak, Mlucas failures with `ERR_CARRY`, `ERR_ROUNDOFF` and
+   `ERR_INCORRECT_RES64` from spike 5, an OpenDCDiag failure with a miscompare from spike 1c, a
+   cut report and a cut log, and garbage; the worker's is its golden file.
+   `engine/tests/parsers.rs` maps each to its events; `proptest` feeds random bytes in random
+   pieces (no panic, no more than a line kept) and random cuts of the fixtures (the events of a
+   cut are a prefix of the whole; a cut log has no `exit`); a failure after 30 MB of healthy
+   output is reported by both line parsers. A last line without its newline is counted as cut and
+   not parsed, so a log cut at `result: pa` gives no result.
 3. **(code) Processes**: a process group, a working directory below the run's temporary directory,
    `PR_SET_PDEATHSIG` in `pre_exec`, the engines from `libexec` with an override by environment
    variable, the report channel of Mlucas (a FIFO or an inherited descriptor, settled here in the
