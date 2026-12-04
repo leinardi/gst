@@ -26,6 +26,7 @@
 //! | --- | --- |
 //! | A device name below `/sys/bus/wmi/devices/`, or below a `wmi_bus-*` directory | A WMI GUID, which the firmware vendor fixed for every board of a model |
 //! | Any path component | A PCI device name (`0000:00:14.0`) or an ACPI one (`PNP0C14:00`) |
+//! | Any text | A network interface name that tells where the device sits (`enp0s31f6`, `wlo1`), never the MAC form (`enx...`) |
 //! | Any path component | A kernel block device name: an NVMe namespace (`nvme0n1p1`) or an MMC device (`mmcblk0p2`) |
 //! | The `model` attribute of an NVMe controller or a SCSI device below `/sys/devices/`, the `model` of a drive in the snapshot | A drive model |
 //! | The udev `MEMORY_DEVICE_<n>_PART_NUMBER` value, the SPD part-number bytes, a `part_number` field of the snapshot | A module part number |
@@ -251,6 +252,50 @@ fn known_identifier(components: &[&str], index: usize) -> bool {
         || is_block_device_name(component)
 }
 
+/// A network interface name of the systemd naming scheme that tells where the device sits:
+/// `en`, `wl` or `ww`, then an onboard index (`o1`), a hotplug slot (`s1f0`) or a PCI
+/// location (`p0s31f6`, `p2s0`), with an optional port name (`n1`) and device (`d1`). The form
+/// built from the MAC address (`enx`...) is not one: it holds the MAC.
+fn is_interface_name(name: &[u8]) -> bool {
+    /// The rest after a run of at least one digit; `None` without one.
+    fn number(text: &str) -> Option<&str> {
+        let rest = text.trim_start_matches(|character: char| character.is_ascii_digit());
+        (rest.len() < text.len()).then_some(rest)
+    }
+    /// The rest after `prefix` and a number, or `text` itself without `prefix`.
+    fn optional(text: &str, prefix: char) -> Option<&str> {
+        match text.strip_prefix(prefix) {
+            Some(rest) => number(rest),
+            None => Some(text),
+        }
+    }
+    let Ok(name) = std::str::from_utf8(name) else {
+        return false;
+    };
+    let Some(rest) = ["en", "wl", "ww"]
+        .iter()
+        .find_map(|prefix| name.strip_prefix(prefix))
+    else {
+        return false;
+    };
+    let located = if let Some(onboard) = rest.strip_prefix('o') {
+        number(onboard)
+    } else if let Some(slot) = rest.strip_prefix('s') {
+        number(slot).and_then(|rest| optional(rest, 'f'))
+    } else if let Some(bus) = rest.strip_prefix('p') {
+        number(bus)
+            .and_then(|rest| rest.strip_prefix('s'))
+            .and_then(number)
+            .and_then(|rest| optional(rest, 'f'))
+    } else {
+        None
+    };
+    located
+        .and_then(|rest| optional(rest, 'n'))
+        .and_then(|rest| optional(rest, 'd'))
+        == Some("")
+}
+
 /// A kernel block device name with letters and numbers mixed: an NVMe namespace (`nvme0n1`,
 /// `nvme0c1n1`) or an MMC device (`mmcblk0`, `mmcblk0boot0`, `mmcblk0rpmb`), either with a
 /// partition (`p1`).
@@ -467,7 +512,7 @@ pub(crate) fn shapes(bytes: &[u8]) -> Vec<(Shape, Range<usize>)> {
             .position(|byte| !byte.is_ascii_alphanumeric())
             .unwrap_or(masked.len() - start);
         let run = &masked[start..start + len];
-        if let Some(shape) = run_shape(run) {
+        if let Some(shape) = run_shape(run).filter(|_| !is_interface_name(run)) {
             found.push((shape, start..start + len));
         }
         start += len;
@@ -476,6 +521,13 @@ pub(crate) fn shapes(bytes: &[u8]) -> Vec<(Shape, Range<usize>)> {
 }
 
 fn run_shape(run: &[u8]) -> Option<Shape> {
+    // An interface name built from the MAC address (`enx` and 12 hex digits) holds the MAC.
+    if run.len() == 15
+        && [b"enx", b"wlx", b"wwx"].contains(&&[run[0], run[1], run[2]])
+        && run[3..].iter().all(u8::is_ascii_hexdigit)
+    {
+        return Some(Shape::MacAddress);
+    }
     let letters = run.iter().any(u8::is_ascii_alphabetic);
     let digits = run.iter().any(u8::is_ascii_digit);
     if run.len() >= HEX_RUN && letters && digits && run.iter().all(u8::is_ascii_hexdigit) {
@@ -585,6 +637,37 @@ mod tests {
             "dmi",
             "product_name"
         ])));
+    }
+
+    #[test]
+    fn located_interface_names_are_known_and_the_mac_form_is_not() {
+        for name in [
+            "enp0s31f6",
+            "enp2s0",
+            "wlp0s20f3",
+            "wlo1",
+            "ens1f0",
+            "enp3s0f1n1d2",
+            "wwp0s20f0u3",
+        ] {
+            let known = is_interface_name(name.as_bytes());
+            assert_eq!(known, name != "wwp0s20f0u3", "{name}");
+        }
+        for name in [
+            "enx001122334455",
+            "eth0",
+            "enp",
+            "enp0",
+            "enp0s",
+            "S4EWNX0R123456",
+        ] {
+            assert!(!is_interface_name(name.as_bytes()), "{name}");
+        }
+        assert!(
+            kinds("enx0123456789ab").contains(&Shape::AlphanumericRun)
+                || !kinds("enx0123456789ab").is_empty()
+        );
+        assert!(kinds("enp0s31f6").is_empty());
     }
 
     #[test]

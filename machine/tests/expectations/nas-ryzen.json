@@ -1,0 +1,95 @@
+{
+  "source": "docs/internal/research/spikes/06-data-coverage-table.md, column \"5655G NAS host\", as far as the hand-built tree reproduces it: two of its twelve CPUs, no powercap",
+  "items": [
+    {
+      "item": "cpu: online",
+      "at": "/topology/online",
+      "expect": "value"
+    },
+    {
+      "item": "cpu: hybrid: performance cores (missing)",
+      "at": "/topology/kinds/value",
+      "equals": "uniform"
+    },
+    {
+      "item": "clock: scaling_driver",
+      "at": "/clocks/cpus/value/1/driver",
+      "expect": "value"
+    },
+    {
+      "item": "clock: cpuinfo_avg_freq (missing)",
+      "at": "/clocks/cpus/value/0/current/value/source",
+      "equals": "momentary"
+    },
+    {
+      "item": "errors: thermal_throttle core count (missing)",
+      "at": "/counters/throttle/value/0",
+      "expect": "no_such_file"
+    },
+    {
+      "item": "errors: EDAC memory controllers (1)",
+      "at": "/counters/edac/value",
+      "count": 1
+    },
+    {
+      "item": "errors: EDAC corrected errors",
+      "at": "/counters/edac/value/0/corrected",
+      "expect": "value"
+    },
+    {
+      "item": "errors: /proc/interrupts MCE",
+      "at": "/counters/interrupts/machine_check",
+      "expect": "value"
+    },
+    {
+      "item": "power: power supply type (missing)",
+      "at": "/power/supplies/value",
+      "count": 0
+    },
+    {
+      "item": "board: DMI board_name",
+      "at": "/system/dmi/board_name/value",
+      "equals": "B550M Pro4"
+    },
+    {
+      "item": "system: os-release",
+      "at": "/system/os/value/version_id",
+      "equals": "25.10"
+    },
+    {
+      "item": "system: kernel release",
+      "at": "/system/kernel",
+      "expect": "value"
+    },
+    {
+      "item": "sensors: hwmon k10temp",
+      "at": "/sensors/devices/value/0/driver/value",
+      "equals": "k10temp"
+    },
+    {
+      "item": "sensors: hwmon k10temp channels (1)",
+      "at": "/sensors/devices/value/0/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon amdgpu",
+      "at": "/sensors/devices/value/1/driver/value",
+      "equals": "amdgpu"
+    },
+    {
+      "item": "sensors: hwmon amdgpu channels (4)",
+      "at": "/sensors/devices/value/1/channels/value",
+      "count": 4
+    },
+    {
+      "item": "sensors: hwmon amdgpu PPT power",
+      "at": "/sensors/devices/value/1/channels/value/3/label/value",
+      "equals": "PPT"
+    },
+    {
+      "item": "sensors: hwmon amdgpu PPT power",
+      "at": "/sensors/devices/value/1/channels/value/3/kind",
+      "equals": "power"
+    }
+  ]
+}

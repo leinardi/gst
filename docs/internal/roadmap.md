@@ -174,7 +174,8 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
    `amd-two-ccx` and `aarch64` of `machine/tests/trees/`; a generated 512-CPU `cpuinfo` (over 1
    MiB) is read whole, and one over its bound gives "input larger than expected" and no build
    choice. Core kinds without the hybrid PMUs are grouped by `cpuinfo_max_freq`, not by CPPC
-   `highest_perf`, which AMD sets per core (236 to 166 on the 5950X) as a preference, not a kind.
+   `highest_perf`, which AMD sets per core (236 to 166 on the 5950X) as a preference, not a kind;
+   kept so on 2026-12-04 after asking, although the plan named CPPC first.
 3. **(code) Clock, load, counters, power source**: `cpuinfo_avg_freq`, else the average of
    `scaling_cur_freq`; `/proc/stat`; `thermal_throttle`; interrupts; EDAC; machine checks;
    `power_supply`; powercap. Done when: DW, plus two snapshots of a hand-built tree give the
@@ -244,6 +245,24 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
    aarch64 tree from a CI job (the Raspberry Pi 3 later). Done when: DW, plus each
    recording replays to the sanitised snapshot taken in the same capture run (not to a fresh live
    read, since clocks and counters move), and contains none of that machine's serial numbers.
+   **Done** on 2026-12-04 for the development machine: `machine/tests/testdata/captures/`
+   `desktop-5950x`, byte for byte (under `testdata/`, which no hook tidies), replays to its
+   `snapshot.json`; a test finds a placeholder in every serial place and no identifier shape. Its
+   four SPD images decode to JEDEC DDR4-2666 (`tCKmin` 750 ps) and XMP DDR4-4000 18-19-19-39 at
+   1.35 V, udev reports 3600 MT/s rated and configured, and each image goes to its slot by serial.
+   The laptops and the 5655G NAS followed: `laptop-13700h` (hybrid, DDR5, with no SPD driver
+   bound, so no image), `laptop-6600u` and `nas-5655g`, the NAS from its user's
+   runtime directory because `/home` and `/tmp` are `noexec` there. The validator learned the
+   interface names that tell where the device sits (`enp0s31f6`), and takes the ones built from
+   a MAC address (`enx`...) for one. The Dell's two identical modules carry zero serials: its one
+   SPD image decodes and goes to no slot; the NAS's two images go to slots 1 and 3 by serial.
+   `machine/tests/expectations/` holds the rows of the spike 4 table for each capture and for the
+   NAS trees as far as they reproduce them, checked by a test that refuses an item asserting
+   nothing; `amdgpu` keeps 6 channels on the desktop and 4 on the NAS where the table counted 7
+   and 5 paths. The dispatch-only `capture` job of `ci.yaml` on `ubuntu-26.04-arm` is ready for
+   the aarch64 tree; `ci_gates` accepts a job whose only condition is a manual dispatch as no
+   gate. **Open**: the E-2124G NAS, off on 2026-12-04, and the run of the aarch64 job, held at
+   the user's request.
 
 **Done when** every reader passes against the trees of the five machines the research measured, and
 the values agree with [the table of spike 4](research/spikes/06-data-coverage-table.md). Also, the

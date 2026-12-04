@@ -1,0 +1,110 @@
+{
+  "source": "docs/internal/research/spikes/06-data-coverage-table.md, column \"E-2124G NAS host\", as far as the hand-built tree reproduces it: two of its four CPUs, one RAPL domain",
+  "items": [
+    {
+      "item": "cpu: online",
+      "at": "/topology/online",
+      "expect": "value"
+    },
+    {
+      "item": "cpu: CPPC highest_perf (missing)",
+      "at": "/topology/cpus/0/highest_perf",
+      "expect": "no_such_file"
+    },
+    {
+      "item": "clock: scaling_driver",
+      "at": "/clocks/cpus/value/1/driver",
+      "expect": "value"
+    },
+    {
+      "item": "clock: cpuinfo_avg_freq (missing)",
+      "at": "/clocks/cpus/value/0/current/value/source",
+      "equals": "momentary"
+    },
+    {
+      "item": "clock: amd_pstate_prefcore_ranking (missing)",
+      "at": "/topology/preference",
+      "equals": null
+    },
+    {
+      "item": "errors: thermal_throttle core count",
+      "at": "/counters/throttle/value/1",
+      "expect": "value"
+    },
+    {
+      "item": "errors: EDAC memory controllers (1)",
+      "at": "/counters/edac/value",
+      "count": 1
+    },
+    {
+      "item": "errors: EDAC corrected errors",
+      "at": "/counters/edac/value/0/corrected",
+      "expect": "value"
+    },
+    {
+      "item": "errors: /proc/interrupts MCE",
+      "at": "/counters/interrupts/machine_check",
+      "expect": "value"
+    },
+    {
+      "item": "power: power supply type (missing)",
+      "at": "/power/supplies/value",
+      "count": 0
+    },
+    {
+      "item": "board: DMI board_name",
+      "at": "/system/dmi/board_name/value",
+      "equals": "C246 mini-ITX board"
+    },
+    {
+      "item": "system: os-release",
+      "at": "/system/os/value/version_id",
+      "equals": "25.10"
+    },
+    {
+      "item": "system: kernel release",
+      "at": "/system/kernel",
+      "expect": "value"
+    },
+    {
+      "item": "power: RAPL domain name",
+      "at": "/power/zones/value/0/name",
+      "expect": "value"
+    },
+    {
+      "item": "sensors: hwmon coretemp",
+      "at": "/sensors/devices/value/0/driver/value",
+      "equals": "coretemp"
+    },
+    {
+      "item": "sensors: hwmon coretemp channels (2)",
+      "at": "/sensors/devices/value/0/channels/value",
+      "count": 2
+    },
+    {
+      "item": "sensors: hwmon coretemp limits (max, critical)",
+      "at": "/sensors/devices/value/0/channels/value/0/limits",
+      "count": 2
+    },
+    {
+      "item": "sensors: hwmon drivetemp",
+      "at": "/sensors/devices/value/1/driver/value",
+      "equals": "drivetemp"
+    },
+    {
+      "item": "sensors: hwmon drivetemp channels (1)",
+      "at": "/sensors/devices/value/1/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon jc42",
+      "at": "/sensors/devices/value/2/driver/value",
+      "equals": "jc42"
+    },
+    {
+      "item": "sensors: hwmon jc42 channels (1)",
+      "at": "/sensors/devices/value/2/channels/value",
+      "count": 1
+    }
+  ]
+}

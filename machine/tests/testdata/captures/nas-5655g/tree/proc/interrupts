@@ -1,0 +1,66 @@
+            CPU0       CPU1       CPU2       CPU3       CPU4       CPU5       CPU6       CPU7       CPU8       CPU9       CPU10      CPU11      
+   0:         37          0          0          0          0          0          0          0          0          0          0          0   IO-APIC    2-edge      timer
+   7:          0          0          0          0          0          0          0          0          0          0          0          0   IO-APIC    7-fasteoi   pinctrl_amd
+   8:          0          0          0          0          0          0          0          0          0          0          0          0   IO-APIC    8-edge      rtc0
+   9:          0          0          0          0          0          0          0          0          0          0          0          0   IO-APIC    9-fasteoi   acpi
+  25:          0          0          0          0          0          0          0          0          0          0          0          0  PCI-MSI-0000:00:02.1    0-edge      PCIe PME
+  26:          0          0          0          0          0          0          0          0          0          0          0          0  PCI-MSI-0000:00:02.2    0-edge      PCIe PME
+  27:          0          0          0          0          0          0          0          0          0          0          0          0  PCI-MSI-0000:00:08.1    0-edge      PCIe PME
+  34:          0          0          0          0          0          0          0          0          0          0    5318398          0  PCI-MSIX-0000:06:00.0    0-edge      nvme1q0
+  35:          0          0          0          0          0          0          0          0          0          0          0    5318395  PCI-MSIX-0000:03:00.0    0-edge      nvme0q0
+  36:   26598238          0          0          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:03:00.0    1-edge      nvme0q1
+  37:          0   25917698          0          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:03:00.0    2-edge      nvme0q2
+  38:          0          0   26135523          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:03:00.0    3-edge      nvme0q3
+  39:          0          0          0   25397695          0          0          0          0          0          0          0          0  PCI-MSIX-0000:03:00.0    4-edge      nvme0q4
+  40:          0          0          0          0   25252341          0          0          0          0          0          0          0  PCI-MSIX-0000:03:00.0    5-edge      nvme0q5
+  41:          0          0          0          0          0   27224048          0          0          0          0          0          0  PCI-MSIX-0000:03:00.0    6-edge      nvme0q6
+  42:          0          0          0          0          0          0   27863984          0          0          0          0          0  PCI-MSIX-0000:03:00.0    7-edge      nvme0q7
+  43:          0          0          0          0          0          0          0   26186401          0          0          0          0  PCI-MSIX-0000:03:00.0    8-edge      nvme0q8
+  44:          0          0          0          0          0          0          0          0   26002789          0          0          0  PCI-MSIX-0000:03:00.0    9-edge      nvme0q9
+  45:          0          0          0          0          0          0          0          0          0   25271850          0          0  PCI-MSIX-0000:03:00.0   10-edge      nvme0q10
+  46:          0          0          0          0          0          0          0          0          0          0   24998004          0  PCI-MSIX-0000:03:00.0   11-edge      nvme0q11
+  47:          0          0          0          0          0          0          0          0          0          0          0   26890600  PCI-MSIX-0000:03:00.0   12-edge      nvme0q12
+  48:   22819712          0          0          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:06:00.0    1-edge      nvme1q1
+  49:          0   22256475          0          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:06:00.0    2-edge      nvme1q2
+  50:          0          0   22258981          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:06:00.0    3-edge      nvme1q3
+  51:          0          0          0   21902446          0          0          0          0          0          0          0          0  PCI-MSIX-0000:06:00.0    4-edge      nvme1q4
+  52:          0          0          0          0   21807046          0          0          0          0          0          0          0  PCI-MSIX-0000:06:00.0    5-edge      nvme1q5
+  53:          0          0          0          0          0   23180829          0          0          0          0          0          0  PCI-MSIX-0000:06:00.0    6-edge      nvme1q6
+  54:          0          0          0          0          0          0   23526061          0          0          0          0          0  PCI-MSIX-0000:06:00.0    7-edge      nvme1q7
+  55:          0          0          0          0          0          0          0   22497467          0          0          0          0  PCI-MSIX-0000:06:00.0    8-edge      nvme1q8
+  56:          0          0          0          0          0          0          0          0   22299672          0          0          0  PCI-MSIX-0000:06:00.0    9-edge      nvme1q9
+  57:          0          0          0          0          0          0          0          0          0   21770470          0          0  PCI-MSIX-0000:06:00.0   10-edge      nvme1q10
+  58:          0          0          0          0          0          0          0          0          0          0   21633943          0  PCI-MSIX-0000:06:00.0   11-edge      nvme1q11
+  59:          0          0          0          0          0          0          0          0          0          0          0   22904215  PCI-MSIX-0000:06:00.0   12-edge      nvme1q12
+  60:          0          0          0          0          0          0          0          1          0          0          0          0  PCI-MSIX-0000:04:00.0    0-edge      enp4s0
+  61:          0          0          0          0          0          0          0          0  683827452          0          0          0  PCI-MSIX-0000:04:00.0    1-edge      enp4s0-TxRx-0
+  62:          0          0          0          0          0          0          0          0          0  673837408          0          0  PCI-MSIX-0000:04:00.0    2-edge      enp4s0-TxRx-1
+  63:          0          0          0          0          0          0          0          0          0          0  678760923          0  PCI-MSIX-0000:04:00.0    3-edge      enp4s0-TxRx-2
+  64:          0          0          0          0          0          0          0          0          0          0          0  676425329  PCI-MSIX-0000:04:00.0    4-edge      enp4s0-TxRx-3
+  66: 1072063185          0          0          0          0          0          0          0          0          0          0          0  PCI-MSI-0000:01:00.1    0-edge      ahci[0000:01:00.1]
+  67:          0          0          0          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:05:00.0    0-edge      enp5s0
+  68:          0   21942658          0          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:01:00.0    0-edge      xhci_hcd
+  76:          0          0         87          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:07:00.3    0-edge      xhci_hcd
+  84:          0          0          0          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:07:00.4    0-edge      xhci_hcd
+  92:          0          0          0          0          0          0          0          0          0          0          0          0  PCI-MSIX-0000:07:00.2    0-edge      psp-1
+  95:          0          0          0          0          0         94          0          0          0          0          0          0  PCI-MSI-0000:07:00.1    0-edge      snd_hda_intel:card0
+  96:          0          0          0          0          0          0        192          0          0          0          0          0  PCI-MSIX-0000:07:00.0    0-edge      amdgpu
+ NMI:       2034       1477       1564       1321       1169       1881       1988       1369       1631       1447       1335       2061   Non-maskable interrupts
+ LOC: 2019026700 2075903926 2085673183 2143141509 2228822284 2115654351 2025612311 2126917125 2083904699 2113551458 2151705597 2007039536   Local timer interrupts
+ SPU:          0          0          0          0          0          0          0          0          0          0          0          0   Spurious interrupts
+ PMI:       2034       1477       1564       1321       1169       1881       1988       1369       1631       1447       1335       2061   Performance monitoring interrupts
+ IWI:          1          2          2          2          2          1          1          2          1          1          0          4   IRQ work interrupts
+ RTR:          0          0          0          0          0          0          0          0          0          0          0          0   APIC ICR read retries
+ RES:   15529585   20039424   17453927   23054444   28438417   15108607   11495570   17737610   14744279   20710647   26321281   11431740   Rescheduling interrupts
+ CAL:  133998474  134494975  134482082  127858336  115476740  128324379  131039734  132066127  137294467  131759785  117839994  134183800   Function call interrupts
+ TLB:   28964805   27967222   27880148   26715727   25692489   28150879   27213255   26885422   28398614   27835247   26819451   29213265   TLB shootdowns
+ TRM:          0          0          0          0          0          0          0          0          0          0          0          0   Thermal event interrupts
+ THR:          0          0          0          0          0          0          0          0          0          0          0          0   Threshold APIC interrupts
+ DFR:          0          0          0          0          0          0          0          0          0          0          0          0   Deferred Error APIC interrupts
+ MCE:          0          0          0          0          0          0          0          0          0          0          0          0   Machine check exceptions
+ MCP:      22720      22720      22720      22720      22720      22720      22720      22720      22720      22720      22720      22720   Machine check polls
+ ERR:          0
+ MIS:          0
+ PIN:          0          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt notification event
+ NPI:          0          0          0          0          0          0          0          0          0          0          0          0   Nested posted-interrupt event
+ PIW:          0          0          0          0          0          0          0          0          0          0          0          0   Posted-interrupt wakeup event

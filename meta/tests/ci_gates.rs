@@ -87,6 +87,11 @@ const SKIPPED_HOOK_COMMANDS: &[(&str, &str, &str)] = &[
     ),
 ];
 
+/// The condition of a job that runs only when the workflow is started by hand, to make something
+/// (the aarch64 capture of the machine crate) rather than to judge a change: it never runs on a
+/// pull request or a push, so `ci-result` does not need it. Only this exact condition counts.
+const DISPATCH_ONLY: &str = "github.event_name == 'workflow_dispatch'";
+
 /// The jobs that only post review comments on a pull request; `ci-result` does not need them,
 /// because `pre-commit-all` runs the same hooks on every file.
 const ANNOTATE_ONLY_JOBS: [&str; 5] = [
@@ -102,6 +107,8 @@ const ANNOTATE_ONLY_JOBS: [&str; 5] = [
 #[derive(Debug, Default)]
 struct Job {
     needs: Vec<String>,
+    /// Its `if`, when it is a string.
+    condition: Option<String>,
     skips: Vec<String>,
     runs: Vec<String>,
     /// The actions the steps use, without their `@ref`.
@@ -159,10 +166,12 @@ fn parse_ci(content: &str) -> BTreeMap<String, Job> {
                 action.split('@').next() == Some(FLATPAK_BUILDER_ACTION)
                     && matches!(run_tests, Some(Value::Bool(true)))
             });
+            let condition = job.get("if").and_then(Value::as_str).map(str::to_owned);
             Some((
                 name.as_str()?.to_owned(),
                 Job {
                     needs,
+                    condition,
                     skips,
                     runs,
                     uses,
@@ -173,13 +182,19 @@ fn parse_ci(content: &str) -> BTreeMap<String, Job> {
         .collect()
 }
 
-/// Every gate job `ci-result` does not need.
+/// Every gate job `ci-result` does not need: every job but the annotations and the dispatch-only
+/// ones.
 fn ci_result_problems(jobs: &BTreeMap<String, Job>) -> Vec<String> {
     let Some(result) = jobs.get(RESULT_JOB) else {
         return vec![format!("the CI workflow has no {RESULT_JOB} job")];
     };
-    jobs.keys()
-        .filter(|name| *name != RESULT_JOB && !ANNOTATE_ONLY_JOBS.contains(&name.as_str()))
+    jobs.iter()
+        .filter(|(name, job)| {
+            *name != RESULT_JOB
+                && !ANNOTATE_ONLY_JOBS.contains(&name.as_str())
+                && job.condition.as_deref() != Some(DISPATCH_ONLY)
+        })
+        .map(|(name, _)| name)
         .filter(|name| !result.needs.contains(name))
         .map(|name| format!("{RESULT_JOB} does not need the {name} job"))
         .collect()
@@ -473,17 +488,24 @@ fn ci_structure_rules() {
     steps: []
   markdownlint:
     steps: []
+  capture:
+    if: github.event_name == 'workflow_dispatch'
+    steps: []
+  sneaky:
+    if: github.event_name == 'workflow_dispatch' || true
+    steps: []
   ci-result:
     needs: [pre-commit-all, sdk-checks, flatpak, test]
 ",
     );
     let hooks = "      - id: cargo-test\n      - id: cargo-clippy\n      - id: meson-format\n";
 
-    // meta is a gate ci-result does not need; markdownlint only annotates.
+    // meta and sneaky are gates ci-result does not need; markdownlint only annotates, and capture
+    // runs only when started by hand.
     let problems = ci_result_problems(&jobs);
     assert!(
-        problems.len() == 1 && problems[0].contains("meta"),
-        "want one problem naming meta, got {problems:?}"
+        problems.len() == 2 && problems[0].contains("meta") && problems[1].contains("sneaky"),
+        "want two problems naming meta and sneaky, got {problems:?}"
     );
 
     // cargo-test is run by flatpak and by meta, which ci-result does not need; cargo-clippy and

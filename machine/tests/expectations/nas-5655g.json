@@ -1,0 +1,330 @@
+{
+  "source": "docs/internal/research/spikes/06-data-coverage-table.md, column \"5655G NAS host\"",
+  "items": [
+    {
+      "item": "cpu: model and features",
+      "at": "/features/cpu",
+      "expect": "value"
+    },
+    {
+      "item": "cpu: online",
+      "at": "/topology/online",
+      "expect": "value"
+    },
+    {
+      "item": "cpu: core_id (12)",
+      "at": "/topology/cpus",
+      "count": 12
+    },
+    {
+      "item": "cpu: core_id",
+      "at": "/topology/cpus/11/core",
+      "expect": "value"
+    },
+    {
+      "item": "cpu: hybrid: performance cores (missing)",
+      "at": "/topology/kinds/value",
+      "equals": "uniform"
+    },
+    {
+      "item": "cpu: CPPC highest_perf",
+      "at": "/topology/cpus/0/highest_perf",
+      "expect": "value"
+    },
+    {
+      "item": "cpu: cache size",
+      "at": "/topology/caches",
+      "expect": "value"
+    },
+    {
+      "item": "cpu: vulnerabilities (17)",
+      "at": "/features/vulnerabilities/value",
+      "count": 17
+    },
+    {
+      "item": "cpu: /proc/stat",
+      "at": "/load/total",
+      "expect": "value"
+    },
+    {
+      "item": "clock: scaling_driver (12)",
+      "at": "/clocks/cpus/value",
+      "count": 12
+    },
+    {
+      "item": "clock: scaling_driver",
+      "at": "/clocks/cpus/value/0/driver",
+      "expect": "value"
+    },
+    {
+      "item": "clock: cpuinfo_avg_freq (missing)",
+      "at": "/clocks/cpus/value/0/current/value/source",
+      "equals": "momentary"
+    },
+    {
+      "item": "clock: amd_pstate_prefcore_ranking (12)",
+      "at": "/topology/preference",
+      "count": 12
+    },
+    {
+      "item": "errors: thermal_throttle core count (missing)",
+      "at": "/counters/throttle/value/0",
+      "expect": "no_such_file"
+    },
+    {
+      "item": "errors: machinecheck devices",
+      "at": "/counters/machine_check_banks",
+      "expect": "value"
+    },
+    {
+      "item": "errors: EDAC memory controllers (1)",
+      "at": "/counters/edac/value",
+      "count": 1
+    },
+    {
+      "item": "errors: EDAC corrected errors",
+      "at": "/counters/edac/value/0/corrected",
+      "expect": "value"
+    },
+    {
+      "item": "errors: /proc/interrupts MCE",
+      "at": "/counters/interrupts/machine_check",
+      "expect": "value"
+    },
+    {
+      "item": "errors: /proc/interrupts THR",
+      "at": "/counters/interrupts/thermal",
+      "expect": "value"
+    },
+    {
+      "item": "errors: /proc/interrupts DFR",
+      "at": "/counters/interrupts/deferred_error",
+      "expect": "value"
+    },
+    {
+      "item": "power: RAPL domain name (2)",
+      "at": "/power/zones/value",
+      "count": 2
+    },
+    {
+      "item": "power: RAPL energy_uj (denied)",
+      "at": "/power/zones/value/0/energy_uj",
+      "expect": "needs_privileges"
+    },
+    {
+      "item": "power: power supply type (missing)",
+      "at": "/power/supplies/value",
+      "count": 0
+    },
+    {
+      "item": "memory: /proc/meminfo",
+      "at": "/memory/info",
+      "expect": "value"
+    },
+    {
+      "item": "memory: pressure (PSI) memory",
+      "at": "/memory/pressure",
+      "expect": "value"
+    },
+    {
+      "item": "memory: SPD eeprom, DDR4 (ee1004) (2)",
+      "at": "/memory/images/value",
+      "count": 2
+    },
+    {
+      "item": "memory: udev SMBIOS memory devices (4)",
+      "at": "/memory/slots/value",
+      "count": 4
+    },
+    {
+      "item": "board: DMI sys_vendor",
+      "at": "/system/dmi/sys_vendor",
+      "expect": "value"
+    },
+    {
+      "item": "board: DMI product_name",
+      "at": "/system/dmi/product_name",
+      "expect": "value"
+    },
+    {
+      "item": "board: DMI board_name",
+      "at": "/system/dmi/board_name",
+      "expect": "value"
+    },
+    {
+      "item": "board: DMI bios_version",
+      "at": "/system/dmi/bios_version",
+      "expect": "value"
+    },
+    {
+      "item": "board: DMI bios_date",
+      "at": "/system/dmi/bios_date",
+      "expect": "value"
+    },
+    {
+      "item": "board: DMI chassis_type",
+      "at": "/system/dmi/chassis_type",
+      "expect": "value"
+    },
+    {
+      "item": "board: DMI product_serial (denied)",
+      "at": "/system/dmi/product_serial",
+      "expect": "needs_privileges"
+    },
+    {
+      "item": "system: os-release",
+      "at": "/system/os",
+      "expect": "value"
+    },
+    {
+      "item": "system: host os-release (in a Flatpak) (missing on the host)",
+      "at": "/system/os/value/path",
+      "equals": "/etc/os-release"
+    },
+    {
+      "item": "system: kernel release",
+      "at": "/system/kernel",
+      "expect": "value"
+    },
+    {
+      "item": "gpu: DRM card vendor",
+      "at": "/system/graphics/value/0/vendor_id",
+      "expect": "value"
+    },
+    {
+      "item": "gpu: DRM card device",
+      "at": "/system/graphics/value/0/device_id",
+      "expect": "value"
+    },
+    {
+      "item": "storage: block device model (8)",
+      "at": "/system/drives/value",
+      "count": 8
+    },
+    {
+      "item": "storage: block device model",
+      "at": "/system/drives/value/0/model",
+      "expect": "value"
+    },
+    {
+      "item": "sensors: hwmon nvme",
+      "at": "/sensors/devices/value/0/driver/value",
+      "equals": "nvme"
+    },
+    {
+      "item": "sensors: hwmon nvme channels (3)",
+      "at": "/sensors/devices/value/0/channels/value",
+      "count": 3
+    },
+    {
+      "item": "sensors: hwmon nvme",
+      "at": "/sensors/devices/value/1/driver/value",
+      "equals": "nvme"
+    },
+    {
+      "item": "sensors: hwmon nvme channels (3)",
+      "at": "/sensors/devices/value/1/channels/value",
+      "count": 3
+    },
+    {
+      "item": "sensors: hwmon k10temp",
+      "at": "/sensors/devices/value/2/driver/value",
+      "equals": "k10temp"
+    },
+    {
+      "item": "sensors: hwmon k10temp channels (1)",
+      "at": "/sensors/devices/value/2/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon jc42",
+      "at": "/sensors/devices/value/3/driver/value",
+      "equals": "jc42"
+    },
+    {
+      "item": "sensors: hwmon jc42 channels (1)",
+      "at": "/sensors/devices/value/3/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon jc42",
+      "at": "/sensors/devices/value/4/driver/value",
+      "equals": "jc42"
+    },
+    {
+      "item": "sensors: hwmon jc42 channels (1)",
+      "at": "/sensors/devices/value/4/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon amdgpu",
+      "at": "/sensors/devices/value/5/driver/value",
+      "equals": "amdgpu"
+    },
+    {
+      "item": "sensors: hwmon amdgpu channels (4; the table counts 5 paths, of which the reader keeps the channels)",
+      "at": "/sensors/devices/value/5/channels/value",
+      "count": 4
+    },
+    {
+      "item": "sensors: hwmon drivetemp",
+      "at": "/sensors/devices/value/6/driver/value",
+      "equals": "drivetemp"
+    },
+    {
+      "item": "sensors: hwmon drivetemp channels (1)",
+      "at": "/sensors/devices/value/6/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon drivetemp",
+      "at": "/sensors/devices/value/7/driver/value",
+      "equals": "drivetemp"
+    },
+    {
+      "item": "sensors: hwmon drivetemp channels (1)",
+      "at": "/sensors/devices/value/7/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon drivetemp",
+      "at": "/sensors/devices/value/8/driver/value",
+      "equals": "drivetemp"
+    },
+    {
+      "item": "sensors: hwmon drivetemp channels (1)",
+      "at": "/sensors/devices/value/8/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon drivetemp",
+      "at": "/sensors/devices/value/9/driver/value",
+      "equals": "drivetemp"
+    },
+    {
+      "item": "sensors: hwmon drivetemp channels (1)",
+      "at": "/sensors/devices/value/9/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon drivetemp",
+      "at": "/sensors/devices/value/10/driver/value",
+      "equals": "drivetemp"
+    },
+    {
+      "item": "sensors: hwmon drivetemp channels (1)",
+      "at": "/sensors/devices/value/10/channels/value",
+      "count": 1
+    },
+    {
+      "item": "sensors: hwmon drivetemp",
+      "at": "/sensors/devices/value/11/driver/value",
+      "equals": "drivetemp"
+    },
+    {
+      "item": "sensors: hwmon drivetemp channels (1)",
+      "at": "/sensors/devices/value/11/channels/value",
+      "count": 1
+    }
+  ]
+}
