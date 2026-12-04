@@ -441,14 +441,18 @@ jobs:
         with:
           toolchain: 1.98.0
 
+      # An artifact may not hold a file name with a colon (`+dmi:id`, the PCI and ACPI device
+      # names), so the capture travels as one tar file.
       - name: Capture the machine
-        run: cargo run --locked --release -p machine --example capture --features test-util -- capture-aarch64
+        run: |
+          cargo run --locked --release -p machine --example capture --features test-util -- capture-aarch64
+          tar -cf capture-aarch64.tar -C capture-aarch64 .
 
       - name: Upload the capture
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: capture-aarch64
-          path: capture-aarch64
+          path: capture-aarch64.tar
           if-no-files-found: error
 
   ci-result:
