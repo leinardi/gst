@@ -417,7 +417,7 @@ fn read_meminfo(root: &Root) -> Reading<MemInfo> {
     })
 }
 
-fn read_pressure(root: &Root) -> Reading<Pressure> {
+pub(crate) fn read_pressure(root: &Root) -> Reading<Pressure> {
     let text = match root.read_text(PRESSURE, Bound::ATTRIBUTE) {
         Ok(text) => text,
         Err(failure) => return Reading::NoValue(failure.into()),

@@ -22,6 +22,13 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 
+# Time is read through machine::time::Clock, so that tests can drive it; SystemClock is the one
+# place that reads it.
+disallowed-methods = [
+    { path = "std::time::Instant::now", reason = "use a machine::time::Clock" },
+    { path = "std::time::SystemTime::now", reason = "use a machine::time::Clock" },
+]
+
 # Proper names the docs cite (a technology, a format, a tool, a device), never an identifier that
 # should be in backticks; ".." keeps clippy's default list. Only names a doc comment actually uses
 # and clippy's doc_markdown would otherwise flag belong here. Add a name in the change whose docs

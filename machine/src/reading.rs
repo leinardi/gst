@@ -106,6 +106,12 @@ pub enum Reason {
     NotExposed,
     /// An SPD image was found, but no slot is identified as its own.
     SlotUnknown,
+    /// The source's read is still in flight at the sample's deadline.
+    StillReading,
+    /// The source was slow, and is read less often until a read meets its deadline.
+    ReadLessOften,
+    /// No source of the sampler reads it.
+    NotSampled,
 }
 
 impl From<Failure> for Reason {
@@ -140,6 +146,9 @@ impl fmt::Display for Reason {
             Self::NotListed => formatter.write_str("not listed"),
             Self::NotExposed => formatter.write_str("not exposed for these modules"),
             Self::SlotUnknown => formatter.write_str("SPD found, slot unknown"),
+            Self::StillReading => formatter.write_str("no value now (still reading)"),
+            Self::ReadLessOften => formatter.write_str("read less often after a slow read"),
+            Self::NotSampled => formatter.write_str("not sampled"),
         }
     }
 }

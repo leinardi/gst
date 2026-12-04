@@ -115,8 +115,13 @@ What the research settled for this crate:
   call.
 
 A `Sampler` reads the changing values once a second: clocks, load, sensors, counters, memory
-pressure, power source. A sensor that is slow to read is read less often rather than delaying the
-others.
+pressure, power source. Each source has one thread, never replaced, with at most one read in
+flight. A source that is slow to read is read less often rather than delaying the others: a read
+still in flight at the end of its second gives "still reading", its late result is used for no
+sample, and the source is read every 2, 4, up to 16 seconds until a read is on time again. A read
+that never returns costs its source's one thread. The sampler takes its time from a
+`machine::time::Clock` (`machine::clock` is the clock of the CPUs), so tests drive it with a fake
+one.
 
 `Statistics` is a plain value fed with samples: for every sensor the minimum, maximum and average
 since the last reset, and the last five minutes for a sparkline. It exists with or without a test.

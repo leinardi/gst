@@ -33,12 +33,15 @@ mod reading;
 pub mod recording;
 pub mod redact;
 mod root;
+pub mod sampler;
 pub mod sensors;
 mod snapshot;
 pub mod spd;
+pub mod statistics;
 pub mod system;
 #[cfg(feature = "test-util")]
 pub mod test_util;
+pub mod time;
 pub mod topology;
 pub mod validate;
 

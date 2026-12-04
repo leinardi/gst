@@ -233,6 +233,13 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
 8. **(code) Sampler and statistics**: one sample a second, an injected clock with the clippy ban on
    reading the time directly, slow sources read less often, minimum, maximum, average and the last
    five minutes. Done when: DW, plus a source that takes 3 s does not delay the others in a test.
+   **Done** on 2026-12-04: `machine::sampler`, `machine::statistics`, and the `Clock` trait with
+   `SystemClock` and `FakeClock` in `machine::time`, since `machine::clock` already holds the CPU
+   clocks; `clippy.toml` bans `Instant::now` and `SystemTime::now`. On the fake clock a source
+   whose first read takes 3 s delays no other, its late result is used for no sample, it is read
+   less often and then every second again; a source blocked forever keeps its one thread over 30
+   ticks, and `stop` returns within its bound with that worker detached. Seconds missed by a
+   stalled sampler thread get no sample and slow no source.
 9. **(code) Captures**: the machines recorded with `capture` now that every reader exists, plus an
    aarch64 tree from a CI job (the Raspberry Pi 3 later). Done when: DW, plus each
    recording replays to the sanitised snapshot taken in the same capture run (not to a fresh live

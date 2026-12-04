@@ -33,6 +33,15 @@ const HYBRID_EFFICIENCY: &str = "/sys/devices/cpu_atom/cpus";
 /// kernel's configurations (`MAXSMP` on x86-64 is 8192).
 const MAX_CPUS: u64 = 8192;
 
+/// The online CPUs: an empty list is malformed, and one beyond [`MAX_CPUS`] implausible.
+pub(crate) fn read_online(root: &Root) -> Reading<CpuList> {
+    match read_attribute::<CpuList>(root, &format!("{CPU_DIR}/online")) {
+        Reading::Value(list) if list.is_empty() => Reading::NoValue(Reason::Malformed),
+        Reading::Value(list) if list.len() > MAX_CPUS => Reading::NoValue(Reason::Implausible),
+        reading @ (Reading::Value(_) | Reading::NoValue(_)) => reading,
+    }
+}
+
 /// The structure of the processor.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Topology {
@@ -138,11 +147,7 @@ impl Topology {
     /// Reads the topology through `root`.
     #[must_use]
     pub fn read(root: &Root) -> Self {
-        let online = match read_attribute::<CpuList>(root, &format!("{CPU_DIR}/online")) {
-            Reading::Value(list) if list.is_empty() => Reading::NoValue(Reason::Malformed),
-            Reading::Value(list) if list.len() > MAX_CPUS => Reading::NoValue(Reason::Implausible),
-            reading @ (Reading::Value(_) | Reading::NoValue(_)) => reading,
-        };
+        let online = read_online(root);
         let ids: Vec<u32> = online
             .value()
             .map(|list| list.iter().collect())
