@@ -28,9 +28,30 @@ publish = false
 
 # The unsafe code that maps and reads memory back carries #[expect(unsafe_code, reason = "...")] on
 # each item that needs it: Cargo cannot combine `workspace = true` with a member's own lint table.
+[lib]
+path = "src/lib.rs"
+
 [[bin]]
 name = "gst-ramtest"
 path = "src/main.rs"
+
+[features]
+# For tests: the fake clock and the hooks that flip bits at the checkpoints.
+test-util = []
+
+# rustix for the mapping (mm), the page size (param), the resource limits (process) and the files
+# of /proc (fs); serde and serde_json for the protocol lines; thiserror for the error types.
+# Nothing of the workspace.
+[dependencies]
+rustix = { version = "1.1.6", features = ["mm", "param", "process", "fs"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+
+# The crate itself with test-util, for its integration tests; proptest for the stop points.
+[dev-dependencies]
+proptest = "1"
+ramtest = { path = ".", features = ["test-util"] }
 
 [lints]
 workspace = true

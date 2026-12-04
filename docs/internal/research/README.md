@@ -44,7 +44,11 @@ one directory per spike with its own README. Their raw results are outside the r
   that is offered upstream, not a fork. OpenDCDiag is in the first release, pinned and
   unpatched. Both are built as Flatpak modules and run as subprocesses. (2026-12-02)
 - **Memory engine**: our own code in Rust. The `memtest` crate is a reference for the
-  patterns, not a dependency. Validation by fault injection. (2026-12-02)
+  patterns, not a dependency. Validation by fault injection. (2026-12-02) The open points of
+  spike 2 are closed by M2 (2026-12-04, results in the
+  [roadmap](../roadmap.md#m2-the-memory-worker)): the fill takes memory in steps paced by the stall
+  rate and swap reads, a stop is checked every 4 MiB of a pass, and Block Sequential and Walking
+  Bits verify each word just before writing the next value.
 - **No per-model tables** and no undocumented registers, anywhere.
 - **Upstream contributions**: bugs are reported as they are found, see
   [Upstream reports](#upstream-reports). New features wait for the first release: the Mlucas
@@ -189,8 +193,6 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
   the accurate carry, so the FFT lengths, exponents and radix sets the stress test uses on ARM have
   to allow for it.
   The AVX-512 binary at run time stays untested: no machine has it.
-- Memory engine: filling paced by memory pressure, stopping within a pass, chaining patterns
-  as "verify, then write the next".
 - Recognising the temperature limit on AMD, where the kernel exposes neither the limit nor a
   throttle counter.
 - Distributions outside the Debian family, DDR5 with SPD, AVX-512, ARM.

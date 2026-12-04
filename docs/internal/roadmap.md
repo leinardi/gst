@@ -302,32 +302,97 @@ DDR5 decoder is tested with the published images only.
 1. **(code) From the spike into `ramtest/`**: the eight tests of [spike
    2](research/spikes/04-ram-engine.md), rounds, checkpoints, the error record; every `unsafe` block
    with its safety argument. Done when: DW, plus the 208 checkpoint flips of the spike are all
-   reported, in debug and release builds.
+   reported, in debug and release builds. **Done** on 2026-12-04: `ramtest` is a library with the
+   `gst-ramtest` binary (modules `cli`, `clock`, `output`, `patterns`, `protocol`, `record`,
+   `region`, `run`, `system`), the mapping through `rustix` and the pattern loops through
+   volatile reads and writes, each `unsafe` item with its `#[expect]` and safety argument; the
+   spike's `crate` backend, its comparison code and its signal handler are not carried. The 52
+   checkpoints of round 3, four flips each, give 208 flips, all reported with the right bit and
+   address (a copied flip also with the flipped word as its source), with `cargo test` and
+   `cargo test --release`. Meson installs `gst-ramtest` into `libexecdir`, and
+   `scripts/check-flatpak-app.sh` checks it is in `/app/libexec`.
 2. **(code) Protocol**: the lines `started`, `progress`, `error` and `done`, the commands on
    standard input, the exit statuses 0, 1, 2 and 3, details for the first few hundred errors and
    counts with a bit histogram for all of them, `oom_score_adj` at its maximum, a stop checked every
    few MiB. The protocol is written in [architecture.md](../architecture.md); a golden file produced
    by a `ramtest` test is the fixture that the parser of `engine` reads (there is no shared crate).
-   Done when: DW, plus a stop sent at random points is obeyed within a second.
+   Done when: DW, plus a stop sent at random points is obeyed within a second. **Done** on
+   2026-12-04: the protocol of [architecture.md](../architecture.md#the-workers-protocol), version 1,
+   with `preparing`, `notice` and the per-thread `sweeps` beside the four lines named here; the
+   golden file `ramtest/tests/golden/session.jsonl` (`GST_BLESS=1` rewrites it); a stop checked
+   after every 4 MiB chunk of a pass and of the fill. `ramtest/tests/live.rs` runs `gst-ramtest`
+   with standard input held open: a completed run has the documented shape, ends `complete` with
+   one round, no errors and status 0; `stop` at random points (`proptest`, 64 MiB to 1 GiB) and
+   `stop` or the end of input during the hold test end it within a second with `stopped`.
+   `ramtest/tests/run.rs`: a checkpoint flip then `stop` ends `stopped` with one error and
+   status 1. The baseline and the fill's pauses are task 3's.
 3. **(code) Size and filling**: the default size and the lower bound of the reserve for small memory
    (settled here, with the Raspberry Pi 3 in mind), filling paced by memory pressure, a baseline
    before the test, a fast back-off that ends with status 3. Done when: DW, plus a test that lowers
    the available memory of a fake system source during the fill makes the worker pause, and one that
-   raises swap use after the fill makes it end with status 3; on the development machine, an
-   allocation started beside a running test ends the test with status 3 without the session being
-   swapped out.
+   makes the desktop read memory back from swap after the fill makes it end with status 3; on the
+   development machine, an allocation started beside a running test ends the test with status 3
+   with less than the limit read back from swap by the session. Reworded on 2026-12-04 by the
+   maintainer's decision, from "raises swap use" and "without the session being swapped out": the
+   swap rule counts memory read back from swap, not swap in use (below). **Done** on 2026-12-04:
+   `ramtest::safety` (size rule, headroom, baseline, freshness, swap and pressure rules) and the
+   baseline, the paced fill and the back-off in
+   `ramtest::run`, as [architecture.md](../architecture.md#size-filling-and-back-off) describes;
+   `ramtest/tests/fill.rs` drives them with a scripted fake source and the fake clock. One change
+   from the plan, decided with the maintainer: the swap rule counts memory read back from swap
+   (`pswpin`) beyond the baseline rate, not swap in use. The first by-hand run ended its own
+   default-size fill with `swap` at 9 of 26 GiB: swap in use had risen 165 MiB while the kernel
+   reclaimed page cache. Measured again with the rules off, a 35.7 GiB fill wrote 1.8 GiB of cold
+   pages out and read 32 MiB back. By hand on the development machine with the new rule
+   (`ramtest/examples/hog.rs`): the default size (43 GiB available, 7.8 GiB of it page cache)
+   filled and started, 4 MiB read back from swap during the fill; a hog taking 2 GiB a second
+   beside the running test ended it after 2.4 GiB with `pressure` and status 3, while the session
+   read back 5.5 MiB from swap and had 277 MiB of cold pages written out.
 4. **(code) Locking and huge pages**: lock what the limit allows, ask for huge pages, report both.
-   Done when: DW, plus the reported values match `VmLck` and `AnonHugePages` of the process.
+   Done when: DW, plus the reported values match `VmLck` and `AnonHugePages` of the process. **Done**
+   on 2026-12-04: each fill step just made resident is locked while the soft `RLIMIT_MEMLOCK`, less
+   what was locked before, allows; `started` gives `locked_bytes` and `lock_limit_bytes`, `done`
+   the huge pages read before the mapping is dropped. `ramtest/tests/locking.rs` compares the
+   reported values with `/proc/<pid>/status` and `smaps_rollup` while the worker runs. By hand,
+   with the release build: on the development machine (8 MiB limit), 1 GiB with 8 MiB locked,
+   equal to `VmLck`; on laptop 2 (limit 4 GiB, an eighth of its 32 GiB), 6 GiB with 3.9 GiB
+   locked, equal to `VmLck` and to the limit, and 6 GiB in huge pages, equal to `AnonHugePages`
+   at every fresh reading.
 5. **(code) Verify, then write the next value**, for Block Sequential and Walking Bits. Done when:
    the checkpoint flips of task 1 are still all reported, and the injector's detection rate of a
-   transient flip in these two tests is above their rate in the spike (47 % and 49 %).
+   transient flip in these two tests, one test per run, is above their rate on the worker before
+   the change under the same seeded schedule (the maintainer's decision: the spike's rates, 47 % and
+   49 %, came from mixed rounds and are no fair baseline for single-test runs); the other six are
+   no worse; and every stuck bit is reported. **Done** on 2026-12-04: one sweep reads each word,
+   checks it and writes the next value; the checkpoints sit between the sweeps and still give 208
+   flips, all reported. `ramtest/examples/inject.rs`, 2 GiB with 8 threads, 100 flips per test at fixed
+   times, seed 7: Block Sequential 45 % before and 95 % after, Walking Bits 51 % and 97 %. The six
+   unchanged tests, pooled over 500 trials each (seeds 7 and 11 added at 200 flips): Own Address
+   48 % and 48 %, Mirror Copy 44 % and 46 %, Random 50 % and 50 %, Jump 51 % and 55 %; Moving
+   Inversions 70 % and 75 %, Hold 100 % and 100 % at 100 flips. Every reported error matched a flip.
+   One chained Mirror Copy run (seed 11) saw its worker end after 172 of 200 flips and failed, as
+   the rule requires; three reruns did not repeat it, and the first rerun is the one pooled. The
+   stuck campaign reported all 160 stuck bits, 20 per test.
 
 **Done when** the unit tests flip a bit at every checkpoint and every flip is reported; the injector
-from outside gives the detection rates of the spike or better; a stop is obeyed within a second; and
-the default size passes on the first attempt on a machine where much of the available memory is page
-cache (25 of 58 GiB when it failed in the spike). Also, one round passes in the Devel Flatpak.
+from outside gives, for each test, a detection rate no worse than the worker's before chaining under
+the same seeded schedule, and a better one for the chained tests (task 5; the spike's rates came
+from mixed rounds and stay as context); a stop is obeyed within a second; and the default size
+passes on the first attempt on a machine where much of the available memory is page cache (25 of 58
+GiB when it failed in the spike). Also, one round passes in the Devel Flatpak.
 
 **By hand**: the default size on the two laptops.
+
+**Result** on 2026-12-04: the checkpoint flips, the injector's rates and the stop are in tasks 1, 2
+and 5. `scripts/ramtest-page-cache.sh` fills the page cache from a scratch file until the default
+size exceeds `MemFree` by a quarter of itself, then runs one round at the default size: on the
+development machine (15.1 GiB free, 25.6 GiB cached, 36.9 GiB selected) and on laptop 1 (a 17 GiB
+scratch file; 39.4 GiB free, 19.3 GiB cached, 52.6 GiB selected) the round ended `complete` with
+no errors and exit status 0 on the first attempt. One round of 2 GiB in the Devel Flatpak, through
+`flatpak run --command=/app/libexec/gst-ramtest`, ended the same way, and the engine self-test of
+the Devel Flatpak build ran its new round of 64 MiB on x86-64 (aarch64 in CI on the pull request).
+By hand, the default size passed on laptop 1 in the page-cache run; laptop 2 was not run, by the
+maintainer's choice.
 
 ## M3: the `engine` crate
 
@@ -351,15 +416,18 @@ cache (25 of 58 GiB when it failed in the spike). Also, one round passes in the 
    chosen channel carries reports in the Devel Flatpak, and outside Flatpak a child is gone after
    the thread that started it ends and after the test process is killed with SIGKILL.
 4. **(code) Fake engines**: a test binary that follows a script: pass, fail, exit, crash, hang,
-   ignore a stop, garbage, flood, and "hung but chattering" (no valid report, endless malformed
-   lines). Done when: DW, plus each script behaves as written under a test that drives it directly.
+   ignore a stop, garbage, flood, "hung but chattering" (no valid report, endless malformed lines),
+   and for `gst-ramtest` "valid `done`, then killed by a signal" and "valid `done`, then exit 2",
+   neither of which is a completion. Done when: DW, plus each script behaves as written under a
+   test that drives it directly.
 5. **(code) Supervisor**: one thread waiting on all pipes and children through `async-io` (settled
    here), the bound of the watchdog per computation size (settled here), the three drivers (Mlucas,
    OpenDCDiag, `gst-ramtest`), a restart after an error unless the run stops at the first error, the
    stopping state, a fake clock, the sampler's input, the generation of a run, `RunEvent` out and
    commands in. Done when: DW, plus the matrix of scripts gives the expected events; "hung but
-   chattering" ends as a hang, since malformed lines never feed the watchdog; 256 fake engines run
-   and stop within the stop bound; and with the supervisor's process killed with SIGKILL (outside
+   chattering" ends as a hang, since malformed lines never feed the watchdog; "error, then stop, no
+   answer within the bound, SIGKILL" ends Failed; 256 fake engines run and stop within the stop
+   bound; and with the supervisor's process killed with SIGKILL (outside
    Flatpak), no fake engine is left after a short wait.
 6. **(code) `RunState`**: phases, the states of the CPUs, error kinds with temperature and clock,
    throttling events, sequence steps, verdicts, all through `RunState::apply(&RunEvent)`. Done when:

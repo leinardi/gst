@@ -18,9 +18,9 @@
 #
 
 # Checks the /app of a Flatpak build directory (make flatpak-build-stable runs it on the stable
-# build): the application binary, the engines in libexec for the architecture, and under
-# share/licenses the licence file of each engine packaged for it (Mlucas on both architectures,
-# OpenDCDiag on x86-64 only). flatpak-builder records a module's licence files under
+# build): the application binary, the memory test worker gst-ramtest and the engines in libexec for
+# the architecture, and under share/licenses the licence file of each engine packaged for it
+# (Mlucas on both architectures, OpenDCDiag on x86-64 only). flatpak-builder records a module's licence files under
 # share/licenses/<app id>/<module>/.
 #
 # Usage: scripts/check-flatpak-app.sh <build directory> <app id> <arch>
@@ -52,6 +52,7 @@ esac
 
 problems=()
 [[ -x $app/bin/gst ]] || problems+=("bin/gst is missing or not executable")
+[[ -x $app/libexec/gst-ramtest ]] || problems+=("libexec/gst-ramtest is missing or not executable")
 for engine in "${engines[@]}"; do
 	[[ -x $app/libexec/$engine ]] || problems+=("libexec/$engine is missing or not executable")
 done
@@ -67,4 +68,4 @@ if [[ ${#problems[@]} -gt 0 ]]; then
 	printf '  %s\n' "${problems[@]}" >&2
 	exit 1
 fi
-echo "check-flatpak-app: bin/gst, ${engines[*]} and the licences of ${licensed[*]} are in place"
+echo "check-flatpak-app: bin/gst, gst-ramtest, ${engines[*]} and the licences of ${licensed[*]} are in place"

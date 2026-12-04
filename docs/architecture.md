@@ -247,25 +247,125 @@ on 32 CPUs stay a few megabytes.
 `gst-ramtest` grows out of the prototype of [spike 2](internal/research/spikes/04-ram-engine.md):
 one anonymous mapping, eight pattern tests in short rounds.
 
-- **Size**: by default what is available less a reserve (a tenth of the memory, at least 1 GiB in
-  the spike; the lower bound has to shrink on a machine with little memory). **Threads**: one per
-  core by default, as the spike concluded; the prototype's cap at 16 is dropped
-  ([ui.md](internal/ui.md#tests-and-sequences)).
+- **Size**: by default `MemAvailable` less a reserve of a tenth of `MemTotal`, at least the
+  headroom `min(1 GiB, MemTotal / 4)`. Above 4 GiB that is the spike's rule (a tenth, at least
+  1 GiB); below, the floor shrinks with the memory. An explicit size is accepted up to
+  `MemAvailable` less the headroom, and refused above it with status 2; the worker keeps the
+  headroom in every case. **Threads**: one per core by default, as the spike concluded; the
+  prototype's cap at 16 is dropped ([ui.md](internal/ui.md#tests-and-sequences)).
 - A separate process, so that it is what the kernel kills first when memory runs out
   (`oom_score_adj` at its highest), and so that the application can kill it.
 - It takes its memory in steps and lets memory pressure pace the filling; then it samples swap and
-  pressure several times a second, compares them with the level before the test, and backs off fast.
-- It checks for a stop request every few mebibytes, not once per pass.
+  pressure several times a second, compares them with the level before the test, and backs off
+  fast; see [Size, filling and back-off](#size-filling-and-back-off).
+- It checks for a stop request after every chunk of 4 MiB of a pass and of the fill, not once per
+  pass.
 - It locks what the limit allows and says how much; it asks for huge pages and says whether it got
   them. It depends on neither.
-- Tests verify a word just before writing the next value where the pattern allows it.
-- Protocol: JSON lines on standard output (`started`, `progress`, `error`, `done`), commands as
-  lines on standard input, exit status 0 passed, 1 errors, 2 could not start, 3 stopped for swap or
-  pressure.
+- Tests verify a word just before writing the next value where the pattern allows it: Block
+  Sequential and Walking Bits chain their values, one sweep reading, checking and rewriting each
+  word.
 - Details for the first few hundred errors; counts and the histogram of bit positions for all.
 
 It is validated as in the spike: a flip at every checkpoint in the unit tests, and flips from
-outside through `/proc/PID/mem`.
+outside through `/proc/PID/mem` by `ramtest/examples/inject.rs`, one test per run, transient
+flips every quarter second or a bit held stuck until it is reported.
+
+### Size, filling and back-off
+
+| `MemTotal` | Headroom | Reserve | Default with all of it available |
+| --- | --- | --- | --- |
+| 1 GiB | 256 MiB | 256 MiB | 768 MiB |
+| 2 GiB | 512 MiB | 512 MiB | 1.5 GiB |
+| 4 GiB | 1 GiB | 1 GiB | 3 GiB |
+| 64 GiB | 1 GiB | 6.4 GiB | 57.6 GiB |
+
+- **Readings.** Required to start: `MemTotal`, `MemAvailable`, `pswpin` of `/proc/vmstat` (memory
+  read back from swap) and the worker's own `VmSwap`; one missing at the start is status 2.
+  `/proc/pressure/memory` is optional: without it the worker runs degraded, says so in `started`
+  (`"pressure": "unavailable"`) and in a `notice`, paces the fill by `MemAvailable` alone and
+  backs off on the swap rules alone. A reading is never taken as 0 when it fails: each safety
+  reading keeps the time of its last valid value, and one without a valid value for more than a
+  second ends the run with `telemetry-lost`, in the fill and in the test alike.
+- **Baseline.** Before the mapping is touched, two seconds read every 200 ms: the stall rate of the
+  system (the change of the pressure counter `some total` over the window) and the rate at which
+  memory is read back from swap; the system swap in use, `SwapTotal - SwapFree`, is recorded.
+- **Fill.** Huge pages are asked for first (`MADV_HUGEPAGE` on the whole mapping); then the
+  mapping is made resident in chunks of 4 MiB (`MADV_POPULATE_WRITE`, or a write to each page on a
+  kernel without it), in steps of 32 MiB. Each step just made resident is locked with `mlock`
+  while the budget lasts, the soft `RLIMIT_MEMLOCK` less what the worker had locked before, so
+  locking never faults in untouched memory or runs ahead of the pacing; a refusal ends the
+  locking and is reported (`locked_bytes`), never a failure.
+  After each step the worker reads the machine and pauses, reading again every 200 ms, while the
+  stall rate over the step is more than 10 percentage points above the baseline, while the next
+  step would leave less than the headroom available, or while `MemAvailable` cannot be read; so
+  the kernel can give up its page cache. Pressure only pauses the fill; swap ends it (below). A
+  fill that has not been able to take a step for 30 seconds ends with `fill-timeout`: pausing can
+  wait for the page cache, not for memory another program took, and the worker does not shrink
+  its size behind the user's back.
+- **Back-off.** In the fill and in the test, more than 64 MiB read back from swap over the last ten
+  seconds beyond what the baseline rate allows in that time (an allowance capped at the same
+  64 MiB, so a burst caught in the baseline hides no later one; the window starts afresh with each
+  phase), which means the desktop is being swapped out and needs its pages back, or the worker's
+  own `VmSwap` above 64 MiB ends the run with `swap`. Read back counts `pswpin` and, where the
+  kernel has zswap statistics, `zswpin`. Swap in use is not
+  the measure: reclaiming page cache, the kernel also writes cold pages out (1.8 GiB while 35.7 GiB
+  were filled on the development machine, of which 32 MiB were read back), and that harms nobody.
+  In the test, sampled every 200 ms, a stall rate over the last second more than 10 percentage
+  points above the baseline ends it with `pressure`; the window starts afresh with the test, so no
+  sample of the fill counts, and the rule applies once a full second of test samples exists. A
+  back-off stops the threads within their chunk, drops the mapping and exits with 3
+  (`--max-swap-mib` and `--max-pressure` change the two limits).
+
+### The worker's protocol
+
+Version 1. Standard output carries one JSON object per line, each with `"event"` and
+`"version": 1`. `seconds` counts from the start of the worker; addresses and 64-bit words are
+hexadecimal strings; a reading the worker could not take is `null`, never 0. The golden file
+`ramtest/tests/golden/session.jsonl` holds one line of each event and is the fixture of the parser
+in `engine`.
+
+| Event | When | Fields |
+| --- | --- | --- |
+| `preparing` | Once a second while the baseline is taken and the memory is filled, and at once when the fill pauses, changes why or resumes | `phase` (`baseline`, `fill`), `bytes` made resident, `target_bytes`, `locked_bytes`, `paused` (`null`, `pressure`, `available`, `telemetry`) |
+| `started` | Once, when the fill and the locking are done and the tests begin | `bytes`, `threads`, `tests`, `seed`, `mapping` and `thread_ranges` (`start`, `end`), `locked_bytes`, `lock_limit_bytes` (`null` when unlimited), `huge_pages_advised`, `oom_score_adj`, `pressure` (`available`, `unavailable`), `baseline_stall_percent`, `baseline_swap_kib` (`null` when unreadable), `baseline_swap_in_kib_per_sec` |
+| `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `system_swap_kib`, `swap_in_kib` (read back from swap since the test began), `pressure` (the stall rate over the last second, in percent), `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round` and `sweeps` |
+| `error` | A wrong word, for the first `--error-details` (200) | `test`, `thread`, `round`, `address`, `source` (the word a copy test copied, else `null`), `expected`, `actual`, `difference`, `reread` and `reread_kind` (`same`, `correct`, `other`) |
+| `notice` | A warning that is not an error | `kind` (`unknown-command`, `pressure-unavailable`), `detail` (at most 80 characters) |
+| `done` | Last, once | `reason`, `huge_pages_kib` (read before the mapping is dropped), `errors` (all of them), `detailed_errors`, `bit_histogram` (`[bit, count]` for every bit ever wrong), `rounds` completed by every thread, `bytes`, `notices` |
+
+`sweeps` counts the completed verification sweeps over all of a thread's words (the two halves of
+the copy test count as one); the fault injector waits on it.
+
+Commands are lines on standard input, read by one thread: `stop`. The end of standard input is a
+stop too: the application is gone. Any other line is a `notice`, counted in `done`; lines are read
+in pieces of at most 256 bytes. A worker whose output nobody reads any more stops as well. A stop
+or a back-off before the tests begin ends with `done` and no `started`.
+
+`reason` says how the run ended and is independent of whether it failed: `complete` (the rounds
+or the time asked for), `stopped` (by command or the end of input), `errors-limit`, `swap`,
+`pressure`, `fill-timeout`, `telemetry-lost`. The exit status, in this order of precedence:
+
+| Status | Meaning |
+| --- | --- |
+| 2 | Could not start: bad arguments, a size over the maximum, the mapping refused. Nothing was tested; no `started` and no `done` line, at most `preparing` lines |
+| 1 | An error was found, however the run ended |
+| 3 | No error, and the worker backed off: `swap`, `pressure`, `fill-timeout`, `telemetry-lost` |
+| 0 | No error, and the run ended `complete` or `stopped` |
+
+Exit status 0 alone is not a pass. A run passed only when its `done` line (version 1) says
+`complete` with at least one round and no errors, and the reaped exit status agrees: 0. A valid
+`done` followed by a signal or another status is no completion: the run is Aborted, or Failed
+when an `error` line was received. `stopped` becomes the verdict Stopped, never Passed. With
+errors the verdict is Failed whatever the reason, which only says how it ended ("then stopped",
+"then aborted"): Failed never changes back.
+
+A stop is cooperative and bounded: every thread checks after each chunk, the fill between chunks,
+and every wait (the hold test, a fill pause, the baseline) sleeps in slices of at most 50 ms, so
+the worker ends within a second of the command unless it is blocked inside the kernel on a single
+fault (memory in swap, reclaim under pressure). The supervisor sends `stop`, waits one second,
+then ends the worker with SIGKILL. A worker ended that way is Aborted when no valid `error` line
+had been received, and Failed ("then aborted") after one.
 
 ## Processes, threads and data flow
 
@@ -415,7 +515,7 @@ input that can be wrong.
 | `machine::spd` | Byte images of real modules and the published examples |
 | Planning, verdicts, safety stops, cooling result | Unit tests of pure functions; recorded series |
 | Supervisor | Fake engines: small test programs that follow a script (pass, fail, exit, crash, hang, ignore a stop), run by the real supervisor with a fake clock |
-| `gst-ramtest` | Flips at every checkpoint; from outside with the injector of the spike |
+| `gst-ramtest` | Flips at every checkpoint; from outside with the injector, `ramtest/examples/inject.rs` |
 | Real engines | A short self-test in the Flatpak build on both architectures; the fault-injection campaigns of the spikes as a manual target |
 | Run records | Replay of recorded journals; a record cut off at every line gives Interrupted and never fails to load |
 | Application logic | Tests without a display: GSettings with the memory backend, list models, the tray model |

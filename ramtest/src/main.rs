@@ -13,7 +13,40 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst-ramtest`, the memory test worker: maps memory, writes patterns and reads them back. It
-//! depends on no GLib or GTK crate.
+//! `gst-ramtest`, the memory test worker. Its library, `ramtest`, does the work; this reads the
+//! command line and turns the outcome into the exit status.
 
-fn main() {}
+use std::io::{self, Write};
+use std::process::ExitCode;
+
+use ramtest::cli;
+use ramtest::clock::SystemClock;
+use ramtest::output::Output;
+use ramtest::run::{self, Environment, Status};
+use ramtest::system::LiveSystem;
+
+fn main() -> ExitCode {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    if args.iter().any(|arg| arg == "--help" || arg == "-h") {
+        let _written = writeln!(io::stdout(), "{}", cli::USAGE);
+        return ExitCode::SUCCESS;
+    }
+    let outcome = cli::parse(args.into_iter())
+        .map_err(|error| error.to_string())
+        .and_then(|options| {
+            let environment = Environment::new(
+                Box::new(LiveSystem),
+                Box::new(SystemClock::new()),
+                Output::new(Box::new(io::stdout())),
+                Box::new(io::stdin()),
+            );
+            run::run(&options, environment).map_err(|error| error.to_string())
+        });
+    match outcome {
+        Ok(status) => ExitCode::from(u8::from(status)),
+        Err(message) => {
+            let _written = writeln!(io::stderr(), "gst-ramtest: {message}");
+            ExitCode::from(u8::from(Status::CouldNotStart))
+        }
+    }
+}

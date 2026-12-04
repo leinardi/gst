@@ -19,10 +19,11 @@ root package `gst` in `src/` is the application; `engine/` runs the tests and tu
 engines report into verdicts; `machine/` reads the machine; `ramtest/` is the memory test worker
 `gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
-templates, a GResource bundle, a GSettings schema and gettext; so far it shows an empty window, and
-`engine`, `machine` and `ramtest` are stubs. The Flatpak manifests are in `build-aux/`: the
-Devel and the stable one, both with the engine modules (`build-aux/modules/`, Mlucas with the
-patches in `build-aux/patches/mlucas/`, OpenDCDiag on x86-64), which install into `/app/libexec`.
+templates, a GResource bundle, a GSettings schema and gettext; so far it shows an empty window.
+`engine` is a stub; `ramtest`, installed into `libexec`, is being built in M2. The Flatpak
+manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules
+(`build-aux/modules/`, Mlucas with the patches in `build-aux/patches/mlucas/`, OpenDCDiag on
+x86-64), which install into `/app/libexec`.
 CI is `.github/workflows/ci.yaml`: pre-commit on every file, the meta-tests, cargo-deny, the
 Devel Flatpak with `meson test` and the smoke test on x86-64 and aarch64, the stable build, and
 the checks that need the GNOME SDK; its `ci-result` job is the one required check.

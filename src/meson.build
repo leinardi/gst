@@ -38,15 +38,17 @@ else
     message('Building in debug mode')
 endif
 
+# The application and the memory test worker in one cargo run: gst into bindir, gst-ramtest into
+# libexecdir beside the engines (/app/libexec in the Flatpak), where the application starts it.
 custom_target(
     'cargo-build',
     build_by_default: true,
     # Meson cannot see Rust dependencies: always run cargo and let it decide.
     build_always_stale: true,
-    output: meson.project_name(),
+    output: [meson.project_name(), 'gst-ramtest'],
     console: true,
     install: true,
-    install_dir: bindir,
+    install_dir: [bindir, libexecdir],
     depends: resources,
     env: cargo_env,
     command: [
@@ -55,11 +57,17 @@ custom_target(
         cargo_options,
         '-p',
         'gst',
-        # cargo --artifact-dir is unstable, so copy the binary out ourselves.
+        '-p',
+        'ramtest',
+        # cargo --artifact-dir is unstable, so copy the binaries out ourselves.
         '&&',
         'cp',
         cargo_target_dir / rust_target / meson.project_name(),
-        '@OUTPUT@',
+        '@OUTPUT0@',
+        '&&',
+        'cp',
+        cargo_target_dir / rust_target / 'gst-ramtest',
+        '@OUTPUT1@',
     ],
 )
 
