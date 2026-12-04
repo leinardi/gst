@@ -47,8 +47,14 @@ rustix = { version = "1.1.6", features = ["event", "fs", "process"] }
 signal-hook = { version = "0.3.18", default-features = false }
 
 [features]
-# The guard's test-only hooks, for the crate's own tests (dev-dependencies below).
+# The guard's test-only hooks and the fake engines, for the crate's own tests (dev-dependencies
+# below).
 test-util = []
+
+# The scripted stand-in for the engines: tests only, never installed (Meson builds no feature).
+[[bin]]
+name = "fake-engine"
+required-features = ["test-util"]
 
 # The machine captures and synthetic trees, and temporary directories for the files; proptest for
 # the parsers.

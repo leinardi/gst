@@ -463,8 +463,17 @@ maintainer's choice.
 4. **(code) Fake engines**: a test binary that follows a script: pass, fail, exit, crash, hang,
    ignore a stop, garbage, flood, "hung but chattering" (no valid report, endless malformed lines),
    and for `gst-ramtest` "valid `done`, then killed by a signal" and "valid `done`, then exit 2",
-   neither of which is a completion. Done when: DW, plus each script behaves as written under a
-   test that drives it directly.
+   neither of which is a completion. Done when: DW, plus each script behaves as written under a test
+   that drives it directly. **Done** on 2026-12-04: `engine/src/bin/fake-engine.rs`, built only with
+   the `test-util` feature (so never by Meson), speaks for each driver with the recorded fixtures
+   and runs the scripts of the plan of M3 plus `run` (valid progress until stopped) and `exit-2`;
+   the driver comes from the program's name, as a link in a fake `libexec`, and the script from
+   `GST_FAKE_SCRIPT`. `engine/tests/fake_engine.rs` drives every script under every driver it fits
+   and reads the output back through the parsers: passes, failures (one written just before exit),
+   an exit or a crash without an end, progress until a stop and a flood of more than 1000 units in
+   half a second, silence, a stop and SIGTERM ignored, garbage and chatter with no valid event, a
+   child left in the group and one outside it, a report FIFO opened two seconds late or never, all
+   tests skipped, a valid `done` then SIGKILL, and `swap`.
 5. **(code) Supervisor**: one thread waiting on all pipes and children through `async-io` (settled
    here), the bound of the watchdog per computation size (settled here), the three drivers (Mlucas,
    OpenDCDiag, `gst-ramtest`), a restart after an error unless the run stops at the first error, the
