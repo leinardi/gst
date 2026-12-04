@@ -1,0 +1,53 @@
+            CPU0       CPU1       CPU2       CPU3       
+   0:         11          0          0          0  IR-IO-APIC    2-edge      timer
+   8:          0          0          0          0  IR-IO-APIC    8-edge      rtc0
+   9:          0         58          0          0  IR-IO-APIC    9-fasteoi   acpi
+  16:          0          0       2229          0  IR-IO-APIC   16-fasteoi   i801_smbus
+ 120:          0          0          0          0  DMAR-MSI    0-edge      dmar0
+ 121:          0          0          0          0  DMAR-MSI    1-edge      dmar1
+ 122:          0          0          0          0  IR-PCI-MSI-0000:00:01.0    0-edge      aerdrv
+ 127:          0          0          0        298  IR-PCI-MSI-0000:00:1f.6    0-edge      eno1
+ 128:          0          0          0          0  IR-PCI-MSIX-0000:03:00.0    0-edge      enp3s0
+ 129:          0          0          0          0  IR-PCI-MSIX-0000:03:00.0    1-edge      enp3s0-TxRx-0
+ 130:          0          0          0          0  IR-PCI-MSIX-0000:03:00.0    2-edge      enp3s0-TxRx-1
+ 131:          0          0          0          0  IR-PCI-MSIX-0000:03:00.0    3-edge      enp3s0-TxRx-2
+ 132:          0          0          0          0  IR-PCI-MSIX-0000:03:00.0    4-edge      enp3s0-TxRx-3
+ 133:        467          0          0          0  IR-PCI-MSIX-0000:02:00.0    0-edge      nvme0q0
+ 134:      16045          0          0          0  IR-PCI-MSIX-0000:02:00.0    1-edge      nvme0q1
+ 135:          0      11735          0          0  IR-PCI-MSIX-0000:02:00.0    2-edge      nvme0q2
+ 136:          0          0      10786          0  IR-PCI-MSIX-0000:02:00.0    3-edge      nvme0q3
+ 137:          0          0          0      11785  IR-PCI-MSIX-0000:02:00.0    4-edge      nvme0q4
+ 138:          0          0          0          0  IR-PCI-MSI-0000:00:14.0    0-edge      xhci_hcd
+ 143:          0          0      16279          0  IR-PCI-MSI-0000:00:17.0    0-edge      ahci[0000:00:17.0]
+ 144:          0          0          0          0  IR-PCI-MSIX-0000:04:00.0    0-edge      enp4s0
+ 145:          0          0          0          0  IR-PCI-MSIX-0000:04:00.0    1-edge      enp4s0-TxRx-0
+ 146:          0          0          0          0  IR-PCI-MSIX-0000:04:00.0    2-edge      enp4s0-TxRx-1
+ 147:          0          0          0          0  IR-PCI-MSIX-0000:04:00.0    3-edge      enp4s0-TxRx-2
+ 148:          0          0          0          0  IR-PCI-MSIX-0000:04:00.0    4-edge      enp4s0-TxRx-3
+ 149:          1          0          0          0  IR-PCI-MSIX-0000:05:00.0    0-edge      enp5s0
+ 150:          0       3506          0          0  IR-PCI-MSIX-0000:05:00.0    1-edge      enp5s0-TxRx-0
+ 151:          0          0       6177          0  IR-PCI-MSIX-0000:05:00.0    2-edge      enp5s0-TxRx-1
+ 152:          0          0          0       4366  IR-PCI-MSIX-0000:05:00.0    3-edge      enp5s0-TxRx-2
+ 153:       4122          0          0          0  IR-PCI-MSIX-0000:05:00.0    4-edge      enp5s0-TxRx-3
+ 154:          0          0          0         60  IR-PCI-MSI-0000:00:16.0    0-edge      mei_me
+ 155:       9685          0          0          0  IR-PCI-MSI-0000:00:02.0    0-edge      i915
+ 156:          0        609          0          0  IR-PCI-MSI-0000:00:1f.3    0-edge      snd_hda_intel:card0
+ NMI:          1          1          0          1   Non-maskable interrupts
+ LOC:     119179     120491     110060     115075   Local timer interrupts
+ SPU:          0          0          0          0   Spurious interrupts
+ PMI:          1          1          0          1   Performance monitoring interrupts
+ IWI:         12          0          0         17   IRQ work interrupts
+ RTR:          3          0          0          0   APIC ICR read retries
+ RES:       7313       7923       5676       8076   Rescheduling interrupts
+ CAL:      23737      21952      24611      21152   Function call interrupts
+ TLB:       2291       2352       2445       2104   TLB shootdowns
+ TRM:          0          0          0          0   Thermal event interrupts
+ THR:          0          0          0          0   Threshold APIC interrupts
+ DFR:          0          0          0          0   Deferred Error APIC interrupts
+ MCE:          0          0          0          0   Machine check exceptions
+ MCP:          3          4          4          4   Machine check polls
+ ERR:          0
+ MIS:          0
+ PIN:          0          0          0          0   Posted-interrupt notification event
+ NPI:          0          0          0          0   Nested posted-interrupt event
+ PIW:          0          0          0          0   Posted-interrupt wakeup event

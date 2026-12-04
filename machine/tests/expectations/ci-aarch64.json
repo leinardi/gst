@@ -1,0 +1,140 @@
+{
+  "source": "the aarch64 runner of the dispatch-only capture job (ubuntu-26.04-arm, a Hyper-V virtual machine on Azure), not in the spike 4 table",
+  "items": [
+    {
+      "item": "cpu: aarch64 implementer",
+      "at": "/features/cpu/value/aarch64/implementer",
+      "equals": 65
+    },
+    {
+      "item": "cpu: online",
+      "at": "/topology/online",
+      "expect": "value"
+    },
+    {
+      "item": "cpu: core_id (4)",
+      "at": "/topology/cpus",
+      "count": 4
+    },
+    {
+      "item": "cpu: core kinds (no CPPC and no cpufreq to tell them)",
+      "at": "/topology/kinds",
+      "expect": "no_such_file"
+    },
+    {
+      "item": "cpu: vulnerabilities (19)",
+      "at": "/features/vulnerabilities/value",
+      "count": 19
+    },
+    {
+      "item": "build: Mlucas ASIMD",
+      "at": "/features/mlucas",
+      "equals": "asimd"
+    },
+    {
+      "item": "build: Processor Diagnostic unavailable",
+      "at": "/features/diagnostic",
+      "equals": "not_x86"
+    },
+    {
+      "item": "cpu: /proc/stat",
+      "at": "/load/total",
+      "expect": "value"
+    },
+    {
+      "item": "clock: scaling_driver (missing in the virtual machine)",
+      "at": "/clocks/cpus/value/0/driver",
+      "expect": "no_such_file"
+    },
+    {
+      "item": "errors: thermal_throttle (missing)",
+      "at": "/counters/throttle/value/0",
+      "expect": "no_such_file"
+    },
+    {
+      "item": "errors: /proc/interrupts MCE (no such row on aarch64)",
+      "at": "/counters/interrupts/machine_check",
+      "expect": "not_listed"
+    },
+    {
+      "item": "errors: EDAC memory controllers (missing)",
+      "at": "/counters/edac/value",
+      "count": 0
+    },
+    {
+      "item": "power: RAPL (missing)",
+      "at": "/power/zones",
+      "expect": "no_such_file"
+    },
+    {
+      "item": "power: power supply type (missing)",
+      "at": "/power/supplies/value",
+      "count": 0
+    },
+    {
+      "item": "sensors: hwmon (none)",
+      "at": "/sensors/devices/value",
+      "count": 0
+    },
+    {
+      "item": "memory: /proc/meminfo",
+      "at": "/memory/info",
+      "expect": "value"
+    },
+    {
+      "item": "memory: pressure (PSI) memory",
+      "at": "/memory/pressure",
+      "expect": "value"
+    },
+    {
+      "item": "memory: udev SMBIOS memory devices (2)",
+      "at": "/memory/slots/value",
+      "count": 2
+    },
+    {
+      "item": "memory: SPD eeprom (missing)",
+      "at": "/memory/images/value",
+      "count": 0
+    },
+    {
+      "item": "board: DMI sys_vendor",
+      "at": "/system/dmi/sys_vendor/value",
+      "equals": "Microsoft Corporation"
+    },
+    {
+      "item": "board: DMI product_name",
+      "at": "/system/dmi/product_name/value",
+      "equals": "Virtual Machine"
+    },
+    {
+      "item": "board: DMI product_serial (denied)",
+      "at": "/system/dmi/product_serial",
+      "expect": "needs_privileges"
+    },
+    {
+      "item": "system: os-release",
+      "at": "/system/os/value/path",
+      "equals": "/etc/os-release"
+    },
+    {
+      "item": "system: kernel release",
+      "at": "/system/kernel",
+      "expect": "value"
+    },
+    {
+      "item": "gpu: Hyper-V synthetic video",
+      "at": "/system/graphics/value/0/driver/value",
+      "equals": "hyperv_drm"
+    },
+    {
+      "item": "storage: block device model (1)",
+      "at": "/system/drives/value",
+      "count": 1
+    },
+    {
+      "item": "storage: block device model",
+      "at": "/system/drives/value/0/model/value",
+      "equals": "Virtual Disk"
+    }
+  ]
+}

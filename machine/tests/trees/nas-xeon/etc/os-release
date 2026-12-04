@@ -1,0 +1,4 @@
+NAME="TrueNAS"
+ID=truenas
+VERSION_ID="25.10"
+PRETTY_NAME="TrueNAS 25.10"

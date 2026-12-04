@@ -50,6 +50,8 @@ Rules the compiler enforces through these boundaries:
 
 - `machine`, `engine` and `ramtest` do not depend on GLib or GTK.
 - `machine` starts no process and writes nothing. It only reads, below a root directory it is given.
+  The one exception is test code: its `test-util` feature builds synthetic trees in temporary
+  directories.
 - `unsafe_code` is denied for the whole workspace, and every member opts into the workspace lints,
   so an exception is made item by item with `#[expect(unsafe_code, reason = "...")]`. `ramtest` is
   the only member with such items: it maps memory and reads it back in ways the compiler must not
@@ -87,7 +89,7 @@ is as good as a live one. That is the seam for tests and for the demo mode.
 | `topology` | `/sys/devices/system/cpu` | Logical CPUs, cores, packages, shared caches. Kinds of cores from `cpu_core` and `cpu_atom`, else by highest clock. Preference ranking where the kernel has one |
 | `features` | `/proc/cpuinfo`, `cpu/vulnerabilities` | Name, family, model, stepping, microcode, flags, the state of the kernel's mitigations. Chooses the Mlucas build (SSE2, AVX2, AVX-512, ASIMD) and says whether OpenDCDiag can run (x86-64 with AVX2, FMA and BMI2) |
 | `clock` | `cpufreq` | Clock per logical CPU: `cpuinfo_avg_freq` where it exists, else `scaling_cur_freq` averaged; driver, governor, limits |
-| `load` | `/proc/stat` | Utilisation per logical CPU |
+| `load` | `/proc/stat` | The time counters per logical CPU; utilisation is the difference of two readings |
 | `sensors` | `/sys/class/hwmon` | Every device and channel, with label, value and limits |
 | `counters` | `thermal_throttle`, `/proc/interrupts`, EDAC, machine-check | Throttling and hardware errors the kernel counted |
 | `power` | `power_supply`, powercap | On mains or battery; configured power limits where they are readable |
@@ -113,8 +115,13 @@ What the research settled for this crate:
   call.
 
 A `Sampler` reads the changing values once a second: clocks, load, sensors, counters, memory
-pressure, power source. A sensor that is slow to read is read less often rather than delaying the
-others.
+pressure, power source. Each source has one thread, never replaced, with at most one read in
+flight. A source that is slow to read is read less often rather than delaying the others: a read
+still in flight at the end of its second gives "still reading", its late result is used for no
+sample, and the source is read every 2, 4, up to 16 seconds until a read is on time again. A read
+that never returns costs its source's one thread. The sampler takes its time from a
+`machine::time::Clock` (`machine::clock` is the clock of the CPUs), so tests drive it with a fake
+one.
 
 `Statistics` is a plain value fed with samples: for every sensor the minimum, maximum and average
 since the last reset, and the last five minutes for a sparkline. It exists with or without a test.
@@ -404,7 +411,7 @@ input that can be wrong.
 
 | What | How |
 | --- | --- |
-| `machine` | Recorded trees of the five machines the research measured (a desktop, two laptops, two servers) as fixtures; every reader runs against each. A capture tool records a tree and strips serial numbers |
+| `machine` | Recorded trees of the five machines the research measured (a desktop, two laptops, two servers) as fixtures; every reader runs against each. The `capture` example of the crate records a tree, strips serial numbers and publishes it only once it holds no private value and replays to its snapshot. `scripts/compare-machine.sh` reads the host, the Devel Flatpak and the host again and compares them (`machine::compare`): stable fields equal, live ones equal in presence and reason |
 | `machine::spd` | Byte images of real modules and the published examples |
 | Planning, verdicts, safety stops, cooling result | Unit tests of pure functions; recorded series |
 | Supervisor | Fake engines: small test programs that follow a script (pass, fail, exit, crash, hang, ignore a stop), run by the real supervisor with a fake clock |

@@ -1,0 +1,4 @@
+           CPU0     CPU1
+  0:         0         0  IR-IO-APIC    2-edge      timer
+DFR:         0         0   Deferred Error APIC interrupts
+MCE:         0         0   Machine check exceptions

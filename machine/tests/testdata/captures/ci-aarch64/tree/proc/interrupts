@@ -1,0 +1,20 @@
+           CPU0       CPU1       CPU2       CPU3       
+ 10:      42378      32107      32550      57501    GICv3  20 Level     arch_timer
+ 12:          0          0          0          0    GICv3  33 Level     uart-pl011
+ 14:       2008      19637         36          6    GICv3  18 Edge      Hyper-V VMbus
+ 15:          0          0          0          0    GICv3  35 Edge      ACPI:Ged
+ 16:          0          0          0          0    GICv3  23 Level     arm-pmu
+ 17:        762          0          0          0 HV-PCI-MSIX-a668:00:02.0   0 Edge      mlx5_async0@pci:a668:00:02.0
+ 18:        854          0          0          0 HV-PCI-MSIX-a668:00:02.0   1 Edge      mlx5_comp0@pci:a668:00:02.0
+ 19:          0       7572          0          0 HV-PCI-MSIX-a668:00:02.0   2 Edge      mlx5_comp1@pci:a668:00:02.0
+ 20:          0          0       1084          0 HV-PCI-MSIX-a668:00:02.0   3 Edge      mlx5_comp2@pci:a668:00:02.0
+ 21:          0          0          0       2752 HV-PCI-MSIX-a668:00:02.0   4 Edge      mlx5_comp3@pci:a668:00:02.0
+IPI0:       597        483        572        639       Rescheduling interrupts
+IPI1:     14650      11504      14081      11351       Function call interrupts
+IPI2:         0          0          0          0       CPU stop interrupts
+IPI3:         0          0          0          0       CPU stop NMIs
+IPI4:         0          0          0          0       Timer broadcast interrupts
+IPI5:       145         89        132        125       IRQ work interrupts
+IPI6:         0          0          0          0       CPU backtrace interrupts
+IPI7:         0          0          0          0       KGDB roundup interrupts
+Err:          0

@@ -26,5 +26,27 @@ authors.workspace = true
 repository.workspace = true
 publish = false
 
+[features]
+# For tests: inject the outcome of a read (ENODATA, EACCES) that a directory of plain files cannot
+# produce (Root::live_with_failures, Recorder::with_failures), and build synthetic roots
+# (test_util::Tree, in a temporary directory).
+test-util = ["dep:tempfile"]
+
+# The snapshot is serialised (serde), the recording manifest is JSON (serde_json); thiserror for
+# the error types, tracing for what is skipped.
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1"
+tempfile = { version = "3.27.0", optional = true }
+thiserror = "2"
+tracing = "0.1.44"
+
+# The crate itself with test-util, for its integration tests; proptest for the parsers; tempfile
+# for the synthetic roots and the capture's output.
+[dev-dependencies]
+machine = { path = ".", features = ["test-util"] }
+proptest = "1"
+tempfile = "3.27.0"
+
 [lints]
 workspace = true

@@ -20,6 +20,7 @@
 
 mod application;
 mod config;
+mod harness;
 mod window;
 
 use std::{
@@ -40,6 +41,11 @@ fn main() -> glib::ExitCode {
         .with_env_filter(filter)
         .with_writer(io::stderr)
         .init();
+
+    let args: Vec<String> = env::args().collect();
+    if let Some(harness_args) = harness::arguments(&args, config::is_devel()) {
+        return harness::run(harness_args);
+    }
 
     tracing::info!("GST {} ({})", config::VERSION, config::APP_ID);
     init_i18n(Path::new(config::LOCALEDIR));

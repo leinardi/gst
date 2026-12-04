@@ -14,4 +14,42 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Reads the machine: topology, CPU features, sensors, counters, memory modules, SPD and firmware
-//! names. It starts no process and writes nothing, and depends on no GLib or GTK crate.
+//! names. It starts no process and writes nothing (but the temporary trees of the `test-util`
+//! feature, for tests), and depends on no GLib or GTK crate.
+//!
+//! Every read goes through a [`Root`], the directory that stands for `/`, so that a recorded tree
+//! ([`recording`]) is as good as a live one. Every item is a [`Reading`]: a value, or no value with
+//! the [`Reason`]. Serial numbers are [`Private`]. [`compare`] tells what a sandbox reads
+//! differently from the host.
+
+pub mod clock;
+pub mod compare;
+pub mod counters;
+pub mod cpulist;
+pub mod features;
+pub mod load;
+pub mod memory;
+pub mod power;
+mod private;
+mod reading;
+pub mod recording;
+pub mod redact;
+mod root;
+pub mod sampler;
+pub mod sensors;
+mod snapshot;
+pub mod spd;
+pub mod statistics;
+pub mod system;
+#[cfg(feature = "test-util")]
+pub mod test_util;
+pub mod time;
+pub mod topology;
+pub mod validate;
+
+pub use crate::{
+    private::Private,
+    reading::{Reading, Reason},
+    root::{Bound, Failure, Outcome, Root},
+    snapshot::Snapshot,
+};

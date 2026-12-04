@@ -144,56 +144,158 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
 ## M1: the `machine` crate
 
 1. **(code) Root and recording**: everything is read below a given root, with size caps; `ENODATA`
-   means no value now; `/run/host/os-release` in Flatpak. A recording root that logs and copies the
-   paths opened through it, with the redaction rules: serial numbers, the host name and UUIDs, in
-   text files, in the fields of the udev database and in the serial and date bytes of the SPD. The
-   harness gets its first command, `machine`, which prints the snapshot as JSON; with
-   `--record <dir>` it is the capture tool, writing the redacted copy of every file it read into a
-   tree. Done when: DW, plus a test reader run through the recording root over a synthetic tree,
-   then replayed from the recording, gives the same values, `machine --record` over a synthetic tree
-   writes a tree that replays to the same snapshot and holds none of its serial numbers, and
-   redaction tests cover a serial in a text file, a serial field of the udev database and the serial
-   bytes of an SPD image. The real captures wait for task 9: they need the readers of tasks 2 to 7.
+   means no value now; `/run/host/os-release` in Flatpak. A recording root that keeps the first
+   observation of every operation (the bytes of a read, a listing, a link, a failed read) and
+   answers every later call from it, during the capture as on replay; with the redaction rules:
+   serial numbers, the host name and UUIDs, in text files, in the fields of the udev database and in
+   the serial and date bytes of the SPD. The capture tool is the `capture` example of the `machine`
+   crate, without GTK and built statically (`make machine-capture`), so that it runs on any of the
+   machines: `capture <dir>` writes the redacted tree, its manifest and its snapshot, and publishes
+   them only once they hold no private value and replay to that snapshot; `capture --snapshot`
+   prints the snapshot as JSON. The harness gets its first command, `machine`, which prints the
+   same snapshot in the Devel build and the Devel Flatpak. Done when: DW, plus a test reader run
+   through the recording root over a synthetic tree, then replayed from the recording (also from a
+   git clone of it), gives the same values and failures, `capture` over a synthetic tree writes a
+   tree that replays to its snapshot and holds none of its serial numbers, a private value the
+   redactor misses fails the capture and publishes nothing, and redaction tests cover a serial in a
+   text file, a serial field of the udev database and the serial bytes of an SPD image. The real
+   captures wait for task 9: they need the readers of tasks 2 to 7. **Done** on 2026-12-03:
+   `machine::Root` (live, recording, replay), `recording`, `redact`, `validate`, `Private`, an
+   empty `Snapshot`, the `capture` example and `gst harness machine`; the integration tests
+   `machine/tests/recording.rs` and `machine/tests/capture.rs` cover the list above, with `ENODATA`
+   injected through the `test-util` feature, since a directory of files cannot produce it.
 2. **(code) Topology and features**: CPUs, cores, packages, caches, core kinds (`cpu_core` and
    `cpu_atom`, else the highest clock), the preference ranking, `/proc/cpuinfo` on x86-64 and
    aarch64, the choice of the Mlucas build, whether OpenDCDiag is available, the mitigations. Done
    when: DW, plus hand-built trees for a hybrid Intel CPU, an AMD CPU with two cache groups and an
    aarch64 `cpuinfo` give the expected topology, core kinds, build choice and availability of the
-   diagnostic.
+   diagnostic. **Done** on 2026-12-04:
+   `machine::topology` and `machine::features` in the snapshot, with the trees `intel-hybrid`,
+   `amd-two-ccx` and `aarch64` of `machine/tests/trees/`; a generated 512-CPU `cpuinfo` (over 1
+   MiB) is read whole, and one over its bound gives "input larger than expected" and no build
+   choice. Core kinds without the hybrid PMUs are grouped by `cpuinfo_max_freq`, not by CPPC
+   `highest_perf`, which AMD sets per core (236 to 166 on the 5950X) as a preference, not a kind;
+   kept so on 2026-12-04 after asking, although the plan named CPPC first.
 3. **(code) Clock, load, counters, power source**: `cpuinfo_avg_freq`, else the average of
    `scaling_cur_freq`; `/proc/stat`; `thermal_throttle`; interrupts; EDAC; machine checks;
    `power_supply`; powercap. Done when: DW, plus two snapshots of a hand-built tree give the
    expected load, and a missing or `ENODATA` file of each kind gives no value, with its reason.
+   **Done** on 2026-12-04: `machine::clock`, `load`, `counters` and `power` in the snapshot. The
+   snapshot keeps the raw counters of `/proc/stat`; `load::utilisation` is the difference of two
+   readings. The trees `intel-hybrid` and `amd-two-ccx` gain these files, and `nas-ryzen` and
+   `nas-xeon` stand in for the TrueNAS machines (kernel 6.12 without `cpuinfo_avg_freq`, the
+   `amd64` and `ie31200` EDAC drivers, RAPL limits 71 and 100 W), reduced to two CPUs each. A
+   hand-built tree marks an empty directory with `.gitkeep`, which a live root never lists.
 4. **(code) Sensors**: hwmon devices and channels, identity by driver, device path and channel,
    labels, plausibility of the limits with the discarded limits kept, power only from sensors. Done
    when: DW, plus the identity survives renumbered `hwmonN` directories in a test tree, and an
    implausible limit is reported as discarded, with its value.
+   **Done** on 2026-12-04: `machine::sensors` in the snapshot. A channel's identity is the driver,
+   the device its `device` link leads to (else the directory above `hwmon/hwmonN`) and the
+   channel; values outside the range of their kind are no value, and limits outside the range of
+   limits of their kind are kept with the reason they do not count (the `-273.15 °C` minimum of an
+   NVMe drive, a 255 °C placeholder); a value at or past its limit never discards the limit. Power
+   is read from `powerN` only, `_average` where there is no `_input`, as on the integrated graphics
+   of the Ryzen NAS (`PPT`).
 5. **(code) Memory**: `meminfo`, pressure, the modules from the udev database, the SPD files. Done
    when: DW, plus a tree with populated and empty slots gives one entry per slot, and absent SPD
    files give the reason "not exposed for these modules".
+   **Done** on 2026-12-04: `machine::memory` in the snapshot, with the identity decoding of
+   `machine::spd` (type, length, base CRCs, JEP106 manufacturer with its parity, serial). An image
+   is assigned only when its valid serial and manufacturer equal those of exactly one slot; on the
+   development machine the four DDR4 images go to their slots by serial, and `0-0051` belongs to
+   the third slot, not the second. Redaction keeps exactly the udev fields the reader uses.
 6. **(code) SPD decoder** for DDR4 and DDR5 with XMP and EXPO, as pure functions. Done when: DW,
    plus real and published images decode to their documented values, and arbitrary bytes never make
    it panic (property test).
+   **Done** on 2026-12-04: `machine::spd::decode` (organisation and size, manufacturers, part
+   number, JEDEC base timings, XMP 2.0, XMP 3.0 and EXPO profiles, each block checked by its CRC
+   where the format has one), and the decoded image in the memory snapshot. Three published DDR5
+   images (`machine/tests/spd/`, GPL-3.0, among them a Team Group UD5-6000 with two XMP and two
+   EXPO profiles) and built DDR4 ones decode to their documented values; the real DDR4 images of
+   the development machine decode to DDR4-2666 CL19 and XMP DDR4-4000 18-19-19-39 at 1.35 V, and
+   are asserted with the captures of task 9. The capture validator no longer scans the binary
+   fields of an SPD image (base configuration, manufacturing fields, XMP and EXPO structures) for
+   identifier shapes, since DDR5 timing bytes read as text formed a false alphanumeric run; the
+   profile names, the manufacturer-specific bytes and the end-user bytes it still scans.
 7. **(code) System**: DMI and firmware names, `os-release`, the kernel, graphics cards, drives. Done
    when: DW, plus in a tree laid out as the sandbox sees it, the distribution comes from
    `/run/host/os-release`, and the DMI fields that need root are absent with that reason.
+   **Done** on 2026-12-04: `machine::system` in the snapshot: the DMI names, the serials and the
+   UUID private (serialised only as present, or with their reason), `os-release` from the host in
+   a sandbox (`/usr/lib/os-release` when `/etc/os-release` is absent on the host), `/proc/version`,
+   the DRM cards with their PCI ids and driver, and the drives (model, size, rotational, removable;
+   the NVMe serial private; no hidden multipath paths or MMC boot areas). The NAS trees gain the
+   kernel 6.12, the distribution and the boards of spike 4. The capture validator learned two
+   public identifiers: kernel block device names (`nvme0n1p1`) in paths, and drive models in the
+   `model` attribute of an NVMe controller or SCSI device and in the drives of the snapshot. On
+   the development machine the four drives, the `amdgpu` card and Ubuntu 26.04 are read, the
+   serials need root, and the capture validates.
 8. **(code) Sampler and statistics**: one sample a second, an injected clock with the clippy ban on
    reading the time directly, slow sources read less often, minimum, maximum, average and the last
    five minutes. Done when: DW, plus a source that takes 3 s does not delay the others in a test.
-9. **(code) Captures**: the five machines recorded with the recording root now that every reader
-   exists, plus an aarch64 tree from a CI job (the Raspberry Pi 3 later). Done when: DW, plus each
+   **Done** on 2026-12-04: `machine::sampler`, `machine::statistics`, and the `Clock` trait with
+   `SystemClock` and `FakeClock` in `machine::time`, since `machine::clock` already holds the CPU
+   clocks; `clippy.toml` bans `Instant::now` and `SystemTime::now`. On the fake clock a source
+   whose first read takes 3 s delays no other, its late result is used for no sample, it is read
+   less often and then every second again; a source blocked forever keeps its one thread over 30
+   ticks, and `stop` returns within its bound with that worker detached. Seconds missed by a
+   stalled sampler thread get no sample and slow no source.
+9. **(code) Captures**: the machines recorded with `capture` now that every reader exists, plus an
+   aarch64 tree from a CI job (the Raspberry Pi 3 later). Done when: DW, plus each
    recording replays to the sanitised snapshot taken in the same capture run (not to a fresh live
    read, since clocks and counters move), and contains none of that machine's serial numbers.
+   **Done** on 2026-12-04 for the development machine: `machine/tests/testdata/captures/`
+   `desktop-5950x`, byte for byte (under `testdata/`, which no hook tidies), replays to its
+   `snapshot.json`; a test finds a placeholder in every serial place and no identifier shape. Its
+   four SPD images decode to JEDEC DDR4-2666 (`tCKmin` 750 ps) and XMP DDR4-4000 18-19-19-39 at
+   1.35 V, udev reports 3600 MT/s rated and configured, and each image goes to its slot by serial.
+   The laptops and the 5655G NAS followed: `laptop-13700h` (hybrid, DDR5, with no SPD driver
+   bound, so no image), `laptop-6600u` and `nas-5655g`, the NAS from its user's
+   runtime directory because `/home` and `/tmp` are `noexec` there. The validator learned the
+   interface names that tell where the device sits (`enp0s31f6`), and takes the ones built from
+   a MAC address (`enx`...) for one. The Dell's two identical modules carry zero serials: its one
+   SPD image decodes and goes to no slot; the NAS's two images go to slots 1 and 3 by serial.
+   `machine/tests/expectations/` holds the rows of the spike 4 table for each capture and for the
+   NAS trees as far as they reproduce them, checked by a test that refuses an item asserting
+   nothing; `amdgpu` keeps 6 channels on the desktop and 4 on the NAS where the table counted 7
+   and 5 paths. The dispatch-only `capture` job of `ci.yaml` on `ubuntu-26.04-arm` is ready for
+   the aarch64 tree; `ci_gates` accepts a job whose only condition is a manual dispatch as no
+   gate. The E-2124G NAS (`nas-e2124g`) followed the same day, and with it the redaction of
+   the SPD manufacturer's data and the reserved bytes after it (DDR4 bytes 353 to 383, DDR5 555 to
+   639), where its Hynix module
+   keeps a lot code and the desktop's Crucial ones a number in ASCII; every capture was retaken
+   with it. The aarch64 tree came last, from the `capture` job (`ci-aarch64`): a Hyper-V virtual
+   machine on Azure with four Neoverse cores, no cpufreq, no hwmon and no SPD, so core kinds have
+   no value (`no_such_file`); Mlucas ASIMD is chosen and the Processor Diagnostic is `not_x86`.
+   For it the validator learned the two Hyper-V instance GUIDs that are the same on every virtual
+   machine (the SCSI controller and the video device, below the VMBus alone), the redactor the
+   firmware filler `None`, and the job uploads the capture as one tar file, since an artifact may
+   not hold a file name with a colon.
 
-**Done when** every reader passes against the trees of the five machines the research measured, and
-the values agree with [the table of spike 4](research/spikes/06-data-coverage-table.md). Also, the
-Devel Flatpak and the host, read in the same minute, agree: the stable fields (topology, features,
-sensor identities and limits, memory modules, system) are equal except where spike 4 says the
-sandbox hides them, and the live fields (clocks, load, counters, pressure, sensor values) agree in
-whether a value is there and, when it is not, in the reason.
+**Done when** every reader passes against the captures of the five machines the research measured
+(`machine/tests/testdata/captures/`), the aarch64 one and the hand-built NAS trees, and the rows of
+[the table of spike 4](research/spikes/06-data-coverage-table.md) for each captured machine pass
+(`machine/tests/expectations/`). Also, the Devel Flatpak and the host agree:
+`scripts/compare-machine.sh <capture>` reads a triple, the host (`capture --snapshot`), the
+sandbox (`gst harness machine`) and the host again, and `capture --compare`
+(`machine::compare::triple`) tells **equal** (0); **difference** (1), a stable field (topology,
+features, sensor identities and limits, memory modules, system) the sandbox reads otherwise than
+both host reads, beyond the os-release path spike 4 expects; **suspect** (4), a live field (clocks,
+load counters, counters, memory totals and pressure, sensor values, power supply state) whose
+presence or reason differs in the sandbox alone; **state change** (2), the host reads disagree.
+A difference fails at once; any other outcome is retried, up to three triples; a suspect found
+again in another triple is a difference (`capture --recurring`). It passes with an equal triple
+and no difference; with neither it is **inconclusive** (3), which does not pass.
 
-**By hand**: capture the five machines (the two laptops and the two TrueNAS machines over SSH, each
-asked first). SPD images of DDR5 modules with EXPO or XMP 3.0, if a machine exposes them.
+**Result** on 2026-12-04: equal on the first triple on the development machine, laptop 1 (13700H)
+and laptop 2 (6600U), the only field apart the expected os-release path. On the laptops the Devel
+bundle was installed for the run and removed after it; laptop 2 got the GNOME 51 runtime for it.
+**Open**:
+CI green on the pull request.
+
+**By hand**: the five machines are captured (task 9). No machine exposes a DDR5 SPD image, so the
+DDR5 decoder is tested with the published images only.
 
 ## M2: the memory worker
 
