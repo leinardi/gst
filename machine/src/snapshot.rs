@@ -19,7 +19,7 @@ use serde::Serialize;
 
 use crate::{
     clock::Clocks, counters::Counters, features::Features, load::Load, memory::Memory,
-    power::Power, root::Root, sensors::Sensors, topology::Topology,
+    power::Power, root::Root, sensors::Sensors, system::System, topology::Topology,
 };
 
 /// What the machine looks like at one moment. Private values are not part of its serialisation.
@@ -42,6 +42,8 @@ pub struct Snapshot {
     pub sensors: Sensors,
     /// Memory, its modules and their SPD.
     pub memory: Memory,
+    /// The firmware's names, the distribution, the kernel, the graphics cards and the drives.
+    pub system: System,
 }
 
 impl Snapshot {
@@ -57,6 +59,7 @@ impl Snapshot {
             power: Power::read(root),
             sensors: Sensors::read(root),
             memory: Memory::read(root),
+            system: System::read(root),
             topology,
         }
     }

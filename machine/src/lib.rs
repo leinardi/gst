@@ -36,6 +36,7 @@ mod root;
 pub mod sensors;
 mod snapshot;
 pub mod spd;
+pub mod system;
 #[cfg(feature = "test-util")]
 pub mod test_util;
 pub mod topology;

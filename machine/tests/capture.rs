@@ -548,6 +548,50 @@ fn a_decoded_image_with_xmp_names_captures_and_replays_to_its_snapshot() {
 }
 
 #[test]
+fn the_system_captures_with_its_drive_models_and_without_its_serials() {
+    const NVME: &str = "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0";
+    let tree = Tree::new();
+    tree.file("/sys/class/dmi/id/board_name", "ROG CROSSHAIR VII HERO\n")
+        .file(
+            "/sys/class/dmi/id/product_serial",
+            format!("{BOARD_SERIAL}\n"),
+        )
+        .file("/sys/class/dmi/id/product_uuid", format!("{UUID}\n"))
+        .file(&format!("{NVME}/model"), "CT2000MX500SSD1\n")
+        .file(&format!("{NVME}/serial"), "S7DSNJ0X123456A\n")
+        .file(&format!("{NVME}/nvme0n1/size"), "7814037168\n")
+        .file(&format!("{NVME}/nvme0n1/nvme0n1p1/partition"), "1\n")
+        .link(&format!("{NVME}/nvme0n1/device"), "../../nvme0")
+        .link(
+            "/sys/class/block/nvme0n1",
+            &format!("../../..{NVME}/nvme0n1"),
+        )
+        .link(
+            "/sys/class/block/nvme0n1p1",
+            &format!("../../..{NVME}/nvme0n1/nvme0n1p1"),
+        );
+    let (_parent, out) = output(&tree);
+    publish::capture(tree.path(), &out, machine::Snapshot::read).unwrap();
+    let snapshot = machine::Snapshot::read(&Recording::load(&out).unwrap().into_root());
+    assert_eq!(
+        publish::to_json(&snapshot).unwrap(),
+        fs::read_to_string(out.join(publish::SNAPSHOT)).unwrap()
+    );
+    let Reading::Value(drives) = &snapshot.system.drives else {
+        panic!("no drives");
+    };
+    assert_eq!(
+        drives[0].model,
+        Reading::Value("CT2000MX500SSD1".to_owned())
+    );
+    for (path, contents) in files(&out) {
+        for private in [BOARD_SERIAL.as_bytes(), UUID.as_bytes(), b"S7DSNJ0X123456A"] {
+            assert!(!contains(&contents, private), "{path}");
+        }
+    }
+}
+
+#[test]
 fn images_that_identify_nothing_stay_unassigned_through_capture_and_replay() {
     for (slot, image) in [
         ("00000000", [0; 4]),

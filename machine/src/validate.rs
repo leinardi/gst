@@ -26,6 +26,8 @@
 //! | --- | --- |
 //! | A device name below `/sys/bus/wmi/devices/`, or below a `wmi_bus-*` directory | A WMI GUID, which the firmware vendor fixed for every board of a model |
 //! | Any path component | A PCI device name (`0000:00:14.0`) or an ACPI one (`PNP0C14:00`) |
+//! | Any path component | A kernel block device name: an NVMe namespace (`nvme0n1p1`) or an MMC device (`mmcblk0p2`) |
+//! | The `model` attribute of an NVMe controller or a SCSI device below `/sys/devices/`, the `model` of a drive in the snapshot | A drive model |
 //! | The udev `MEMORY_DEVICE_<n>_PART_NUMBER` value, the SPD part-number bytes, a `part_number` field of the snapshot | A module part number |
 //! | The binary fields of an SPD image of a known layout: its base configuration, its manufacturing fields (the part number among them), its XMP and EXPO structures but the XMP 3.0 profile names | Any: they are numbers, and the serial among them redaction replaced |
 
@@ -144,7 +146,7 @@ pub fn check(recording: &Recording, snapshot: &str, private: &PrivateValues) -> 
         check_path(&resolved, private, &mut findings);
     }
     match serde_json::from_str::<Value>(snapshot) {
-        Ok(value) => check_json(None, &value, private, &mut findings),
+        Ok(value) => check_json(&mut Vec::new(), &value, private, &mut findings),
         Err(_) => check_text(SNAPSHOT_PLACE, snapshot.as_bytes(), private, &mut findings),
     }
     findings
@@ -154,14 +156,14 @@ const MANIFEST_PLACE: &str = "recording.json";
 const SNAPSHOT_PLACE: &str = "snapshot.json";
 
 fn check_json(
-    key: Option<&str>,
+    fields: &mut Vec<String>,
     value: &Value,
     private: &PrivateValues,
     findings: &mut Vec<Finding>,
 ) {
     match value {
         Value::String(text) => {
-            if key == Some("part_number") {
+            if public_identifier_field(fields) {
                 check_private(SNAPSHOT_PLACE, text.as_bytes(), false, private, findings);
             } else if text.starts_with('/') {
                 check_path_at(SNAPSHOT_PLACE, text, private, findings);
@@ -171,17 +173,49 @@ fn check_json(
         }
         Value::Array(items) => {
             for item in items {
-                check_json(key, item, private, findings);
+                check_json(fields, item, private, findings);
             }
         }
-        Value::Object(fields) => {
-            for (name, field) in fields {
+        Value::Object(object) => {
+            for (name, field) in object {
                 check_text(SNAPSHOT_PLACE, name.as_bytes(), private, findings);
-                check_json(Some(name), field, private, findings);
+                // The value of a reading is its field's: it adds no field of its own.
+                if name == "value" {
+                    check_json(fields, field, private, findings);
+                } else {
+                    fields.push(name.clone());
+                    check_json(fields, field, private, findings);
+                    fields.pop();
+                }
             }
         }
         Value::Null | Value::Bool(_) | Value::Number(_) => {}
     }
+}
+
+/// Whether the snapshot field at `fields` (the names leading to it, readings left out) holds a
+/// public identifier: a module part number (`part_number`), a drive model (`drives`, `model`).
+fn public_identifier_field(fields: &[String]) -> bool {
+    match fields {
+        [.., last] if last == "part_number" => true,
+        [.., drives, model] => drives == "drives" && model == "model",
+        _ => false,
+    }
+}
+
+/// Whether `path` is the `model` attribute of a drive: of an NVMe controller (`nvme0`) or of a
+/// SCSI device (`1:0:0:0`), below `/sys/devices/`.
+fn is_drive_model(path: &str) -> bool {
+    let Some(directory) = path
+        .strip_prefix("/sys/devices/")
+        .and_then(|path| path.strip_suffix("/model"))
+    else {
+        return false;
+    };
+    let device = directory.rsplit('/').next().unwrap_or_default();
+    let digits = |text: &str| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit());
+    device.strip_prefix("nvme").is_some_and(digits)
+        || (device.split(':').count() == 4 && device.split(':').all(digits))
 }
 
 fn check_path(path: &str, private: &PrivateValues, findings: &mut Vec<Finding>) {
@@ -211,7 +245,40 @@ fn known_identifier(components: &[&str], index: usize) -> bool {
             .checked_sub(1)
             .and_then(|previous| components.get(previous))
             .is_some_and(|previous| previous.starts_with("wmi_bus-"));
-    (wmi_place && is_wmi_guid(component)) || is_pci_name(component) || is_acpi_name(component)
+    (wmi_place && is_wmi_guid(component))
+        || is_pci_name(component)
+        || is_acpi_name(component)
+        || is_block_device_name(component)
+}
+
+/// A kernel block device name with letters and numbers mixed: an NVMe namespace (`nvme0n1`,
+/// `nvme0c1n1`) or an MMC device (`mmcblk0`, `mmcblk0boot0`, `mmcblk0rpmb`), either with a
+/// partition (`p1`).
+fn is_block_device_name(component: &str) -> bool {
+    /// The rest after a run of at least one digit; `None` without one.
+    fn number(text: &str) -> Option<&str> {
+        let rest = text.trim_start_matches(|character: char| character.is_ascii_digit());
+        (rest.len() < text.len()).then_some(rest)
+    }
+    /// Whether `text` is empty or a partition, `p` and a number.
+    fn partition(text: &str) -> bool {
+        text.is_empty() || text.strip_prefix('p').and_then(number) == Some("")
+    }
+    if let Some(rest) = component.strip_prefix("nvme").and_then(number) {
+        let rest = rest.strip_prefix('c').and_then(number).unwrap_or(rest);
+        return rest
+            .strip_prefix('n')
+            .and_then(number)
+            .is_some_and(partition);
+    }
+    component
+        .strip_prefix("mmcblk")
+        .and_then(number)
+        .is_some_and(|rest| {
+            partition(rest)
+                || rest == "rpmb"
+                || rest.strip_prefix("boot").and_then(number) == Some("")
+        })
 }
 
 /// A GUID, with the `-<n>` the kernel appends to a second device of the same GUID.
@@ -275,6 +342,9 @@ fn check_contents(
     }
     if path.starts_with("/run/udev/data/") {
         mask_udev_part_numbers(&mut masked);
+    }
+    if is_drive_model(path) {
+        masked.fill(b' ');
     }
     push_shapes(path, &masked, findings);
 }
@@ -480,6 +550,68 @@ mod tests {
         assert_eq!(kinds("eui.0025385b71b0d3c2"), [Shape::HexRun]);
         assert_eq!(kinds("BLM16G40C18U4B.M8FB1"), [Shape::AlphanumericRun]);
         assert_eq!(kinds("S4EWNX0R123456"), [Shape::AlphanumericRun]);
+    }
+
+    #[test]
+    fn drive_models_are_known_in_their_places_only() {
+        assert!(is_drive_model(
+            "/sys/devices/pci0000:00/0000:00:01.1/0000:01:00.0/nvme/nvme0/model"
+        ));
+        assert!(is_drive_model(
+            "/sys/devices/pci0000:00/0000:00:01.3/ata2/host1/target1:0:0/1:0:0:0/model"
+        ));
+        assert!(!is_drive_model("/sys/devices/platform/foo/model"));
+        assert!(!is_drive_model("/sys/class/block/sda/device/model"));
+        let fields = |names: &[&str]| {
+            names
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect::<Vec<_>>()
+        };
+        assert!(public_identifier_field(&fields(&[
+            "system", "drives", "model"
+        ])));
+        assert!(public_identifier_field(&fields(&[
+            "memory",
+            "slots",
+            "module",
+            "part_number"
+        ])));
+        assert!(!public_identifier_field(&fields(&[
+            "features", "cpu", "model"
+        ])));
+        assert!(!public_identifier_field(&fields(&[
+            "system",
+            "dmi",
+            "product_name"
+        ])));
+    }
+
+    #[test]
+    fn kernel_block_device_names_are_known() {
+        for name in [
+            "nvme0n1",
+            "nvme0n1p4",
+            "nvme12c3n1p10",
+            "mmcblk0",
+            "mmcblk0p2",
+            "mmcblk1boot0",
+            "mmcblk0rpmb",
+        ] {
+            assert!(is_block_device_name(name), "{name}");
+        }
+        for name in [
+            "nvme",
+            "nvme0",
+            "nvme0n",
+            "nvme0n1p",
+            "nvme0n1x1",
+            "mmcblk",
+            "mmcblk0q1",
+            "S4EWNX0R123456",
+        ] {
+            assert!(!is_block_device_name(name), "{name}");
+        }
     }
 
     #[test]

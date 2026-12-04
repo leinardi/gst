@@ -32,4 +32,6 @@ doc-valid-idents = [
     "GLib",
     # The processor diagnostic, named in the docs of machine::features.
     "OpenDCDiag",
+    # The drive interface, named in the docs of machine::system and machine::validate.
+    "NVMe",
 ]

@@ -220,6 +220,16 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
 7. **(code) System**: DMI and firmware names, `os-release`, the kernel, graphics cards, drives. Done
    when: DW, plus in a tree laid out as the sandbox sees it, the distribution comes from
    `/run/host/os-release`, and the DMI fields that need root are absent with that reason.
+   **Done** on 2026-12-04: `machine::system` in the snapshot: the DMI names, the serials and the
+   UUID private (serialised only as present, or with their reason), `os-release` from the host in
+   a sandbox (`/usr/lib/os-release` when `/etc/os-release` is absent on the host), `/proc/version`,
+   the DRM cards with their PCI ids and driver, and the drives (model, size, rotational, removable;
+   the NVMe serial private; no hidden multipath paths or MMC boot areas). The NAS trees gain the
+   kernel 6.12, the distribution and the boards of spike 4. The capture validator learned two
+   public identifiers: kernel block device names (`nvme0n1p1`) in paths, and drive models in the
+   `model` attribute of an NVMe controller or SCSI device and in the drives of the snapshot. On
+   the development machine the four drives, the `amdgpu` card and Ubuntu 26.04 are read, the
+   serials need root, and the capture validates.
 8. **(code) Sampler and statistics**: one sample a second, an injected clock with the clippy ban on
    reading the time directly, slow sources read less often, minimum, maximum, average and the last
    five minutes. Done when: DW, plus a source that takes 3 s does not delay the others in a test.
