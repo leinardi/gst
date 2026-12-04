@@ -40,6 +40,7 @@ use machine::time::Clock;
 use crate::lock::ActiveRun;
 use crate::plan::{Memory, Mlucas, Plan, Span, Turn, Work};
 use crate::process::Control;
+use crate::safety::{Action, Safety, Watch};
 
 pub use event::{
     Abort, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
@@ -138,6 +139,8 @@ pub struct Settings {
     pub seed: u64,
     /// The bounds.
     pub bounds: Bounds,
+    /// The safety stops in force, checked on every sample while the run prepares and runs.
+    pub safety: Safety,
 }
 
 /// A request to a running run.
@@ -276,6 +279,8 @@ struct Runner {
     failures: BTreeMap<u32, u32>,
     /// The Core by Core turn that runs, and its round.
     open_turn: Option<(u64, Turn)>,
+    /// The safety checks of the samples.
+    watch: Watch,
 }
 
 impl Runner {
@@ -304,6 +309,7 @@ impl Runner {
             counters: None,
             failures: BTreeMap::new(),
             open_turn: None,
+            watch: Watch::new(),
         }
     }
 
@@ -581,7 +587,14 @@ impl Runner {
         }
         for sample in samples {
             self.kernel_errors(&sample.counters);
+            let action = self.watch.check(&self.settings.safety, &sample);
             self.emit(EventKind::Sample(Box::new(sample)));
+            match action {
+                // Once stopping, a safety stop changes nothing (stop() ignores it).
+                Some(Action::Stop(stop)) => self.stop(StopReason::Safety(stop)),
+                Some(Action::SwitchedToBattery) => self.emit(EventKind::SwitchedToBattery),
+                None => {}
+            }
         }
     }
 
@@ -732,8 +745,14 @@ impl Runner {
             Role::Diagnostic { .. } | Role::Memory { .. } => false,
         };
         match end {
+            // The worker backed off (its status 3): the safety stop "Short of Memory".
+            End::Aborted(Abort::ShortOfMemory) => {
+                self.stop(StopReason::Safety(SafetyStop::ShortOfMemory));
+            }
+            End::Failed if proc.backed_off() => {
+                self.stop(StopReason::Safety(SafetyStop::ShortOfMemory));
+            }
             End::Aborted(abort) => self.abort(abort),
-            End::Failed if proc.backed_off() => self.abort(Abort::ShortOfMemory),
             End::Slice | End::Failed
                 if restart && self.phase == Phase::Running && !self.turn_over() =>
             {

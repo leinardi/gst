@@ -40,6 +40,11 @@ pub const ACTIVE_RUN: &str = "active-run.lock";
 /// The lock the guards hold shared, through their engines.
 pub const ENGINES: &str = "engines.lock";
 
+/// How many times a start tries the active-run lock, and the pause between tries: a probe of
+/// [`another_run`] holds it shared for well under a millisecond.
+const PROBE_TRIES: u32 = 5;
+const PROBE_PAUSE: std::time::Duration = std::time::Duration::from_millis(2);
+
 /// Why a start is refused.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Refused {
@@ -101,7 +106,16 @@ impl ActiveRun {
                 source,
             })?;
         let active = open(&directory.join(ACTIVE_RUN))?;
-        if !try_exclusive(&active, &directory.join(ACTIVE_RUN))? {
+        // A probe of `another_run` holds it shared for an instant: a few tries see past it.
+        let mut taken = false;
+        for _ in 0..PROBE_TRIES {
+            taken = try_exclusive(&active, &directory.join(ACTIVE_RUN))?;
+            if taken {
+                break;
+            }
+            std::thread::sleep(PROBE_PAUSE);
+        }
+        if !taken {
             return Err(AcquireError::Refused(Refused::AlreadyRunning));
         }
         let engines = directory.join(ENGINES);
@@ -122,6 +136,28 @@ impl ActiveRun {
     pub fn engines(&self) -> &Path {
         &self.engines
     }
+}
+
+/// Whether another run holds the locks in `runtime`, or its engines are still ending: the warning
+/// "A test is already running". It holds the active-run lock shared, never exclusive, for an
+/// instant: a start that meets it tries again (`acquire`). An error reading the locks counts as no
+/// run, which the start itself then reports.
+#[must_use]
+pub fn another_run(runtime: &Path) -> bool {
+    let directory = runtime.join(DIRECTORY);
+    let (Ok(active), Ok(engines)) = (
+        open(&directory.join(ACTIVE_RUN)),
+        open(&directory.join(ENGINES)),
+    ) else {
+        return false;
+    };
+    let shared = rustix::fs::flock(&active, FlockOperation::NonBlockingLockShared);
+    if shared == Err(Errno::WOULDBLOCK) {
+        return true;
+    }
+    // No run can start while this probe holds the active-run lock shared, so no guard takes a
+    // lease meanwhile.
+    try_exclusive(&engines, &directory.join(ENGINES)).is_ok_and(|taken| !taken)
 }
 
 fn open(path: &Path) -> Result<File, AcquireError> {
@@ -170,7 +206,19 @@ mod tests {
             ActiveRun::acquire(runtime.path()),
             Err(AcquireError::Refused(Refused::AlreadyRunning))
         ));
+        assert!(another_run(runtime.path()));
         drop(first);
+        assert!(!another_run(runtime.path()));
+        // A probe that holds the lock shared does not refuse a start.
+        let active = File::open(runtime.path().join(DIRECTORY).join(ACTIVE_RUN)).unwrap();
+        rustix::fs::flock(&active, FlockOperation::LockShared).unwrap();
+        let probe = std::thread::spawn(move || {
+            std::thread::sleep(PROBE_PAUSE);
+            drop(active);
+        });
+        let during = ActiveRun::acquire(runtime.path()).unwrap();
+        probe.join().unwrap();
+        drop(during);
         let second = ActiveRun::acquire(runtime.path()).unwrap();
         assert!(second.engines().ends_with("gst/engines.lock"));
     }

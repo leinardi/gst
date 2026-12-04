@@ -21,6 +21,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 
 use engine::plan::Turn;
+use engine::safety::{Limit, LimitSource};
 use engine::sequence::OnFailure;
 use engine::state::{
     AbortReason, CpuState, Layout, LogKind, Phase, RunState, Setup, StepSetup, StepState, Then,
@@ -297,8 +298,8 @@ fn rule_24_the_step_where_a_run_ended_shows_that_verdict() {
     let cases = [
         (EventKind::Stopping(StopReason::User), Verdict::Stopped),
         (
-            EventKind::Stopping(StopReason::Safety(SafetyStop::Temperature)),
-            Verdict::Aborted(AbortReason::Safety(SafetyStop::Temperature)),
+            EventKind::Stopping(StopReason::Safety(HOT)),
+            Verdict::Aborted(AbortReason::Safety(HOT)),
         ),
         (
             EventKind::Aborted(Abort::GuardFailed),
@@ -335,6 +336,15 @@ fn rule_24_the_step_where_a_run_ended_shows_that_verdict() {
     assert_eq!(interruption.place.step, Some(1));
     assert_eq!(feed.state.steps()[2], StepState::Waiting);
 }
+
+/// A temperature stop at the user's 90 °C.
+const HOT: SafetyStop = SafetyStop::Temperature {
+    reached: 90_100,
+    limit: Limit {
+        millidegrees: 90_000,
+        source: LimitSource::User,
+    },
+};
 
 fn core_by_core(rounds: Option<u64>) -> Setup {
     let turns = vec![
@@ -725,6 +735,24 @@ fn a_step_passes_only_when_every_unit_passed() {
         Verdict::Aborted(AbortReason::NothingVerified)
     );
     assert_eq!(feed.state.cpu_state(1), CpuState::NoErrorsBeforeStop);
+}
+
+#[test]
+fn a_switch_to_battery_with_the_preference_off_is_an_event() {
+    let mut feed = Feed::new(all_cores());
+    feed.at(EventKind::Started)
+        .then(EventKind::SwitchedToBattery);
+    assert_eq!(feed.state.phase(), Phase::Running);
+    feed.then(EventKind::Finished);
+    assert_eq!(outcome(&feed.state), (Verdict::Passed, None));
+    assert_eq!(
+        last_log(&feed.state),
+        [
+            LogKind::Started,
+            LogKind::SwitchedToBattery,
+            LogKind::Ended(Verdict::Passed)
+        ]
+    );
 }
 
 #[test]

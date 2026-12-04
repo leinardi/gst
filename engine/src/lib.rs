@@ -22,6 +22,7 @@ pub mod inventory;
 pub mod lock;
 pub mod plan;
 pub mod process;
+pub mod safety;
 pub mod sequence;
 pub mod state;
 pub mod supervisor;

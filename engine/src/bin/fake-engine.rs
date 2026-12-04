@@ -51,6 +51,8 @@
 //! - `fail-then-ignore-stop` (Mlucas, worker): a failure, then valid progress every 100 ms while
 //!   SIGTERM and `stop` change nothing.
 //! - `skip-only` (Mlucas): a skipped radix set every 100 ms for ever, never verified work.
+//! - `back-off` (worker): progress, then `done` `swap` without an error, exit 3.
+//! - `prepare` (worker): a `preparing` line every 100 ms until `stop`, then `done` `stopped`.
 //!
 //! A command line it does not understand, or a script that does not fit the driver, exits 64; a
 //! failure of the fake itself (a reader that is gone, a report it cannot open, Mlucas without
@@ -155,6 +157,8 @@ enum Script {
     Swap,
     FailThenIgnoreStop,
     SkipOnly,
+    BackOff,
+    Prepare,
 }
 
 impl Script {
@@ -180,6 +184,8 @@ impl Script {
             "swap" => Self::Swap,
             "fail-then-ignore-stop" => Self::FailThenIgnoreStop,
             "skip-only" => Self::SkipOnly,
+            "back-off" => Self::BackOff,
+            "prepare" => Self::Prepare,
             _ => return None,
         })
     }
@@ -189,7 +195,9 @@ impl Script {
         match self {
             Self::FifoLate | Self::FifoNever | Self::SkipOnly => matches!(driver, Driver::Mlucas),
             Self::AllSkipped => matches!(driver, Driver::OpenDcDiag),
-            Self::DoneThenKill | Self::Swap => matches!(driver, Driver::Ramtest),
+            Self::DoneThenKill | Self::Swap | Self::BackOff | Self::Prepare => {
+                matches!(driver, Driver::Ramtest)
+            }
             Self::FailThenIgnoreStop => !matches!(driver, Driver::OpenDcDiag),
             Self::Pass
             | Self::Run
@@ -329,6 +337,8 @@ impl Fake {
                 self.ignore_stops()
             }
             Script::IgnoreStop => self.ignore_stops(),
+            Script::BackOff => self.back_off(),
+            Script::Prepare => self.prepare_until_stopped(),
             Script::SkipOnly => loop {
                 self.write_line(MLUCAS_SKIPPED)?;
                 thread::sleep(PACE);
@@ -390,6 +400,26 @@ impl Fake {
             self.progress(1)?;
             thread::sleep(PACE);
         }
+    }
+
+    /// The worker backing off: progress, then `done` `swap` without an error, status 3.
+    fn back_off(&mut self) -> io::Result<u8> {
+        self.progress(1)?;
+        self.write_line(&done("swap", 0, 0))?;
+        Ok(3)
+    }
+
+    /// The worker taking its memory, a `preparing` line every 100 ms, until stopped.
+    fn prepare_until_stopped(&mut self) -> io::Result<u8> {
+        for step in 0_u64.. {
+            if self.stop.load(Ordering::Acquire) {
+                self.write_line(&done("stopped", 0, 0))?;
+                return Ok(0);
+            }
+            self.write_line(&json!({"event": "preparing", "seconds": 0.1, "phase": "fill", "bytes": (step * 1_048_576).min(67_108_864), "target_bytes": 67_108_864, "locked_bytes": 0, "paused": null, "version": 1}).to_string())?;
+            thread::sleep(PACE);
+        }
+        Ok(0)
     }
 
     /// One failure, with no end after it: Mlucas's `failed` line, the worker's `error`.

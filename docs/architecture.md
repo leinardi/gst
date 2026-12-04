@@ -264,11 +264,11 @@ each tagged with the run's generation and the time on the run's clock, to whoeve
   drained to end of file.
 - **Continue after an error** is the default: a Mlucas process that failed is restarted on its CPU
   at the next length unless "stop at the first error" is set; the CPU stays failed. After three
-  failed processes in a row on one CPU (`RESTARTS`) it is not started again for the rest of the
-  run, so a binary that dies at its start is not started on every turn of the loop. An engine that
-  could not be started or whose guard failed aborts the run, and so does a memory worker that backed
-  off ("Short of Memory"), which in Processor and Memory stops the CPU load too. In Processor and
-  Memory the worker's end is the run's scheduled end.
+  failed processes in a row on one CPU (`RESTARTS`) it is not started again for the rest of the run,
+  so a binary that dies at its start is not started on every turn of the loop. An engine that could
+  not be started or whose guard failed aborts the run, and so does a memory worker that backed off
+  ("Short of Memory", the safety stop below), which in Processor and Memory stops the CPU load too.
+  In Processor and Memory the worker's end is the run's scheduled end.
 - **Errors reported by the kernel**: a rise between two samples of an EDAC corrected or uncorrected
   count, of the `MCE` or of the `DFR` interrupts is an error of its own kind, with the counter and
   the rise. No engine owns it: it belongs to the unit `Machine`, which ends Failed, and it counts
@@ -453,6 +453,37 @@ Pure functions over samples: a temperature at or above the limit in force (the s
 plausible, or the user's), a laptop that went to battery, memory that ran short (which the worker
 reports itself). Each ends the run as Aborted with its reason. The checks before a start (power
 saver, battery, a busy CPU, little free memory) are the same kind of function and only warn.
+
+`engine::safety` holds them; the run's `Safety` (the limit in force, "Stop When Switched to Battery",
+the processor's temperature sensors) is settled before the start and goes into the record (rule 4).
+
+- **The limit in force** (`limit_in_force`): none with the preference off; else the user's value
+  when set; else the processor's reported limit. The reported limit is the lowest plausible `crit`
+  of the processor's temperature sensors, else the lowest plausible `max` (desk research, "Safety
+  stops"): 100 °C on the Intel captures, where the Xeon E-2124G also reports a `max` of 80 °C, and
+  none on AMD's `k10temp`. The temperature compared is the package temperature, as ui.md says: the
+  hottest channel labelled `Package id` (`coretemp`), else `Tdie`, else `Tctl` (`k10temp`), else the
+  hottest channel of those sensors; an error records the same value.
+- **When**: the supervisor checks every sample with a `Watch`, while the run prepares as while it
+  runs, and no longer once it is stopping. A stop is `Stopping(Safety(…))` right after the sample's
+  event; the temperature stop carries the temperature reached and the limit, for the sentence.
+- **Battery**: a laptop is a machine with a system battery (not a device's, such as a mouse's); it
+  is on battery when no mains supply is online, or without a readable mains supply when a battery
+  discharges; an unreadable value is unknown, never "offline", so a failed read is no switch. Only a
+  switch from mains to battery during the run counts: it stops the run with the preference on, and
+  is the event `SwitchedToBattery` with it off. A run that starts on battery had the warning before
+  its start.
+- **Short of Memory**: the worker's status 3 (it backed off) is the safety stop Short of Memory; after
+  an error the run stays Failed, "then aborted".
+- **Warnings** (`warnings`), in ui.md's order: Power Saver (read by the application from
+  power-profiles-daemon), on battery, a busy processor, little memory (only when a memory test can
+  run), another run (`lock::another_run`). Busy is other programs using more than a quarter of all
+  logical CPUs (`BUSY_SHARE`) over the last 10 s of samples; little memory is the memory test's
+  default size below a quarter of all memory, never claimed without `MemAvailable`. The probe for
+  another run holds the active-run lock shared for an instant, and a start tries the lock five times
+  2 ms apart, so a probe never refuses a start. The user's "Stop At" is not range-checked here: the
+  settings keep it within ui.md's 50 to 110 °C. Naming the busiest programs needs a reading of
+  `/proc` that `machine` does not have yet; the warning gives the share alone.
 
 ### The cooling result
 

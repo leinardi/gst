@@ -33,16 +33,21 @@ use std::time::Duration;
 
 use engine::lock::{AcquireError, ActiveRun, Refused};
 use engine::plan::{FftLength, Memory, Mlucas, Plan, Span, Turn, Work};
+use engine::safety::{Limit, LimitSource, Safety, TemperaturePreference, limit_in_force};
 use engine::sequence::OnFailure;
-use engine::state::{CpuState, Layout, RunState, Setup, StepSetup, Verdict};
+use engine::state::{
+    AbortReason, CpuState, Layout, LogKind, Phase, RunState, Setup, StepSetup, Then, Verdict,
+};
 use engine::supervisor::{
-    self, Abort, Bounds, Command, ErrorDetail, ErrorKind, EventKind, FirstError, Handle, RunEvent,
-    Settings, StopReason, Unit, UnitResult,
+    self, Bounds, Command, ErrorDetail, ErrorKind, EventKind, FirstError, Handle, RunEvent,
+    SafetyStop, Settings, StopReason, Unit, UnitResult,
 };
 use engine::test::{CoreOrder, CoreRef, Kind, Patterns};
 use machine::counters::{Counters, Interrupts};
 use machine::features::MlucasBuild;
+use machine::power::{Power, PowerSupply};
 use machine::sampler::Sample;
+use machine::sensors::{Channel, ChannelKind, SensorDevice, SensorId, Sensors};
 use machine::time::{Clock, FakeClock, SystemClock};
 use machine::{Reading, Reason};
 
@@ -110,6 +115,7 @@ impl Bench {
             first_error,
             seed: 1,
             bounds: BOUNDS,
+            safety: Safety::default(),
         }
     }
 
@@ -574,7 +580,7 @@ fn every_worker_script_ends_as_the_table_says() {
             "{script}"
         );
         let short = count(&events, |kind| {
-            *kind == EventKind::Aborted(Abort::ShortOfMemory)
+            *kind == EventKind::Stopping(StopReason::Safety(SafetyStop::ShortOfMemory))
         });
         assert_eq!(short, usize::from(script == "swap"), "{script}");
     }
@@ -719,7 +725,9 @@ fn memory_short_of_memory_stops_the_cpu_load() {
     assert_eq!(result(&events, Unit::Memory), Some(UnitResult::Failed));
     assert_eq!(
         count(&events, |kind| *kind
-            == EventKind::Aborted(Abort::ShortOfMemory)),
+            == EventKind::Stopping(StopReason::Safety(
+                SafetyStop::ShortOfMemory
+            ))),
         1
     );
     for cpu in [0, 1] {
@@ -1339,4 +1347,257 @@ fn two_launches_of_the_devel_flatpak_contend() {
     answers.sort();
     assert_eq!(answers, ["acquired", "refused AlreadyRunning"]);
     drop(File::open(directory).ok());
+}
+
+fn processor_id() -> SensorId {
+    SensorId {
+        driver: "coretemp".to_owned(),
+        device: "platform/coretemp.0".to_owned(),
+        channel: "temp1".to_owned(),
+    }
+}
+
+/// A sample with the processor at `millidegrees`.
+fn heat(tick: u64, millidegrees: i64) -> Sample {
+    let id = processor_id();
+    let mut sample = sample(tick, 0);
+    sample.sensors = Reading::Value(Sensors {
+        devices: Reading::Value(vec![SensorDevice {
+            hwmon: "hwmon3".to_owned(),
+            driver: Reading::Value(id.driver.clone()),
+            device: Reading::Value(id.device.clone()),
+            channels: Reading::Value(vec![Channel {
+                id: Some(id),
+                kind: ChannelKind::Temperature,
+                index: 1,
+                label: Reading::Value("Package id 0".to_owned()),
+                value: Reading::Value(millidegrees),
+                limits: Vec::new(),
+            }]),
+        }]),
+    });
+    sample
+}
+
+fn memory_state() -> RunState {
+    RunState::new(Setup {
+        steps: vec![StepSetup {
+            kind: Kind::Memory,
+            layout: Some(Layout::Memory { threads: 1 }),
+        }],
+        on_failure: OnFailure::Stop,
+        cpus: vec![0, 1],
+        cores: BTreeMap::new(),
+        temperatures: vec![processor_id()],
+    })
+}
+
+#[test]
+fn a_temperature_stop_ends_a_run_while_it_prepares() {
+    let preference = |enabled, user_limit| TemperaturePreference {
+        enabled,
+        user_limit,
+    };
+    // The processor reports 100 °C; the samples read 79, 85 and 101 °C.
+    let cases = [
+        (preference(false, Some(80_000)), None),
+        (
+            preference(true, Some(80_000)),
+            Some((85_000, 80_000, LimitSource::User)),
+        ),
+        (
+            preference(true, None),
+            Some((101_000, 100_000, LimitSource::Reported)),
+        ),
+    ];
+    for (preference, expected) in cases {
+        let bench = Bench::new();
+        let (samples, received) = std::sync::mpsc::channel();
+        let lock = ActiveRun::acquire(&bench.runtime()).unwrap();
+        let plan = Plan {
+            kind: Kind::Memory,
+            span: Span::UntilStopped,
+            work: Work::Memory(memory(bench.fake("ramtest", "prepare"))),
+        };
+        let mut settings = bench.settings(plan, FirstError::GoOn);
+        settings.safety = Safety {
+            limit: limit_in_force(preference, Some(100_000)),
+            stop_on_battery: true,
+            temperatures: vec![processor_id()],
+        };
+        let handle = supervisor::start(settings, lock, clock(), Some(received)).unwrap();
+        // The samples come once the worker is taking its memory.
+        let mut events = Vec::new();
+        while !events
+            .iter()
+            .any(|event: &RunEvent| matches!(event.kind, EventKind::MemoryPreparing { .. }))
+        {
+            events.push(handle.events().recv_timeout(PATIENCE).unwrap());
+        }
+        for (tick, millidegrees) in [(0, 79_000), (1, 85_000), (2, 101_000)] {
+            samples.send(heat(tick, millidegrees)).unwrap();
+        }
+        if expected.is_none() {
+            thread::sleep(Duration::from_millis(500));
+            assert!(handle.send(Command::Stop(StopReason::User)));
+        }
+        events.extend(collect(handle));
+        let stops: Vec<StopReason> = events
+            .iter()
+            .filter_map(|event| match event.kind {
+                EventKind::Stopping(reason) => Some(reason),
+                _ => None,
+            })
+            .collect();
+        let Some((reached, millidegrees, source)) = expected else {
+            assert_eq!(stops, [StopReason::User], "{preference:?}");
+            continue;
+        };
+        let stop = SafetyStop::Temperature {
+            reached,
+            limit: Limit {
+                millidegrees,
+                source,
+            },
+        };
+        assert_eq!(stops, [StopReason::Safety(stop)], "{preference:?}");
+        let mut state = memory_state();
+        for event in &events {
+            if matches!(event.kind, EventKind::Stopping(_)) {
+                assert_eq!(state.phase(), Phase::Preparing, "{preference:?}");
+            }
+            state.apply(event);
+        }
+        assert_eq!(
+            state.outcome().map(|outcome| outcome.verdict.clone()),
+            Some(Verdict::Aborted(AbortReason::Safety(stop)))
+        );
+    }
+}
+
+#[test]
+fn a_worker_that_backs_off_is_the_safety_stop_short_of_memory() {
+    let short = StopReason::Safety(SafetyStop::ShortOfMemory);
+    let run = |script| {
+        let bench = Bench::new();
+        let events = memory_case(script)(&bench);
+        assert_eq!(
+            count(&events, |kind| *kind == EventKind::Stopping(short)),
+            1,
+            "{script}"
+        );
+        let mut state = memory_state();
+        for event in &events {
+            state.apply(event);
+        }
+        state
+    };
+    let state = run("back-off");
+    let outcome = state.outcome().unwrap();
+    assert_eq!(
+        outcome.verdict,
+        Verdict::Aborted(AbortReason::Safety(SafetyStop::ShortOfMemory))
+    );
+    assert!(
+        state
+            .log()
+            .0
+            .any(|entry| entry.kind == LogKind::Stop(short))
+    );
+    // A safety stop after an error: the run stays failed.
+    let state = run("swap");
+    let outcome = state.outcome().unwrap();
+    assert_eq!(outcome.verdict, Verdict::Failed);
+    assert_eq!(
+        outcome.then,
+        Some(Then::Aborted(AbortReason::Safety(
+            SafetyStop::ShortOfMemory
+        )))
+    );
+}
+
+/// A laptop's supplies, on mains or on battery.
+fn laptop(mains: bool) -> Power {
+    let supply = |name: &str, kind: &str| PowerSupply {
+        name: name.to_owned(),
+        kind: Reading::Value(kind.to_owned()),
+        scope: none(),
+        online: if kind == "Mains" {
+            Reading::Value(mains)
+        } else {
+            none()
+        },
+        status: none(),
+        current_ua: none(),
+        voltage_uv: none(),
+        power_uw: none(),
+    };
+    Power {
+        supplies: Reading::Value(vec![supply("AC", "Mains"), supply("BAT0", "Battery")]),
+        zones: none(),
+    }
+}
+
+#[test]
+fn a_switch_to_battery_stops_the_run_or_is_an_event() {
+    for stop_on_battery in [true, false] {
+        let bench = Bench::new();
+        let (samples, received) = std::sync::mpsc::channel();
+        let lock = ActiveRun::acquire(&bench.runtime()).unwrap();
+        let plan = all_cores(bench.fake("mlucas", "run"), vec![0], Span::UntilStopped);
+        let mut settings = bench.settings(plan, FirstError::GoOn);
+        settings.safety = Safety {
+            limit: None,
+            stop_on_battery,
+            temperatures: Vec::new(),
+        };
+        let handle = supervisor::start(settings, lock, clock(), Some(received)).unwrap();
+        for (tick, mains) in [(0, true), (1, false), (2, false)] {
+            let mut sample = sample(tick, 0);
+            sample.power = Reading::Value(laptop(mains));
+            samples.send(sample).unwrap();
+        }
+        if !stop_on_battery {
+            thread::sleep(Duration::from_millis(500));
+            assert!(handle.send(Command::Stop(StopReason::User)));
+        }
+        let events = collect(handle);
+        let stops: Vec<StopReason> = events
+            .iter()
+            .filter_map(|event| match event.kind {
+                EventKind::Stopping(reason) => Some(reason),
+                _ => None,
+            })
+            .collect();
+        let switched = count(&events, |kind| *kind == EventKind::SwitchedToBattery);
+        let mut state = RunState::new(Setup {
+            steps: vec![StepSetup {
+                kind: Kind::AllCores,
+                layout: Some(Layout::Selected {
+                    cpus: BTreeSet::from([0]),
+                }),
+            }],
+            on_failure: OnFailure::Stop,
+            cpus: vec![0],
+            cores: BTreeMap::new(),
+            temperatures: Vec::new(),
+        });
+        for event in &events {
+            state.apply(event);
+        }
+        let verdict = state.outcome().map(|outcome| outcome.verdict.clone());
+        if stop_on_battery {
+            assert_eq!(stops, [StopReason::Safety(SafetyStop::Battery)]);
+            assert_eq!(switched, 0);
+            assert_eq!(
+                verdict,
+                Some(Verdict::Aborted(AbortReason::Safety(SafetyStop::Battery)))
+            );
+        } else {
+            // The run went on until the user stopped it.
+            assert_eq!(stops, [StopReason::User]);
+            assert_eq!(switched, 1);
+            assert_eq!(verdict, Some(Verdict::Stopped));
+        }
+    }
 }

@@ -520,7 +520,21 @@ maintainer's choice.
    recordings of [spike 3](research/spikes/05-cpu-heat.md); and cases for the worker's status 3
    (Aborted, "Short of Memory"), for a switch to battery with the preference off (an event, and the
    run goes on), and for a safety stop after a recorded error (the verdict stays Failed, as
-   [ui.md](ui.md) says).
+   [ui.md](ui.md) says). **Done** on 2026-12-04: `engine::safety` (the limit in force, the reported
+   limit as the lowest plausible `crit` else `max` of the processor's sensors, the battery, a
+   `Watch` the supervisor runs on every sample while the run prepares and runs, and the warnings
+   before a start), described in [architecture.md](../architecture.md#safety-stops-and-warnings);
+   the thresholds of a busy processor (more than a quarter of all logical CPUs over the last 10 s)
+   and of little memory (the default size below a quarter of all memory) are written into
+   [ui.md](ui.md). The recordings of spike 3 are in `engine/tests/testdata/series/` with a README.
+   The worker's status 3 is now the safety stop Short of Memory, and a switch to battery with the
+   preference off the event `SwitchedToBattery`. `engine/tests/safety.rs` covers the three paths of
+   the limit, a stop at the first sample at the limit of a constructed series and of two recordings,
+   no stop on any recording at 95 °C or the reported 100 °C, the reported limit on the captures, the
+   battery and the warnings; `engine/tests/supervisor.rs` stops a memory run while it prepares by
+   each path of the limit, and turns status 3 into Aborted, Short of Memory, or Failed "then
+   aborted" after an error. Open: the warning does not name the busiest programs, which needs a
+   reading of `/proc` that `machine` lacks.
 8. **(code) Run record**: the writer with its flush policy, versioned formats, replay, and
    `result.json` published by an atomic replace. A record whose `result.json` is missing or cannot
    be parsed, and whose directory no live run holds (by a lock the supervisor takes), ended without

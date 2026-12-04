@@ -25,12 +25,7 @@ use std::{
     time::Duration,
 };
 
-use machine::{
-    Reading,
-    counters::Counters,
-    sampler::Sample,
-    sensors::{ChannelKind, SensorId},
-};
+use machine::{Reading, counters::Counters, sampler::Sample, sensors::SensorId};
 
 use crate::{
     plan::{Plan, Span, Turn, Work},
@@ -339,6 +334,8 @@ pub enum LogKind {
     /// "Stop requested by you", "Stopped: the window was closed", "Stopped: GST was quit",
     /// "Safety stop: …".
     Stop(StopReason),
+    /// A laptop switched to battery with "Stop When Switched to Battery" off: the run went on.
+    SwitchedToBattery,
     /// "Ended: {verdict}", always the last line.
     Ended(Verdict),
 }
@@ -754,6 +751,7 @@ impl RunState {
             EventKind::Aborted(abort) => {
                 self.cut_by(Cut::Abort(AbortReason::Engine(*abort)), at);
             }
+            EventKind::SwitchedToBattery => self.push_log(at, LogKind::SwitchedToBattery),
             EventKind::Finished => self.on_finished(at),
             EventKind::Interrupted => self.on_interrupted(at),
         }
@@ -828,16 +826,8 @@ impl RunState {
 
     fn on_sample(&mut self, sample: &Sample, at: Duration) {
         if let Some(sensors) = sample.sensors.value() {
-            let by_id = sensors.by_id();
-            self.temperature = self
-                .setup
-                .temperatures
-                .iter()
-                .filter_map(|id| by_id.get(id))
-                .flatten()
-                .filter(|channel| channel.kind == ChannelKind::Temperature)
-                .filter_map(|channel| channel.value.value().copied())
-                .max();
+            self.temperature =
+                crate::safety::package_temperature(sensors, &self.setup.temperatures);
         }
         if let Some(cpus) = sample.clocks.value().and_then(|clocks| clocks.cpus.value()) {
             self.clocks = cpus

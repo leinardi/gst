@@ -114,6 +114,8 @@ pub enum EventKind {
     Stopping(StopReason),
     /// The run cannot go on; its engines are being stopped.
     Aborted(Abort),
+    /// A laptop switched to battery while "Stop When Switched to Battery" is off: the run goes on.
+    SwitchedToBattery,
     /// Every engine has ended and been reaped: the last event of a run.
     Finished,
     /// The record ends here without an end: the machine froze or restarted. Never emitted by a
@@ -229,8 +231,13 @@ pub enum StopReason {
 /// The safety stops.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SafetyStop {
-    /// A temperature reached its limit.
-    Temperature,
+    /// The processor reached the limit in force.
+    Temperature {
+        /// The temperature it reached, in millidegrees Celsius.
+        reached: i64,
+        /// The limit in force.
+        limit: crate::safety::Limit,
+    },
     /// A laptop switched to battery.
     Battery,
     /// Memory ran short.
