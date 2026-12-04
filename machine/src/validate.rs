@@ -27,6 +27,7 @@
 //! | A device name below `/sys/bus/wmi/devices/`, or below a `wmi_bus-*` directory | A WMI GUID, which the firmware vendor fixed for every board of a model |
 //! | Any path component | A PCI device name (`0000:00:14.0`) or an ACPI one (`PNP0C14:00`) |
 //! | The udev `MEMORY_DEVICE_<n>_PART_NUMBER` value, the SPD part-number bytes, a `part_number` field of the snapshot | A module part number |
+//! | The binary fields of an SPD image of a known layout: its base configuration, its manufacturing fields (the part number among them), its XMP and EXPO structures but the XMP 3.0 profile names | Any: they are numbers, and the serial among them redaction replaced |
 
 use std::{fmt, ops::Range};
 
@@ -262,11 +263,15 @@ fn check_contents(
         });
     }
     check_private(path, contents, name == "eeprom", private, findings);
+    // The binary fields of an SPD image read as text form false identifiers: they and the part
+    // number are not scanned; the free-form bytes are.
     let mut masked = contents.to_vec();
-    if let Some(layout) = &spd_layout
-        && let Some(part_number) = masked.get_mut(layout.part_number.clone())
-    {
-        part_number.fill(b' ');
+    if spd_layout.is_some() {
+        for field in spd::binary_fields(contents) {
+            if let Some(bytes) = masked.get_mut(field) {
+                bytes.fill(b' ');
+            }
+        }
     }
     if path.starts_with("/run/udev/data/") {
         mask_udev_part_numbers(&mut masked);

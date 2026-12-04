@@ -424,6 +424,59 @@ fn sentinel_serials_pass_unchanged_and_an_unmatchable_one_is_replaced() {
     assert_eq!(replayed.assigned, [None, None]);
 }
 #[test]
+fn an_identifier_in_the_manufacturer_bytes_of_an_spd_image_is_not_published() {
+    let mut image = ddr4([0; 4]);
+    image[353..367].copy_from_slice(b"S4EWNX0R123456");
+    let tree = machine(&[], &[image]);
+    let (parent, out) = output(&tree);
+    let Err(CaptureError::Findings(findings)) = publish::capture(tree.path(), &out, read) else {
+        panic!("published");
+    };
+    assert!(
+        findings.iter().any(|finding| matches!(
+            &finding.kind,
+            FindingKind::Shape { shape: Shape::AlphanumericRun, text } if text == "S4EWNX0R123456"
+        )),
+        "{findings:?}"
+    );
+    assert_nothing_published(parent.path());
+}
+
+#[test]
+fn an_identifier_in_the_free_bytes_of_an_spd_image_is_not_published() {
+    let team_group =
+        fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/spd/teamgroup-ud5-6000.bin"))
+            .unwrap();
+    let mut profile_name = team_group.clone();
+    profile_name[654..668].copy_from_slice(b"S4EWNX0R123456"); // XMP 3.0 profile 1 name
+    let mut user_bytes = team_group;
+    user_bytes[990..1004].copy_from_slice(b"S4EWNX0R123456"); // past the EXPO block
+    let mut ddr4_user_bytes = ddr4([0; 4]);
+    ddr4_user_bytes[490..504].copy_from_slice(b"S4EWNX0R123456"); // past the XMP 2.0 profiles
+    for (place, image) in [
+        ("an XMP 3.0 profile name", profile_name),
+        ("DDR5 end-user bytes", user_bytes),
+        ("DDR4 end-user bytes", ddr4_user_bytes),
+    ] {
+        let tree = machine(&[], &[image]);
+        let (parent, out) = output(&tree);
+        let Err(CaptureError::Findings(findings)) = publish::capture(tree.path(), &out, read)
+        else {
+            panic!("{place}: published");
+        };
+        assert!(
+            findings.iter().any(|finding| matches!(
+                &finding.kind,
+                FindingKind::Shape { shape: Shape::AlphanumericRun, text }
+                    if text.contains("S4EWNX0R123456")
+            )),
+            "{place}: {findings:?}"
+        );
+        assert_nothing_published(parent.path());
+    }
+}
+
+#[test]
 fn an_eeprom_of_no_known_layout_is_not_published() {
     let mut ddr3 = vec![0_u8; 256];
     ddr3[2] = 0x0B;
@@ -456,6 +509,42 @@ fn one_module(slot_serial: &str, image_serial: [u8; 4]) -> Tree {
     .file(&format!("{I2C}/0-0050/eeprom"), machine::test_util::ddr4_image([0x85, 0x9B], image_serial, "M471A1K43DB1-CWE"))
     .link("/sys/bus/i2c/drivers/ee1004/0-0050", "../../../../devices/pci0000:00/0000:00:14.0/i2c-0/0-0050");
     tree
+}
+
+#[test]
+fn a_decoded_image_with_xmp_names_captures_and_replays_to_its_snapshot() {
+    let mut image =
+        fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/spd/teamgroup-ud5-6000.bin"))
+            .unwrap();
+    image[517..521].copy_from_slice(&DDR5_SERIAL);
+    let tree = Tree::new();
+    tree.file(&format!("{I2C}/1-0051/eeprom"), &image).link(
+        "/sys/bus/i2c/drivers/spd5118/1-0051",
+        "../../../../devices/pci0000:00/0000:00:14.0/i2c-0/1-0051",
+    );
+    let (_parent, out) = output(&tree);
+    publish::capture(tree.path(), &out, machine::Snapshot::read).unwrap();
+    let snapshot = machine::Snapshot::read(&Recording::load(&out).unwrap().into_root());
+    assert_eq!(
+        publish::to_json(&snapshot).unwrap(),
+        fs::read_to_string(out.join(publish::SNAPSHOT)).unwrap()
+    );
+    let Reading::Value(images) = &snapshot.memory.images else {
+        panic!("no images");
+    };
+    let Reading::Value(decoded) = &images[0].decoded else {
+        panic!("not decoded: {:?}", images[0].decoded);
+    };
+    let Some(machine::spd::Checked::Valid(xmp)) = &decoded.xmp else {
+        panic!("no XMP: {:?}", decoded.xmp);
+    };
+    assert_eq!(
+        xmp.profiles[0].profile_name.as_deref(),
+        Some("TG-6000-38-38-78")
+    );
+    for (path, contents) in files(&out) {
+        assert!(!contains(&contents, &DDR5_SERIAL), "{path}");
+    }
 }
 
 #[test]

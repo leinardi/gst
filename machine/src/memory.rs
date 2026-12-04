@@ -178,6 +178,9 @@ pub struct SpdImage {
     pub device: String,
     /// The identity of its module; no value when the image could not be read or did not validate.
     pub identity: Reading<Identity>,
+    /// What the image declares about its module; no value when the image could not be read, its
+    /// layout is unknown or a base CRC fails.
+    pub decoded: Reading<spd::Spd>,
     /// The index of the slot it belongs to; [`Reason::SlotUnknown`] when no slot is identified.
     pub slot: Reading<u32>,
     /// The bytes, for the decoder; private, since they hold the serial.
@@ -355,10 +358,18 @@ fn read_images(root: &Root) -> Reading<Vec<SpdImage>> {
                 }
                 Err(failure) => Reading::NoValue((*failure).into()),
             };
+            let decoded = match &bytes {
+                Ok(bytes) => match spd::decode(bytes) {
+                    Ok(decoded) if decoded.base_crc == spd::Crc::Valid => Reading::Value(decoded),
+                    _ => Reading::NoValue(Reason::Malformed),
+                },
+                Err(failure) => Reading::NoValue((*failure).into()),
+            };
             images.push(SpdImage {
                 driver: driver.to_owned(),
                 device,
                 identity,
+                decoded,
                 slot: Reading::NoValue(Reason::SlotUnknown),
                 bytes: Private::new(bytes.unwrap_or_default()),
             });

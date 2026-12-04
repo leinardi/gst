@@ -207,6 +207,16 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
 6. **(code) SPD decoder** for DDR4 and DDR5 with XMP and EXPO, as pure functions. Done when: DW,
    plus real and published images decode to their documented values, and arbitrary bytes never make
    it panic (property test).
+   **Done** on 2026-12-04: `machine::spd::decode` (organisation and size, manufacturers, part
+   number, JEDEC base timings, XMP 2.0, XMP 3.0 and EXPO profiles, each block checked by its CRC
+   where the format has one), and the decoded image in the memory snapshot. Three published DDR5
+   images (`machine/tests/spd/`, GPL-3.0, among them a Team Group UD5-6000 with two XMP and two
+   EXPO profiles) and built DDR4 ones decode to their documented values; the real DDR4 images of
+   the development machine decode to DDR4-2666 CL19 and XMP DDR4-4000 18-19-19-39 at 1.35 V, and
+   are asserted with the captures of task 9. The capture validator no longer scans the binary
+   fields of an SPD image (base configuration, manufacturing fields, XMP and EXPO structures) for
+   identifier shapes, since DDR5 timing bytes read as text formed a false alphanumeric run; the
+   profile names, the manufacturer-specific bytes and the end-user bytes it still scans.
 7. **(code) System**: DMI and firmware names, `os-release`, the kernel, graphics cards, drives. Done
    when: DW, plus in a tree laid out as the sandbox sees it, the distribution comes from
    `/run/host/os-release`, and the DMI fields that need root are absent with that reason.
