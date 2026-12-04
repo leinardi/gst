@@ -43,7 +43,8 @@ use machine::{
 };
 use serde_json::Value;
 
-const CAPTURES: [&str; 5] = [
+const CAPTURES: [&str; 6] = [
+    "ci-aarch64",
     "desktop-5950x",
     "laptop-13700h",
     "laptop-6600u",

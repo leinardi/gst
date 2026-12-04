@@ -1,0 +1,384 @@
+{
+  "format": 1,
+  "kernel": "7.0.0-1020-azure",
+  "flatpak": false,
+  "files": [
+    "/proc/cpuinfo",
+    "/proc/interrupts",
+    "/proc/meminfo",
+    "/proc/pressure/memory",
+    "/proc/stat",
+    "/proc/sys/kernel/osrelease",
+    "/proc/version",
+    "/run/udev/data/+dmi:id",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171/device",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171/vendor",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/hidden",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/queue/rotational",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/removable",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/size",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/model",
+    "/sys/devices/system/cpu/cpu0/cache/index0/level",
+    "/sys/devices/system/cpu/cpu0/cache/index0/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu0/cache/index0/size",
+    "/sys/devices/system/cpu/cpu0/cache/index0/type",
+    "/sys/devices/system/cpu/cpu0/cache/index1/level",
+    "/sys/devices/system/cpu/cpu0/cache/index1/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu0/cache/index1/size",
+    "/sys/devices/system/cpu/cpu0/cache/index1/type",
+    "/sys/devices/system/cpu/cpu0/cache/index2/level",
+    "/sys/devices/system/cpu/cpu0/cache/index2/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu0/cache/index2/size",
+    "/sys/devices/system/cpu/cpu0/cache/index2/type",
+    "/sys/devices/system/cpu/cpu0/cache/index3/level",
+    "/sys/devices/system/cpu/cpu0/cache/index3/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu0/cache/index3/size",
+    "/sys/devices/system/cpu/cpu0/cache/index3/type",
+    "/sys/devices/system/cpu/cpu0/topology/cluster_id",
+    "/sys/devices/system/cpu/cpu0/topology/core_id",
+    "/sys/devices/system/cpu/cpu0/topology/physical_package_id",
+    "/sys/devices/system/cpu/cpu0/topology/thread_siblings_list",
+    "/sys/devices/system/cpu/cpu1/cache/index0/level",
+    "/sys/devices/system/cpu/cpu1/cache/index0/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu1/cache/index0/size",
+    "/sys/devices/system/cpu/cpu1/cache/index0/type",
+    "/sys/devices/system/cpu/cpu1/cache/index1/level",
+    "/sys/devices/system/cpu/cpu1/cache/index1/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu1/cache/index1/size",
+    "/sys/devices/system/cpu/cpu1/cache/index1/type",
+    "/sys/devices/system/cpu/cpu1/cache/index2/level",
+    "/sys/devices/system/cpu/cpu1/cache/index2/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu1/cache/index2/size",
+    "/sys/devices/system/cpu/cpu1/cache/index2/type",
+    "/sys/devices/system/cpu/cpu1/cache/index3/level",
+    "/sys/devices/system/cpu/cpu1/cache/index3/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu1/cache/index3/size",
+    "/sys/devices/system/cpu/cpu1/cache/index3/type",
+    "/sys/devices/system/cpu/cpu1/topology/cluster_id",
+    "/sys/devices/system/cpu/cpu1/topology/core_id",
+    "/sys/devices/system/cpu/cpu1/topology/physical_package_id",
+    "/sys/devices/system/cpu/cpu1/topology/thread_siblings_list",
+    "/sys/devices/system/cpu/cpu2/cache/index0/level",
+    "/sys/devices/system/cpu/cpu2/cache/index0/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu2/cache/index0/size",
+    "/sys/devices/system/cpu/cpu2/cache/index0/type",
+    "/sys/devices/system/cpu/cpu2/cache/index1/level",
+    "/sys/devices/system/cpu/cpu2/cache/index1/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu2/cache/index1/size",
+    "/sys/devices/system/cpu/cpu2/cache/index1/type",
+    "/sys/devices/system/cpu/cpu2/cache/index2/level",
+    "/sys/devices/system/cpu/cpu2/cache/index2/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu2/cache/index2/size",
+    "/sys/devices/system/cpu/cpu2/cache/index2/type",
+    "/sys/devices/system/cpu/cpu2/cache/index3/level",
+    "/sys/devices/system/cpu/cpu2/cache/index3/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu2/cache/index3/size",
+    "/sys/devices/system/cpu/cpu2/cache/index3/type",
+    "/sys/devices/system/cpu/cpu2/topology/cluster_id",
+    "/sys/devices/system/cpu/cpu2/topology/core_id",
+    "/sys/devices/system/cpu/cpu2/topology/physical_package_id",
+    "/sys/devices/system/cpu/cpu2/topology/thread_siblings_list",
+    "/sys/devices/system/cpu/cpu3/cache/index0/level",
+    "/sys/devices/system/cpu/cpu3/cache/index0/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu3/cache/index0/size",
+    "/sys/devices/system/cpu/cpu3/cache/index0/type",
+    "/sys/devices/system/cpu/cpu3/cache/index1/level",
+    "/sys/devices/system/cpu/cpu3/cache/index1/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu3/cache/index1/size",
+    "/sys/devices/system/cpu/cpu3/cache/index1/type",
+    "/sys/devices/system/cpu/cpu3/cache/index2/level",
+    "/sys/devices/system/cpu/cpu3/cache/index2/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu3/cache/index2/size",
+    "/sys/devices/system/cpu/cpu3/cache/index2/type",
+    "/sys/devices/system/cpu/cpu3/cache/index3/level",
+    "/sys/devices/system/cpu/cpu3/cache/index3/shared_cpu_list",
+    "/sys/devices/system/cpu/cpu3/cache/index3/size",
+    "/sys/devices/system/cpu/cpu3/cache/index3/type",
+    "/sys/devices/system/cpu/cpu3/topology/cluster_id",
+    "/sys/devices/system/cpu/cpu3/topology/core_id",
+    "/sys/devices/system/cpu/cpu3/topology/physical_package_id",
+    "/sys/devices/system/cpu/cpu3/topology/thread_siblings_list",
+    "/sys/devices/system/cpu/online",
+    "/sys/devices/system/cpu/possible",
+    "/sys/devices/system/cpu/vulnerabilities/gather_data_sampling",
+    "/sys/devices/system/cpu/vulnerabilities/ghostwrite",
+    "/sys/devices/system/cpu/vulnerabilities/indirect_target_selection",
+    "/sys/devices/system/cpu/vulnerabilities/itlb_multihit",
+    "/sys/devices/system/cpu/vulnerabilities/l1tf",
+    "/sys/devices/system/cpu/vulnerabilities/mds",
+    "/sys/devices/system/cpu/vulnerabilities/meltdown",
+    "/sys/devices/system/cpu/vulnerabilities/mmio_stale_data",
+    "/sys/devices/system/cpu/vulnerabilities/old_microcode",
+    "/sys/devices/system/cpu/vulnerabilities/reg_file_data_sampling",
+    "/sys/devices/system/cpu/vulnerabilities/retbleed",
+    "/sys/devices/system/cpu/vulnerabilities/spec_rstack_overflow",
+    "/sys/devices/system/cpu/vulnerabilities/spec_store_bypass",
+    "/sys/devices/system/cpu/vulnerabilities/spectre_v1",
+    "/sys/devices/system/cpu/vulnerabilities/spectre_v2",
+    "/sys/devices/system/cpu/vulnerabilities/srbds",
+    "/sys/devices/system/cpu/vulnerabilities/tsa",
+    "/sys/devices/system/cpu/vulnerabilities/tsx_async_abort",
+    "/sys/devices/system/cpu/vulnerabilities/vmscape",
+    "/sys/devices/virtual/dmi/id/bios_date",
+    "/sys/devices/virtual/dmi/id/bios_vendor",
+    "/sys/devices/virtual/dmi/id/bios_version",
+    "/sys/devices/virtual/dmi/id/board_name",
+    "/sys/devices/virtual/dmi/id/board_vendor",
+    "/sys/devices/virtual/dmi/id/board_version",
+    "/sys/devices/virtual/dmi/id/chassis_type",
+    "/sys/devices/virtual/dmi/id/product_family",
+    "/sys/devices/virtual/dmi/id/product_name",
+    "/sys/devices/virtual/dmi/id/product_uuid",
+    "/sys/devices/virtual/dmi/id/product_version",
+    "/sys/devices/virtual/dmi/id/sys_vendor",
+    "/usr/lib/os-release"
+  ],
+  "failed_reads": {
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/serial": {
+      "outcome": "absent"
+    },
+    "/sys/devices/cpu_atom/cpus": {
+      "outcome": "absent"
+    },
+    "/sys/devices/cpu_core/cpus": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/acpi_cppc/highest_perf": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/base_frequency": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_min_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/acpi_cppc/highest_perf": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/base_frequency": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_max_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_min_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/scaling_driver": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/scaling_governor": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/thermal_throttle/core_throttle_count": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu2/acpi_cppc/highest_perf": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu2/cpufreq/base_frequency": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_max_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_min_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu2/cpufreq/scaling_cur_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu2/cpufreq/scaling_driver": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu2/cpufreq/scaling_governor": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu2/thermal_throttle/core_throttle_count": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu3/acpi_cppc/highest_perf": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu3/cpufreq/base_frequency": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_max_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_min_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu3/cpufreq/scaling_cur_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu3/cpufreq/scaling_driver": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu3/cpufreq/scaling_governor": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu3/thermal_throttle/core_throttle_count": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/board_serial": {
+      "outcome": "denied"
+    },
+    "/sys/devices/virtual/dmi/id/chassis_serial": {
+      "outcome": "denied"
+    },
+    "/sys/devices/virtual/dmi/id/product_serial": {
+      "outcome": "denied"
+    }
+  },
+  "listings": {
+    "/sys/class/block": [
+      "loop0",
+      "loop1",
+      "loop2",
+      "loop3",
+      "loop4",
+      "loop5",
+      "loop6",
+      "loop7",
+      "sda",
+      "sda1",
+      "sda13",
+      "sda15"
+    ],
+    "/sys/class/drm": [
+      "card1",
+      "card1-Virtual-1",
+      "version"
+    ],
+    "/sys/class/hwmon": [],
+    "/sys/class/power_supply": [],
+    "/sys/devices/system/cpu/cpu0/cache": [
+      "index0",
+      "index1",
+      "index2",
+      "index3",
+      "uevent"
+    ],
+    "/sys/devices/system/cpu/cpu1/cache": [
+      "index0",
+      "index1",
+      "index2",
+      "index3",
+      "uevent"
+    ],
+    "/sys/devices/system/cpu/cpu2/cache": [
+      "index0",
+      "index1",
+      "index2",
+      "index3",
+      "uevent"
+    ],
+    "/sys/devices/system/cpu/cpu3/cache": [
+      "index0",
+      "index1",
+      "index2",
+      "index3",
+      "uevent"
+    ],
+    "/sys/devices/system/cpu/vulnerabilities": [
+      "gather_data_sampling",
+      "ghostwrite",
+      "indirect_target_selection",
+      "itlb_multihit",
+      "l1tf",
+      "mds",
+      "meltdown",
+      "mmio_stale_data",
+      "old_microcode",
+      "reg_file_data_sampling",
+      "retbleed",
+      "spec_rstack_overflow",
+      "spec_store_bypass",
+      "spectre_v1",
+      "spectre_v2",
+      "srbds",
+      "tsa",
+      "tsx_async_abort",
+      "vmscape"
+    ],
+    "/sys/devices/system/edac/mc": [
+      "power",
+      "subsystem",
+      "uevent"
+    ]
+  },
+  "failed_listings": {
+    "/sys/bus/i2c/drivers/ee1004": {
+      "outcome": "absent"
+    },
+    "/sys/bus/i2c/drivers/spd5118": {
+      "outcome": "absent"
+    },
+    "/sys/class/powercap": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/machinecheck": {
+      "outcome": "absent"
+    }
+  },
+  "links": {
+    "/etc/os-release": "../usr/lib/os-release",
+    "/sys/class/block/loop0": "../../devices/virtual/block/loop0",
+    "/sys/class/block/loop1": "../../devices/virtual/block/loop1",
+    "/sys/class/block/loop2": "../../devices/virtual/block/loop2",
+    "/sys/class/block/loop3": "../../devices/virtual/block/loop3",
+    "/sys/class/block/loop4": "../../devices/virtual/block/loop4",
+    "/sys/class/block/loop5": "../../devices/virtual/block/loop5",
+    "/sys/class/block/loop6": "../../devices/virtual/block/loop6",
+    "/sys/class/block/loop7": "../../devices/virtual/block/loop7",
+    "/sys/class/block/sda": "../../devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda",
+    "/sys/class/block/sda1": "../../devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/sda1",
+    "/sys/class/block/sda13": "../../devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/sda13",
+    "/sys/class/block/sda15": "../../devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/sda15",
+    "/sys/class/dmi/id": "../../devices/virtual/dmi/id",
+    "/sys/class/drm/card1": "../../devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171/drm/card1",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171/driver": "../../../../../../bus/vmbus/drivers/hyperv_drm",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/5620e0c7-8062-4dce-aeb7-520c7ef76171/drm/card1/device": "../../../5620e0c7-8062-4dce-aeb7-520c7ef76171",
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/device": "../../../0:0:0:0"
+  },
+  "failed_links": {},
+  "exists": {
+    "/.flatpak-info": false,
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0": true,
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/partition": false,
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/sda1/device": false,
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/sda13/device": false,
+    "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00/f8b3781a-1e82-4818-a1c3-63d806ec15bb/host0/target0:0:0/0:0:0:0/block/sda/sda15/device": false,
+    "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_avg_freq": false,
+    "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_avg_freq": false,
+    "/sys/devices/system/cpu/cpu2/cpufreq/cpuinfo_avg_freq": false,
+    "/sys/devices/system/cpu/cpu3/cpufreq/cpuinfo_avg_freq": false,
+    "/sys/devices/virtual/block/loop0/device": false,
+    "/sys/devices/virtual/block/loop1/device": false,
+    "/sys/devices/virtual/block/loop2/device": false,
+    "/sys/devices/virtual/block/loop3/device": false,
+    "/sys/devices/virtual/block/loop4/device": false,
+    "/sys/devices/virtual/block/loop5/device": false,
+    "/sys/devices/virtual/block/loop6/device": false,
+    "/sys/devices/virtual/block/loop7/device": false
+  }
+}

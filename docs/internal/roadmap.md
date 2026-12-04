@@ -265,7 +265,13 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
    the SPD manufacturer's data and the reserved bytes after it (DDR4 bytes 353 to 383, DDR5 555 to
    639), where its Hynix module
    keeps a lot code and the desktop's Crucial ones a number in ASCII; every capture was retaken
-   with it. **Open**: the run of the aarch64 job, held at the user's request.
+   with it. The aarch64 tree came last, from the `capture` job (`ci-aarch64`): a Hyper-V virtual
+   machine on Azure with four Neoverse cores, no cpufreq, no hwmon and no SPD, so core kinds have
+   no value (`no_such_file`); Mlucas ASIMD is chosen and the Processor Diagnostic is `not_x86`.
+   For it the validator learned the two Hyper-V instance GUIDs that are the same on every virtual
+   machine (the SCSI controller and the video device, below the VMBus alone), the redactor the
+   firmware filler `None`, and the job uploads the capture as one tar file, since an artifact may
+   not hold a file name with a colon.
 
 **Done when** every reader passes against the captures of the five machines the research measured
 (`machine/tests/testdata/captures/`), the aarch64 one and the hand-built NAS trees, and the rows of
@@ -286,7 +292,7 @@ and no difference; with neither it is **inconclusive** (3), which does not pass.
 and laptop 2 (6600U), the only field apart the expected os-release path. On the laptops the Devel
 bundle was installed for the run and removed after it; laptop 2 got the GNOME 51 runtime for it.
 **Open**:
-the aarch64 capture (task 9) and CI green on the pull request.
+CI green on the pull request.
 
 **By hand**: the five machines are captured (task 9). No machine exposes a DDR5 SPD image, so the
 DDR5 decoder is tested with the published images only.
