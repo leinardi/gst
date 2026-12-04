@@ -125,6 +125,7 @@ mod tests {
     fn done(notices: u64) -> Event {
         Event::Done {
             seconds: 0.0,
+            huge_pages_kib: None,
             reason: Reason::Stopped,
             errors: 0,
             detailed_errors: 0,

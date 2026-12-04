@@ -349,7 +349,15 @@ DDR5 decoder is tested with the published images only.
    beside the running test ended it after 2.4 GiB with `pressure` and status 3, while the session
    read back 5.5 MiB from swap and had 277 MiB of cold pages written out.
 4. **(code) Locking and huge pages**: lock what the limit allows, ask for huge pages, report both.
-   Done when: DW, plus the reported values match `VmLck` and `AnonHugePages` of the process.
+   Done when: DW, plus the reported values match `VmLck` and `AnonHugePages` of the process. **Done**
+   on 2026-12-04: each fill step just made resident is locked while the soft `RLIMIT_MEMLOCK`, less
+   what was locked before, allows; `started` gives `locked_bytes` and `lock_limit_bytes`, `done`
+   the huge pages read before the mapping is dropped. `ramtest/tests/locking.rs` compares the
+   reported values with `/proc/<pid>/status` and `smaps_rollup` while the worker runs. By hand,
+   with the release build: on the development machine (8 MiB limit), 1 GiB with 8 MiB locked,
+   equal to `VmLck`; on laptop 2 (limit 4 GiB, an eighth of its 32 GiB), 6 GiB with 3.9 GiB
+   locked, equal to `VmLck` and to the limit, and 6 GiB in huge pages, equal to `AnonHugePages`
+   at every fresh reading.
 5. **(code) Verify, then write the next value**, for Block Sequential and Walking Bits. Done when:
    the checkpoint flips of task 1 are still all reported, and the injector's detection rate of a
    transient flip in these two tests is above their rate in the spike (47 % and 49 %).

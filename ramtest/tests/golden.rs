@@ -86,6 +86,7 @@ fn prologue(output: &Output, clock: &FakeClock) {
             },
         ],
         locked_bytes: 8 << 20,
+        lock_limit_bytes: Some(8 << 20),
         huge_pages_advised: true,
         oom_score_adj: Some(1000),
         pressure: PressureState::Available,
@@ -163,6 +164,7 @@ fn session() -> Vec<u8> {
     histogram[0] = 1;
     output.emit(&Event::Done {
         seconds: seconds(&clock),
+        huge_pages_kib: Some(512 << 10),
         reason: Reason::Stopped,
         errors: 1,
         detailed_errors: 1,

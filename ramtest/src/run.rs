@@ -228,6 +228,7 @@ pub fn run(options: &Options, environment: Environment) -> Result<Status, StartE
         headroom_kib: safety::headroom_kib(total_kib),
         freshness: Freshness::new(shared.clock().now(), with_pressure),
         with_pressure,
+        lock: Lock::new(options.locking, &*system),
     };
     if !with_pressure {
         shared.output().emit(&Event::notice(
@@ -238,15 +239,12 @@ pub fn run(options: &Options, environment: Environment) -> Result<Status, StartE
     }
     let baseline = match watch.baseline(region.bytes()) {
         Ok(baseline) => baseline,
-        Err(halt) => return halt.finish(&shared),
+        Err(halt) => return halt.finish(&shared, &*system),
     };
     if let Err(halt) = watch.fill(&mut region, &baseline) {
-        return halt.finish(&shared);
+        return halt.finish(&shared, &*system);
     }
-    let locked_bytes = match options.locking {
-        Locking::Try if region.lock().is_ok() => region.bytes() as u64,
-        Locking::Try | Locking::Skip => 0,
-    };
+    let locked_bytes = watch.lock.locked;
 
     let start = region.start();
     let part_bytes = words_per_thread * size_of::<u64>();
@@ -267,6 +265,7 @@ pub fn run(options: &Options, environment: Environment) -> Result<Status, StartE
             })
             .collect(),
         locked_bytes,
+        lock_limit_bytes: watch.lock.limit,
         huge_pages_advised,
         oom_score_adj,
         pressure: if with_pressure {
@@ -280,9 +279,11 @@ pub fn run(options: &Options, environment: Environment) -> Result<Status, StartE
     });
 
     let (reason, rounds) = watch.run_tests(&mut region, words_per_thread, options, &baseline);
-    // The mapping goes before `done`: a back-off gives the memory back first.
+    // Read while the mapping is there; it goes before `done`: a back-off gives the memory back
+    // first.
+    let huge_pages_kib = system.own_huge_pages_kib();
     drop(region);
-    Ok(finish(&shared, reason, rounds))
+    Ok(finish(&shared, reason, rounds, huge_pages_kib))
 }
 
 /// The size of a run and what it learnt from the first reading.
@@ -345,9 +346,9 @@ enum Halt {
 }
 
 impl Halt {
-    fn finish(self, shared: &Shared) -> Result<Status, StartError> {
+    fn finish(self, shared: &Shared, system: &dyn SystemSource) -> Result<Status, StartError> {
         match self {
-            Self::End(reason) => Ok(finish(shared, reason, 0)),
+            Self::End(reason) => Ok(finish(shared, reason, 0, system.own_huge_pages_kib())),
             Self::Fail(error) => Err(error),
         }
     }
@@ -361,6 +362,57 @@ struct Watch<'run> {
     headroom_kib: u64,
     freshness: Freshness,
     with_pressure: bool,
+    lock: Lock,
+}
+
+/// What the fill locks: the steps it made resident, while `RLIMIT_MEMLOCK` allows. A refusal is
+/// reported, never a failure.
+#[derive(Clone, Copy, Debug)]
+struct Lock {
+    /// Bytes that may still be locked; `None` when unlimited, `Some(0)` when not locking.
+    budget: Option<u64>,
+    /// The soft limit in bytes, for `started`; `None` when unlimited.
+    limit: Option<u64>,
+    /// Bytes locked so far.
+    locked: u64,
+}
+
+impl Lock {
+    /// The budget: the soft limit less what the worker had locked already, or nothing with
+    /// [`Locking::Skip`].
+    fn new(locking: Locking, system: &dyn SystemSource) -> Self {
+        let limit = system.lock_limit_bytes();
+        let already = system.own_locked_kib().unwrap_or(0).saturating_mul(1024);
+        let budget = match locking {
+            Locking::Try => limit.map(|limit| limit.saturating_sub(already)),
+            Locking::Skip => Some(0),
+        };
+        Self {
+            budget,
+            limit,
+            locked: 0,
+        }
+    }
+
+    /// Locks as much of the `words` from `start` as the budget allows, in whole pages; a refusal
+    /// ends the locking.
+    fn lock(&mut self, region: &Region, start: usize, words: usize) {
+        let page_words = rustix::param::page_size() / size_of::<u64>();
+        let budget_words = self.budget.map_or(words, |budget| {
+            usize::try_from(budget / 8).unwrap_or(usize::MAX) / page_words * page_words
+        });
+        let words = words.min(budget_words);
+        if words == 0 {
+            return;
+        }
+        let bytes = (words * size_of::<u64>()) as u64;
+        if region.lock(start, words).is_ok() {
+            self.locked += bytes;
+            self.budget = self.budget.map(|budget| budget.saturating_sub(bytes));
+        } else {
+            self.budget = Some(0);
+        }
+    }
 }
 
 impl Watch<'_> {
@@ -413,7 +465,7 @@ impl Watch<'_> {
             phase,
             bytes,
             target_bytes,
-            locked_bytes: 0,
+            locked_bytes: self.lock.locked,
             paused,
         });
     }
@@ -495,6 +547,9 @@ impl Watch<'_> {
                 let length = CHUNK_WORDS.min(filled + step - start);
                 touch(region, start, length, &mut populate).map_err(Halt::Fail)?;
             }
+            // The step just made resident, while the budget lasts: locking never faults in
+            // untouched memory and never runs ahead of the pacing.
+            self.lock.lock(region, filled, step);
             filled += step;
             let filled_bytes = (filled * size_of::<u64>()) as u64;
             let next_kib = (FILL_STEP_WORDS.min(words - filled) * size_of::<u64>() / 1024) as u64;
@@ -708,9 +763,10 @@ fn touch(
 }
 
 /// Writes `done` and returns the exit status.
-fn finish(shared: &Shared, reason: Reason, rounds: u64) -> Status {
+fn finish(shared: &Shared, reason: Reason, rounds: u64, huge_pages_kib: Option<u64>) -> Status {
     let errors = shared.errors();
     shared.output().finish(|notices| Event::Done {
+        huge_pages_kib,
         seconds: shared.clock().now().as_secs_f64(),
         reason,
         errors,

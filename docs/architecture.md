@@ -287,8 +287,12 @@ outside through `/proc/PID/mem`.
 - **Baseline.** Before the mapping is touched, two seconds read every 200 ms: the stall rate of the
   system (the change of the pressure counter `some total` over the window) and the rate at which
   memory is read back from swap; the system swap in use, `SwapTotal - SwapFree`, is recorded.
-- **Fill.** Huge pages are asked for first; then the mapping is made resident in chunks of 4 MiB
-  (`MADV_POPULATE_WRITE`, or a write to each page on a kernel without it), in steps of 32 MiB.
+- **Fill.** Huge pages are asked for first (`MADV_HUGEPAGE` on the whole mapping); then the
+  mapping is made resident in chunks of 4 MiB (`MADV_POPULATE_WRITE`, or a write to each page on a
+  kernel without it), in steps of 32 MiB. Each step just made resident is locked with `mlock`
+  while the budget lasts, the soft `RLIMIT_MEMLOCK` less what the worker had locked before, so
+  locking never faults in untouched memory or runs ahead of the pacing; a refusal ends the
+  locking and is reported (`locked_bytes`), never a failure.
   After each step the worker reads the machine and pauses, reading again every 200 ms, while the
   stall rate over the step is more than 10 percentage points above the baseline, while the next
   step would leave less than the headroom available, or while `MemAvailable` cannot be read; so
@@ -321,11 +325,11 @@ in `engine`.
 | Event | When | Fields |
 | --- | --- | --- |
 | `preparing` | Once a second while the baseline is taken and the memory is filled, and at once when the fill pauses, changes why or resumes | `phase` (`baseline`, `fill`), `bytes` made resident, `target_bytes`, `locked_bytes`, `paused` (`null`, `pressure`, `available`, `telemetry`) |
-| `started` | Once, when the fill and the locking are done and the tests begin | `bytes`, `threads`, `tests`, `seed`, `mapping` and `thread_ranges` (`start`, `end`), `locked_bytes`, `huge_pages_advised`, `oom_score_adj`, `pressure` (`available`, `unavailable`), `baseline_stall_percent`, `baseline_swap_kib` (`null` when unreadable), `baseline_swap_in_kib_per_sec` |
+| `started` | Once, when the fill and the locking are done and the tests begin | `bytes`, `threads`, `tests`, `seed`, `mapping` and `thread_ranges` (`start`, `end`), `locked_bytes`, `lock_limit_bytes` (`null` when unlimited), `huge_pages_advised`, `oom_score_adj`, `pressure` (`available`, `unavailable`), `baseline_stall_percent`, `baseline_swap_kib` (`null` when unreadable), `baseline_swap_in_kib_per_sec` |
 | `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `system_swap_kib`, `swap_in_kib` (read back from swap since the test began), `pressure` (the stall rate over the last second, in percent), `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round` and `sweeps` |
 | `error` | A wrong word, for the first `--error-details` (200) | `test`, `thread`, `round`, `address`, `source` (the word a copy test copied, else `null`), `expected`, `actual`, `difference`, `reread` and `reread_kind` (`same`, `correct`, `other`) |
 | `notice` | A warning that is not an error | `kind` (`unknown-command`, `pressure-unavailable`), `detail` (at most 80 characters) |
-| `done` | Last, once | `reason`, `errors` (all of them), `detailed_errors`, `bit_histogram` (`[bit, count]` for every bit ever wrong), `rounds` completed by every thread, `bytes`, `notices` |
+| `done` | Last, once | `reason`, `huge_pages_kib` (read before the mapping is dropped), `errors` (all of them), `detailed_errors`, `bit_histogram` (`[bit, count]` for every bit ever wrong), `rounds` completed by every thread, `bytes`, `notices` |
 
 `sweeps` counts the completed verification sweeps over all of a thread's words (the two halves of
 the copy test count as one); the fault injector waits on it.

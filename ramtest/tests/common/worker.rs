@@ -33,6 +33,7 @@ pub fn kind(event: &Value) -> &str {
 /// A `gst-ramtest` process with its standard input held open and its lines read by a thread.
 pub struct Worker {
     pub child: Child,
+    /// Standard input, held open; `None` closes it, and the end of input is a stop.
     pub stdin: Option<ChildStdin>,
     lines: Receiver<(Duration, String)>,
     pub clock: SystemClock,
@@ -95,11 +96,6 @@ impl Worker {
         let stdin = self.stdin.as_mut().expect("standard input is still open");
         writeln!(stdin, "{command}").expect("the command is written");
         stdin.flush().expect("the command is flushed");
-    }
-
-    /// Closes standard input: the end of input is a stop.
-    pub fn close_input(&mut self) {
-        self.stdin = None;
     }
 
     /// Waits up to `timeout` for the process to exit; its status and how long it took.

@@ -83,16 +83,31 @@ impl Region {
         Ok(())
     }
 
-    /// Pins the whole mapping in RAM so it cannot be swapped.
+    /// Pins the words `start..start + words`, already resident, in RAM so they cannot be swapped.
     ///
     /// # Errors
     ///
-    /// Fails with `ENOMEM` above `RLIMIT_MEMLOCK`, which for unprivileged processes is 8 MiB on
-    /// some systems and an eighth of the RAM on others.
-    #[expect(unsafe_code, reason = "mlock on the mapping the region owns")]
-    pub fn lock(&self) -> io::Result<()> {
-        // SAFETY: the range is exactly the mapping owned by self; mlock changes no contents.
-        unsafe { mm::mlock(self.as_void(), self.bytes()) }?;
+    /// `ENOMEM` above `RLIMIT_MEMLOCK` (8 MiB for unprivileged processes on some systems, an
+    /// eighth of the RAM on others); `InvalidInput` for a range outside the mapping.
+    #[expect(
+        unsafe_code,
+        reason = "mlock on a range of the mapping the region owns"
+    )]
+    pub fn lock(&self, start: usize, words: usize) -> io::Result<()> {
+        if start.checked_add(words).is_none_or(|end| end > self.words) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "outside the region",
+            ));
+        }
+        // SAFETY: the range lies inside the mapping owned by self (checked above); mlock changes
+        // no contents.
+        unsafe {
+            mm::mlock(
+                self.start.as_ptr().add(start).cast(),
+                words * size_of::<u64>(),
+            )
+        }?;
         Ok(())
     }
 
@@ -163,6 +178,15 @@ mod tests {
         assert!(words.iter().all(|&word| word == 0));
         words[12_345] = 7;
         assert_eq!(region.as_mut_slice()[12_345], 7);
+    }
+
+    #[test]
+    fn a_range_outside_the_region_is_neither_locked_nor_populated() {
+        let region = Region::new(1 << 20).expect("a mebibyte maps");
+        let words = (1 << 20) / 8;
+        assert!(region.lock(words - 512, 1024).is_err());
+        assert!(region.populate(words, 1).is_err());
+        assert!(region.lock(usize::MAX, 2).is_err());
     }
 
     #[test]

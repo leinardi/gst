@@ -56,6 +56,12 @@ pub trait SystemSource: Send + Sync {
     /// How much of this process is backed by transparent huge pages, in KiB.
     fn own_huge_pages_kib(&self) -> Option<u64>;
 
+    /// How much of this process is locked in memory, `VmLck`, in KiB.
+    fn own_locked_kib(&self) -> Option<u64>;
+
+    /// The soft `RLIMIT_MEMLOCK` in bytes; `None` when unlimited.
+    fn lock_limit_bytes(&self) -> Option<u64>;
+
     /// Makes this process the preferred victim of the out-of-memory killer; the value set.
     fn prefer_as_oom_victim(&self) -> Option<i32>;
 }
@@ -135,6 +141,14 @@ impl SystemSource for LiveSystem {
         )
     }
 
+    fn own_locked_kib(&self) -> Option<u64> {
+        field_kib(&fs::read_to_string("/proc/self/status").ok()?, "VmLck")
+    }
+
+    fn lock_limit_bytes(&self) -> Option<u64> {
+        rustix::process::getrlimit(rustix::process::Resource::Memlock).current
+    }
+
     fn prefer_as_oom_victim(&self) -> Option<i32> {
         // Raising the score needs no privilege.
         fs::write("/proc/self/oom_score_adj", OOM_SCORE_ADJ.to_string()).ok()?;
@@ -202,6 +216,15 @@ impl SystemSource for FakeSystem {
 
     fn own_huge_pages_kib(&self) -> Option<u64> {
         Some(0)
+    }
+
+    fn own_locked_kib(&self) -> Option<u64> {
+        Some(0)
+    }
+
+    fn lock_limit_bytes(&self) -> Option<u64> {
+        // The common unprivileged limit.
+        Some(8 << 20)
     }
 
     fn prefer_as_oom_victim(&self) -> Option<i32> {

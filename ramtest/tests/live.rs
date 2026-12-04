@@ -101,7 +101,7 @@ fn stop_within_the_bound(args: &[&str], delay: Duration, by_end_of_input: bool) 
     worker.wait_for("started", START_TIMEOUT).expect("started");
     std::thread::sleep(delay);
     if by_end_of_input {
-        worker.close_input();
+        worker.stdin = None;
     } else {
         worker.send("stop");
     }

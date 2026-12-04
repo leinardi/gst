@@ -197,6 +197,8 @@ pub enum Event {
         thread_ranges: Vec<Range>,
         /// Bytes locked in memory.
         locked_bytes: u64,
+        /// The soft `RLIMIT_MEMLOCK` in bytes; `null` when unlimited.
+        lock_limit_bytes: Option<u64>,
         /// Whether transparent huge pages were asked for and the kernel took the advice.
         huge_pages_advised: bool,
         /// The worker's `oom_score_adj`, `null` when it could not be set.
@@ -274,6 +276,9 @@ pub enum Event {
     Done {
         /// Seconds since the worker started.
         seconds: f64,
+        /// The worker's memory in transparent huge pages before the mapping was dropped, in KiB;
+        /// `null` when unreadable.
+        huge_pages_kib: Option<u64>,
         /// How the run ended.
         reason: Reason,
         /// Wrong words found, all of them.
