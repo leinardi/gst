@@ -282,9 +282,10 @@ A difference fails at once; any other outcome is retried, up to three triples; a
 again in another triple is a difference (`capture --recurring`). It passes with an equal triple
 and no difference; with neither it is **inconclusive** (3), which does not pass.
 
-**Result** on 2026-12-04: equal on the first triple on the development machine and on laptop 1
-(13700H, where the Devel bundle was installed for the run and removed after it), the only field
-apart the expected os-release path. Laptop 2 has no Devel Flatpak and was not compared. **Open**:
+**Result** on 2026-12-04: equal on the first triple on the development machine, laptop 1 (13700H)
+and laptop 2 (6600U), the only field apart the expected os-release path. On the laptops the Devel
+bundle was installed for the run and removed after it; laptop 2 got the GNOME 51 runtime for it.
+**Open**:
 the aarch64 capture (task 9) and CI green on the pull request.
 
 **By hand**: the five machines are captured (task 9). No machine exposes a DDR5 SPD image, so the
