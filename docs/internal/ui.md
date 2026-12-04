@@ -113,8 +113,9 @@ original gaps is in the history of this file (commit 9e6e0d4).
     Both Threads of a Core". Cores to skip are listed by number. In the skip dialog the cores that
     will be tested read "Tested", not "Selected".
 14. **"Random" order** is shuffled anew for every round.
-15. **Processor Diagnostic** shows no "Computation Size", which belongs to Mlucas. Processor and
-    Memory defaults to "Large: also exercises memory", as its description says.
+15. **Processor Diagnostic** shows no "Computation Size" and no "Instruction Set", which belong to
+    Mlucas; its group "Processor" holds only "Logical CPUs". Processor and Memory defaults to
+    "Large: also exercises memory", as its description says.
 16. **A step of a sequence** is edited like everything else on the sequence page: changes apply at
     once, the header has no "Done", and the back button keeps them. Step mode leaves out "Before You
     Start" and "Safety and Errors", which are global.
@@ -1055,6 +1056,21 @@ A test is unavailable in two cases (Main 926-930); in the prototype both apply t
   This one has SSE2 only."
 - Cooling, when the machine has no processor temperature sensor: "Needs a processor temperature
   sensor, and this machine has none."
+
+The application has more cases than the prototype (`engine::plan::Unavailable`, M3):
+
+- A test whose engine is not installed: "The {engine} engine is not installed.", with "Mlucas",
+  "OpenDCDiag" or "GST memory" as the engine.
+- Processor Diagnostic on an x86-64 processor that has AVX2 but lacks FMA or BMI2: "Needs a 64-bit
+  x86 processor with AVX2. This one lacks {flags}.", the flags in capitals joined by ", "; on any
+  other processor: "Needs a 64-bit x86 processor with AVX2. This one is not an x86 processor."
+- A test of Mlucas set to an instruction set the processor lacks (from a sequence made on another
+  machine): "This processor has no {set}."
+- When the machine cannot be read: "The processor could not be identified.", "The logical CPUs
+  could not be read.", "The free memory could not be read."; when none of the chosen logical CPUs
+  may be used by the application (its affinity, set by `taskset` or a cgroup): "None of the chosen
+  logical CPUs is available to GST."; when less than 64 MiB is free beyond the headroom: "Too
+  little memory is free to test."
 
 #### Group "Sequences"
 

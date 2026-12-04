@@ -140,6 +140,64 @@ preferred cores first, on a CPU with two kinds of cores" is a unit test. A plan 
 test cannot run, and why: the diagnostic without AVX2, the cooling test without a CPU temperature
 sensor.
 
+- **Options are values.** Each option of [ui.md](internal/ui.md#setup-page-of-a-test) is a type
+  that checks its range when it is made (`engine::test`), so a test with an out-of-range option
+  cannot exist. Rounds exist for Core by Core and Memory only; Cooling has its maximum time
+  instead of a length.
+- **What the snapshot lacks is passed in.** `Plan::new(test, snapshot, inventory, mask)` also
+  takes the `Inventory` of engine programs found in `libexec` (a regular file with an execute
+  bit), and the `CpuMask` of the process, its affinity, read from `Cpus_allowed_list` of
+  `/proc/self/status` (the same mask as `sched_getaffinity`, without the 1024 CPUs of a fixed
+  `cpu_set_t`). Only online CPUs in the mask are planned; a core with none of its CPUs in the mask
+  is left out of Core by Core, and the memory test's default threads count only the cores with
+  one.
+- **Computation sizes**, the FFT lengths a Mlucas process runs: Small 8K, 16K and 32K, which stay
+  in the cache and were the hottest of [spike 3](internal/research/spikes/05-cpu-heat.md); Medium
+  64K, 128K and 256K; Large 512K, 1024K and 2048K, the validation engine's set of [spike
+  1a](internal/research/spikes/01-cpu-engines-baseline.md). "All sizes, in turn" goes through the
+  nine. Each self-test runs 1000 iterations up to 512K and 100 above, because Mlucas has reference
+  residues for 100, 1000 and 10000 iterations only. A process runs one length with `-loop 0` and
+  is replaced by the next length of its size after `ROTATION_SLICE`, 60 s: a start costs about
+  0.14 s ([spike 5](internal/research/spikes/07-engine-modules.md#the-loop): 20 passes at 64K
+  took 30.9 s as 20 starts and 28.2 s in one loop).
+- **The Mlucas build**: "Automatic" is the build `machine` chooses, capped at AVX2 (an AVX-512
+  processor gets `mlucas-avx2`); SSE2, AVX2 and AVX-512 can be chosen where the processor has
+  them, and an instruction set it lacks makes the test unavailable.
+- **Core by Core**: skipped cores are removed first. "In sequence" sorts the cores by package, by
+  the group of cores that share the last-level cache and by core number; "Alternating" takes in
+  turn from the two halves of that list, the first the larger; "Random" shuffles it for each
+  round from a seed the run draws once; "Preferred cores first" sorts by the highest
+  `highest_perf` of a core's CPUs, falling, with ties in sequence order, and is the order in
+  sequence where the system ranks nothing. One thread per core is its first CPU in the mask.
+- **Memory**: the default size is the worker's ([below](#size-filling-and-back-off)), the most is
+  what is available less the headroom, and a size above the most this machine can give now
+  (from a sequence file, say) is capped to it and the plan says so. Below 64 MiB the test is
+  unavailable. Threads default to one per core.
+- **Processor and Memory** takes 96 MiB per Mlucas process from the memory test's default and
+  maximum: the resident size of one process at Large, measured in the Devel Flatpak on
+  2026-12-04 (AVX2 build, 20 s per length: at most 26 MB at 512K, 55 MB at 1024K, 91 MB at 2048K),
+  rounded up.
+- **Cooling** runs Small on every logical CPU in the mask. It needs a processor temperature
+  sensor: a temperature channel that reports a value, of a driver that measures the processor
+  (`k10temp`, `zenpower`, `coretemp`, and the SoC zone `cpu_thermal` of a Raspberry Pi). A
+  chosen settle sensor the machine does not have becomes Automatic.
+- **Estimates** are pure functions of a plan (`engine::estimate`): a fixed time is that time;
+  Core by Core in rounds is the time on each core times the cores times the rounds; Memory in
+  rounds is a preparation (the 2 s baseline and one pass that fills) plus the rounds, each the
+  traffic of its pattern tests (counted in passes over the memory, a pass that reads and writes
+  each word as two) at 14.5 GiB/s plus the 10 s of the hold test. That rate is the lowest of
+  [spike 2](internal/research/spikes/04-ram-engine.md), the second laptop with four threads, so
+  the estimate is on the long side; M6 can refine it from the machine's history. Cooling is
+  estimated at its maximum time until the settling rule exists (M3, task 10). A sequence sums
+  the steps that are available on this machine, over all repetitions, and has no estimate when
+  its last step runs until stopped.
+- **Sequences**: one to 100 steps, "Repeat" 1 to 50, "When a Step Fails" go on or stop, a name
+  that is not blank and at most 200 characters. Only the last step can run until stopped: an
+  edit that leaves such a step elsewhere converts it as rule 17 of ui.md says. A test set to
+  "Until stopped" keeps the rounds (Core by Core, Memory) or the time (the others) it had, and the
+  conversion brings that back, else the default rounds or 1 hour. A file with such a step
+  elsewhere than last is refused.
+
 ### Engine drivers
 
 Each driver knows how to start one engine, how to read what it reports, and how to map that to
@@ -147,7 +205,7 @@ common events: progress, error, ended.
 
 | Driver | Process | Reports through | An error is |
 | --- | --- | --- | --- |
-| Mlucas | One per logical CPU under test: `mlucas-<build> <sizes> -iters 1000 -cpu N -shift 0 -loop 0 -report <fifo>`, in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
+| Mlucas | One per logical CPU under test: `mlucas-<build> -fft <length> -iters <1000, or 100 above 512K> -cpu N -shift 0 -loop 0 -report <fifo>`, in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
 | OpenDCDiag | One, with `--cpuset` and `--retest-on-failure=0` | Its YAML log on a pipe | a test with `result: fail`, with the logical CPU and, for wrong data, expected and actual values |
 | Memory | `gst-ramtest`, one process | JSON lines on its standard output | an `error` event: address (both addresses for a copy test), expected, actual, bits, second read, test, thread |
 
@@ -434,7 +492,7 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 | What | Where | Format |
 | --- | --- | --- |
 | Window state and preferences (units, safety stops, what happens at an error and when the window closes, notifications, how long history is kept, privacy of exports) | GSettings, schema `com.leinardi.gst` (its own for `.Devel`) | keys |
-| The user's sequences | `$XDG_CONFIG_HOME/gst/sequences/`, one file each | TOML |
+| The user's sequences | `$XDG_CONFIG_HOME/gst/sequences/`, one file each | TOML, [format 1](#the-sequence-file) |
 | Sensor names, hidden and pinned sensors, derived sensors | `$XDG_CONFIG_HOME/gst/sensors.toml` | TOML |
 | Runs | `$XDG_DATA_HOME/gst/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 
@@ -445,6 +503,41 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 - Nothing is imported from 0.7. Its `gst.db` held only settings and is neither read nor deleted.
 - Exports (text for a forum, JSON) are built from a run record and leave out serial numbers and the
   host name unless the user asks.
+
+### The sequence file
+
+`engine::sequence::file`, format 1. A file is read up to 64 KiB; a larger one, one that is not
+text or not TOML, and one with an unknown, mistyped or inapplicable key are refused with the path
+of the key (`step[1].rounds`); a `format` above 1 is refused as written by a newer GST. A step
+holds its test and only the options that differ from that test's defaults.
+
+```toml
+format = 1
+name = "Undervolt Check"
+repeat = 2                        # 1 to 50; absent: 1
+when_a_step_fails = "stop"        # or "go_on", the default
+
+[[step]]
+test = "core_by_core"             # all_cores, core_by_core, processor_diagnostic, memory,
+                                  # cooling, processor_and_memory
+time_on_each_core_seconds = 120   # 30 to 1800, in steps of 30
+order = "preferred_first"         # in_sequence, alternating, random, preferred_first
+
+[[step]]
+test = "all_cores"
+minutes = 15                      # or rounds = N (Core by Core, Memory), or until_stopped = true
+computation_size = "small"        # all, small, medium, large
+```
+
+With `until_stopped = true`, a step may also hold the `rounds` (Core by Core, Memory) or the
+`minutes` (the others) it keeps for when it can no longer run until stopped. The other keys:
+`instruction_set` (`automatic`, `sse2`, `avx2`, `avx512`) for All Cores, Core by
+Core and Processor and Memory; `cpus`, a CPU list as the kernel writes it, for All Cores, the
+Processor Diagnostic and Processor and Memory; `threads_per_core` (`one`, `both`) and
+`skip_cores` (`[{ package = 0, core = 3 }]`) for Core by Core; `memory_mib`, a multiple of 512,
+for Memory and Processor and Memory; `memory_threads` and `patterns` (the worker's test names, in
+order) for Memory; `maximum_minutes` (10 to 180, in steps of 5) and `settle_sensor` (`{ driver,
+device, channel }`) for Cooling.
 
 ## Desktop integration
 
@@ -472,7 +565,9 @@ Text from an engine, a file in the configuration directory, an SPD EEPROM and a 
 input that can be wrong.
 
 - Parsers are strict about what they use and ignore what they do not know. Sizes are capped. No
-  parser panics; the lints deny `unwrap` and `expect` outside tests.
+  parser panics; the lints deny `unwrap` and `expect` outside tests. Files the user's own
+  settings come from, like a sequence, refuse an unknown key with its path instead, so that a typo
+  is reported rather than silently ignored.
 - A line from an engine that does not parse is logged once and counted; it never becomes a verdict.
   Only the documented signals do: a `failed` line, an exit status, a signal, silence.
 - Numbers from sensors are checked for plausibility before they are compared with anything.

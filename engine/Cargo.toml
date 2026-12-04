@@ -29,6 +29,17 @@ publish = false
 [dependencies]
 # What the tests run on and watch (docs/architecture.md, "Workspace").
 machine = { path = "../machine" }
+serde = { version = "1.0.229", features = ["derive"] }
+# The path of a key a sequence file gets wrong.
+serde_path_to_error = "0.1.20"
+thiserror = "2"
+# Sequence files (docs/architecture.md, "Persistence").
+toml = "1.2.3"
+
+# The machine captures and synthetic trees, and temporary directories for the files.
+[dev-dependencies]
+machine = { path = "../machine", features = ["test-util"] }
+tempfile = "3.27.0"
 
 [lints]
 workspace = true

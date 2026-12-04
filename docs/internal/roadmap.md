@@ -400,7 +400,21 @@ maintainer's choice.
    them, the Quick Check and Overnight sequences, version 1 of the sequence file format with its
    validation; planning and estimates as pure functions; a kind the machine cannot run is
    unavailable, with a reason. Done when: DW, plus planning tests pass on the five recorded
-   topologies of M1.
+   topologies of M1. **Done** on 2026-12-04: `engine::test` (the six kinds, their options as
+   checked values), `engine::sequence` (Quick Check, Overnight, the conversion of rule 17) and
+   `engine::sequence::file` (format 1, in [architecture.md](../architecture.md#the-sequence-file)),
+   `engine::inventory` (the engine programs found in `libexec`, the affinity mask),
+   `engine::plan` and `engine::estimate`. Settled here and written into
+   [architecture.md](../architecture.md#tests-plans-and-sequences): the nine FFT lengths and their
+   iterations, a rotation slice of 60 s, Automatic capped at AVX2, 96 MiB per Mlucas process in
+   Processor and Memory (measured in the Devel Flatpak), the memory rate of 14.5 GiB/s for the
+   estimate, the drivers of a processor temperature sensor; the further reasons of unavailability
+   are in [ui.md](ui.md#the-six-tests). `engine/tests/plan.rs` plans on the six captures and the
+   five hand-built trees: the orders, skipped cores, one thread or both, an inventory without
+   OpenDCDiag, a mask without core 0, and the estimates of Quick Check and Overnight. The desktop's
+   real ranking differs from the sample order ui.md gives for machine A after its first two cores
+   (both 236); the test checks the rule. `engine/tests/sequence_file.rs`: round trips, keys
+   with their path, oversized, binary, newer and malformed files.
 2. **(code) Parsers**: the report lines of Mlucas, the YAML log of OpenDCDiag read while it is
    written (the parser is settled here), the lines of `gst-ramtest` from the golden file of M2.
    Unknown lines are counted, sizes are capped, nothing panics. The fixtures are recorded from the
