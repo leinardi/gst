@@ -255,17 +255,65 @@ one anonymous mapping, eight pattern tests in short rounds.
   (`oom_score_adj` at its highest), and so that the application can kill it.
 - It takes its memory in steps and lets memory pressure pace the filling; then it samples swap and
   pressure several times a second, compares them with the level before the test, and backs off fast.
-- It checks for a stop request every few mebibytes, not once per pass.
+- It checks for a stop request after every chunk of 4 MiB of a pass and of the fill, not once per
+  pass.
 - It locks what the limit allows and says how much; it asks for huge pages and says whether it got
   them. It depends on neither.
 - Tests verify a word just before writing the next value where the pattern allows it.
-- Protocol: JSON lines on standard output (`started`, `progress`, `error`, `done`), commands as
-  lines on standard input, exit status 0 passed, 1 errors, 2 could not start, 3 stopped for swap or
-  pressure.
 - Details for the first few hundred errors; counts and the histogram of bit positions for all.
 
 It is validated as in the spike: a flip at every checkpoint in the unit tests, and flips from
 outside through `/proc/PID/mem`.
+
+### The worker's protocol
+
+Version 1. Standard output carries one JSON object per line, each with `"event"` and
+`"version": 1`. `seconds` counts from the start of the worker; addresses and 64-bit words are
+hexadecimal strings; a reading the worker could not take is `null`, never 0. The golden file
+`ramtest/tests/golden/session.jsonl` holds one line of each event and is the fixture of the parser
+in `engine`.
+
+| Event | When | Fields |
+| --- | --- | --- |
+| `preparing` | Once a second while the baseline is taken and the memory is filled | `phase` (`baseline`, `fill`), `bytes` made resident, `target_bytes`, `locked_bytes`, `paused` (`null`, `pressure`, `available`, `telemetry`) |
+| `started` | Once, when the fill and the locking are done and the tests begin | `bytes`, `threads`, `tests`, `seed`, `mapping` and `thread_ranges` (`start`, `end`), `locked_bytes`, `huge_pages_advised`, `oom_score_adj` |
+| `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `pressure`, `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round` and `sweeps` |
+| `error` | A wrong word, for the first `--error-details` (200) | `test`, `thread`, `round`, `address`, `source` (the word a copy test copied, else `null`), `expected`, `actual`, `difference`, `reread` and `reread_kind` (`same`, `correct`, `other`) |
+| `notice` | A warning that is not an error | `kind` (`unknown-command`, `pressure-unavailable`), `detail` (at most 80 characters) |
+| `done` | Last, once | `reason`, `errors` (all of them), `detailed_errors`, `bit_histogram` (`[bit, count]` for every bit ever wrong), `rounds` completed by every thread, `bytes`, `notices` |
+
+`sweeps` counts the completed verification sweeps over all of a thread's words (the two halves of
+the copy test count as one); the fault injector waits on it.
+
+Commands are lines on standard input, read by one thread: `stop`. The end of standard input is a
+stop too: the application is gone. Any other line is a `notice`, counted in `done`; lines are read
+in pieces of at most 256 bytes. A worker whose output nobody reads any more stops as well. A stop
+or a back-off before the tests begin ends with `done` and no `started`.
+
+`reason` says how the run ended and is independent of whether it failed: `complete` (the rounds
+or the time asked for), `stopped` (by command or the end of input), `errors-limit`, `swap`,
+`pressure`, `fill-timeout`, `telemetry-lost`. The exit status, in this order of precedence:
+
+| Status | Meaning |
+| --- | --- |
+| 2 | Could not start: bad arguments, a size over the maximum, the mapping refused. Nothing was tested; no `started` and no `done` line, at most `preparing` lines |
+| 1 | An error was found, however the run ended |
+| 3 | No error, and the worker backed off: `swap`, `pressure`, `fill-timeout`, `telemetry-lost` |
+| 0 | No error, and the run ended `complete` or `stopped` |
+
+Exit status 0 alone is not a pass. A run passed only when its `done` line (version 1) says
+`complete` with at least one round and no errors, and the reaped exit status agrees: 0. A valid
+`done` followed by a signal or another status is no completion: the run is Aborted, or Failed
+when an `error` line was received. `stopped` becomes the verdict Stopped, never Passed. With
+errors the verdict is Failed whatever the reason, which only says how it ended ("then stopped",
+"then aborted"): Failed never changes back.
+
+A stop is cooperative and bounded: every thread checks after each chunk, the fill between chunks,
+and every wait (the hold test, a fill pause, the baseline) sleeps in slices of at most 50 ms, so
+the worker ends within a second of the command unless it is blocked inside the kernel on a single
+fault (memory in swap, reclaim under pressure). The supervisor sends `stop`, waits one second,
+then ends the worker with SIGKILL. A worker ended that way is Aborted when no valid `error` line
+had been received, and Failed ("then aborted") after one.
 
 ## Processes, threads and data flow
 

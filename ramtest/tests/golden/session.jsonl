@@ -1,0 +1,7 @@
+{"event":"preparing","seconds":0.0,"phase":"baseline","bytes":0,"target_bytes":1073741824,"locked_bytes":0,"paused":null,"version":1}
+{"event":"preparing","seconds":2.0,"phase":"fill","bytes":536870912,"target_bytes":1073741824,"locked_bytes":8388608,"paused":"pressure","version":1}
+{"event":"started","seconds":3.5,"bytes":1073741824,"threads":2,"tests":["own-address","mirror-copy"],"seed":42,"mapping":{"start":"0x7f0000000000","end":"0x7f0040000000"},"thread_ranges":[{"start":"0x7f0000000000","end":"0x7f0020000000"},{"start":"0x7f0020000000","end":"0x7f0040000000"}],"locked_bytes":8388608,"huge_pages_advised":true,"oom_score_adj":1000,"version":1}
+{"event":"progress","seconds":4.5,"bytes":12884901888,"rate":12884901888,"errors":0,"swap_kib":0,"pressure":0.25,"available_kib":12582912,"huge_pages_kib":0,"threads":[{"test":"mirror-copy","round":0,"sweeps":2},{"test":"own-address","round":0,"sweeps":1}],"version":1}
+{"event":"error","seconds":4.75,"test":"mirror-copy","thread":0,"round":0,"address":"0x7f001ffff000","source":"0x7f0000001000","expected":"0x0123456789abcdef","actual":"0x0123456789abcdee","difference":"0x0000000000000001","reread":"0x0123456789abcdee","reread_kind":"same","version":1}
+{"event":"notice","seconds":5.0,"kind":"unknown-command","detail":"pause","version":1}
+{"event":"done","seconds":5.1,"reason":"stopped","errors":1,"detailed_errors":1,"bit_histogram":[[0,1]],"rounds":0,"bytes":13958643712,"notices":1,"version":1}

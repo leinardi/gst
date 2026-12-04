@@ -125,60 +125,102 @@ fn address_of(word: &u64) -> u64 {
     ptr::from_ref(word).addr() as u64
 }
 
-fn fill_with(memory: &mut [u64], ctx: &mut Ctx<'_>, mut value: impl FnMut() -> u64) {
-    for word in memory.iter_mut() {
-        store(word, value());
+/// Words between two checks of the stop flag: 4 MiB, so that a thread leaves a pass within a few
+/// milliseconds of a stop.
+pub const CHUNK_WORDS: usize = (4 << 20) / size_of::<u64>();
+
+fn fill_with(
+    memory: &mut [u64],
+    ctx: &mut Ctx<'_>,
+    mut value: impl FnMut() -> u64,
+) -> Result<(), Stopped> {
+    for chunk in memory.chunks_mut(CHUNK_WORDS) {
+        for word in chunk.iter_mut() {
+            store(word, value());
+        }
+        ctx.done(chunk.len())?;
     }
-    ctx.done(memory.len());
+    Ok(())
 }
 
-fn verify_with(memory: &[u64], ctx: &mut Ctx<'_>, mut value: impl FnMut() -> u64) {
-    for word in memory {
-        let expected = value();
-        let actual = load(word);
-        if actual != expected {
-            ctx.mismatch(word, None, expected, actual);
+/// Verifies every word against `value`, in order: one verification sweep.
+fn verify_with(
+    memory: &[u64],
+    ctx: &mut Ctx<'_>,
+    mut value: impl FnMut() -> u64,
+) -> Result<(), Stopped> {
+    for chunk in memory.chunks(CHUNK_WORDS) {
+        for word in chunk {
+            let expected = value();
+            let actual = load(word);
+            if actual != expected {
+                ctx.mismatch(word, None, expected, actual);
+            }
         }
+        ctx.done(chunk.len())?;
     }
-    ctx.done(memory.len());
+    Ok(())
 }
 
 /// Verifies `copy`, copied from `source`: a wrong word is reported with both addresses.
-fn verify_copy(copy: &[u64], source: &[u64], ctx: &mut Ctx<'_>, mut value: impl FnMut() -> u64) {
-    for (word, from) in copy.iter().zip(source) {
-        let expected = value();
-        let actual = load(word);
-        if actual != expected {
-            ctx.mismatch(word, Some(from), expected, actual);
+fn verify_copy(
+    copy: &[u64],
+    source: &[u64],
+    ctx: &mut Ctx<'_>,
+    mut value: impl FnMut() -> u64,
+) -> Result<(), Stopped> {
+    for (chunk, from) in copy.chunks(CHUNK_WORDS).zip(source.chunks(CHUNK_WORDS)) {
+        for (word, from) in chunk.iter().zip(from) {
+            let expected = value();
+            let actual = load(word);
+            if actual != expected {
+                ctx.mismatch(word, Some(from), expected, actual);
+            }
         }
+        ctx.done(chunk.len())?;
     }
-    ctx.done(copy.len());
+    Ok(())
+}
+
+/// Copies `source` over `copy`, chunk by chunk.
+fn copy_over(copy: &mut [u64], source: &[u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
+    for (chunk, from) in copy.chunks_mut(CHUNK_WORDS).zip(source.chunks(CHUNK_WORDS)) {
+        chunk.copy_from_slice(from);
+        ctx.done(chunk.len())?;
+    }
+    Ok(())
 }
 
 fn fill_and_verify(memory: &mut [u64], ctx: &mut Ctx<'_>, pattern: u64) -> Result<(), Stopped> {
-    fill_with(memory, ctx, || pattern);
+    fill_with(memory, ctx, || pattern)?;
     ctx.checkpoint(memory)?;
-    verify_with(memory, ctx, || pattern);
+    verify_with(memory, ctx, || pattern)?;
+    ctx.sweep();
     Ok(())
 }
 
 /// Every word holds its own address, then the complement: finds addressing faults.
 fn own_address(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
     for invert in [0, u64::MAX] {
-        for word in memory.iter_mut() {
-            let value = address_of(word) ^ invert;
-            store(word, value);
-        }
-        ctx.done(memory.len());
-        ctx.checkpoint(memory)?;
-        for word in memory.iter() {
-            let expected = address_of(word) ^ invert;
-            let actual = load(word);
-            if actual != expected {
-                ctx.mismatch(word, None, expected, actual);
+        for chunk in memory.chunks_mut(CHUNK_WORDS) {
+            for word in chunk.iter_mut() {
+                let value = address_of(word) ^ invert;
+                store(word, value);
             }
+            ctx.done(chunk.len())?;
         }
-        ctx.done(memory.len());
+        ctx.checkpoint(memory)?;
+        for chunk in memory.chunks(CHUNK_WORDS) {
+            for word in chunk {
+                let expected = address_of(word) ^ invert;
+                let actual = load(word);
+                if actual != expected {
+                    ctx.mismatch(word, None, expected, actual);
+                }
+            }
+            ctx.done(chunk.len())?;
+        }
+        ctx.sweep();
     }
     Ok(())
 }
@@ -187,10 +229,11 @@ fn own_address(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
 fn random(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
     for invert in [0, u64::MAX] {
         let mut stream = Stream::new(ctx.seed);
-        fill_with(memory, ctx, || stream.next() ^ invert);
+        fill_with(memory, ctx, || stream.next() ^ invert)?;
         ctx.checkpoint(memory)?;
         let mut stream = Stream::new(ctx.seed);
-        verify_with(memory, ctx, || stream.next() ^ invert);
+        verify_with(memory, ctx, || stream.next() ^ invert)?;
+        ctx.sweep();
     }
     Ok(())
 }
@@ -209,27 +252,35 @@ fn block_sequential(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped
 /// complement, once upwards and once downwards.
 fn moving_inversions(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
     for pattern in [0, 0x5555_5555_5555_5555, mix(ctx.seed, 0)] {
-        fill_with(memory, ctx, || pattern);
+        fill_with(memory, ctx, || pattern)?;
         ctx.checkpoint(memory)?;
-        for word in memory.iter_mut() {
-            let actual = load(word);
-            if actual != pattern {
-                ctx.mismatch(word, None, pattern, actual);
+        for chunk in memory.chunks_mut(CHUNK_WORDS) {
+            for word in chunk.iter_mut() {
+                let actual = load(word);
+                if actual != pattern {
+                    ctx.mismatch(word, None, pattern, actual);
+                }
+                store(word, !pattern);
             }
-            store(word, !pattern);
+            ctx.done(chunk.len())?;
         }
-        ctx.done(memory.len());
+        ctx.sweep();
         ctx.checkpoint(memory)?;
-        for word in memory.iter_mut().rev() {
-            let actual = load(word);
-            if actual != !pattern {
-                ctx.mismatch(word, None, !pattern, actual);
+        // Downwards: the chunks from the end, each from its last word.
+        for chunk in memory.rchunks_mut(CHUNK_WORDS) {
+            for word in chunk.iter_mut().rev() {
+                let actual = load(word);
+                if actual != !pattern {
+                    ctx.mismatch(word, None, !pattern, actual);
+                }
+                store(word, pattern);
             }
-            store(word, pattern);
+            ctx.done(chunk.len())?;
         }
-        ctx.done(memory.len());
+        ctx.sweep();
         ctx.checkpoint(memory)?;
-        verify_with(memory, ctx, || pattern);
+        verify_with(memory, ctx, || pattern)?;
+        ctx.sweep();
     }
     Ok(())
 }
@@ -245,32 +296,34 @@ fn walking_bits(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
 }
 
 /// Random data copied from one half to the other and back inverted: block-copy traffic, with
-/// reads and writes on different addresses at the same time.
+/// reads and writes on different addresses at the same time. The two verifications, one of each
+/// half, together are one sweep of the thread's words.
 fn mirror_copy(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
     let half = memory.len() / 2;
     let (first, rest) = memory.split_at_mut(half);
     let second = &mut rest[..half];
 
     let mut stream = Stream::new(ctx.seed);
-    fill_with(first, ctx, || stream.next());
+    fill_with(first, ctx, || stream.next())?;
     ctx.checkpoint(first)?;
-    second.copy_from_slice(first);
-    ctx.done(half);
+    copy_over(second, first, ctx)?;
     ctx.checkpoint(second)?;
     let mut stream = Stream::new(ctx.seed);
-    verify_copy(second, first, ctx, || stream.next());
+    verify_copy(second, first, ctx, || stream.next())?;
 
-    for word in second.iter_mut() {
-        let inverted = !load(word);
-        store(word, inverted);
+    for chunk in second.chunks_mut(CHUNK_WORDS) {
+        for word in chunk.iter_mut() {
+            let inverted = !load(word);
+            store(word, inverted);
+        }
+        ctx.done(chunk.len())?;
     }
-    ctx.done(half);
     ctx.checkpoint(second)?;
-    first.copy_from_slice(second);
-    ctx.done(half);
+    copy_over(first, second, ctx)?;
     ctx.checkpoint(first)?;
     let mut stream = Stream::new(ctx.seed);
-    verify_copy(first, second, ctx, || !stream.next());
+    verify_copy(first, second, ctx, || !stream.next())?;
+    ctx.sweep();
     Ok(())
 }
 
@@ -295,6 +348,8 @@ fn coprime_step(blocks: usize, per_mille: usize) -> usize {
 /// Pages written in one scattered order and verified in another, so that neither pass is a
 /// sequential stream the hardware can predict.
 fn jump(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
+    /// Blocks between two checks of the stop flag: a chunk's worth.
+    const BLOCKS_PER_CHECK: usize = CHUNK_WORDS / BLOCK;
     let blocks = memory.len() / BLOCK;
     if blocks < 2 {
         return Ok(());
@@ -308,8 +363,10 @@ fn jump(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
         for (offset, word) in memory[block * BLOCK..][..BLOCK].iter_mut().enumerate() {
             store(word, value(block, offset));
         }
+        if (visit + 1) % BLOCKS_PER_CHECK == 0 || visit + 1 == blocks {
+            ctx.done(((visit % BLOCKS_PER_CHECK) + 1) * BLOCK)?;
+        }
     }
-    ctx.done(blocks * BLOCK);
     ctx.checkpoint(&mut memory[..blocks * BLOCK])?;
     let step = coprime_step(blocks, 382);
     for visit in 0..blocks {
@@ -321,8 +378,11 @@ fn jump(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
                 ctx.mismatch(word, None, expected, actual);
             }
         }
+        if (visit + 1) % BLOCKS_PER_CHECK == 0 || visit + 1 == blocks {
+            ctx.done(((visit % BLOCKS_PER_CHECK) + 1) * BLOCK)?;
+        }
     }
-    ctx.done(blocks * BLOCK);
+    ctx.sweep();
     Ok(())
 }
 
@@ -330,10 +390,11 @@ fn jump(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
 /// not keep their charge.
 fn hold(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
     for pattern in [u64::MAX, 0] {
-        fill_with(memory, ctx, || pattern);
+        fill_with(memory, ctx, || pattern)?;
         ctx.wait(ctx.hold / 2)?;
         ctx.checkpoint(memory)?;
-        verify_with(memory, ctx, || pattern);
+        verify_with(memory, ctx, || pattern)?;
+        ctx.sweep();
     }
     Ok(())
 }
@@ -369,7 +430,7 @@ mod tests {
     }
 
     fn shared() -> Shared {
-        Shared::new(u64::MAX, Box::new(SystemClock::new()), Output::sink())
+        Shared::new(1, u64::MAX, Box::new(SystemClock::new()), Output::sink())
     }
 
     fn run(test: &Test, round: u64, flip: Option<Flip>) -> Outcome {
@@ -466,6 +527,51 @@ mod tests {
             let mut memory = vec![0u64; WORDS];
             let mut ctx = Ctx::new(&shared, 0, test.name, 0, 42, Duration::ZERO);
             assert!((test.run)(&mut memory, &mut ctx).is_err(), "{}", test.name);
+        }
+    }
+
+    #[test]
+    fn a_stop_in_a_pass_is_seen_at_the_next_chunk() {
+        // A fill of four chunks, with the stop requested while the second value is made: the
+        // check after the first chunk sees it, so one chunk is written, not four.
+        let shared = shared();
+        let mut memory = vec![0u64; 4 * CHUNK_WORDS];
+        let mut ctx = Ctx::new(&shared, 0, "random", 0, 42, Duration::ZERO);
+        let mut made = 0;
+        let stopped = fill_with(&mut memory, &mut ctx, || {
+            made += 1;
+            if made == 2 {
+                shared.request_stop();
+            }
+            7
+        });
+        assert_eq!(stopped, Err(Stopped));
+        assert_eq!(made, CHUNK_WORDS);
+        assert_eq!(shared.bytes_done(), (CHUNK_WORDS * 8) as u64);
+    }
+
+    #[test]
+    fn every_test_leaves_a_pass_at_the_first_chunk_after_a_stop() {
+        // Four chunks per pass, and the stop requested as the first chunk ends: every test leaves
+        // after that chunk. A stop checked only between passes would let it finish the pass.
+        for test in &TESTS {
+            let shared = shared();
+            let mut memory = vec![0u64; 4 * CHUNK_WORDS];
+            let stop = || shared.request_stop();
+            let mut ctx = Ctx::new(&shared, 0, test.name, 0, 42, Duration::ZERO);
+            ctx.chunk_hook = Some(&stop);
+            assert_eq!(
+                (test.run)(&mut memory, &mut ctx),
+                Err(Stopped),
+                "{}",
+                test.name
+            );
+            assert_eq!(
+                shared.bytes_done(),
+                (CHUNK_WORDS * 8) as u64,
+                "{}: one chunk before leaving",
+                test.name
+            );
         }
     }
 

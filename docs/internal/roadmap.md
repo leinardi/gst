@@ -316,7 +316,16 @@ DDR5 decoder is tested with the published images only.
    counts with a bit histogram for all of them, `oom_score_adj` at its maximum, a stop checked every
    few MiB. The protocol is written in [architecture.md](../architecture.md); a golden file produced
    by a `ramtest` test is the fixture that the parser of `engine` reads (there is no shared crate).
-   Done when: DW, plus a stop sent at random points is obeyed within a second.
+   Done when: DW, plus a stop sent at random points is obeyed within a second. **Done** on
+   2026-12-04: the protocol of [architecture.md](../architecture.md#the-workers-protocol), version 1,
+   with `preparing`, `notice` and the per-thread `sweeps` beside the four lines named here; the
+   golden file `ramtest/tests/golden/session.jsonl` (`GST_BLESS=1` rewrites it); a stop checked
+   after every 4 MiB chunk of a pass and of the fill. `ramtest/tests/live.rs` runs `gst-ramtest`
+   with standard input held open: a completed run has the documented shape, ends `complete` with
+   one round, no errors and status 0; `stop` at random points (`proptest`, 64 MiB to 1 GiB) and
+   `stop` or the end of input during the hold test end it within a second with `stopped`.
+   `ramtest/tests/run.rs`: a checkpoint flip then `stop` ends `stopped` with one error and
+   status 1. The baseline and the fill's pauses are task 3's.
 3. **(code) Size and filling**: the default size and the lower bound of the reserve for small memory
    (settled here, with the Raspberry Pi 3 in mind), filling paced by memory pressure, a baseline
    before the test, a fast back-off that ends with status 3. Done when: DW, plus a test that lowers
@@ -359,15 +368,18 @@ cache (25 of 58 GiB when it failed in the spike). Also, one round passes in the 
    chosen channel carries reports in the Devel Flatpak, and outside Flatpak a child is gone after
    the thread that started it ends and after the test process is killed with SIGKILL.
 4. **(code) Fake engines**: a test binary that follows a script: pass, fail, exit, crash, hang,
-   ignore a stop, garbage, flood, and "hung but chattering" (no valid report, endless malformed
-   lines). Done when: DW, plus each script behaves as written under a test that drives it directly.
+   ignore a stop, garbage, flood, "hung but chattering" (no valid report, endless malformed lines),
+   and for `gst-ramtest` "valid `done`, then killed by a signal" and "valid `done`, then exit 2",
+   neither of which is a completion. Done when: DW, plus each script behaves as written under a
+   test that drives it directly.
 5. **(code) Supervisor**: one thread waiting on all pipes and children through `async-io` (settled
    here), the bound of the watchdog per computation size (settled here), the three drivers (Mlucas,
    OpenDCDiag, `gst-ramtest`), a restart after an error unless the run stops at the first error, the
    stopping state, a fake clock, the sampler's input, the generation of a run, `RunEvent` out and
    commands in. Done when: DW, plus the matrix of scripts gives the expected events; "hung but
-   chattering" ends as a hang, since malformed lines never feed the watchdog; 256 fake engines run
-   and stop within the stop bound; and with the supervisor's process killed with SIGKILL (outside
+   chattering" ends as a hang, since malformed lines never feed the watchdog; "error, then stop, no
+   answer within the bound, SIGKILL" ends Failed; 256 fake engines run and stop within the stop
+   bound; and with the supervisor's process killed with SIGKILL (outside
    Flatpak), no fake engine is left after a short wait.
 6. **(code) `RunState`**: phases, the states of the CPUs, error kinds with temperature and clock,
    throttling events, sequence steps, verdicts, all through `RunState::apply(&RunEvent)`. Done when:

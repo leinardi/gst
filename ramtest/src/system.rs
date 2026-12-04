@@ -86,6 +86,115 @@ impl SystemSource for LiveSystem {
     }
 }
 
+/// A system for tests: readings set by the test, `None` until set.
+#[cfg(feature = "test-util")]
+#[derive(Debug, Default)]
+pub struct FakeSystem {
+    state: std::sync::Mutex<FakeReadings>,
+}
+
+#[cfg(feature = "test-util")]
+#[derive(Clone, Debug, Default)]
+struct FakeReadings {
+    meminfo: std::collections::BTreeMap<String, u64>,
+    own_swap_kib: Option<u64>,
+    own_huge_pages_kib: Option<u64>,
+    pressure_avg10: Option<f64>,
+}
+
+#[cfg(feature = "test-util")]
+impl FakeSystem {
+    /// A machine with `total_kib` of memory, all of it available, no swap in use and no
+    /// pressure.
+    #[must_use]
+    pub fn with_memory(total_kib: u64) -> Self {
+        let system = Self::default();
+        system.set_meminfo("MemTotal", Some(total_kib));
+        system.set_meminfo("MemAvailable", Some(total_kib));
+        system.set_meminfo("SwapTotal", Some(0));
+        system.set_meminfo("SwapFree", Some(0));
+        system.set_own_swap_kib(Some(0));
+        system.set_own_huge_pages_kib(Some(0));
+        system.set_pressure_avg10(Some(0.0));
+        system
+    }
+
+    fn state(&self) -> std::sync::MutexGuard<'_, FakeReadings> {
+        self.state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// Sets a field of `/proc/meminfo`; `None` makes it unreadable.
+    pub fn set_meminfo(&self, key: &str, kib: Option<u64>) {
+        let mut state = self.state();
+        match kib {
+            Some(kib) => state.meminfo.insert(key.to_owned(), kib),
+            None => state.meminfo.remove(key),
+        };
+    }
+
+    /// Sets `VmSwap`.
+    pub fn set_own_swap_kib(&self, kib: Option<u64>) {
+        self.state().own_swap_kib = kib;
+    }
+
+    /// Sets `AnonHugePages`.
+    pub fn set_own_huge_pages_kib(&self, kib: Option<u64>) {
+        self.state().own_huge_pages_kib = kib;
+    }
+
+    /// Sets the pressure `some avg10`.
+    pub fn set_pressure_avg10(&self, percent: Option<f64>) {
+        self.state().pressure_avg10 = percent;
+    }
+}
+
+#[cfg(feature = "test-util")]
+impl SystemSource for FakeSystem {
+    fn meminfo_kib(&self, key: &str) -> Option<u64> {
+        self.state().meminfo.get(key).copied()
+    }
+
+    fn own_swap_kib(&self) -> Option<u64> {
+        self.state().own_swap_kib
+    }
+
+    fn own_huge_pages_kib(&self) -> Option<u64> {
+        self.state().own_huge_pages_kib
+    }
+
+    fn pressure_avg10(&self) -> Option<f64> {
+        self.state().pressure_avg10
+    }
+
+    fn prefer_as_oom_victim(&self) -> Option<i32> {
+        Some(OOM_SCORE_ADJ)
+    }
+}
+
+impl<T: SystemSource + ?Sized> SystemSource for std::sync::Arc<T> {
+    fn meminfo_kib(&self, key: &str) -> Option<u64> {
+        (**self).meminfo_kib(key)
+    }
+
+    fn own_swap_kib(&self) -> Option<u64> {
+        (**self).own_swap_kib()
+    }
+
+    fn own_huge_pages_kib(&self) -> Option<u64> {
+        (**self).own_huge_pages_kib()
+    }
+
+    fn pressure_avg10(&self) -> Option<f64> {
+        (**self).pressure_avg10()
+    }
+
+    fn prefer_as_oom_victim(&self) -> Option<i32> {
+        (**self).prefer_as_oom_victim()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

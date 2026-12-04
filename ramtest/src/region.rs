@@ -96,6 +96,36 @@ impl Region {
         Ok(())
     }
 
+    /// Makes the words `start..start + words` resident and writable without writing them, with
+    /// `MADV_POPULATE_WRITE` (Linux 5.14).
+    ///
+    /// # Errors
+    ///
+    /// `EINVAL` from a kernel without `MADV_POPULATE_WRITE`; `ENOMEM` when the memory cannot
+    /// be had; `InvalidInput` for a range outside the mapping.
+    #[expect(
+        unsafe_code,
+        reason = "madvise on a range of the mapping the region owns"
+    )]
+    pub fn populate(&self, start: usize, words: usize) -> io::Result<()> {
+        if start.checked_add(words).is_none_or(|end| end > self.words) {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "outside the region",
+            ));
+        }
+        // SAFETY: the range lies inside the mapping owned by self (checked above);
+        // MADV_POPULATE_WRITE faults pages in as a write would, without changing their contents.
+        unsafe {
+            mm::madvise(
+                self.start.as_ptr().add(start).cast(),
+                words * size_of::<u64>(),
+                Advice::LinuxPopulateWrite,
+            )
+        }?;
+        Ok(())
+    }
+
     /// The words of the mapping.
     #[expect(unsafe_code, reason = "the slice view of the mapping the region owns")]
     pub fn as_mut_slice(&mut self) -> &mut [u64] {

@@ -17,7 +17,7 @@
 //! runs in.
 
 use std::hint::black_box;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 #[cfg(any(test, feature = "test-util"))]
 use std::sync::{Mutex, PoisonError};
 use std::time::Duration;
@@ -71,6 +71,47 @@ impl ErrorRecord {
     }
 }
 
+/// Where one worker thread is: its test, its round and how many verification sweeps it has
+/// completed, for the `progress` line.
+#[derive(Debug, Default)]
+pub struct ThreadState {
+    /// The index in [`crate::patterns::TESTS`] of the running test, plus one; 0 before the first.
+    test: AtomicUsize,
+    round: AtomicU64,
+    sweeps: AtomicU64,
+}
+
+impl ThreadState {
+    /// The running test, as its index in [`crate::patterns::TESTS`], and the round.
+    pub fn begin(&self, test: usize, round: u64) {
+        self.round.store(round, Ordering::Relaxed);
+        self.test.store(test + 1, Ordering::Relaxed);
+    }
+
+    /// The index in [`crate::patterns::TESTS`] of the running test, if one has begun.
+    #[must_use]
+    pub fn test(&self) -> Option<usize> {
+        self.test.load(Ordering::Relaxed).checked_sub(1)
+    }
+
+    /// The round of the running test.
+    #[must_use]
+    pub fn round(&self) -> u64 {
+        self.round.load(Ordering::Relaxed)
+    }
+
+    /// Verification sweeps over all of the thread's words completed so far.
+    #[must_use]
+    pub fn sweeps(&self) -> u64 {
+        self.sweeps.load(Ordering::Acquire)
+    }
+}
+
+/// A checkpoint hook for tests that drive a whole run: called with the thread and the words
+/// about to be verified.
+#[cfg(any(test, feature = "test-util"))]
+pub type RunHook = dyn Fn(usize, &mut [u64]) + Send + Sync;
+
 /// What the threads of a run share: the stop flag, the counters, the error records and the
 /// output.
 pub struct Shared {
@@ -78,9 +119,12 @@ pub struct Shared {
     words_done: AtomicU64,
     errors: AtomicU64,
     bit_histogram: [AtomicU64; 64],
+    threads: Vec<ThreadState>,
     /// The detailed errors, kept for the tests that check them; the run only writes them.
     #[cfg(any(test, feature = "test-util"))]
     records: Mutex<Vec<ErrorRecord>>,
+    #[cfg(any(test, feature = "test-util"))]
+    hook: Option<Box<RunHook>>,
     /// Errors beyond this many are counted but neither written nor kept.
     detail_limit: u64,
     clock: Box<dyn Clock>,
@@ -99,21 +143,32 @@ impl std::fmt::Debug for Shared {
 }
 
 impl Shared {
-    /// The state of a new run that writes its events to `output` and details the first
-    /// `detail_limit` errors.
+    /// The state of a new run of `threads` threads that writes its events to `output` and details
+    /// the first `detail_limit` errors.
     #[must_use]
-    pub fn new(detail_limit: u64, clock: Box<dyn Clock>, output: Output) -> Self {
+    pub fn new(threads: usize, detail_limit: u64, clock: Box<dyn Clock>, output: Output) -> Self {
         Self {
             stop: AtomicBool::new(false),
             words_done: AtomicU64::new(0),
             errors: AtomicU64::new(0),
             bit_histogram: [const { AtomicU64::new(0) }; 64],
+            threads: (0..threads).map(|_| ThreadState::default()).collect(),
             #[cfg(any(test, feature = "test-util"))]
             records: Mutex::new(Vec::new()),
+            #[cfg(any(test, feature = "test-util"))]
+            hook: None,
             detail_limit,
             clock,
             output,
         }
+    }
+
+    /// Calls `hook` at every checkpoint of every thread, for tests that flip bits in a whole run.
+    #[cfg(any(test, feature = "test-util"))]
+    #[must_use]
+    pub fn with_hook(mut self, hook: Box<RunHook>) -> Self {
+        self.hook = Some(hook);
+        self
     }
 
     /// Asks every thread to leave at its next check.
@@ -139,6 +194,12 @@ impl Shared {
         &self.output
     }
 
+    /// The state of each worker thread.
+    #[must_use]
+    pub fn threads(&self) -> &[ThreadState] {
+        &self.threads
+    }
+
     /// Bytes written or read by all threads so far.
     #[must_use]
     pub fn bytes_done(&self) -> u64 {
@@ -149,6 +210,12 @@ impl Shared {
     #[must_use]
     pub fn errors(&self) -> u64 {
         self.errors.load(Ordering::Relaxed)
+    }
+
+    /// Wrong words written in detail so far.
+    #[must_use]
+    pub fn detailed_errors(&self) -> u64 {
+        self.errors().min(self.detail_limit)
     }
 
     /// For each of the 64 bit positions, how many wrong words had it wrong.
@@ -171,7 +238,7 @@ impl Shared {
         self.words_done.fetch_add(words as u64, Ordering::Relaxed);
     }
 
-    /// Counts one wrong word and, while under the detail limit, records and writes it.
+    /// Counts one wrong word and, while under the detail limit, writes it.
     fn error(&self, record: &ErrorRecord) {
         let number = self.errors.fetch_add(1, Ordering::Relaxed);
         let difference = record.difference();
@@ -212,6 +279,9 @@ pub struct Ctx<'run> {
     /// Called at every checkpoint with the words that will be verified next.
     #[cfg(any(test, feature = "test-util"))]
     pub hook: Option<&'run mut Hook<'run>>,
+    /// Called at the end of every chunk, before the stop flag is checked.
+    #[cfg(any(test, feature = "test-util"))]
+    pub chunk_hook: Option<&'run dyn Fn()>,
 }
 
 impl<'run> Ctx<'run> {
@@ -234,6 +304,8 @@ impl<'run> Ctx<'run> {
             hold,
             #[cfg(any(test, feature = "test-util"))]
             hook: None,
+            #[cfg(any(test, feature = "test-util"))]
+            chunk_hook: None,
         }
     }
 
@@ -250,12 +322,10 @@ impl<'run> Ctx<'run> {
         #[cfg(any(test, feature = "test-util"))]
         if let Some(hook) = self.hook.as_mut() {
             hook(live);
+        } else if let Some(hook) = self.shared.hook.as_ref() {
+            hook(self.thread, live);
         }
-        if self.shared.stopping() {
-            Err(Stopped)
-        } else {
-            Ok(())
-        }
+        self.check()
     }
 
     /// Sleeps in slices of at most 50 ms, leaving early when the run is stopping.
@@ -268,9 +338,7 @@ impl<'run> Ctx<'run> {
         let clock = self.shared.clock();
         let end = clock.now() + duration;
         loop {
-            if self.shared.stopping() {
-                return Err(Stopped);
-            }
+            self.check()?;
             let now = clock.now();
             if now >= end {
                 return Ok(());
@@ -279,9 +347,33 @@ impl<'run> Ctx<'run> {
         }
     }
 
-    /// Counts `words` written or read.
-    pub fn done(&mut self, words: usize) {
+    /// Counts `words` written or read, a chunk of a pass, and checks the stop flag.
+    ///
+    /// # Errors
+    ///
+    /// [`Stopped`] when the run is stopping.
+    pub fn done(&mut self, words: usize) -> Result<(), Stopped> {
         self.shared.add_words(words);
+        #[cfg(any(test, feature = "test-util"))]
+        if let Some(hook) = self.chunk_hook {
+            hook();
+        }
+        self.check()
+    }
+
+    /// Counts one completed verification sweep over all of the thread's words.
+    pub fn sweep(&self) {
+        if let Some(state) = self.shared.threads.get(self.thread) {
+            state.sweeps.fetch_add(1, Ordering::Release);
+        }
+    }
+
+    fn check(&self) -> Result<(), Stopped> {
+        if self.shared.stopping() {
+            Err(Stopped)
+        } else {
+            Ok(())
+        }
     }
 
     /// Reports the wrong word `word`, read as `actual` where `expected` was due; `source` is the

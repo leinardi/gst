@@ -22,7 +22,7 @@ use std::process::ExitCode;
 use ramtest::cli;
 use ramtest::clock::SystemClock;
 use ramtest::output::Output;
-use ramtest::run::{self, Status};
+use ramtest::run::{self, Environment, Status};
 use ramtest::system::LiveSystem;
 
 fn main() -> ExitCode {
@@ -34,9 +34,13 @@ fn main() -> ExitCode {
     let outcome = cli::parse(args.into_iter())
         .map_err(|error| error.to_string())
         .and_then(|options| {
-            let output = Output::new(Box::new(io::stdout()));
-            run::run(&options, &LiveSystem, Box::new(SystemClock::new()), output)
-                .map_err(|error| error.to_string())
+            let environment = Environment::new(
+                Box::new(LiveSystem),
+                Box::new(SystemClock::new()),
+                Output::new(Box::new(io::stdout())),
+                Box::new(io::stdin()),
+            );
+            run::run(&options, environment).map_err(|error| error.to_string())
         });
     match outcome {
         Ok(status) => ExitCode::from(u8::from(status)),
