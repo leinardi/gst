@@ -103,9 +103,12 @@ original gaps is in the history of this file (commit 9e6e0d4).
     2](research/spikes/04-ram-engine.md) concluded. The prototype's cap at 16 is dropped. (To
     confirm with the maintainer.)
 12. **Memory size**: the default is what is available less a reserve, and the row's maximum is the
-    available memory; the default never exceeds the maximum. On a machine with little memory the
-    reserve shrinks, so that a Raspberry Pi with 1 GiB still tests something; the exact rule is set
-    when the memory worker is built (M2 of the [roadmap](roadmap.md)).
+    available memory less the headroom the worker always keeps, so that the interface never offers
+    a size the worker would refuse or could only take by eating into the headroom; the default
+    never exceeds the maximum. The reserve is a tenth of the memory, at least the headroom
+    `min(1 GiB, a quarter of the memory)`, so it shrinks on a machine with little memory and a
+    Raspberry Pi with 1 GiB still tests what is available beyond 256 MiB ([architecture.md, "The
+    memory worker"](../architecture.md#the-memory-worker)).
 13. **Core by Core** has no "Logical CPUs" row. It chooses cores through "Cores to Skip" and "Load
     Both Threads of a Core". Cores to skip are listed by number. In the skip dialog the cores that
     will be tested read "Tested", not "Selected".

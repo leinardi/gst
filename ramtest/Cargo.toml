@@ -39,10 +39,11 @@ path = "src/main.rs"
 # For tests: the fake clock and the hooks that flip bits at the checkpoints.
 test-util = []
 
-# rustix for the mapping (mm), the resource limits (process) and the files of /proc (fs); serde
-# and serde_json for the protocol lines; thiserror for the error types. Nothing of the workspace.
+# rustix for the mapping (mm), the page size (param), the resource limits (process) and the files
+# of /proc (fs); serde and serde_json for the protocol lines; thiserror for the error types.
+# Nothing of the workspace.
 [dependencies]
-rustix = { version = "1.1.6", features = ["mm", "process", "fs"] }
+rustix = { version = "1.1.6", features = ["mm", "param", "process", "fs"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"

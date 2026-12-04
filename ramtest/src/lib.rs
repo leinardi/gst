@@ -25,4 +25,5 @@ pub mod protocol;
 pub mod record;
 pub mod region;
 pub mod run;
+pub mod safety;
 pub mod system;

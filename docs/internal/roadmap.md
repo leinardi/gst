@@ -330,9 +330,24 @@ DDR5 decoder is tested with the published images only.
    (settled here, with the Raspberry Pi 3 in mind), filling paced by memory pressure, a baseline
    before the test, a fast back-off that ends with status 3. Done when: DW, plus a test that lowers
    the available memory of a fake system source during the fill makes the worker pause, and one that
-   raises swap use after the fill makes it end with status 3; on the development machine, an
-   allocation started beside a running test ends the test with status 3 without the session being
-   swapped out.
+   makes the desktop read memory back from swap after the fill makes it end with status 3; on the
+   development machine, an allocation started beside a running test ends the test with status 3
+   with less than the limit read back from swap by the session. Reworded on 2026-12-04 by the
+   maintainer's decision, from "raises swap use" and "without the session being swapped out": the
+   swap rule counts memory read back from swap, not swap in use (below). **Done** on 2026-12-04:
+   `ramtest::safety` (size rule, headroom, baseline, freshness, swap and pressure rules) and the
+   baseline, the paced fill and the back-off in
+   `ramtest::run`, as [architecture.md](../architecture.md#size-filling-and-back-off) describes;
+   `ramtest/tests/fill.rs` drives them with a scripted fake source and the fake clock. One change
+   from the plan, decided with the maintainer: the swap rule counts memory read back from swap
+   (`pswpin`) beyond the baseline rate, not swap in use. The first by-hand run ended its own
+   default-size fill with `swap` at 9 of 26 GiB: swap in use had risen 165 MiB while the kernel
+   reclaimed page cache. Measured again with the rules off, a 35.7 GiB fill wrote 1.8 GiB of cold
+   pages out and read 32 MiB back. By hand on the development machine with the new rule
+   (`ramtest/examples/hog.rs`): the default size (43 GiB available, 7.8 GiB of it page cache)
+   filled and started, 4 MiB read back from swap during the fill; a hog taking 2 GiB a second
+   beside the running test ended it after 2.4 GiB with `pressure` and status 3, while the session
+   read back 5.5 MiB from swap and had 277 MiB of cold pages written out.
 4. **(code) Locking and huge pages**: lock what the limit allows, ask for huge pages, report both.
    Done when: DW, plus the reported values match `VmLck` and `AnonHugePages` of the process.
 5. **(code) Verify, then write the next value**, for Block Sequential and Walking Bits. Done when:

@@ -30,6 +30,16 @@ pub trait Clock: Send + Sync {
     fn sleep(&self, duration: Duration);
 }
 
+impl<C: Clock + ?Sized> Clock for std::sync::Arc<C> {
+    fn now(&self) -> Duration {
+        (**self).now()
+    }
+
+    fn sleep(&self, duration: Duration) {
+        (**self).sleep(duration);
+    }
+}
+
 /// The system's monotonic clock, from the moment it is created.
 #[derive(Clone, Copy, Debug)]
 pub struct SystemClock {

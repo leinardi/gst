@@ -129,6 +129,17 @@ pub enum NoticeKind {
     PressureUnavailable,
 }
 
+/// Whether the worker reads memory pressure.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum PressureState {
+    /// `/proc/pressure/memory` is read: the fill is paced by it and the test backs off on it.
+    Available,
+    /// It could not be read at the start: the fill is paced by `MemAvailable` alone and the
+    /// back-off uses the swap rules alone.
+    Unavailable,
+}
+
 /// The mapping or a part of it, from `start` up to but not including `end`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 pub struct Range {
@@ -190,6 +201,14 @@ pub enum Event {
         huge_pages_advised: bool,
         /// The worker's `oom_score_adj`, `null` when it could not be set.
         oom_score_adj: Option<i32>,
+        /// Whether memory pressure is read.
+        pressure: PressureState,
+        /// The stall rate before the test, in percent; `null` without pressure readings.
+        baseline_stall_percent: Option<f64>,
+        /// System swap in use before the test, in KiB; `null` when unreadable.
+        baseline_swap_kib: Option<u64>,
+        /// The rate at which memory was read back from swap before the test, in KiB per second.
+        baseline_swap_in_kib_per_sec: u64,
     },
     /// Once a second while the tests run.
     Progress {
@@ -203,7 +222,12 @@ pub enum Event {
         errors: u64,
         /// The worker's own memory in swap (`VmSwap`), in KiB; `null` when unreadable.
         swap_kib: Option<u64>,
-        /// The memory pressure `some avg10`, in percent; `null` when unreadable.
+        /// System swap in use (`SwapTotal - SwapFree`), in KiB; `null` when unreadable.
+        system_swap_kib: Option<u64>,
+        /// Memory read back from swap since the test began, in KiB; `null` when unreadable.
+        swap_in_kib: Option<u64>,
+        /// The stall rate of the system over the last second of the test, in percent; `null`
+        /// without pressure readings and during the first second.
         pressure: Option<f64>,
         /// `MemAvailable`, in KiB; `null` when unreadable.
         available_kib: Option<u64>,

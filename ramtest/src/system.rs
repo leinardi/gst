@@ -14,23 +14,47 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What the kernel tells an unprivileged process about memory: `/proc/meminfo`, the pressure
-//! file, the worker's own status. Read through [`SystemSource`], so tests can script it.
+//! file, the worker's own status. Read through [`SystemSource`], so tests can script it. A
+//! reading that fails is `None`, never zero.
 
 use std::fs;
 
-/// The readings the worker takes. A reading that fails is `None`, never zero.
-pub trait SystemSource: Send + Sync {
-    /// A field of `/proc/meminfo` in KiB, such as `MemAvailable`.
-    fn meminfo_kib(&self, key: &str) -> Option<u64>;
+/// One reading of the safety values, all taken at the same moment.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Sample {
+    /// `MemTotal`, in KiB.
+    pub mem_total_kib: Option<u64>,
+    /// `MemAvailable`, in KiB.
+    pub mem_available_kib: Option<u64>,
+    /// `SwapTotal`, in KiB.
+    pub swap_total_kib: Option<u64>,
+    /// `SwapFree`, in KiB.
+    pub swap_free_kib: Option<u64>,
+    /// The worker's own memory in swap, `VmSwap`, in KiB.
+    pub own_swap_kib: Option<u64>,
+    /// Memory read back from swap since boot, in KiB: `pswpin` of `/proc/vmstat`, plus `zswpin`
+    /// (loads from the compressed pool of zswap) where the kernel counts it.
+    pub swap_in_kib: Option<u64>,
+    /// The `total` of the `some` line of `/proc/pressure/memory`: microseconds in which some task
+    /// stalled on memory, since boot.
+    pub stall_total_us: Option<u64>,
+}
 
-    /// How much of this process is in swap, in KiB (`VmSwap`).
-    fn own_swap_kib(&self) -> Option<u64>;
+impl Sample {
+    /// System swap in use, `SwapTotal - SwapFree`, when both were read.
+    #[must_use]
+    pub fn system_swap_kib(&self) -> Option<u64> {
+        Some(self.swap_total_kib?.saturating_sub(self.swap_free_kib?))
+    }
+}
+
+/// The readings the worker takes.
+pub trait SystemSource: Send + Sync {
+    /// The safety values, now.
+    fn sample(&self) -> Sample;
 
     /// How much of this process is backed by transparent huge pages, in KiB.
     fn own_huge_pages_kib(&self) -> Option<u64>;
-
-    /// The share of the last 10 s in which some task stalled on memory, in percent.
-    fn pressure_avg10(&self) -> Option<f64>;
 
     /// Makes this process the preferred victim of the out-of-memory killer; the value set.
     fn prefer_as_oom_victim(&self) -> Option<i32>;
@@ -48,24 +72,60 @@ pub fn field_kib(text: &str, key: &str) -> Option<u64> {
         .and_then(|rest| rest.split_whitespace().next()?.parse().ok())
 }
 
-/// The `avg10` of the `some` line of a pressure file.
+/// The value of `key` in a `key value` file such as `/proc/vmstat`.
 #[must_use]
-pub fn some_avg10(text: &str) -> Option<f64> {
+pub fn vmstat_field(text: &str, key: &str) -> Option<u64> {
+    text.lines().find_map(|line| {
+        let (name, value) = line.split_once(' ')?;
+        (name == key).then(|| value.trim().parse().ok())?
+    })
+}
+
+/// Pages read back from swap since boot: `pswpin`, plus `zswpin` when the kernel has zswap
+/// statistics. `None` without `pswpin`.
+#[must_use]
+pub fn swap_in_pages(vmstat: &str) -> Option<u64> {
+    let disk = vmstat_field(vmstat, "pswpin")?;
+    disk.checked_add(vmstat_field(vmstat, "zswpin").unwrap_or(0))
+}
+
+/// The `total` of the `some` line of a pressure file, in microseconds.
+#[must_use]
+pub fn some_total_us(text: &str) -> Option<u64> {
     let some = text.lines().find(|line| line.starts_with("some "))?;
     some.split_whitespace()
-        .find_map(|part| part.strip_prefix("avg10=")?.parse().ok())
+        .find_map(|part| part.strip_prefix("total=")?.parse().ok())
+}
+
+/// The size of a page in KiB: 4 on x86-64, 4, 16 or 64 on aarch64.
+fn page_kib() -> u64 {
+    (rustix::param::page_size() / 1024) as u64
 }
 
 /// The highest `oom_score_adj`: the first process the kernel kills when memory runs out.
 pub const OOM_SCORE_ADJ: i32 = 1000;
 
 impl SystemSource for LiveSystem {
-    fn meminfo_kib(&self, key: &str) -> Option<u64> {
-        field_kib(&fs::read_to_string("/proc/meminfo").ok()?, key)
-    }
-
-    fn own_swap_kib(&self) -> Option<u64> {
-        field_kib(&fs::read_to_string("/proc/self/status").ok()?, "VmSwap")
+    fn sample(&self) -> Sample {
+        let meminfo = fs::read_to_string("/proc/meminfo").ok();
+        let meminfo = |key| meminfo.as_deref().and_then(|text| field_kib(text, key));
+        let status = fs::read_to_string("/proc/self/status").ok();
+        Sample {
+            mem_total_kib: meminfo("MemTotal"),
+            mem_available_kib: meminfo("MemAvailable"),
+            swap_total_kib: meminfo("SwapTotal"),
+            swap_free_kib: meminfo("SwapFree"),
+            own_swap_kib: status.as_deref().and_then(|text| field_kib(text, "VmSwap")),
+            swap_in_kib: fs::read_to_string("/proc/vmstat")
+                .ok()
+                .as_deref()
+                .and_then(swap_in_pages)
+                .and_then(|pages| pages.checked_mul(page_kib())),
+            stall_total_us: fs::read_to_string("/proc/pressure/memory")
+                .ok()
+                .as_deref()
+                .and_then(some_total_us),
+        }
     }
 
     fn own_huge_pages_kib(&self) -> Option<u64> {
@@ -75,10 +135,6 @@ impl SystemSource for LiveSystem {
         )
     }
 
-    fn pressure_avg10(&self) -> Option<f64> {
-        some_avg10(&fs::read_to_string("/proc/pressure/memory").ok()?)
-    }
-
     fn prefer_as_oom_victim(&self) -> Option<i32> {
         // Raising the score needs no privilege.
         fs::write("/proc/self/oom_score_adj", OOM_SCORE_ADJ.to_string()).ok()?;
@@ -86,112 +142,70 @@ impl SystemSource for LiveSystem {
     }
 }
 
-/// A system for tests: readings set by the test, `None` until set.
+/// A system for tests: each [`SystemSource::sample`] calls the script, which may change the
+/// readings it returns from one call to the next (and move a fake clock).
 #[cfg(feature = "test-util")]
-#[derive(Debug, Default)]
 pub struct FakeSystem {
-    state: std::sync::Mutex<FakeReadings>,
+    script: std::sync::Mutex<Box<dyn FnMut() -> Sample + Send>>,
 }
 
 #[cfg(feature = "test-util")]
-#[derive(Clone, Debug, Default)]
-struct FakeReadings {
-    meminfo: std::collections::BTreeMap<String, u64>,
-    own_swap_kib: Option<u64>,
-    own_huge_pages_kib: Option<u64>,
-    pressure_avg10: Option<f64>,
+impl std::fmt::Debug for FakeSystem {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.debug_struct("FakeSystem").finish_non_exhaustive()
+    }
 }
 
 #[cfg(feature = "test-util")]
 impl FakeSystem {
-    /// A machine with `total_kib` of memory, all of it available, no swap in use and no
-    /// pressure.
+    /// A system whose readings come from `script`, called once per sample.
+    #[must_use]
+    pub fn scripted(script: impl FnMut() -> Sample + Send + 'static) -> Self {
+        Self {
+            script: std::sync::Mutex::new(Box::new(script)),
+        }
+    }
+
+    /// A quiet machine with `total_kib` of memory, all of it available, swap and pressure
+    /// readable and still.
     #[must_use]
     pub fn with_memory(total_kib: u64) -> Self {
-        let system = Self::default();
-        system.set_meminfo("MemTotal", Some(total_kib));
-        system.set_meminfo("MemAvailable", Some(total_kib));
-        system.set_meminfo("SwapTotal", Some(0));
-        system.set_meminfo("SwapFree", Some(0));
-        system.set_own_swap_kib(Some(0));
-        system.set_own_huge_pages_kib(Some(0));
-        system.set_pressure_avg10(Some(0.0));
-        system
+        let sample = Self::quiet(total_kib);
+        Self::scripted(move || sample)
     }
 
-    fn state(&self) -> std::sync::MutexGuard<'_, FakeReadings> {
-        self.state
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
-    }
-
-    /// Sets a field of `/proc/meminfo`; `None` makes it unreadable.
-    pub fn set_meminfo(&self, key: &str, kib: Option<u64>) {
-        let mut state = self.state();
-        match kib {
-            Some(kib) => state.meminfo.insert(key.to_owned(), kib),
-            None => state.meminfo.remove(key),
-        };
-    }
-
-    /// Sets `VmSwap`.
-    pub fn set_own_swap_kib(&self, kib: Option<u64>) {
-        self.state().own_swap_kib = kib;
-    }
-
-    /// Sets `AnonHugePages`.
-    pub fn set_own_huge_pages_kib(&self, kib: Option<u64>) {
-        self.state().own_huge_pages_kib = kib;
-    }
-
-    /// Sets the pressure `some avg10`.
-    pub fn set_pressure_avg10(&self, percent: Option<f64>) {
-        self.state().pressure_avg10 = percent;
+    /// The sample of a quiet machine with `total_kib` of memory, all of it available, 1 GiB of
+    /// swap free and nothing stalled.
+    #[must_use]
+    pub fn quiet(total_kib: u64) -> Sample {
+        Sample {
+            mem_total_kib: Some(total_kib),
+            mem_available_kib: Some(total_kib),
+            swap_total_kib: Some(1 << 20),
+            swap_free_kib: Some(1 << 20),
+            own_swap_kib: Some(0),
+            swap_in_kib: Some(0),
+            stall_total_us: Some(0),
+        }
     }
 }
 
 #[cfg(feature = "test-util")]
 impl SystemSource for FakeSystem {
-    fn meminfo_kib(&self, key: &str) -> Option<u64> {
-        self.state().meminfo.get(key).copied()
-    }
-
-    fn own_swap_kib(&self) -> Option<u64> {
-        self.state().own_swap_kib
+    fn sample(&self) -> Sample {
+        let mut script = self
+            .script
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        script()
     }
 
     fn own_huge_pages_kib(&self) -> Option<u64> {
-        self.state().own_huge_pages_kib
-    }
-
-    fn pressure_avg10(&self) -> Option<f64> {
-        self.state().pressure_avg10
+        Some(0)
     }
 
     fn prefer_as_oom_victim(&self) -> Option<i32> {
         Some(OOM_SCORE_ADJ)
-    }
-}
-
-impl<T: SystemSource + ?Sized> SystemSource for std::sync::Arc<T> {
-    fn meminfo_kib(&self, key: &str) -> Option<u64> {
-        (**self).meminfo_kib(key)
-    }
-
-    fn own_swap_kib(&self) -> Option<u64> {
-        (**self).own_swap_kib()
-    }
-
-    fn own_huge_pages_kib(&self) -> Option<u64> {
-        (**self).own_huge_pages_kib()
-    }
-
-    fn pressure_avg10(&self) -> Option<f64> {
-        (**self).pressure_avg10()
-    }
-
-    fn prefer_as_oom_victim(&self) -> Option<i32> {
-        (**self).prefer_as_oom_victim()
     }
 }
 
@@ -210,10 +224,54 @@ mod tests {
     }
 
     #[test]
-    fn pressure_reads_the_some_line() {
+    fn pressure_reads_the_total_of_the_some_line() {
         let text = "some avg10=1.50 avg60=0.20 avg300=0.00 total=1234\n\
                     full avg10=9.00 avg60=0.00 avg300=0.00 total=99\n";
-        assert_eq!(some_avg10(text), Some(1.5));
-        assert_eq!(some_avg10("full avg10=9.00"), None);
+        assert_eq!(some_total_us(text), Some(1234));
+        assert_eq!(some_total_us("full avg10=9.00 total=5"), None);
+        assert_eq!(some_total_us("some avg10=1.00 total=-1"), None);
+    }
+
+    #[test]
+    fn vmstat_fields_are_read_by_exact_name() {
+        let text = "pswpin 97209\npswpout 1906413\npswpin_zero 3\n";
+        assert_eq!(vmstat_field(text, "pswpin"), Some(97_209));
+        assert_eq!(vmstat_field(text, "pswpout"), Some(1_906_413));
+        assert_eq!(vmstat_field(text, "pswp"), None);
+        assert_eq!(vmstat_field("pswpin lots", "pswpin"), None);
+    }
+
+    #[test]
+    fn read_back_counts_zswap_loads_where_the_kernel_has_them() {
+        assert_eq!(swap_in_pages("pswpin 100\npswpout 7\n"), Some(100));
+        assert_eq!(
+            swap_in_pages("pswpin 100\nzswpin 25\nzswpout 9\n"),
+            Some(125)
+        );
+        assert_eq!(swap_in_pages("zswpin 25\n"), None, "pswpin is required");
+    }
+
+    #[test]
+    fn system_swap_needs_both_readings() {
+        let sample = Sample {
+            swap_total_kib: Some(100),
+            swap_free_kib: Some(30),
+            ..Sample::default()
+        };
+        assert_eq!(sample.system_swap_kib(), Some(70));
+        let sample = Sample {
+            swap_free_kib: None,
+            ..sample
+        };
+        assert_eq!(sample.system_swap_kib(), None);
+    }
+
+    #[test]
+    fn the_live_system_reads_this_machine() {
+        let sample = LiveSystem.sample();
+        assert!(sample.mem_total_kib.is_some_and(|total| total > 0));
+        assert!(sample.mem_available_kib.is_some());
+        assert!(sample.own_swap_kib.is_some());
+        assert!(sample.swap_in_kib.is_some());
     }
 }

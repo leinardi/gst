@@ -247,14 +247,17 @@ on 32 CPUs stay a few megabytes.
 `gst-ramtest` grows out of the prototype of [spike 2](internal/research/spikes/04-ram-engine.md):
 one anonymous mapping, eight pattern tests in short rounds.
 
-- **Size**: by default what is available less a reserve (a tenth of the memory, at least 1 GiB in
-  the spike; the lower bound has to shrink on a machine with little memory). **Threads**: one per
-  core by default, as the spike concluded; the prototype's cap at 16 is dropped
-  ([ui.md](internal/ui.md#tests-and-sequences)).
+- **Size**: by default `MemAvailable` less a reserve of a tenth of `MemTotal`, at least the
+  headroom `min(1 GiB, MemTotal / 4)`. Above 4 GiB that is the spike's rule (a tenth, at least
+  1 GiB); below, the floor shrinks with the memory. An explicit size is accepted up to
+  `MemAvailable` less the headroom, and refused above it with status 2; the worker keeps the
+  headroom in every case. **Threads**: one per core by default, as the spike concluded; the
+  prototype's cap at 16 is dropped ([ui.md](internal/ui.md#tests-and-sequences)).
 - A separate process, so that it is what the kernel kills first when memory runs out
   (`oom_score_adj` at its highest), and so that the application can kill it.
 - It takes its memory in steps and lets memory pressure pace the filling; then it samples swap and
-  pressure several times a second, compares them with the level before the test, and backs off fast.
+  pressure several times a second, compares them with the level before the test, and backs off
+  fast; see [Size, filling and back-off](#size-filling-and-back-off).
 - It checks for a stop request after every chunk of 4 MiB of a pass and of the fill, not once per
   pass.
 - It locks what the limit allows and says how much; it asks for huge pages and says whether it got
@@ -264,6 +267,48 @@ one anonymous mapping, eight pattern tests in short rounds.
 
 It is validated as in the spike: a flip at every checkpoint in the unit tests, and flips from
 outside through `/proc/PID/mem`.
+
+### Size, filling and back-off
+
+| `MemTotal` | Headroom | Reserve | Default with all of it available |
+| --- | --- | --- | --- |
+| 1 GiB | 256 MiB | 256 MiB | 768 MiB |
+| 2 GiB | 512 MiB | 512 MiB | 1.5 GiB |
+| 4 GiB | 1 GiB | 1 GiB | 3 GiB |
+| 64 GiB | 1 GiB | 6.4 GiB | 57.6 GiB |
+
+- **Readings.** Required to start: `MemTotal`, `MemAvailable`, `pswpin` of `/proc/vmstat` (memory
+  read back from swap) and the worker's own `VmSwap`; one missing at the start is status 2.
+  `/proc/pressure/memory` is optional: without it the worker runs degraded, says so in `started`
+  (`"pressure": "unavailable"`) and in a `notice`, paces the fill by `MemAvailable` alone and
+  backs off on the swap rules alone. A reading is never taken as 0 when it fails: each safety
+  reading keeps the time of its last valid value, and one without a valid value for more than a
+  second ends the run with `telemetry-lost`, in the fill and in the test alike.
+- **Baseline.** Before the mapping is touched, two seconds read every 200 ms: the stall rate of the
+  system (the change of the pressure counter `some total` over the window) and the rate at which
+  memory is read back from swap; the system swap in use, `SwapTotal - SwapFree`, is recorded.
+- **Fill.** Huge pages are asked for first; then the mapping is made resident in chunks of 4 MiB
+  (`MADV_POPULATE_WRITE`, or a write to each page on a kernel without it), in steps of 32 MiB.
+  After each step the worker reads the machine and pauses, reading again every 200 ms, while the
+  stall rate over the step is more than 10 percentage points above the baseline, while the next
+  step would leave less than the headroom available, or while `MemAvailable` cannot be read; so
+  the kernel can give up its page cache. Pressure only pauses the fill; swap ends it (below). A
+  fill that has not been able to take a step for 30 seconds ends with `fill-timeout`: pausing can
+  wait for the page cache, not for memory another program took, and the worker does not shrink
+  its size behind the user's back.
+- **Back-off.** In the fill and in the test, more than 64 MiB read back from swap over the last ten
+  seconds beyond what the baseline rate allows in that time (an allowance capped at the same
+  64 MiB, so a burst caught in the baseline hides no later one; the window starts afresh with each
+  phase), which means the desktop is being swapped out and needs its pages back, or the worker's
+  own `VmSwap` above 64 MiB ends the run with `swap`. Read back counts `pswpin` and, where the
+  kernel has zswap statistics, `zswpin`. Swap in use is not
+  the measure: reclaiming page cache, the kernel also writes cold pages out (1.8 GiB while 35.7 GiB
+  were filled on the development machine, of which 32 MiB were read back), and that harms nobody.
+  In the test, sampled every 200 ms, a stall rate over the last second more than 10 percentage
+  points above the baseline ends it with `pressure`; the window starts afresh with the test, so no
+  sample of the fill counts, and the rule applies once a full second of test samples exists. A
+  back-off stops the threads within their chunk, drops the mapping and exits with 3
+  (`--max-swap-mib` and `--max-pressure` change the two limits).
 
 ### The worker's protocol
 
@@ -275,9 +320,9 @@ in `engine`.
 
 | Event | When | Fields |
 | --- | --- | --- |
-| `preparing` | Once a second while the baseline is taken and the memory is filled | `phase` (`baseline`, `fill`), `bytes` made resident, `target_bytes`, `locked_bytes`, `paused` (`null`, `pressure`, `available`, `telemetry`) |
-| `started` | Once, when the fill and the locking are done and the tests begin | `bytes`, `threads`, `tests`, `seed`, `mapping` and `thread_ranges` (`start`, `end`), `locked_bytes`, `huge_pages_advised`, `oom_score_adj` |
-| `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `pressure`, `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round` and `sweeps` |
+| `preparing` | Once a second while the baseline is taken and the memory is filled, and at once when the fill pauses, changes why or resumes | `phase` (`baseline`, `fill`), `bytes` made resident, `target_bytes`, `locked_bytes`, `paused` (`null`, `pressure`, `available`, `telemetry`) |
+| `started` | Once, when the fill and the locking are done and the tests begin | `bytes`, `threads`, `tests`, `seed`, `mapping` and `thread_ranges` (`start`, `end`), `locked_bytes`, `huge_pages_advised`, `oom_score_adj`, `pressure` (`available`, `unavailable`), `baseline_stall_percent`, `baseline_swap_kib` (`null` when unreadable), `baseline_swap_in_kib_per_sec` |
+| `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `system_swap_kib`, `swap_in_kib` (read back from swap since the test began), `pressure` (the stall rate over the last second, in percent), `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round` and `sweeps` |
 | `error` | A wrong word, for the first `--error-details` (200) | `test`, `thread`, `round`, `address`, `source` (the word a copy test copied, else `null`), `expected`, `actual`, `difference`, `reread` and `reread_kind` (`same`, `correct`, `other`) |
 | `notice` | A warning that is not an error | `kind` (`unknown-command`, `pressure-unavailable`), `detail` (at most 80 characters) |
 | `done` | Last, once | `reason`, `errors` (all of them), `detailed_errors`, `bit_histogram` (`[bit, count]` for every bit ever wrong), `rounds` completed by every thread, `bytes`, `notices` |

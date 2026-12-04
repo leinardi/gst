@@ -28,10 +28,10 @@ use buffer::SharedBuffer;
 use ramtest::clock::{Clock, FakeClock};
 use ramtest::output::Output;
 use ramtest::protocol::{
-    self, Address, Event, NoticeKind, Pause, Phase, Range, Reason, ThreadProgress,
+    self, Address, Event, NoticeKind, Pause, Phase, PressureState, Range, Reason, ThreadProgress,
 };
 use ramtest::record::ErrorRecord;
-use ramtest::system::{FakeSystem, SystemSource};
+use ramtest::system::Sample;
 
 const GOLDEN: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/tests/golden/session.jsonl");
 const GIB: u64 = 1 << 30;
@@ -88,6 +88,10 @@ fn prologue(output: &Output, clock: &FakeClock) {
         locked_bytes: 8 << 20,
         huge_pages_advised: true,
         oom_score_adj: Some(1000),
+        pressure: PressureState::Available,
+        baseline_stall_percent: Some(0.5),
+        baseline_swap_kib: Some(2048),
+        baseline_swap_in_kib_per_sec: 4,
     });
 }
 
@@ -97,9 +101,15 @@ fn session() -> Vec<u8> {
     let buffer = SharedBuffer::default();
     let output = Output::new(Box::new(buffer.clone()));
     let clock = FakeClock::new();
-    let system = FakeSystem::with_memory(16 * GIB / 1024);
-    system.set_meminfo("MemAvailable", Some(12 * GIB / 1024));
-    system.set_pressure_avg10(Some(0.25));
+    let sample = Sample {
+        mem_total_kib: Some(16 * GIB / 1024),
+        mem_available_kib: Some(12 * GIB / 1024),
+        swap_total_kib: Some(8 * GIB / 1024),
+        swap_free_kib: Some(8 * GIB / 1024 - 2048),
+        own_swap_kib: Some(0),
+        swap_in_kib: Some(40_960),
+        stall_total_us: Some(123_456),
+    };
     let half = MAPPING + GIB_USIZE / 2;
     prologue(&output, &clock);
     clock.advance(Duration::from_secs(1));
@@ -108,10 +118,12 @@ fn session() -> Vec<u8> {
         bytes: 12 * GIB,
         rate: 12 * GIB,
         errors: 0,
-        swap_kib: system.own_swap_kib(),
-        pressure: system.pressure_avg10(),
-        available_kib: system.meminfo_kib("MemAvailable"),
-        huge_pages_kib: system.own_huge_pages_kib(),
+        swap_kib: sample.own_swap_kib,
+        system_swap_kib: sample.system_swap_kib(),
+        swap_in_kib: Some(1024),
+        pressure: Some(0.25),
+        available_kib: sample.mem_available_kib,
+        huge_pages_kib: Some(512 << 10),
         threads: vec![
             ThreadProgress {
                 test: Some("mirror-copy"),

@@ -28,20 +28,25 @@ const MIB: u64 = 1 << 20;
 /// The help text.
 pub const USAGE: &str = "\
 gst-ramtest [options]
-  --size-mib N|auto    memory to test (default: auto, what is available less a reserve)
+  --size-mib N|auto    memory to test (default: auto, what is available less a reserve of a
+                       tenth of the memory, at least min(1 GiB, a quarter of it)); at most what
+                       is available less min(1 GiB, a quarter of the memory)
   --threads N          worker threads (default: one per logical CPU)
   --secs N             stop after N seconds
   --rounds N           stop after N rounds of all tests (default: 1 when --secs is not given)
   --tests a,b          tests to run, in this order (default: all)
   --seed N             seed of the random data (default: random)
   --hold-secs N        how long the hold test leaves the memory alone (default: 10)
-  --max-swap-mib N     stop when more than this much of the worker is in swap (default: 64)
-  --max-pressure N     stop when the memory pressure 'some avg10' exceeds N percent (default: 10)
+  --max-swap-mib N     back off when more than this is read back from swap beyond the baseline
+                       rate, or the worker's own swap exceeds it (default: 64)
+  --max-pressure N     back off when the stall rate over the last second exceeds the baseline by
+                       more than N percentage points (default: 10)
   --max-errors N       stop after this many errors (default: 10000)
   --error-details N    write the address and values of the first N errors only (default: 200)
   --no-lock            do not lock the memory
   --no-huge-pages      do not ask for transparent huge pages
-Exit status: 0 passed, 1 errors found, 2 could not start, 3 stopped by swap or memory pressure.";
+Exit status: 0 passed or stopped, 1 errors found, 2 could not start, 3 backed off (swap, pressure,
+fill timeout, lost readings).";
 
 /// How much memory to test.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -87,9 +92,10 @@ pub struct Options {
     pub seed: u64,
     /// How long the hold test leaves the memory alone.
     pub hold: Duration,
-    /// Stop when more of the worker than this is in swap, in KiB.
+    /// Back off when more than this is read back from swap beyond the baseline rate, or own swap
+    /// exceeds it, in KiB.
     pub max_swap_kib: u64,
-    /// Stop when the pressure `some avg10` exceeds this, in percent.
+    /// Back off when the stall rate exceeds the baseline by more than this, in percentage points.
     pub max_pressure: f64,
     /// Stop after this many errors; at least 1.
     pub max_errors: u64,
