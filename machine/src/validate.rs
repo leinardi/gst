@@ -25,6 +25,7 @@
 //! | Place | Shape |
 //! | --- | --- |
 //! | A device name below `/sys/bus/wmi/devices/`, or below a `wmi_bus-*` directory | A WMI GUID, which the firmware vendor fixed for every board of a model |
+//! | A device name below the Hyper-V VMBus (`MSFT1000:00`) | The instance GUID of the first synthetic SCSI controller or of the synthetic video device, the same on every virtual machine |
 //! | Any path component | A PCI device name (`0000:00:14.0`) or an ACPI one (`PNP0C14:00`) |
 //! | Any text | A network interface name that tells where the device sits (`enp0s31f6`, `wlo1`), never the MAC form (`enx...`) |
 //! | Any path component | A kernel block device name: an NVMe namespace (`nvme0n1p1`) or an MMC device (`mmcblk0p2`) |
@@ -246,7 +247,12 @@ fn known_identifier(components: &[&str], index: usize) -> bool {
             .checked_sub(1)
             .and_then(|previous| components.get(previous))
             .is_some_and(|previous| previous.starts_with("wmi_bus-"));
+    let vmbus_place = index
+        .checked_sub(1)
+        .and_then(|previous| components.get(previous))
+        .is_some_and(|previous| *previous == VMBUS);
     (wmi_place && is_wmi_guid(component))
+        || (vmbus_place && HYPER_V_FIXED_INSTANCES.contains(component))
         || is_pci_name(component)
         || is_acpi_name(component)
         || is_block_device_name(component)
@@ -325,6 +331,17 @@ fn is_block_device_name(component: &str) -> bool {
                 || rest.strip_prefix("boot").and_then(number) == Some("")
         })
 }
+
+/// The ACPI device of the Hyper-V `VMBus`, whose children are named by their instance GUID.
+const VMBUS: &str = "MSFT1000:00";
+
+/// The instance GUIDs Hyper-V gives the same device on every virtual machine: the first synthetic
+/// SCSI controller and the synthetic video device. Others, a network adapter's, are made per
+/// machine and stay findings.
+const HYPER_V_FIXED_INSTANCES: [&str; 2] = [
+    "f8b3781a-1e82-4818-a1c3-63d806ec15bb",
+    "5620e0c7-8062-4dce-aeb7-520c7ef76171",
+];
 
 /// A GUID, with the `-<n>` the kernel appends to a second device of the same GUID.
 fn is_wmi_guid(component: &str) -> bool {
@@ -668,6 +685,25 @@ mod tests {
                 || !kinds("enx0123456789ab").is_empty()
         );
         assert!(kinds("enp0s31f6").is_empty());
+    }
+
+    #[test]
+    fn the_fixed_hyper_v_instances_are_known_below_the_vmbus_alone() {
+        let vmbus = "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/ACPI0004:00/MSFT1000:00";
+        for guid in HYPER_V_FIXED_INSTANCES {
+            let path = format!("{vmbus}/{guid}/host0");
+            let components: Vec<&str> = path.split('/').collect();
+            assert!(known_identifier(&components, 7), "{path}");
+            let elsewhere = format!("/sys/devices/platform/{guid}");
+            let components: Vec<&str> = elsewhere.split('/').collect();
+            assert!(!known_identifier(&components, 4), "{elsewhere}");
+        }
+        let adapter = format!("{vmbus}/000d3a6f-1c2b-4e5f-8a9b-0c1d2e3f4a5b");
+        let components: Vec<&str> = adapter.split('/').collect();
+        assert!(
+            !known_identifier(&components, 7),
+            "a network adapter's GUID"
+        );
     }
 
     #[test]

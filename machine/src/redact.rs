@@ -82,7 +82,14 @@ pub fn classify_text_serial(text: &str) -> SerialClass {
 
 /// Whether `text` is a value firmware writes where it has no serial.
 fn is_filler(text: &str) -> bool {
-    const FILLERS: [&str; 3] = ["Not Specified", "Unknown", "SerNum"];
+    const FILLERS: [&str; 6] = [
+        "Not Specified",
+        "Unknown",
+        "SerNum",
+        "None",
+        "To Be Filled By O.E.M.",
+        "Default string",
+    ];
     text.is_empty()
         || FILLERS
             .iter()
@@ -383,6 +390,9 @@ mod tests {
             "Not Specified",
             "unknown",
             "SerNum",
+            "None",
+            "To Be Filled By O.E.M.",
+            "Default string",
             "00000000",
             "0",
             "FFFFFFFF",
