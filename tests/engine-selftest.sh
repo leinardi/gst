@@ -19,14 +19,16 @@
 
 # The engine self-test of the Devel Flatpak (meson test, registered by tests/meson.build when the
 # engine_selftest option is on). It runs each bundled Mlucas build the CPU can run for a short loop of
-# its self-tests, and on x86-64 a short OpenDCDiag run, on the first CPU of its own affinity mask.
+# its self-tests, and on x86-64 a short OpenDCDiag run, on the first CPU of its own affinity mask;
+# then one round of the memory test worker gst-ramtest on 64 MiB.
 #
 # Usage: tests/engine-selftest.sh <libexecdir>
 #
 # A failing engine fails the test. With GST_ENGINE_SELFTEST_STRICT=1 (set by the Devel manifest's
 # test-args) the test also fails unless OpenDCDiag ran and passed on x86-64, or mlucas-asimd ran and
 # passed on aarch64: the milestone needs those positive runs, and a CPU that cannot run them must not
-# pass silently. The last line names what ran, for the log.
+# pass silently. gst-ramtest runs on every CPU and must pass in either mode. The last line names
+# what ran, for the log.
 
 set -euo pipefail
 
@@ -159,6 +161,26 @@ else
 	fi
 fi
 summary+=("opendcdiag $opendcdiag")
+
+# gst-ramtest: one round of every test on 64 MiB, judged by its done line and its exit status.
+# Its standard input stays open, as under the application: its end would be a stop. The FIFO is
+# opened for reading and writing, so it always has a writer.
+mkfifo "$work/ramtest-stdin"
+exec 3<>"$work/ramtest-stdin"
+status=0
+timeout "$ENGINE_TIMEOUT" "$libexec/gst-ramtest" --size-mib 64 --rounds 1 <&3 \
+	>"$work/ramtest.jsonl" 2>"$work/ramtest.err" || status=$?
+exec 3>&-
+done_line=$(grep '"event":"done"' "$work/ramtest.jsonl" || true)
+if [[ $status -eq 0 && $done_line == *'"reason":"complete"'* && $done_line == *',"errors":0,'* &&
+	$done_line == *'"rounds":1,'* ]]; then
+	ramtest=pass
+else
+	fail "gst-ramtest exited with status $status; done: ${done_line:-none}"
+	tail -n 20 "$work/ramtest.err" "$work/ramtest.jsonl" >&2 || true
+	ramtest=fail
+fi
+summary+=("gst-ramtest $ramtest")
 
 if [[ $strict == 1 ]]; then
 	if [[ $arch == x86_64 && $opendcdiag != pass ]]; then
