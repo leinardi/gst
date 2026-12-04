@@ -513,9 +513,23 @@ impl Proc {
                     ));
                 }
                 ramtest::Event::Done(done) => self.worker.done = Some(done),
-                ramtest::Event::Preparing { .. }
-                | ramtest::Event::Started { .. }
-                | ramtest::Event::Notice { .. } => {}
+                ramtest::Event::Preparing {
+                    bytes,
+                    target_bytes,
+                    ..
+                } => events.push(EventKind::MemoryPreparing {
+                    bytes,
+                    target_bytes,
+                }),
+                ramtest::Event::Started {
+                    bytes,
+                    locked_bytes,
+                    ..
+                } => events.push(EventKind::MemoryTaken {
+                    bytes,
+                    locked_bytes,
+                }),
+                ramtest::Event::Notice { .. } => {}
             },
         }
     }

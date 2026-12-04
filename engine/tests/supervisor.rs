@@ -22,7 +22,7 @@
     reason = "the tests pick one kind of event out of a run's stream; a new kind is no case of theirs"
 )]
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{self, File};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
@@ -33,6 +33,8 @@ use std::time::Duration;
 
 use engine::lock::{AcquireError, ActiveRun, Refused};
 use engine::plan::{FftLength, Memory, Mlucas, Plan, Span, Turn, Work};
+use engine::sequence::OnFailure;
+use engine::state::{CpuState, Layout, RunState, Setup, StepSetup, Verdict};
 use engine::supervisor::{
     self, Abort, Bounds, Command, ErrorDetail, ErrorKind, EventKind, FirstError, Handle, RunEvent,
     Settings, StopReason, Unit, UnitResult,
@@ -465,6 +467,35 @@ fn every_diagnostic_script_ends_as_the_table_says() {
     }
 }
 
+#[test]
+fn the_worker_reports_taking_its_memory() {
+    let bench = Bench::new();
+    let events = memory_case("pass")(&bench);
+    let taking: Vec<&EventKind> = events
+        .iter()
+        .map(|event| &event.kind)
+        .filter(|kind| {
+            matches!(
+                kind,
+                EventKind::MemoryPreparing { .. } | EventKind::MemoryTaken { .. }
+            )
+        })
+        .collect();
+    assert_eq!(
+        taking,
+        [
+            &EventKind::MemoryPreparing {
+                bytes: 0,
+                target_bytes: 67_108_864
+            },
+            &EventKind::MemoryTaken {
+                bytes: 67_108_864,
+                locked_bytes: 0
+            }
+        ]
+    );
+}
+
 fn memory_case(script: &'static str) -> Case {
     Box::new(move |bench: &Bench| {
         let plan = Plan {
@@ -849,7 +880,55 @@ fn core_by_core_runs_its_turns_in_order() {
             time_on_each_core: Duration::from_millis(700),
         },
     };
+    let layout = Layout::of(&plan, BTreeSet::from([2, 18]));
     let events = bench.run(plan, FirstError::GoOn, clock(), |_| {});
+    let turns: Vec<(u64, u32, bool)> = events
+        .iter()
+        .filter_map(|event| match &event.kind {
+            EventKind::TurnEnded {
+                round,
+                core,
+                completed,
+                ..
+            } => Some((*round, core.core, *completed)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        turns,
+        [(0, 0, true), (0, 1, true), (1, 0, true), (1, 1, true)]
+    );
+    // What the window shows of it: every tested core passed both rounds.
+    let mut state = RunState::new(Setup {
+        steps: vec![StepSetup {
+            kind: Kind::CoreByCore,
+            layout: Some(layout),
+        }],
+        on_failure: OnFailure::Stop,
+        cpus: vec![0, 1, 2, 3, 16, 17, 18, 19],
+        cores: BTreeMap::new(),
+        temperatures: Vec::new(),
+    });
+    for event in &events {
+        state.apply(event);
+    }
+    assert_eq!(
+        state.cpus(),
+        [
+            (0, CpuState::Passed),
+            (1, CpuState::Passed),
+            (2, CpuState::Skipped),
+            (3, CpuState::NotPartOfTest),
+            (16, CpuState::Passed),
+            (17, CpuState::Passed),
+            (18, CpuState::Skipped),
+            (19, CpuState::NotPartOfTest),
+        ]
+    );
+    assert_eq!(
+        state.outcome().map(|outcome| &outcome.verdict),
+        Some(&Verdict::Passed)
+    );
     let started: Vec<Unit> = events
         .iter()
         .filter_map(|event| match event.kind {

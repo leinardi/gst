@@ -408,6 +408,45 @@ The same function serves three users: the supervisor, to know the verdict; the a
 a run; and the history, which opens a past run by replaying its record. A past result and a live one
 are the same data in the same widgets.
 
+`engine::state` holds it, built with a `Setup`: the steps (a single test is a run of one step), each
+with its `Layout` (the CPUs it tests at once, the Core by Core turns with the CPUs of skipped cores
+and the rounds, or the memory worker's threads) or none when its test is not available here; what a
+failed step does to a sequence; the machine's logical CPUs, the core of each, and the processor's
+temperature sensors. It keeps no text: the window words what it holds.
+
+- **Events it needs besides the engines'**: the supervisor reports each Core by Core turn
+  (`TurnStarted`, `TurnEnded` with whether the turn ran its time) and the worker taking its memory
+  (`MemoryPreparing`, `MemoryTaken`), and a stop says who asked: "Stop" (`User`), the window closed
+  (`WindowClosed`) or GST quit (`Quit`). `Interrupted` is never emitted live: the record's loader
+  adds it to a record without an end.
+- **Steps**: each `Started` of the supervisor begins the next available step; unavailable steps
+  before it are marked skipped and logged at that time. `next_step()` names the step the next start
+  runs, and is none once a stop or abort came, the last step ended, or a failed step ended a sequence
+  that stops (rule 17: the failing step runs to its end first). "Stop at the first error" ends the
+  whole run at the error whatever the sequence says. The step that was running when a run stopped,
+  was aborted or was interrupted takes that verdict (rule 24); the steps after it stay waiting.
+- **CPU states** follow ui.md, "Which state a CPU has", with two choices of this task: a CPU that had
+  an error in any step reads Failed in every later step too ("so far" is the run), and once a step
+  of CPUs tested at once has ended, a CPU reads Passed only when the supervisor ended its unit as
+  Passed, so a CPU whose engine verified nothing reads "No errors before the stop". Core by Core
+  counts the turns each CPU completed without an error: a core passes with one per round; a run of
+  a time or until stopped counts the rounds the most advanced core ran.
+- **Errors** keep the time into the run, the step, their CPUs (none for memory and the kernel), the
+  hottest processor temperature and the CPU's clock of the last sample. The first 1000 are kept
+  (`ERROR_CAP`), the rest counted. A unit the supervisor ended as Failed fails the run even without
+  an error event, which the supervisor never sends but a record could hold.
+- **Throttling**: the throttle time the kernel counts for each CPU; the largest rise of a CPU between
+  two samples continues an episode (a CPU missing from either sample counts none), and the first
+  sample without a rise logs it, "the CPU throttled for 14 s".
+- **The event log** keeps its newest 400 lines (`LOG_CAP`, the most ui.md shows); "Ended: …" is
+  always the last. The memory worker's rounds are not logged yet: the supervisor does not report
+  them.
+- **Nothing verified**: a step that reached its scheduled end with an engine that proved nothing
+  (every diagnostic test skipped, a Mlucas that verified no radix set) is Aborted, with the reason
+  `NothingVerified`; never a pass. Without a stop a step passes only when every unit the supervisor
+  ended passed, so a CPU one of whose processes verified nothing does not pass the run. Decided with
+  the user on 2026-12-04; ui.md gains its short reason and sentence in M4.
+
 ### Safety stops and warnings
 
 Pure functions over samples: a temperature at or above the limit in force (the sensor's own, where

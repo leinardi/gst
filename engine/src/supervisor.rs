@@ -274,6 +274,8 @@ struct Runner {
     counters: Option<Vec<(String, u64)>>,
     /// Failed Mlucas processes in a row on each CPU.
     failures: BTreeMap<u32, u32>,
+    /// The Core by Core turn that runs, and its round.
+    open_turn: Option<(u64, Turn)>,
 }
 
 impl Runner {
@@ -301,6 +303,7 @@ impl Runner {
             sequence: 0,
             counters: None,
             failures: BTreeMap::new(),
+            open_turn: None,
         }
     }
 
@@ -325,6 +328,7 @@ impl Runner {
             }
             self.wait();
         }
+        self.close_turn();
         for (unit, tally) in &self.units {
             self.emit(EventKind::Ended {
                 unit: *unit,
@@ -406,10 +410,36 @@ impl Runner {
         };
         turns.next += 1;
         turns.turn_end = Some(now.saturating_add(turns.time_on_each_core));
-        for cpu in turn.cpus {
+        let round = turns.round;
+        self.emit(EventKind::TurnStarted {
+            round,
+            core: turn.core,
+            cpus: turn.cpus.clone(),
+        });
+        for &cpu in &turn.cpus {
             self.start_mlucas(&mlucas, cpu, 0);
         }
+        self.open_turn = Some((round, turn));
         true
+    }
+
+    /// Reports the end of the running turn, if one runs: completed unless a stop or an abort cut
+    /// it.
+    fn close_turn(&mut self) {
+        let Some((round, turn)) = self.open_turn.take() else {
+            return;
+        };
+        let completed = match self.phase {
+            Phase::Running => self.turn_over(),
+            Phase::Ending => true,
+            Phase::Stopping => false,
+        };
+        self.emit(EventKind::TurnEnded {
+            round,
+            core: turn.core,
+            cpus: turn.cpus,
+            completed,
+        });
     }
 
     fn mlucas(&self) -> Option<&Mlucas> {
@@ -778,6 +808,7 @@ impl Runner {
         if self.phase != Phase::Running || self.turns.is_none() {
             return false;
         }
+        self.close_turn();
         self.next_turn()
     }
 

@@ -14,13 +14,16 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! What a run reports: [`RunEvent`]s, each tagged with the run's generation and the time on the
-//! run's clock. `RunState` turns them into what the interface shows.
+//! run's clock. [`crate::state::RunState`] turns them into what the interface shows. The supervisor
+//! emits every kind but [`EventKind::Interrupted`], which the record's loader adds to a record
+//! without an end.
 
 use std::time::Duration;
 
 use machine::sampler::Sample;
 
 use crate::driver::ramtest::MemoryError;
+use crate::test::CoreRef;
 
 /// One thing that happened in a run.
 #[derive(Clone, Debug, PartialEq)]
@@ -54,6 +57,41 @@ pub enum EventKind {
         /// Where.
         unit: Unit,
     },
+    /// A Core by Core turn began.
+    TurnStarted {
+        /// The round, from 0.
+        round: u64,
+        /// The core.
+        core: CoreRef,
+        /// Its logical CPUs under test.
+        cpus: Vec<u32>,
+    },
+    /// A Core by Core turn is over: every engine of it has ended.
+    TurnEnded {
+        /// The round, from 0.
+        round: u64,
+        /// The core.
+        core: CoreRef,
+        /// Its logical CPUs under test.
+        cpus: Vec<u32>,
+        /// Whether it ran its whole time (or to the run's scheduled end), not cut by a stop or
+        /// an abort.
+        completed: bool,
+    },
+    /// The memory worker is taking its memory.
+    MemoryPreparing {
+        /// Bytes taken so far.
+        bytes: u64,
+        /// Bytes it is taking.
+        target_bytes: u64,
+    },
+    /// The memory worker took its memory and starts its tests.
+    MemoryTaken {
+        /// Bytes taken.
+        bytes: u64,
+        /// Bytes of them locked in place.
+        locked_bytes: u64,
+    },
     /// The memory worker's progress.
     MemoryProgress {
         /// Bytes moved so far.
@@ -78,6 +116,9 @@ pub enum EventKind {
     Aborted(Abort),
     /// Every engine has ended and been reaped: the last event of a run.
     Finished,
+    /// The record ends here without an end: the machine froze or restarted. Never emitted by a
+    /// live run; the record's loader adds it at the time of the record's last line.
+    Interrupted,
 }
 
 /// What an engine works on.
@@ -173,8 +214,12 @@ pub enum ErrorDetail {
 /// Why a run stops before its scheduled end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StopReason {
-    /// The user stopped it.
+    /// The user stopped it: "Stop requested by you".
     User,
+    /// The user closed the window and chose to stop the run.
+    WindowClosed,
+    /// The user quit GST during the run.
+    Quit,
     /// A safety stop.
     Safety(SafetyStop),
     /// The first error, with "stop at the first error".

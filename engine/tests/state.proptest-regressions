@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 108cc571cad1b05f17f64d5bb0187816e265731d08e1ab9f49ce7e1975f04560 # shrinks to events = [Started, Ended { unit: Cpu(0), result: Failed }, Finished, Started], sequence = false
+cc f5c77a1fbbbc6adc1092b1e2a2a3e2897088185171f8765eba87b74bacd24b6b # shrinks to events = [Started, Ended { unit: Cpu(0), result: Failed }, Finished, Started], sequence = true

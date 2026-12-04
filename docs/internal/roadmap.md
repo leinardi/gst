@@ -503,7 +503,18 @@ maintainer's choice.
    and `skip-only`.
 6. **(code) `RunState`**: phases, the states of the CPUs, error kinds with temperature and clock,
    throttling events, sequence steps, verdicts, all through `RunState::apply(&RunEvent)`. Done when:
-   DW, plus a property test shows that Failed never changes back.
+   DW, plus a property test shows that Failed never changes back. **Done** on 2026-12-04:
+   `engine::state` (`RunState`, `Setup` with a `Layout` per step, the CPU states, the errors with
+   their temperature and clock, the event log as data, the steps with their verdicts, the outcome
+   and its "then …"), described in [architecture.md](../architecture.md#verdicts-and-state). The
+   supervisor now reports Core by Core turns and the worker taking its memory, and a stop says
+   whether "Stop", the window or quitting asked for it; `Interrupted` is the loader's. A step that
+   proved nothing is Aborted, "Nothing verified" (the user's choice). `engine/tests/state.rs` tests
+   rules 17 (a failed step ending a sequence that stops, going on, the first-error override, skipped
+   steps), 22, 24, 25 and 33, the moment of an error, throttling, Preparing, a run interrupted after
+   an error, and a property test over random event sequences that a failed run, step or CPU never
+   changes back; the supervisor's Core by Core test feeds its real events to a `RunState`. Open: the
+   memory worker's rounds are not logged, as the supervisor does not report them yet.
 7. **(code) Safety stops and warnings before the start**, as pure functions over samples. Done when:
    DW, plus each stop fires at the right sample of a recorded series and none fires on the
    recordings of [spike 3](research/spikes/05-cpu-heat.md); and cases for the worker's status 3
