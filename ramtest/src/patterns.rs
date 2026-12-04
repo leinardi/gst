@@ -191,10 +191,33 @@ fn copy_over(copy: &mut [u64], source: &[u64], ctx: &mut Ctx<'_>) -> Result<(), 
     Ok(())
 }
 
-fn fill_and_verify(memory: &mut [u64], ctx: &mut Ctx<'_>, pattern: u64) -> Result<(), Stopped> {
-    fill_with(memory, ctx, || pattern)?;
+/// Writes the first of `values`; then, for each next value, one sweep that reads every word,
+/// checks it against the value before and writes the next, so a word is verified just before it is
+/// overwritten; a last sweep verifies the last value. A checkpoint precedes every sweep that
+/// verifies, as many as there are values.
+fn chain(memory: &mut [u64], ctx: &mut Ctx<'_>, values: &[u64]) -> Result<(), Stopped> {
+    let Some((&first, rest)) = values.split_first() else {
+        return Ok(());
+    };
+    fill_with(memory, ctx, || first)?;
+    let mut previous = first;
+    for &next in rest {
+        ctx.checkpoint(memory)?;
+        for chunk in memory.chunks_mut(CHUNK_WORDS) {
+            for word in chunk.iter_mut() {
+                let actual = load(word);
+                if actual != previous {
+                    ctx.mismatch(word, None, previous, actual);
+                }
+                store(word, next);
+            }
+            ctx.done(chunk.len())?;
+        }
+        ctx.sweep();
+        previous = next;
+    }
     ctx.checkpoint(memory)?;
-    verify_with(memory, ctx, || pattern)?;
+    verify_with(memory, ctx, || previous)?;
     ctx.sweep();
     Ok(())
 }
@@ -238,14 +261,16 @@ fn random(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
     Ok(())
 }
 
-/// The whole memory filled with one byte value at a time. A complete sequence is 256 values;
-/// each round does 16 of them, so 16 rounds cover the sequence.
+/// The whole memory filled with one byte value at a time, chained: each sweep checks the value
+/// before and writes the next. A complete sequence is 256 values; each round does 16 of them, so
+/// 16 rounds cover the sequence.
 fn block_sequential(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
     let round = ctx.round;
-    for byte in (0..=u8::MAX).filter(|byte| u64::from(byte % 16) == round % 16) {
-        fill_and_verify(memory, ctx, u64::from(byte) * 0x0101_0101_0101_0101)?;
-    }
-    Ok(())
+    let values: Vec<u64> = (0..=u8::MAX)
+        .filter(|byte| u64::from(byte % 16) == round % 16)
+        .map(|byte| u64::from(byte) * 0x0101_0101_0101_0101)
+        .collect();
+    chain(memory, ctx, &values)
 }
 
 /// Moving inversions: every pass checks the value left by the pass before and writes the
@@ -285,14 +310,15 @@ fn moving_inversions(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stoppe
     Ok(())
 }
 
-/// A single one, and a single zero, in every word. Each round does 8 of the 64 positions.
+/// A single one, and a single zero, in every word, chained as [`block_sequential`]. Each round
+/// does 8 of the 64 positions.
 fn walking_bits(memory: &mut [u64], ctx: &mut Ctx<'_>) -> Result<(), Stopped> {
     let round = ctx.round;
-    for bit in (0..u64::BITS).filter(|bit| u64::from(bit % 8) == round % 8) {
-        fill_and_verify(memory, ctx, 1 << bit)?;
-        fill_and_verify(memory, ctx, !(1 << bit))?;
-    }
-    Ok(())
+    let values: Vec<u64> = (0..u64::BITS)
+        .filter(|bit| u64::from(bit % 8) == round % 8)
+        .flat_map(|bit| [1 << bit, !(1 << bit)])
+        .collect();
+    chain(memory, ctx, &values)
 }
 
 /// Random data copied from one half to the other and back inverted: block-copy traffic, with

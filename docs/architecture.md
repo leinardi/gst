@@ -262,11 +262,14 @@ one anonymous mapping, eight pattern tests in short rounds.
   pass.
 - It locks what the limit allows and says how much; it asks for huge pages and says whether it got
   them. It depends on neither.
-- Tests verify a word just before writing the next value where the pattern allows it.
+- Tests verify a word just before writing the next value where the pattern allows it: Block
+  Sequential and Walking Bits chain their values, one sweep reading, checking and rewriting each
+  word.
 - Details for the first few hundred errors; counts and the histogram of bit positions for all.
 
 It is validated as in the spike: a flip at every checkpoint in the unit tests, and flips from
-outside through `/proc/PID/mem`.
+outside through `/proc/PID/mem` by `ramtest/examples/inject.rs`, one test per run, transient
+flips every quarter second or a bit held stuck until it is reported.
 
 ### Size, filling and back-off
 
@@ -512,7 +515,7 @@ input that can be wrong.
 | `machine::spd` | Byte images of real modules and the published examples |
 | Planning, verdicts, safety stops, cooling result | Unit tests of pure functions; recorded series |
 | Supervisor | Fake engines: small test programs that follow a script (pass, fail, exit, crash, hang, ignore a stop), run by the real supervisor with a fake clock |
-| `gst-ramtest` | Flips at every checkpoint; from outside with the injector of the spike |
+| `gst-ramtest` | Flips at every checkpoint; from outside with the injector, `ramtest/examples/inject.rs` |
 | Real engines | A short self-test in the Flatpak build on both architectures; the fault-injection campaigns of the spikes as a manual target |
 | Run records | Replay of recorded journals; a record cut off at every line gives Interrupted and never fails to load |
 | Application logic | Tests without a display: GSettings with the memory backend, list models, the tray model |

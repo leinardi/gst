@@ -360,7 +360,19 @@ DDR5 decoder is tested with the published images only.
    at every fresh reading.
 5. **(code) Verify, then write the next value**, for Block Sequential and Walking Bits. Done when:
    the checkpoint flips of task 1 are still all reported, and the injector's detection rate of a
-   transient flip in these two tests is above their rate in the spike (47 % and 49 %).
+   transient flip in these two tests, one test per run, is above their rate on the worker before
+   the change under the same seeded schedule (the maintainer's decision: the spike's rates, 47 % and
+   49 %, came from mixed rounds and are no fair baseline for single-test runs); the other six are
+   no worse; and every stuck bit is reported. **Result**: one sweep reads each word, checks it and
+   writes the next value; the checkpoints sit between the sweeps and still give 208 flips, all
+   reported. `ramtest/examples/inject.rs`, 2 GiB with 8 threads, 100 flips per test at fixed
+   times, seed 7: Block Sequential 45 % before and 95 % after, Walking Bits 51 % and 97 %. The six
+   unchanged tests, pooled over 500 trials each (seeds 7 and 11 added at 200 flips): Own Address
+   48 % and 48 %, Mirror Copy 44 % and 46 %, Random 50 % and 50 %, Jump 51 % and 55 %; Moving
+   Inversions 70 % and 75 %, Hold 100 % and 100 % at 100 flips. Every reported error matched a flip.
+   One chained Mirror Copy run (seed 11) saw its worker end after 172 of 200 flips and failed, as
+   the rule requires; three reruns did not repeat it, and the first rerun is the one pooled. The
+   stuck campaign reported all 160 stuck bits, 20 per test.
 
 **Done when** the unit tests flip a bit at every checkpoint and every flip is reported; the injector
 from outside gives the detection rates of the spike or better; a stop is obeyed within a second; and
