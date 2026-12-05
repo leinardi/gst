@@ -35,13 +35,17 @@ use gtk::{
     subclass::prelude::*,
 };
 use machine::{
+    Reading, Reason,
     load::CpuTimes,
-    power::Power,
+    power::{Power, PowerSupply},
     sampler::{Sample, Sampler},
     time::SystemClock,
 };
 
-use crate::machine_source::MachineSource;
+use crate::{
+    demo::{Machine, Switch, Switches},
+    machine_source::{MachineSource, Polled},
+};
 
 /// The samples the load warning looks back on (ui.md 1161).
 pub(crate) const LOAD_WINDOW: Duration = Duration::from_secs(10);
@@ -145,7 +149,7 @@ pub(crate) fn forward<T: Send + 'static>(
 
 mod imp {
     use std::{
-        cell::{Cell, OnceCell, RefCell},
+        cell::{Cell, RefCell},
         sync::{Arc, LazyLock},
         thread::JoinHandle,
     };
@@ -158,7 +162,7 @@ mod imp {
 
     #[derive(Debug, Default)]
     pub struct Conditions {
-        pub(super) source: OnceCell<Arc<MachineSource>>,
+        pub(super) source: RefCell<Option<Arc<MachineSource>>>,
         pub(super) window: RefCell<LoadWindow>,
         pub(super) polled: Cell<Option<Polled>>,
         pub(super) power_saver: Cell<bool>,
@@ -198,20 +202,52 @@ impl Conditions {
     /// [`Self::set_active`].
     pub(crate) fn new(source: Arc<MachineSource>) -> Self {
         let conditions: Self = glib::Object::new();
-        conditions.imp().source.set(source).ok();
+        conditions.imp().source.replace(Some(source));
         conditions
     }
 
     fn source(&self) -> Option<Arc<MachineSource>> {
-        self.imp().source.get().cloned()
+        self.imp().source.borrow().clone()
+    }
+
+    /// Reads `source` from now on, as the demo does when its machine changes: a read of the
+    /// machine before is dropped, and the next refresh reads the new one.
+    pub(crate) fn set_source(&self, source: Arc<MachineSource>) {
+        let imp = self.imp();
+        imp.source.replace(Some(source));
+        imp.tickets.invalidate();
+        imp.polled.set(None);
+        if imp.refresh.borrow().is_some() {
+            self.refresh();
+        }
+        self.emit_by_name::<()>("changed", &[]);
+    }
+
+    /// The demo machine read now; `None` for this machine.
+    #[cfg(test)]
+    pub(crate) fn demo_machine(&self) -> Option<Machine> {
+        self.source()
+            .and_then(|source| source.demo_switches().map(|(machine, _)| machine))
+    }
+
+    /// Announces a change of the review controls' switches, which [`Self::conditions`] reads.
+    pub(crate) fn switches_changed(&self) {
+        if self.imp().refresh.borrow().is_some() {
+            self.refresh();
+        }
+        self.emit_by_name::<()>("changed", &[]);
     }
 
     /// Starts the sampler and follows the power profile, for as long as the application runs.
     pub(crate) fn start(&self) {
-        self.follow_power_saver();
         let Some(source) = self.source() else {
             return;
         };
+        // A demo machine's power profile, battery and load are the review controls'.
+        if source.demo_switches().is_some() {
+            return;
+        }
+        self.follow_power_saver();
         let started = Sampler::start(source.sampler_sources(), Arc::new(SystemClock::new()))
             .and_then(|(sampler, samples)| {
                 let (sender, receiver) = async_channel::bounded(4);
@@ -326,8 +362,13 @@ impl Conditions {
     /// sequence, is Memory or Processor and Memory.
     pub(crate) fn conditions(&self, tests_memory: bool) -> safety::Conditions {
         let imp = self.imp();
-        let window = imp.window.borrow();
         let polled = imp.polled.get().unwrap_or_default();
+        if let Some(source) = self.source()
+            && let Some((machine, switches)) = source.demo_switches()
+        {
+            return demo_conditions(machine, switches, polled, tests_memory);
+        }
+        let window = imp.window.borrow();
         safety::Conditions {
             power_saver: imp.power_saver.get(),
             power: window.power().cloned(),
@@ -336,6 +377,65 @@ impl Conditions {
             tests_memory,
             running: polled.running,
         }
+    }
+}
+
+/// The conditions of a demo machine: the review controls' switches, and its free memory.
+fn demo_conditions(
+    machine: Machine,
+    switches: &Switches,
+    polled: Polled,
+    tests_memory: bool,
+) -> safety::Conditions {
+    let supply = |name: &str, kind: &str, online: Option<bool>, status: Option<&str>| PowerSupply {
+        name: name.to_owned(),
+        kind: Reading::Value(kind.to_owned()),
+        scope: Reading::NoValue(Reason::NoSuchFile),
+        online: online.map_or(Reading::NoValue(Reason::NoSuchFile), Reading::Value),
+        status: status.map_or(Reading::NoValue(Reason::NoSuchFile), |status| {
+            Reading::Value(status.to_owned())
+        }),
+        current_ua: Reading::NoValue(Reason::NoSuchFile),
+        voltage_uv: Reading::NoValue(Reason::NoSuchFile),
+        power_uw: Reading::NoValue(Reason::NoSuchFile),
+    };
+    // "On Battery" works on the laptops B and C only (ui.md 849).
+    let power = machine.laptop().then(|| {
+        let on_battery = switches.get(Switch::OnBattery);
+        Power {
+            supplies: Reading::Value(vec![
+                supply("AC", "Mains", Some(!on_battery), None),
+                supply(
+                    "BAT0",
+                    "Battery",
+                    None,
+                    Some(if on_battery {
+                        "Discharging"
+                    } else {
+                        "Charging"
+                    }),
+                ),
+            ]),
+            zones: Reading::NoValue(Reason::NoSuchFile),
+        }
+    });
+    // "Other Programs Load the Processor": nine tenths of the time busy over the window.
+    let busy = |share: u64| CpuTimes {
+        user: share,
+        idle: 100 - share,
+        ..CpuTimes::default()
+    };
+    let load = Some((
+        CpuTimes::default(),
+        busy(if switches.get(Switch::Busy) { 90 } else { 2 }),
+    ));
+    safety::Conditions {
+        power_saver: switches.get(Switch::PowerSaver),
+        power,
+        load,
+        memory: polled.memory,
+        tests_memory,
+        running: polled.running,
     }
 }
 

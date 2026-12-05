@@ -21,6 +21,7 @@
 mod application;
 mod conditions;
 mod config;
+mod demo;
 mod harness;
 #[cfg_attr(
     not(test),
@@ -82,6 +83,31 @@ fn main() -> glib::ExitCode {
     if let Some(harness_args) = harness::arguments(&args, config::is_devel()) {
         return harness::run(harness_args);
     }
+    // The demo mode (Devel builds only) replaces the time, the directories and the machine before
+    // the application reads them.
+    let demo = match demo::arguments(&args, config::is_devel()) {
+        None => None,
+        Some(Err(error)) => {
+            tracing::error!("{error}");
+            return glib::ExitCode::from(2);
+        }
+        Some(Ok(demo_args)) => {
+            let backend = env::var_os("GSETTINGS_BACKEND");
+            let prepared = demo::prepare(demo_args, backend.as_deref()).and_then(|session| {
+                let machine = demo_args.state.machine(demo_args.machine);
+                demo::load(&session.recording(machine))
+                    .map(|root| (session, root))
+                    .map_err(demo::PrepareError::Recording)
+            });
+            match prepared {
+                Ok(prepared) => Some(prepared),
+                Err(error) => {
+                    tracing::error!("{error}");
+                    return glib::ExitCode::FAILURE;
+                }
+            }
+        }
+    };
 
     tracing::info!("GST {} ({})", config::VERSION, config::APP_ID);
     init_i18n(Path::new(config::LOCALEDIR));
@@ -104,7 +130,11 @@ fn main() -> glib::ExitCode {
         }
     }
 
-    Application::new(paths::Paths::resolve(paths::profile())).run()
+    match demo {
+        // GTK sees only the program's name: the demo's arguments are not its options.
+        Some((session, root)) => Application::demo(session, root).run_with_args(&args[..1]),
+        None => Application::new(paths::Paths::resolve(paths::profile())).run(),
+    }
 }
 
 /// Selects the translation domain.

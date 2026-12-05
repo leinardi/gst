@@ -93,6 +93,8 @@ engine = { path = "engine" }
 jiff = "1"
 machine = { path = "machine" }
 serde_json = "1"
+# The demo mode keeps the application's files in a temporary directory (src/demo/).
+tempfile = "3.27.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 

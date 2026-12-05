@@ -22,6 +22,8 @@
 # gst-engine-guard and the engines in libexec for the architecture, and under share/licenses the
 # licence file of each engine packaged for it (Mlucas on both architectures, OpenDCDiag on x86-64
 # only). flatpak-builder records a module's licence files under share/licenses/<app id>/<module>/.
+# It also checks that share/gst/demo, the recordings of the demo mode, is absent: Meson installs
+# them for the Devel profile only.
 #
 # Usage: scripts/check-flatpak-app.sh <build directory> <app id> <arch>
 
@@ -61,10 +63,11 @@ for module in "${licensed[@]}"; do
 		problems+=("share/licenses/$app_id/$module holds no licence file")
 	fi
 done
+[[ ! -e $app/share/gst/demo ]] || problems+=("share/gst/demo is there: the demo's recordings are for Devel builds only")
 
 if [[ ${#problems[@]} -gt 0 ]]; then
 	echo "check-flatpak-app: $app:" >&2
 	printf '  %s\n' "${problems[@]}" >&2
 	exit 1
 fi
-echo "check-flatpak-app: bin/gst, gst-ramtest, gst-engine-guard, ${engines[*]} and the licences of ${licensed[*]} are in place"
+echo "check-flatpak-app: bin/gst, gst-ramtest, gst-engine-guard, ${engines[*]} and the licences of ${licensed[*]} are in place, and the demo's recordings are not"

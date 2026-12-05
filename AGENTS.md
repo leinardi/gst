@@ -52,6 +52,7 @@ make meson-compile # build the Devel app (com.leinardi.gst.Devel) with Meson
 make meson-test    # meson test: cargo test of gst, engine, machine, ramtest; desktop, metainfo, schema
 make meson-run     # meson devenv -C _build ./src/gst: run uninstalled
 make meson-install # meson install -C _build
+make demo-check    # the demo's actions on the real window, on a private headless weston
 
 make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (meson test: engine self-test)
 make flatpak-install  # the same, installed for the user: flatpak run com.leinardi.gst.Devel
@@ -154,6 +155,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `build-aux/*.json`, `build-aux/modules/**`, `build-aux/patches/**` | `make flatpak-lint-manifest`, `make flatpak-build` (engine self-test, strict), `make smoke-test`, `make flatpak-build-stable` |
 | `tests/engine-selftest.sh`, `tests/meson.build` | `make flatpak-build` (it runs only there) |
 | `scripts/smoke-test.sh` | `make smoke-test` |
+| `scripts/demo-check.sh`, `src/demo/**`, `src/application.rs`, `src/window.rs` | `make demo-check` |
 | `scripts/harness-check.sh`, `scripts/private-flatpak.sh`, `src/harness.rs`, `engine/src/session.rs` | `make harness-check` |
 | `scripts/campaign/**`, `engine/src/trial.rs`, `engine/src/supervisor/evidence.rs` | `make campaign-prove`; `make campaign` when the trial or the judgement changes |
 | `scripts/check-flatpak-app.sh` | `make flatpak-build-stable` |

@@ -13,14 +13,17 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The machine the Test view describes: live, or (from task 5 of M4a) a demo machine. One value,
-//! an enum rather than a trait, gives the facts read once and the conditions read again while a
-//! start is reachable. Every read here may block, so callers run it off the main thread.
+//! The machine the Test view describes: live, or a machine of the demo mode. One value, an enum
+//! rather than a trait, gives the facts read once and the conditions read again while a start is
+//! reachable. Every read here may block, so callers run it off the main thread.
 
-use std::path::PathBuf;
+use std::{
+    path::{Path, PathBuf},
+    sync::Arc,
+};
 
 use engine::{
-    inventory::{CpuMask, Inventory},
+    inventory::{CpuMask, Engine, Inventory},
     lock,
 };
 use machine::{
@@ -29,7 +32,11 @@ use machine::{
     sampler::{Source, SourceKind},
 };
 
-use crate::paths::Paths;
+use crate::{
+    config,
+    demo::{Machine, Switch, Switches},
+    paths::Paths,
+};
 
 /// The machine the Test view describes.
 #[derive(Clone, Debug)]
@@ -42,6 +49,16 @@ pub(crate) enum MachineSource {
         libexec: PathBuf,
         /// The runtime directory of the active-run lock.
         runtime: Option<PathBuf>,
+    },
+    /// A machine of the demo mode: its recording replayed, every engine it could run, all its
+    /// CPUs, and the conditions of the review controls.
+    Demo {
+        /// The recording, replayed.
+        root: Root,
+        /// Which machine.
+        machine: Machine,
+        /// The review controls' "Before the Start".
+        switches: Arc<Switches>,
     },
 }
 
@@ -82,10 +99,29 @@ impl MachineSource {
         }
     }
 
+    /// The demo `machine`, replayed from `root`, with the conditions of `switches`.
+    pub(crate) const fn demo(root: Root, machine: Machine, switches: Arc<Switches>) -> Self {
+        Self::Demo {
+            root,
+            machine,
+            switches,
+        }
+    }
+
     /// Where the machine is read.
     fn root(&self) -> &Root {
         match self {
-            Self::Live { root, .. } => root,
+            Self::Live { root, .. } | Self::Demo { root, .. } => root,
+        }
+    }
+
+    /// The demo machine and its switches; `None` for this machine.
+    pub(crate) fn demo_switches(&self) -> Option<(Machine, &Switches)> {
+        match self {
+            Self::Live { .. } => None,
+            Self::Demo {
+                machine, switches, ..
+            } => Some((*machine, switches)),
         }
     }
 
@@ -108,26 +144,53 @@ impl MachineSource {
                     })
                     .ok(),
             },
+            Self::Demo { root, .. } => {
+                let snapshot = Snapshot::read(root);
+                let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
+                Facts {
+                    snapshot,
+                    inventory: Inventory::with(Path::new(config::LIBEXECDIR), Engine::ALL),
+                    mask: Some(mask),
+                }
+            }
         }
     }
 
     /// Reads the free memory and whether another run is active. It blocks on file I/O.
     pub(crate) fn poll(&self) -> Polled {
-        let runtime = match self {
-            Self::Live { runtime, .. } => runtime.as_deref(),
-        };
-        Polled {
-            memory: MemInfo::read(self.root()).value().copied(),
-            running: runtime.is_some_and(lock::another_run),
+        let memory = MemInfo::read(self.root()).value().copied();
+        match self {
+            Self::Live { runtime, .. } => Polled {
+                memory,
+                running: runtime.as_deref().is_some_and(lock::another_run),
+            },
+            Self::Demo { switches, .. } => Polled {
+                // "Little Free Memory": a tenth of the memory is free.
+                memory: memory.map(|info| {
+                    if switches.get(Switch::LittleMemory) {
+                        MemInfo {
+                            available_bytes: Some(info.total_bytes / 10),
+                            ..info
+                        }
+                    } else {
+                        info
+                    }
+                }),
+                running: false,
+            },
         }
     }
 
     /// The sources the sampler reads for the warnings: the load and the power supplies.
     pub(crate) fn sampler_sources(&self) -> Vec<Source> {
-        Source::of(self.root())
-            .into_iter()
-            .filter(|source| matches!(source.kind(), SourceKind::Load | SourceKind::Power))
-            .collect()
+        match self {
+            Self::Live { root, .. } => Source::of(root)
+                .into_iter()
+                .filter(|source| matches!(source.kind(), SourceKind::Load | SourceKind::Power))
+                .collect(),
+            // The review controls set the load and the power of a demo machine.
+            Self::Demo { .. } => Vec::new(),
+        }
     }
 }
 

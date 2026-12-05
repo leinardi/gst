@@ -1110,6 +1110,47 @@ No false alarm in the 24 control trials; every detection was a `failed` line wit
 paths; the spread from the spike's totals is that of random flips (the hang of spike 5 needs a
 pointer moved while the thread is in libc, which no flip of this campaign hit).
 
+### The demo mode
+
+`gst demo [--machine a|b|c|d|e] [--state <n>]` runs the real window on one of the five machines of
+the review (ui.md, "The machines A to E"), for building and checking the interface against them
+(`src/demo/`). Like the harness it is parsed before GTK and only a development build accepts it.
+It refuses to start unless `GSETTINGS_BACKEND=memory`, before it changes anything, so the user's
+settings are never touched:
+
+```bash
+GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --state 14
+```
+
+- **The machine** is its recording replayed (`Recording::load`, then `into_root`): the captures
+  of A, B and C and the built D and E, which Meson installs under `share/gst/demo/` for the Devel
+  profile only (`GST_DEMO_DIR` overrides it, and `meson devenv` reads the source tree); the stable
+  Flatpak carries none, which `scripts/check-flatpak-app.sh` checks. Every engine counts as
+  installed and every CPU as allowed. The conditions of the warnings are the review controls'
+  switches, the free memory the recording's unless "Little Free Memory" is on; no sampler runs.
+- **The time** is fixed before anything reads it (`time::set`): Tuesday 1 December 2026, 10:15 in
+  Europe/Berlin.
+- **The files** are in a temporary directory removed when the application ends, and the
+  application does not take the single instance's name (`NON_UNIQUE`), so a running Devel instance
+  is untouched.
+- **The seeded data** is written through `Recorder` from scripted events, never as JSON by hand:
+  the history of each machine (ui.md, "Seeded runs in the prototype"), the interrupted run of state
+  13, and the user's sequence "Undervolt Check".
+- **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
+  property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
+  machine, state, the four "Before the Start" switches, "Narrow Window" (400 px wide) and the style.
+  Choosing a state or a machine resets the base of ui.md (the Test view's main page, the switches
+  off, no card dismissed, the temperature stop at the machine's default) and writes the machine's
+  history again off the main thread, the last choice winning: the jobs run one at a time, and one
+  that is no longer the last stops before it touches the files. The states of M4a are 1 to 5, 14 and
+  15; the others log the milestone that shows them and change nothing. The menu is a development
+  tool and, like the harness, speaks English only.
+- **The check** `make demo-check` (`scripts/demo-check.sh`) runs the ignored test
+  `demo::check` on the real application and window, on a private headless weston in a private
+  D-Bus session that activates nothing: the "Demo" section leads the primary menu, a machine
+  chosen twice quickly ends on the second with its history alone, state 1 leaves no history, and
+  "Narrow Window" and the style change the window's width and libadwaita's colour scheme.
+
 ## Decided during implementation
 
 Left open on purpose, each settled by the first task that needs it:

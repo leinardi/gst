@@ -44,6 +44,8 @@ mod imp {
         pub stack: TemplateChild<adw::ViewStack>,
         #[template_child]
         pub view_title: TemplateChild<adw::WindowTitle>,
+        #[template_child]
+        pub primary_menu: TemplateChild<gio::Menu>,
         pub settings: OnceCell<gio::Settings>,
     }
 
@@ -149,7 +151,22 @@ glib::wrapper! {
 
 impl Window {
     pub fn new(app: &Application) -> Self {
-        glib::Object::builder().property("application", app).build()
+        let window: Self = glib::Object::builder().property("application", app).build();
+        // The demo mode's review controls lead the primary menu. Here and not in constructed():
+        // GtkWindow:application is set only after construction.
+        if app.demo_controls().is_some() {
+            window
+                .imp()
+                .primary_menu
+                .prepend_section(Some("Demo"), &crate::demo::controls::Demo::menu());
+        }
+        window
+    }
+
+    /// The primary menu, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn primary_menu(&self) -> gio::Menu {
+        self.imp().primary_menu.get()
     }
 
     /// Reads the conditions of the warnings again every second while a start is reachable.
@@ -169,6 +186,13 @@ impl Window {
     /// Whether a dialog is open over the window: shortcuts do nothing then (rule 7).
     pub(crate) fn dialog_open(&self) -> bool {
         self.visible_dialog().is_some()
+    }
+
+    /// Shows the base of the demo's states: the Test view's main page.
+    pub(crate) fn show_base(&self) {
+        let imp = self.imp();
+        imp.stack.set_visible_child_name(VIEWS[0]);
+        imp.navigation_view.pop_to_tag("main");
     }
 
     /// Selects the view named `view` and returns to the main page (Alt+1 to Alt+4).

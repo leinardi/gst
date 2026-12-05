@@ -724,6 +724,24 @@ The tasks of the plan of M4a, with their results:
    microcode revision in `/proc/cpuinfo` and the snapshot as public: it refused D's, which is a real
    EPYC 7543's, and would have refused a capture of one. Settled here: ui.md is followed where the
    plan said "two cache groups per package" for D; the brief's machine has four.
+5. **The demo mode.** **Done** on 2026-12-05: `gst demo [--machine a|b|c|d|e] [--state <n>]`
+   (`src/demo/`), refused by a release build and without `GSETTINGS_BACKEND=memory`, runs the
+   window on the machine's recording with a fixed time, a temporary root and `NON_UNIQUE`; the
+   recordings are installed for the Devel profile only and the stable check refuses them. The
+   history of the review, the interrupted run of state 13 and "Undervolt Check" are written through
+   `Recorder` and `sequence::file::save`. The "Demo" section of the primary menu holds property
+   actions for the machine, the 19 states, the four switches, the narrow window and the style;
+   applying a state resets the base and seeds the machine's history off the main thread with a
+   ticket. Unit tests: the arguments (a release build refuses), the refusal without the memory
+   backend before anything is set, the fixed time and the session's own directories, every
+   recording loading, the seeded records of the five machines loading with `record::load` to the
+   verdicts and durations written and giving the Test view its card and its last Quick Check,
+   "Undervolt Check" written once, and each action changing what it names. Settled here: the demo's
+   menu speaks English only, as the harness does. `make demo-check` runs the real application and
+   window on a private headless weston: the "Demo" section leads the primary menu, two quick
+   machine choices end on the second with its history alone (the reseeding jobs run one at a
+   time, the superseded one touching nothing), state 1 empties the history, and the narrow window
+   and the style change the window and libadwaita. Switching from the menu by hand is still to do.
 
 ## M4b: the run
 

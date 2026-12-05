@@ -85,3 +85,20 @@ test(
 devenv = environment()
 devenv.set('GSETTINGS_SCHEMA_DIR', meson.current_build_dir())
 meson.add_devenv(devenv)
+
+# The recordings of the demo machines A to E (src/demo/), for the Devel profile only: the stable
+# build carries none of them (scripts/check-flatpak-app.sh checks it).
+if get_option('profile') == 'development'
+    foreach recording : [
+        'captures/desktop-5950x',
+        'captures/laptop-13700h',
+        'captures/laptop-6600u',
+        'built/workstation',
+        'built/virtual-machine',
+    ]
+        install_subdir(
+            meson.project_source_root() / 'machine' / 'tests' / 'testdata' / recording,
+            install_dir: pkgdatadir / 'demo' / fs.parent(recording),
+        )
+    endforeach
+endif

@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+#
+# Copyright 2026 Roberto Leinardi.
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU General Public License as published by
+# the Free Software Foundation, either version 3 of the License, or
+# (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU General Public License for more details.
+#
+# You should have received a copy of the GNU General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+#
+
+# Runs the demo's check on the real application and window (src/demo/check.rs), which needs a
+# display, the compiled schema and the resource bundle of a Meson build directory: on a private
+# headless weston, inside a private D-Bus session that activates nothing and has a runtime directory
+# of its own, so nothing of the user's session (portals, gvfs, the document store) is touched.
+#
+# Usage: scripts/demo-check.sh <meson build directory>
+
+set -euo pipefail
+
+die() {
+	echo "demo-check: $*" >&2
+	exit 1
+}
+
+[[ $# -eq 1 ]] || die "usage: scripts/demo-check.sh <meson build directory>"
+build=$(realpath "$1")
+for tool in weston dbus-run-session; do
+	command -v "$tool" >/dev/null || die "$tool is not installed"
+done
+[[ -f $build/data/resources/resources.gresource ]] || die "$build is not built: run make meson-compile"
+
+if [[ ${DEMO_CHECK_INNER:-0} != 1 ]]; then
+	# The test binary is built out here: cargo may need the user's bus (a snap does).
+	cd "$(dirname "$0")/.."
+	binary=$(cargo test --locked -p gst --no-run 2>&1 |
+		sed -n 's/.*Executable unittests src\/main.rs (\(.*\))$/\1/p')
+	[[ -x $binary ]] || die "the test binary of gst was not built"
+	work=$(mktemp -d)
+	trap 'rm -rf "$work"' EXIT
+	mkdir -m 700 "$work/runtime"
+	cat >"$work/session.conf" <<EOF
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <type>session</type>
+  <listen>unix:tmpdir=$work</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default">
+    <allow send_destination="*" eavesdrop="true"/>
+    <allow eavesdrop="true"/>
+    <allow own="*"/>
+  </policy>
+</busconfig>
+EOF
+	XDG_RUNTIME_DIR=$work/runtime DEMO_CHECK_INNER=1 DEMO_CHECK_BINARY=$PWD/$binary \
+		dbus-run-session --config-file="$work/session.conf" -- "$0" "$build"
+	exit
+fi
+
+socket=gst-demo-check
+weston --no-config --backend=headless --renderer=pixman --socket="$socket" >"$XDG_RUNTIME_DIR/weston.log" 2>&1 &
+weston_pid=$!
+trap 'kill "$weston_pid" 2>/dev/null || true' EXIT
+for _ in $(seq 50); do
+	[[ -S $XDG_RUNTIME_DIR/$socket ]] && break
+	sleep 0.1
+done
+[[ -S $XDG_RUNTIME_DIR/$socket ]] || die "weston did not start"
+
+cd "$(dirname "$0")/.."
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GTK_A11Y=none \
+	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+	GST_DEMO_DIR="$PWD/machine/tests/testdata" \
+	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 \
+	demo::check::the_demo_actions_change_the_menu_the_window_the_style_and_the_machine
+echo "demo-check: the demo's menu, window, style and machine follow its actions"

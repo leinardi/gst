@@ -1,0 +1,553 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The demo mode of Devel builds, `gst demo [--machine a|b|c|d|e] [--state <n>]`: the real window
+//! on one of the five machines of the review (ui.md, "The machines A to E"), replayed from its
+//! recording, with a fixed wall time, a seeded history in a temporary directory, settings in memory,
+//! and the review controls in a "Demo" section of the primary menu (docs/architecture.md, "The demo
+//! mode"). It is a development tool: its menu, like the harness, speaks English only.
+
+pub(crate) mod controls;
+pub(crate) mod seed;
+
+use std::{
+    env,
+    ffi::OsStr,
+    fmt, fs, io,
+    path::{Path, PathBuf},
+    sync::{
+        Arc, OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
+};
+
+use engine::record::Profile;
+use jiff::{Timestamp, tz::TimeZone};
+use machine::{Root, recording::Recording};
+use tempfile::TempDir;
+
+use crate::{
+    config,
+    paths::Paths,
+    time::{self, TimeSources},
+};
+
+/// The first argument that asks for the demo mode.
+pub(crate) const ARGUMENT: &str = "demo";
+
+/// The instant every clock of the demo shows: Tuesday 1 December 2026, 10:15 in Berlin, the
+/// morning after the newest seeded run of machine A (ui.md, "Seeded runs in the prototype").
+const FIXED_TIME: Timestamp = Timestamp::constant(1_796_116_500, 0);
+
+/// The local zone of the demo.
+const LOCAL_ZONE: &str = "Europe/Berlin";
+
+/// The local zone, loaded by [`prepare`] before it installs [`local_zone`].
+static ZONE: OnceLock<TimeZone> = OnceLock::new();
+
+/// The machines of the review (ui.md, "The machines A to E").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum Machine {
+    /// A, the enthusiast desktop, the development machine.
+    #[default]
+    Desktop,
+    /// B, the laptop with two kinds of cores.
+    HybridLaptop,
+    /// C, the small older laptop.
+    OlderLaptop,
+    /// D, the workstation with two packages.
+    Workstation,
+    /// E, the virtual machine.
+    Virtual,
+}
+
+impl Machine {
+    /// The five, in the menu's order.
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Desktop,
+        Self::HybridLaptop,
+        Self::OlderLaptop,
+        Self::Workstation,
+        Self::Virtual,
+    ];
+
+    /// Its letter on the command line and in the action's target.
+    pub(crate) const fn letter(self) -> &'static str {
+        match self {
+            Self::Desktop => "a",
+            Self::HybridLaptop => "b",
+            Self::OlderLaptop => "c",
+            Self::Workstation => "d",
+            Self::Virtual => "e",
+        }
+    }
+
+    /// The machine of `letter`, in either case.
+    pub(crate) fn from_letter(letter: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|machine| machine.letter().eq_ignore_ascii_case(letter))
+    }
+
+    /// Its recording, below the directory of the demo's recordings.
+    pub(crate) const fn recording(self) -> &'static str {
+        match self {
+            Self::Desktop => "captures/desktop-5950x",
+            Self::HybridLaptop => "captures/laptop-13700h",
+            Self::OlderLaptop => "captures/laptop-6600u",
+            Self::Workstation => "built/workstation",
+            Self::Virtual => "built/virtual-machine",
+        }
+    }
+
+    /// Its item in the menu (ui.md, "The machines A to E").
+    pub(crate) const fn title(self) -> &'static str {
+        match self {
+            Self::Desktop => "A · Enthusiast desktop (AMD)",
+            Self::HybridLaptop => "B · Laptop, two kinds of cores (Intel)",
+            Self::OlderLaptop => "C · Small older laptop (Intel)",
+            Self::Workstation => "D · Workstation, 2 packages (layout case)",
+            Self::Virtual => "E · Virtual machine (empty case)",
+        }
+    }
+
+    /// Whether it is a laptop: the switch "On Battery" works on B and C only.
+    pub(crate) const fn laptop(self) -> bool {
+        matches!(self, Self::HybridLaptop | Self::OlderLaptop)
+    }
+}
+
+/// One of the 19 states of the review control "Show" (ui.md, "The states of the review
+/// controls"), numbered from 1 in the list's order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct State(u8);
+
+/// The menu items of the states, in order.
+const STATE_TITLES: [&str; 19] = [
+    "1 · First start, nothing has run",
+    "2 · Idle, with a history",
+    "3 · Configuring a test",
+    "3 · Editing a sequence",
+    "4 · Warnings before the start",
+    "5 · Preparing (memory test)",
+    "6 · Running, no errors",
+    "7 · Running, errors found",
+    "8 · Stopping",
+    "9 · Passed",
+    "10 · Failed",
+    "11 · Stopped by the user",
+    "12 · Aborted by a safety stop",
+    "13 · Start after an interrupted run",
+    "14 · A test unavailable here",
+    "15 · Window closed, with a tray",
+    "15 · Window closed, no tray",
+    "Cooling test result",
+    "Cooling test, not settled in time",
+];
+
+/// Which milestone shows a state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Milestone {
+    /// The window and the Test view: shown now, by the tasks that build their views.
+    M4a,
+    /// The run.
+    M4b,
+    /// Background, tray, notifications.
+    M7,
+}
+
+impl State {
+    /// "1 · First start, nothing has run".
+    pub(crate) const FIRST_START: Self = Self(1);
+    /// "2 · Idle, with a history": the prototype opens on it.
+    pub(crate) const IDLE: Self = Self(2);
+    /// "13 · Start after an interrupted run".
+    pub(crate) const INTERRUPTED: Self = Self(14);
+    /// "14 · A test unavailable here", always on machine E.
+    pub(crate) const UNAVAILABLE: Self = Self(15);
+    /// "Cooling test, not settled in time", always on machine A.
+    pub(crate) const NOT_SETTLED: Self = Self(19);
+
+    /// Every state, in the menu's order.
+    pub(crate) fn all() -> impl Iterator<Item = Self> {
+        (1..=19).map(Self)
+    }
+
+    /// The state numbered `number`, 1 to 19.
+    pub(crate) fn new(number: u32) -> Option<Self> {
+        u8::try_from(number)
+            .ok()
+            .filter(|number| (1..=19).contains(number))
+            .map(Self)
+    }
+
+    /// Its number, from 1.
+    pub(crate) const fn number(self) -> u32 {
+        self.0 as u32
+    }
+
+    /// Its item in the menu.
+    pub(crate) fn title(self) -> &'static str {
+        STATE_TITLES[usize::from(self.0 - 1)]
+    }
+
+    /// The milestone that shows it.
+    pub(crate) const fn milestone(self) -> Milestone {
+        match self.0 {
+            1..=5 | 14 | 15 => Milestone::M4a,
+            16 | 17 => Milestone::M7,
+            _ => Milestone::M4b,
+        }
+    }
+
+    /// The machine the state shows: `selected`, or the one the state always uses.
+    pub(crate) fn machine(self, selected: Machine) -> Machine {
+        match self {
+            Self::UNAVAILABLE => Machine::Virtual,
+            Self::NOT_SETTLED => Machine::Desktop,
+            _ => selected,
+        }
+    }
+}
+
+/// The demo asked for on the command line.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Args {
+    /// The machine.
+    pub(crate) machine: Machine,
+    /// The state.
+    pub(crate) state: State,
+}
+
+impl Default for Args {
+    /// What the prototype opens on: machine A, "2 · Idle, with a history".
+    fn default() -> Self {
+        Self {
+            machine: Machine::Desktop,
+            state: State::IDLE,
+        }
+    }
+}
+
+/// Why the command line asks for no valid demo.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ArgsError {
+    /// The demo is in development builds only.
+    ReleaseBuild,
+    /// `--machine` without one of a to e.
+    Machine(String),
+    /// `--state` without a number from 1 to 19.
+    State(String),
+    /// An argument the demo does not know.
+    Unknown(String),
+}
+
+impl fmt::Display for ArgsError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::ReleaseBuild => {
+                formatter.write_str("demo is only available in development builds")
+            }
+            Self::Machine(value) => {
+                write!(formatter, "--machine takes a, b, c, d or e, not {value:?}")
+            }
+            Self::State(value) => write!(formatter, "--state takes 1 to 19, not {value:?}"),
+            Self::Unknown(value) => write!(
+                formatter,
+                "unknown argument {value:?}; usage: gst demo [--machine a|b|c|d|e] [--state <n>]"
+            ),
+        }
+    }
+}
+
+/// The demo in the command line `args` (program name first), when `demo` is its first argument;
+/// a release build refuses it.
+pub(crate) fn arguments(args: &[String], devel: bool) -> Option<Result<Args, ArgsError>> {
+    let (first, rest) = args.get(1..)?.split_first()?;
+    if first != ARGUMENT {
+        return None;
+    }
+    if !devel {
+        return Some(Err(ArgsError::ReleaseBuild));
+    }
+    Some(parse(rest))
+}
+
+fn parse(args: &[String]) -> Result<Args, ArgsError> {
+    let mut parsed = Args::default();
+    let mut args = args.iter();
+    while let Some(arg) = args.next() {
+        let (name, inline) = match arg.split_once('=') {
+            Some((name, value)) => (name, Some(value.to_owned())),
+            None => (arg.as_str(), None),
+        };
+        let value = || {
+            inline
+                .clone()
+                .or_else(|| args.clone().next().cloned())
+                .unwrap_or_default()
+        };
+        match name {
+            "--machine" => {
+                let value = value();
+                parsed.machine = Machine::from_letter(&value)
+                    .ok_or_else(|| ArgsError::Machine(value.clone()))?;
+            }
+            "--state" => {
+                let value = value();
+                parsed.state = value
+                    .parse()
+                    .ok()
+                    .and_then(State::new)
+                    .ok_or_else(|| ArgsError::State(value.clone()))?;
+            }
+            _ => return Err(ArgsError::Unknown(arg.clone())),
+        }
+        if inline.is_none() {
+            args.next();
+        }
+    }
+    Ok(parsed)
+}
+
+/// Why the demo cannot start.
+#[derive(Debug)]
+pub(crate) enum PrepareError {
+    /// The settings would be written to the user's real backend.
+    NotMemoryBackend,
+    /// The fixed local zone is not in the time zone database.
+    Zone(jiff::Error),
+    /// The recordings are not installed (a stable build carries none).
+    Recordings(PathBuf),
+    /// A directory could not be made.
+    Io(PathBuf, io::Error),
+    /// Something read the time before the demo could set it.
+    TimeAlreadyRead,
+    /// The machine's recording does not load.
+    Recording(String),
+}
+
+impl fmt::Display for PrepareError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NotMemoryBackend => formatter.write_str(
+                "GSETTINGS_BACKEND must be \"memory\", so the user's settings are never changed",
+            ),
+            Self::Zone(error) => write!(formatter, "the time zone {LOCAL_ZONE}: {error}"),
+            Self::Recordings(dir) => write!(
+                formatter,
+                "the recordings of the demo machines are not in {}",
+                dir.display()
+            ),
+            Self::Io(path, error) => write!(formatter, "{}: {error}", path.display()),
+            Self::TimeAlreadyRead => {
+                formatter.write_str("the time was read before the demo could set it")
+            }
+            Self::Recording(error) => write!(formatter, "the recording {error}"),
+        }
+    }
+}
+
+/// What [`prepare`] made, kept for as long as the application runs: its directories go with it.
+#[derive(Debug)]
+pub(crate) struct Session {
+    root: TempDir,
+    recordings: PathBuf,
+    args: Args,
+    switches: Arc<Switches>,
+}
+
+impl Session {
+    /// The application's directories, all below the session's temporary root.
+    pub(crate) fn paths(&self) -> Paths {
+        let root = self.root.path();
+        Paths::under(
+            &root.join("config"),
+            &root.join("data"),
+            Some(root.join("runtime")),
+            engine::process::libexec_dir(Path::new(config::LIBEXECDIR)),
+            Profile::Development,
+        )
+    }
+
+    /// The demo asked for.
+    pub(crate) const fn args(&self) -> Args {
+        self.args
+    }
+
+    /// The conditions the review controls set.
+    pub(crate) fn switches(&self) -> Arc<Switches> {
+        Arc::clone(&self.switches)
+    }
+
+    /// The directory of `machine`'s recording.
+    pub(crate) fn recording(&self, machine: Machine) -> PathBuf {
+        self.recordings.join(machine.recording())
+    }
+}
+
+/// Whether `backend`, the value of `GSETTINGS_BACKEND`, keeps the settings in memory.
+fn is_memory_backend(backend: Option<&OsStr>) -> bool {
+    backend == Some(OsStr::new("memory"))
+}
+
+/// Where the recordings of the five machines are: `GST_DEMO_DIR`, else beside the sources under
+/// `meson devenv`, else where Meson installs them for the Devel profile.
+fn recordings_dir() -> PathBuf {
+    if let Some(dir) = env::var_os("GST_DEMO_DIR").filter(|dir| !dir.is_empty()) {
+        return PathBuf::from(dir);
+    }
+    if env::var_os("MESON_DEVENV").is_some() {
+        return Path::new(env!("CARGO_MANIFEST_DIR")).join("machine/tests/testdata");
+    }
+    Path::new(config::PKGDATADIR).join("demo")
+}
+
+/// Prepares the demo of `args`, `backend` being the value of `GSETTINGS_BACKEND`: the fixed time
+/// and zone, the temporary root of the application's files. Call it before the application starts.
+///
+/// # Errors
+///
+/// [`PrepareError`]: [`PrepareError::NotMemoryBackend`] before anything is changed, or the step
+/// that failed.
+pub(crate) fn prepare(args: Args, backend: Option<&OsStr>) -> Result<Session, PrepareError> {
+    prepare_in(args, backend, &recordings_dir(), time::set)
+}
+
+fn prepare_in(
+    args: Args,
+    backend: Option<&OsStr>,
+    recordings: &Path,
+    set_time: impl FnOnce(TimeSources) -> Result<(), TimeSources>,
+) -> Result<Session, PrepareError> {
+    if !is_memory_backend(backend) {
+        return Err(PrepareError::NotMemoryBackend);
+    }
+    if !Machine::ALL
+        .iter()
+        .all(|machine| recordings.join(machine.recording()).is_dir())
+    {
+        return Err(PrepareError::Recordings(recordings.to_path_buf()));
+    }
+    let zone = TimeZone::get(LOCAL_ZONE).map_err(PrepareError::Zone)?;
+    let _ = ZONE.set(zone);
+    let root = tempfile::Builder::new()
+        .prefix("gst-demo-")
+        .tempdir()
+        .map_err(|error| PrepareError::Io(env::temp_dir(), error))?;
+    for dir in ["config", "data", "runtime"] {
+        let path = root.path().join(dir);
+        fs::create_dir(&path).map_err(|error| PrepareError::Io(path, error))?;
+    }
+    set_time(TimeSources {
+        now: Box::new(|| FIXED_TIME),
+        local_zone,
+    })
+    .map_err(|_| PrepareError::TimeAlreadyRead)?;
+    Ok(Session {
+        root,
+        recordings: recordings.to_path_buf(),
+        args,
+        switches: Arc::default(),
+    })
+}
+
+/// The fixed local zone, which [`prepare`] loads before it installs this function.
+fn local_zone() -> TimeZone {
+    ZONE.get().cloned().unwrap_or_else(|| {
+        tracing::error!("Demo: the local zone was read before it was loaded");
+        TimeZone::UTC
+    })
+}
+
+/// Loads the recording in `dir` as a root to read. It blocks on file I/O.
+///
+/// # Errors
+///
+/// When the recording does not load.
+pub(crate) fn load(dir: &Path) -> Result<Root, String> {
+    Recording::load(dir)
+        .map(Recording::into_root)
+        .map_err(|error| format!("{}: {error}", dir.display()))
+}
+
+/// The four conditions of "Before the Start" (ui.md 848 to 854), read by the demo machine and its
+/// conditions; set from the main loop, read from any thread.
+#[derive(Debug, Default)]
+pub(crate) struct Switches {
+    power_saver: AtomicBool,
+    on_battery: AtomicBool,
+    busy: AtomicBool,
+    little_memory: AtomicBool,
+}
+
+/// One of the switches.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Switch {
+    /// "Power Saver Mode".
+    PowerSaver,
+    /// "On Battery", laptops B and C only.
+    OnBattery,
+    /// "Other Programs Load the Processor".
+    Busy,
+    /// "Little Free Memory".
+    LittleMemory,
+}
+
+impl Switch {
+    /// The four, in the menu's order.
+    pub(crate) const ALL: [Self; 4] = [
+        Self::PowerSaver,
+        Self::OnBattery,
+        Self::Busy,
+        Self::LittleMemory,
+    ];
+
+    /// Its item in the menu.
+    pub(crate) const fn title(self) -> &'static str {
+        match self {
+            Self::PowerSaver => "Power Saver Mode",
+            Self::OnBattery => "On Battery (Laptops B and C Only)",
+            Self::Busy => "Other Programs Load the Processor",
+            Self::LittleMemory => "Little Free Memory",
+        }
+    }
+}
+
+impl Switches {
+    fn flag(&self, switch: Switch) -> &AtomicBool {
+        match switch {
+            Switch::PowerSaver => &self.power_saver,
+            Switch::OnBattery => &self.on_battery,
+            Switch::Busy => &self.busy,
+            Switch::LittleMemory => &self.little_memory,
+        }
+    }
+
+    /// Whether `switch` is on.
+    pub(crate) fn get(&self, switch: Switch) -> bool {
+        self.flag(switch).load(Ordering::Acquire)
+    }
+
+    /// Turns `switch` on or off.
+    pub(crate) fn set(&self, switch: Switch, on: bool) {
+        self.flag(switch).store(on, Ordering::Release);
+    }
+}
+
+#[cfg(test)]
+mod check;
+#[cfg(test)]
+mod tests;

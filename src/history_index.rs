@@ -265,10 +265,27 @@ mod tests {
         recorder.record(&event(0, EventKind::Started));
         recorder.record(&event(5, EventKind::Stopping(StopReason::User)));
         recorder.record(&event(6, EventKind::Finished));
-        recorder
+        let directory = recorder.directory().to_path_buf();
+        let verdict = recorder
             .finish(SAVE_BOUND)
             .expect("the result is saved")
-            .verdict
+            .verdict;
+        wait_unlocked(&directory);
+        verdict
+    }
+
+    /// Waits until the record in `directory` is no longer live: the writer's thread lets go of its
+    /// live lock as it ends, just after the recorder's end.
+    fn wait_unlocked(directory: &Path) {
+        for _ in 0..200 {
+            if !matches!(
+                record::load(directory).map(|loaded| loaded.status),
+                Ok(Status::Live)
+            ) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(10));
+        }
     }
 
     /// A run cut without a result: its directory name.
@@ -285,16 +302,7 @@ mod tests {
             .to_string_lossy()
             .into_owned();
         drop(recorder);
-        // The writer's thread lets go of the record's live lock as it ends, just after the drop.
-        for _ in 0..200 {
-            if !matches!(
-                record::load(&directory).map(|loaded| loaded.status),
-                Ok(Status::Live)
-            ) {
-                break;
-            }
-            std::thread::sleep(Duration::from_millis(10));
-        }
+        wait_unlocked(&directory);
         name
     }
 
