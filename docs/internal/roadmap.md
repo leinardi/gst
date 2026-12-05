@@ -37,6 +37,10 @@ A task marked **(code)** touches code, build files or CI. For each one:
   Conventional Commits with a scope.
 - Something that needs a person (a machine, a desktop, a decision) is listed under "By hand" in its
   milestone, so that it can be done in one sitting.
+- **Words without GTK.** From M4 on, what the interface says in words (verdict sentences, durations,
+  error lines, the text of the hardware and of the sensors) is produced by code that uses no GTK
+  type, so that the window, the text export and the command line of M6 say the same thing from one
+  source, translated once.
 
 ## The order, and why
 
@@ -51,6 +55,9 @@ A task marked **(code)** touches code, build files or CI. For each one:
    only after that, and needed a `1.0.1`.
 4. **The interface is built against the demo mode**, which shows any of the five machines of the
    brief in any state. Nobody has to own a machine with 128 CPUs or a failing core.
+5. **The command line comes with the views it mirrors** (M6). Its output is the text and JSON that
+   the Hardware, Sensors and History views copy and export, so building both together gives that
+   code its two users from the start, instead of a later milestone reshaping it.
 
 ## Before M0
 
@@ -662,15 +669,26 @@ permission review has passed.
 **By hand**: everything on Flathub, with the maintainer's login. The decision about the name of the
 application has to be taken before this milestone, since the name is in the metainfo.
 
-## M6: Sensors, Hardware, History
+## M6: Sensors, Hardware, History, and the command line
 
 - Sensors: devices and values, statistics, renaming, hiding, pinning, sparklines, derived power.
 - Hardware: processor, memory with slots and SPD, machine, versions; copy as text.
 - History: the list, opening a past run, interrupted runs, deleting, retention.
 - Export as text and JSON. Preferences. The shortcuts and About dialogs.
+- The command line for users, in every build, handled before GTK starts as the harness is:
+  `gst run` (a test or a sequence, with the options of the Test view, progress on the terminal,
+  Ctrl+C as the Stop button), `gst sensors` (once, or `--watch` with the statistics),
+  `gst hardware` and `gst history`. It runs through `engine::session` and `machine` like the
+  window, so its runs share the active-run lock and appear in History; it prints the text the views
+  copy, or `--json` with a version, and its exit statuses are documented. The commands that exist
+  only to develop GST (`trial`, `replay`, `--mislabel`) stay in the harness, in the Devel
+  build.
 
 **Done when** the remaining states of section 13 of the brief can be shown in the demo mode, and a
-run recorded by M3's harness opens in the History view.
+run recorded by M3's harness opens in the History view. Also, in the installed Flatpak, each command
+agrees with its view: `gst hardware` prints the text the Hardware view copies, `gst sensors` the
+values of the Sensors view, `gst history` its list, and a test started with `gst run` is stopped
+with Ctrl+C, refused while the window runs one, and opens in the History view.
 
 ## M7: background, tray, notifications
 
@@ -685,7 +703,7 @@ to be stopped without one, on GNOME.
 
 ## M8: `1.0.0`
 
-- The documentation site and the pages for users.
+- The documentation site and the pages for users, the command line included.
 - The README and the screenshots.
 - Removal of the Python tree, the `flatpak` submodule (completely), `.gitlab` and `.pycharm`.
 - The branch renamed to `main` and made the default; `master` deleted.
