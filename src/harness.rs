@@ -30,7 +30,7 @@ use engine::{
     cooling::Analysis,
     inventory::{CpuMask, Inventory},
     lock,
-    plan::{Plan, Span},
+    plan::{self, Plan, Span},
     process,
     record::{self, Profile, SaveError, Status},
     safety::{self, TemperaturePreference},
@@ -38,10 +38,13 @@ use engine::{
     session::{self, Ended, Environment, Planned, Request},
     state::Verdict,
     supervisor::{Bounds, EventKind, FirstError, RunEvent},
-    test::{CpuChoice, Kind, Length, MemorySize, Minutes, Options, Rounds, Test},
+    test::{ComputationSize, CpuChoice, Kind, Length, MemorySize, Minutes, Options, Rounds, Test},
+    trial::{Outcome as TrialOutcome, Trial, TrialError},
 };
 use gtk::glib;
-use machine::{Root, Snapshot, cpulist::CpuList, sampler::Source, time::SystemClock};
+use machine::{
+    Root, Snapshot, cpulist::CpuList, features::MlucasBuild, sampler::Source, time::SystemClock,
+};
 
 use crate::config;
 
@@ -52,13 +55,17 @@ const USAGE: &str = "usage: gst harness machine
        gst harness run <kind> [options]
        gst harness run --sequence <file> [options]
        gst harness replay <record directory>
+       gst harness trial --build <sse2|avx2|avx512|asimd> --cpu <n> --fft <K> --dwell <seconds>
+                         [--libexec <dir>] [--mislabel <outcome>]
 
 kinds: all-cores, core-by-core, processor-diagnostic, memory, cooling, processor-and-memory
 options: --seconds <n> | --minutes <n> | --rounds <n> (on processor-and-memory, the worker's),
          --cpus <list>, --memory-gib <n>,
          --stop-at-first-error, --temperature-limit <celsius> | --no-temperature-stop,
          --stop-on-battery, --libexec <dir>, --runs <dir>
-exit: 0 passed, 2 failed, 3 another verdict, 4 refused here, 5 record not saved, 1 any other error";
+exit: 0 passed, 2 failed, 3 another verdict, 4 refused here, 5 record not saved, 1 any other error
+trial: prints the raw evidence and the supervisor's outcome; --mislabel, for the campaign's own
+       test, prints that outcome instead; exit 0 when it ran, 4 when the build is missing";
 
 /// The temperature stop a user may set, in °C (ui.md, "Safety and Errors": "Stop At").
 const STOP_AT: std::ops::RangeInclusive<i64> = 50..=110;
@@ -83,6 +90,9 @@ pub fn run(args: &[String]) -> glib::ExitCode {
         [command, directory] if command == "replay" => replay(Path::new(directory)).map(|()| 0),
         [command, rest @ ..] if command == "run" => {
             RunArgs::parse(rest).and_then(|run_args| run_test(&run_args))
+        }
+        [command, rest @ ..] if command == "trial" => {
+            TrialArgs::parse(rest).and_then(|trial_args| run_trial(&trial_args))
         }
         _ => Err(USAGE.to_owned()),
     };
@@ -412,6 +422,121 @@ fn print_event(event: &RunEvent) -> Result<(), String> {
     print_line(&value)
 }
 
+/// The arguments of `trial`.
+#[derive(Debug, PartialEq)]
+struct TrialArgs {
+    trial: Trial,
+    libexec: Option<PathBuf>,
+    mislabel: Option<TrialOutcome>,
+}
+
+impl TrialArgs {
+    fn parse(args: &[String]) -> Result<Self, String> {
+        let (mut build, mut cpu, mut kilo, mut dwell) = (None, None, None, None);
+        let (mut libexec, mut mislabel) = (None, None);
+        let mut args = args.iter();
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--build" => {
+                    build = Some(match args.next().map(String::as_str) {
+                        Some("sse2") => MlucasBuild::Sse2,
+                        Some("avx2") => MlucasBuild::Avx2,
+                        Some("avx512") => MlucasBuild::Avx512,
+                        Some("asimd") => MlucasBuild::Asimd,
+                        _ => {
+                            return Err(format!(
+                                "--build takes sse2, avx2, avx512 or asimd\n{USAGE}"
+                            ));
+                        }
+                    });
+                }
+                "--cpu" => cpu = Some(number(arg, args.next())?),
+                "--fft" => kilo = Some(number(arg, args.next())?),
+                "--dwell" => dwell = Some(Duration::from_secs(number(arg, args.next())?)),
+                "--libexec" => libexec = Some(path(arg, args.next())?),
+                "--mislabel" => {
+                    let name = args.next().map_or("", String::as_str);
+                    mislabel = Some(
+                        serde_json::from_value(serde_json::Value::String(name.to_owned()))
+                            .map_err(|_| format!("--mislabel takes an outcome\n{USAGE}"))?,
+                    );
+                }
+                name => return Err(format!("unknown argument: {name}\n{USAGE}")),
+            }
+        }
+        let (Some(build), Some(cpu), Some(kilo), Some(dwell)) = (build, cpu, kilo, dwell) else {
+            return Err(format!(
+                "trial needs --build, --cpu, --fft and --dwell\n{USAGE}"
+            ));
+        };
+        if dwell.is_zero() {
+            return Err("--dwell takes at least one second".to_owned());
+        }
+        let lengths: Vec<u32> = plan::fft_lengths(ComputationSize::All)
+            .iter()
+            .map(|length| length.kilo)
+            .collect();
+        if !lengths.contains(&kilo) {
+            return Err(format!("--fft takes a length of the tests: {lengths:?}"));
+        }
+        Ok(Self {
+            trial: Trial {
+                build,
+                cpu,
+                kilo,
+                dwell,
+            },
+            libexec,
+            mislabel,
+        })
+    }
+}
+
+/// Runs a trial: every piece of raw evidence as a line `{"evidence": ...}`, then
+/// `{"trial": {...}}` with the supervisor's outcome and the bound in force.
+fn run_trial(args: &TrialArgs) -> Result<u8, String> {
+    let libexec = args
+        .libexec
+        .clone()
+        .unwrap_or_else(|| process::libexec_dir(Path::new(config::LIBEXECDIR)));
+    let runtime = lock::runtime_dir().ok_or("XDG_RUNTIME_DIR is not set or not a directory")?;
+    let mask = CpuMask::current().map_err(|error| format!("the CPU affinity: {error}"))?;
+    if !mask.contains(args.trial.cpu) {
+        return Err(format!(
+            "CPU {} is not one this process may run on",
+            args.trial.cpu
+        ));
+    }
+    let ran = args.trial.run(
+        &Inventory::probe(&libexec),
+        &libexec.join("gst-engine-guard"),
+        &runtime,
+        Bounds::DEFAULT,
+        Arc::new(SystemClock::new()),
+    );
+    let ran = match ran {
+        Ok(ran) => ran,
+        Err(TrialError::Unavailable(reason)) => {
+            print_line(&serde_json::json!({ "refused": reason.to_string() }))?;
+            return Ok(REFUSED);
+        }
+        Err(error) => return Err(error.to_string()),
+    };
+    for evidence in &ran.evidence {
+        print_line(&serde_json::json!({ "evidence": evidence }))?;
+    }
+    print_line(&serde_json::json!({
+        "trial": {
+            "outcome": args.mislabel.unwrap_or(ran.outcome),
+            "bound": ran.bound,
+            "dwell": args.trial.dwell,
+            "cpu": args.trial.cpu,
+            "fft_kilo": args.trial.kilo,
+        }
+    }))?;
+    Ok(0)
+}
+
 /// Prints a record replayed: its status, the verdict of `result.json` and the verdict its journal
 /// replays to, with the steps and the counts.
 fn replay(directory: &Path) -> Result<(), String> {
@@ -463,6 +588,59 @@ mod tests {
             run(&strings(&["run", "all-cores", "memory"])),
             glib::ExitCode::FAILURE
         );
+    }
+
+    #[test]
+    fn trial_arguments_become_a_trial() {
+        let args = TrialArgs::parse(&strings(&[
+            "--build",
+            "avx2",
+            "--cpu",
+            "3",
+            "--fft",
+            "256",
+            "--dwell",
+            "20",
+            "--mislabel",
+            "hang",
+        ]))
+        .unwrap();
+        assert_eq!(
+            args.trial,
+            Trial {
+                build: MlucasBuild::Avx2,
+                cpu: 3,
+                kilo: 256,
+                dwell: Duration::from_secs(20),
+            }
+        );
+        assert_eq!(args.mislabel, Some(TrialOutcome::Hang));
+        for wrong in [
+            &["--build", "avx2", "--cpu", "3", "--fft", "256"][..],
+            &[
+                "--build", "neon", "--cpu", "0", "--fft", "8", "--dwell", "1",
+            ],
+            &[
+                "--build", "sse2", "--cpu", "0", "--fft", "8", "--dwell", "0",
+            ],
+            &[
+                "--build", "sse2", "--cpu", "0", "--fft", "48", "--dwell", "1",
+            ],
+            &[
+                "--build",
+                "sse2",
+                "--cpu",
+                "0",
+                "--fft",
+                "8",
+                "--dwell",
+                "1",
+                "--mislabel",
+                "x",
+            ],
+        ] {
+            assert!(TrialArgs::parse(&strings(wrong)).is_err(), "{wrong:?}");
+        }
     }
 
     #[test]

@@ -1,9 +1,9 @@
 # Cooling recordings
 
-Full-length Cooling tests taken with the harness in the Devel Flatpak, each the `samples.csv` of its record, unchanged: one line a second, the seconds into the run, the
-mean clock of the logical CPUs in kHz, then every temperature and power channel of the machine by
-`driver/device/channel`, in millidegrees Celsius and microwatts. `engine/tests/cooling.rs` settles
-and classifies them.
+Full-length Cooling tests taken with the harness in the Devel Flatpak, each the `samples.csv` of
+its record, unchanged: one line a second, the seconds into the run, the mean clock of the logical
+CPUs in kHz, then every temperature and power channel of the machine by `driver/device/channel`,
+in millidegrees Celsius and microwatts. `engine/tests/cooling.rs` settles and classifies them.
 
 | File | Machine | Taken |
 | --- | --- | --- |

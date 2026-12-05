@@ -21,6 +21,7 @@ use std::io::{self, ErrorKind as IoErrorKind, Read, Write};
 use std::os::fd::{AsFd, BorrowedFd, OwnedFd};
 use std::path::Path;
 use std::process::ChildStdin;
+use std::sync::mpsc::Sender;
 use std::time::Duration;
 
 use crate::driver::mlucas::{self, Outcome as RadixOutcome};
@@ -33,6 +34,7 @@ use crate::test::Pattern;
 
 use super::Bounds;
 use super::event::{ErrorDetail, ErrorKind, EventKind, RunError, Unit};
+use super::evidence::Evidence;
 use super::judge::{self, Asked, DiagnosticLog, Judgement, WorkerLog};
 
 /// The most a stream gives per turn: a flooding engine cannot hold the loop.
@@ -108,6 +110,8 @@ pub struct Proc {
     failed: bool,
     diagnostic: DiagnosticLog,
     worker: WorkerLog,
+    /// Where its raw evidence goes, in the trial mode.
+    evidence: Option<Sender<Evidence>>,
 }
 
 /// Raises this process's limit of open files to its hard limit: a run of hundreds of engines
@@ -169,6 +173,7 @@ impl Proc {
             failed: false,
             diagnostic: DiagnosticLog::default(),
             worker: WorkerLog::default(),
+            evidence: None,
         })
     }
 
@@ -351,6 +356,36 @@ impl Proc {
             && self.report.is_none()
     }
 
+    /// Sends its raw evidence to `evidence` from now on.
+    pub fn witness(&mut self, evidence: Option<Sender<Evidence>>) {
+        self.evidence = evidence;
+    }
+
+    fn testify(&self, evidence: Evidence) {
+        if let Some(sender) = &self.evidence {
+            let _gone = sender.send(evidence);
+        }
+    }
+
+    /// The longest silence it is allowed.
+    const fn bound(&self) -> Duration {
+        match self.role {
+            Role::Mlucas { watchdog, .. } => watchdog,
+            Role::Diagnostic { per_test, .. } => per_test,
+            Role::Memory { silence } => silence,
+        }
+    }
+
+    /// Its end, once known.
+    fn ended(&mut self, ending: Ending, now: Duration) {
+        self.ending = Some(ending);
+        self.testify(Evidence::Ended {
+            unit: self.unit(),
+            at: now,
+            end: ending.into(),
+        });
+    }
+
     /// Reads what came, without blocking: statuses, streams, the guard's end.
     pub fn service(&mut self, now: Duration, events: &mut Vec<EventKind>) -> io::Result<()> {
         for status in self.guarded.read()? {
@@ -367,11 +402,19 @@ impl Proc {
                     pid,
                     fft_kilo,
                 });
+                self.testify(Evidence::Started {
+                    unit: self.unit(),
+                    at: now,
+                    pid,
+                    bound: self.bound(),
+                });
             }
         }
         self.read_streams(now, events)?;
-        if self.ending.is_none() {
-            self.ending = self.guarded.try_end()?;
+        if self.ending.is_none()
+            && let Some(ending) = self.guarded.try_end()?
+        {
+            self.ended(ending, now);
         }
         if self.ending.is_some() {
             if !self.report_closed {
@@ -391,6 +434,7 @@ impl Proc {
         let parses_stdout = !matches!(self.parse, Parse::Mlucas(_));
         if read_some(&mut self.stdout, &mut bytes)? || !bytes.is_empty() {
             if parses_stdout {
+                self.testify_report(&bytes, now);
                 self.feed(&bytes, now, events);
             } else {
                 self.tail.push(&bytes);
@@ -402,6 +446,7 @@ impl Proc {
         if let Some(report) = &mut self.report {
             bytes.clear();
             let flow = report.read(&mut bytes, BUDGET)?;
+            self.testify_report(&bytes, now);
             self.feed(&bytes, now, events);
             if flow == Flow::Ended {
                 self.report = None;
@@ -412,6 +457,16 @@ impl Proc {
             self.finish_parse(now, events);
         }
         Ok(())
+    }
+
+    fn testify_report(&self, bytes: &[u8], now: Duration) {
+        if !bytes.is_empty() {
+            self.testify(Evidence::Report {
+                unit: self.unit(),
+                at: now,
+                text: String::from_utf8_lossy(bytes).into_owned(),
+            });
+        }
     }
 
     /// The last line of a stream that ended without its newline is counted as cut, never parsed.
@@ -561,6 +616,7 @@ impl Proc {
             return;
         }
         self.asked = Some((why, now));
+        self.testify_asked(why, now);
         match self.role {
             Role::Mlucas { .. } | Role::Diagnostic { .. } => {
                 super::control(&mut self.guarded, Control::Term(bounds.grace));
@@ -587,8 +643,17 @@ impl Proc {
     fn watchdog(&mut self, now: Duration) {
         if !matches!(self.asked, Some((Asked::Watchdog, _))) {
             self.asked = Some((Asked::Watchdog, now));
+            self.testify_asked(Asked::Watchdog, now);
             self.kill();
         }
+    }
+
+    fn testify_asked(&self, why: Asked, now: Duration) {
+        self.testify(Evidence::Asked {
+            unit: self.unit(),
+            at: now,
+            why: why.into(),
+        });
     }
 
     /// The clock: the startup bound, the watchdog and deadlines, the rotation, the scheduled end,
@@ -599,7 +664,7 @@ impl Proc {
         }
         if !self.ready && now.saturating_sub(self.spawned) >= bounds.startup {
             match self.guarded.abort() {
-                Ok(ending) => self.ending = Some(ending),
+                Ok(ending) => self.ended(ending, now),
                 Err(error) => tracing::warn!(%error, "a guard could not be ended"),
             }
             return;
@@ -617,6 +682,7 @@ impl Proc {
                 {
                     // It answers but verifies nothing: ended, never left to run on unbounded.
                     self.asked = Some((Asked::Unverified, now));
+                    self.testify_asked(Asked::Unverified, now);
                     self.kill();
                 } else if self.verified > 0 && scheduled_end {
                     self.ask(Asked::Scheduled, now, bounds);

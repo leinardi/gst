@@ -86,6 +86,8 @@ pub enum AcquireError {
 pub struct ActiveRun {
     held: File,
     engines: PathBuf,
+    /// A trial's lock of its CPU, never read: held until dropped.
+    _cpu: Option<File>,
 }
 
 impl ActiveRun {
@@ -129,6 +131,55 @@ impl ActiveRun {
         Ok(Self {
             held: active,
             engines,
+            _cpu: None,
+        })
+    }
+
+    /// The locks of a trial of the harness on `cpu` (`engine::trial`): the machine's active-run
+    /// lock shared, so that trials on several CPUs run side by side but no run starts while one
+    /// lives, nor a trial while a run does; `trial-cpu<N>.lock` exclusive, one trial per CPU; and
+    /// the machine's engines lock for its guards, so that a run is refused until its engines have
+    /// ended. Unlike a run's, a trial's start cannot tell the engines of a run whose owner was
+    /// killed from those of another trial, so it does not wait for them.
+    ///
+    /// # Errors
+    ///
+    /// [`AcquireError::Refused`] while a run holds the machine, or a trial the CPU;
+    /// [`AcquireError::Io`] when the locks cannot be made or opened.
+    pub fn acquire_trial(runtime: &Path, cpu: u32) -> Result<Self, AcquireError> {
+        let directory = runtime.join(DIRECTORY);
+        DirBuilder::new()
+            .recursive(true)
+            .mode(0o700)
+            .create(&directory)
+            .map_err(|source| AcquireError::Io {
+                path: directory.clone(),
+                source,
+            })?;
+        let path = directory.join(ACTIVE_RUN);
+        let active = open(&path)?;
+        match rustix::fs::flock(&active, FlockOperation::NonBlockingLockShared) {
+            Ok(()) => {}
+            Err(Errno::WOULDBLOCK) => return Err(AcquireError::Refused(Refused::AlreadyRunning)),
+            Err(error) => {
+                return Err(AcquireError::Io {
+                    path,
+                    source: error.into(),
+                });
+            }
+        }
+        let path = directory.join(format!("trial-cpu{cpu}.lock"));
+        let own = open(&path)?;
+        if !try_exclusive(&own, &path)? {
+            return Err(AcquireError::Refused(Refused::AlreadyRunning));
+        }
+        // Made if needed, for the guards to lease.
+        let engines = directory.join(ENGINES);
+        drop(open(&engines)?);
+        Ok(Self {
+            held: active,
+            engines,
+            _cpu: Some(own),
         })
     }
 
@@ -144,6 +195,7 @@ impl ActiveRun {
         Ok(Self {
             held: self.held.try_clone()?,
             engines: self.engines.clone(),
+            _cpu: None,
         })
     }
 
@@ -213,6 +265,32 @@ pub fn runtime_dir() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn trials_run_side_by_side_but_never_beside_a_run() {
+        let runtime = tempfile::tempdir().unwrap();
+        let first = ActiveRun::acquire_trial(runtime.path(), 0).unwrap();
+        let second = ActiveRun::acquire_trial(runtime.path(), 1).unwrap();
+        // One trial per CPU, and no run while a trial lives.
+        assert!(ActiveRun::acquire_trial(runtime.path(), 0).is_err());
+        assert!(matches!(
+            ActiveRun::acquire(runtime.path()),
+            Err(AcquireError::Refused(Refused::AlreadyRunning))
+        ));
+        assert_eq!(
+            first.engines(),
+            runtime.path().join(DIRECTORY).join(ENGINES)
+        );
+        drop((first, second));
+        // No trial while a run does.
+        let run = ActiveRun::acquire(runtime.path()).unwrap();
+        assert!(matches!(
+            ActiveRun::acquire_trial(runtime.path(), 0),
+            Err(AcquireError::Refused(Refused::AlreadyRunning))
+        ));
+        drop(run);
+        drop(ActiveRun::acquire_trial(runtime.path(), 0).unwrap());
+    }
 
     #[test]
     fn a_share_holds_the_lock_until_every_handle_is_dropped() {

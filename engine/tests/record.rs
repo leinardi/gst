@@ -259,6 +259,7 @@ impl Bench {
             seed: 1,
             bounds: BOUNDS,
             safety,
+            evidence: None,
         };
         let lock = ActiveRun::acquire(&self.path("runtime")).must();
         let (sender, received) = std::sync::mpsc::channel();

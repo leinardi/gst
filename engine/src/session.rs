@@ -355,6 +355,7 @@ fn run_step(
                 seed: info.started_unix_ms.wrapping_add(generation),
                 bounds: environment.bounds,
                 safety: info.safety.clone(),
+                evidence: None,
             };
             supervisor::start(
                 settings,

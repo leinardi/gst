@@ -32,7 +32,6 @@
 set -euo pipefail
 
 APP_ID=com.leinardi.gst.Devel
-RUNTIME=org.gnome.Platform//51
 KINDS=(all-cores core-by-core processor-diagnostic memory cooling processor-and-memory)
 
 die() {
@@ -47,46 +46,15 @@ fi
 bundle=$(realpath "$1")
 seconds=${2:-20}
 [[ -f $bundle ]] || die "$bundle does not exist"
-for tool in flatpak dbus-run-session jq; do
-	command -v "$tool" >/dev/null || die "$tool is not installed"
-done
 
-# As in scripts/smoke-test.sh: a private session bus with no service directories, and a runtime
-# directory of the check's own, so nothing of the user's session is touched.
+# Inside a private installation of its own (scripts/private-flatpak.sh), which also gives it a HOME.
 if [[ ${HARNESS_CHECK_INNER:-0} != 1 ]]; then
-	work=$(mktemp -d)
-	trap 'rm -rf "$work"' EXIT
-	mkdir -m 700 "$work/runtime"
-	cat >"$work/session.conf" <<EOF
-<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
- "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
-<busconfig>
-  <type>session</type>
-  <listen>unix:dir=$work/runtime</listen>
-  <auth>EXTERNAL</auth>
-  <policy context="default">
-    <allow send_destination="*" eavesdrop="true"/>
-    <allow eavesdrop="true"/>
-    <allow own="*"/>
-  </policy>
-</busconfig>
-EOF
-	HARNESS_CHECK_INNER=1 HARNESS_CHECK_WORK=$work XDG_RUNTIME_DIR=$work/runtime \
-		dbus-run-session --config-file="$work/session.conf" -- "$0" "$bundle" "$seconds"
-	exit
+	command -v jq >/dev/null || die "jq is not installed"
+	exec env HARNESS_CHECK_INNER=1 "$(dirname "$0")/private-flatpak.sh" "$bundle" "$0" "$bundle" "$seconds"
 fi
 
-work=$HARNESS_CHECK_WORK
-export FLATPAK_USER_DIR=$work/flatpak
-export HOME=$work/home
-mkdir -p "$FLATPAK_USER_DIR" "$HOME"
-
-if ! flatpak info --system "$RUNTIME" >/dev/null 2>&1; then
-	echo "harness-check: $RUNTIME is not in the system installation; installing it into the temporary one"
-	flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
-	flatpak install --user --noninteractive flathub "$RUNTIME"
-fi
-flatpak install --user --noninteractive --bundle "$bundle"
+# The logs go to the private installation's directory, removed on exit.
+work=$PRIVATE_FLATPAK_WORK
 
 harness() {
 	flatpak run --user --die-with-parent --no-documents-portal --command=gst "$APP_ID" harness "$@"

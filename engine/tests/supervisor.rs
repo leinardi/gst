@@ -117,6 +117,7 @@ impl Bench {
             seed: 1,
             bounds: BOUNDS,
             safety: Safety::default(),
+            evidence: None,
         }
     }
 

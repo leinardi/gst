@@ -617,6 +617,22 @@ after an error.
 by temperature) and on a laptop (limited by power), run until the slowest sensor settles; the
 recordings become the test data of task 10. A safety stop by unplugging a laptop.
 
+**Accepted** on 2026-12-05. Every kind runs from the harness in the Devel Flatpak and replays to its
+verdict (`make harness-check` on the 5950X, CI run 47508321064 on both architectures, Processor
+Diagnostic refused on aarch64); 256 fake engines run and stop within the bound
+(`engine/tests/supervisor.rs`); a cut record loads as Interrupted, or Failed "then interrupted"
+(`engine/tests/record.rs`). Fault injection through the supervisor: `gst harness trial` runs a
+trial of spike 5 through the real supervisor and prints the raw evidence beside its outcome, and
+the campaign (`scripts/campaign/`, [architecture.md](../architecture.md#the-harness)) judges each
+trial again with a reference classifier written apart; `make campaign-prove` shows the
+comparison works (the fake's four scripts, a pass then exit 2, a mislabelled trial caught), and
+on the 5950X all 288 trials of both builds agreed, with totals near the spike's. By hand: the
+Cooling recordings of task 10 on the desktop and laptop 1, and the safety stop on laptop 1, whose
+run, unplugged 89 s in, stopped as "Aborted, safety: battery" with its 20 engines ended within
+40 ms and its record replaying to that verdict. The watchdog measurements on laptop 2 stay open:
+the laptop waits for replacement parts, and the user chose on 2026-12-05 to close M3 without
+them.
+
 ## M4: the window, the Test view and the run
 
 - The application object, single instance, settings, the window with its four views, three of them

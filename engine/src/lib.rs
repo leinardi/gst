@@ -30,3 +30,4 @@ pub mod session;
 pub mod state;
 pub mod supervisor;
 pub mod test;
+pub mod trial;

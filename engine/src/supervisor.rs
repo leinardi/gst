@@ -20,6 +20,7 @@
 //! engine cannot starve the others, the clock or a stop. Time comes from the injected clock.
 
 pub mod event;
+pub mod evidence;
 pub mod judge;
 mod proc;
 mod throttle;
@@ -48,6 +49,7 @@ pub use event::{
     Abort, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
     UnitResult,
 };
+use evidence::Evidence;
 use judge::{Asked, End};
 use proc::{Proc, Role};
 
@@ -144,6 +146,8 @@ pub struct Settings {
     pub bounds: Bounds,
     /// The safety stops in force, checked on every sample while the run prepares and runs.
     pub safety: Safety,
+    /// Where the raw evidence of every engine process goes: the trial mode of the harness.
+    pub evidence: Option<Sender<Evidence>>,
 }
 
 /// A request to a running run.
@@ -590,7 +594,10 @@ impl Runner {
     fn started(&mut self, unit: Unit, started: io::Result<Proc>) {
         self.units.entry(unit).or_default();
         match started {
-            Ok(proc) => self.procs.push(proc),
+            Ok(mut proc) => {
+                proc.witness(self.settings.evidence.clone());
+                self.procs.push(proc);
+            }
             Err(error) => {
                 tracing::warn!(?unit, %error, "an engine could not be started");
                 self.tally(unit, End::Aborted(Abort::NotStarted));

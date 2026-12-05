@@ -971,6 +971,21 @@ that runs a test from the command line and prints its events.
   machine cannot run prints `{"refused": "<reason>"}`.
 - `replay <directory>` loads a record and prints its status, the verdict of `result.json` and the
   verdict its journal replays to, with the steps and the counts.
+- `trial --build <b> --cpu <n> --fft <K> --dwell <s>` runs what one trial of the fault-injection
+  campaign of [spike 5](internal/research/spikes/07-engine-modules.md#validation-by-fault-injection)
+  ran, one Mlucas on one CPU at one length for the dwell (`engine::trial`), through the real
+  supervisor, driver and watchdog, with no rotation (the slice is twice the dwell) and no restart
+  after a failure (the run stops at its first error). It holds the machine's active-run lock
+  shared, a lock of its CPU exclusive and the machine's engines lock for its guards, so that the
+  campaign runs trials on several CPUs side by side, one per CPU, but no run starts beside a trial
+  nor a trial beside a run (`lock::ActiveRun::acquire_trial`). It prints,
+  independently of the outcome, the raw evidence the supervisor's `Settings::evidence` collects
+  (`supervisor::evidence`): the start with the watchdog bound in force, every read of the report
+  with the time on the run's clock it was read, what the supervisor asked of the process (the
+  scheduled end, which is the dwell, a stop, the watchdog), and the guard's terminal outcome (exit
+  code or signal, and whether the engine ended itself or the guard's `term` or `kill` did); then a
+  last line `{"trial": {...}}` with the supervisor's outcome (pass, fail, crash, hang or other) and
+  the bound. `--mislabel <outcome>` prints that outcome instead, for the campaign's own test.
 
 The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
 could not start), 4 refused here, 5 record not saved, because the save bound passed or a write
@@ -983,7 +998,41 @@ desktop and minutes beside every Mlucas on a small runner, and only a completed 
 then a sequence of two steps, and requires each to pass and its record to hold
 and replay to the verdict the run reported. A kind may be refused only where that is expected: the
 Processor Diagnostic on aarch64, or on x86-64 without AVX2, and Cooling without a processor
-temperature sensor.
+temperature sensor. It installs the bundle with `scripts/private-flatpak.sh`, which runs a command
+against a bundle in a fresh user installation of its own, with a private session bus and HOME.
+
+The fault-injection campaign (`scripts/campaign/`) runs the trials of spike 5 through the trial
+mode. `inject.py` is the spike's injector, copied, with `hang` and `disagree` as outcomes of their
+own; it flips one bit of a running Mlucas through `ptrace` from the host (the sandboxed engine is
+its descendant) and runs each trial through `engine-harness.sh`, the adapter that speaks the
+`RESULT` line of the spike's `engine-patched.sh`. The adapter judges each trial twice: the
+supervisor's outcome, and `classify.py`, a reference classifier written apart from the supervisor's
+code that reads the raw evidence alone: fail on a `failed` line or exit 1; crash on a signal nobody
+asked the guard for; hang on a kill the dwell did not request after a gap longer than the bound
+(before the first line, between two lines, or from the last line to the end), so that a kill by the
+watchdog is judged by the timestamps and not by the kill; pass on verified lines and an end the dwell
+requested; any other end by the engine itself, exit 0 included, a crash, as in the table above. The
+two must agree, or the trial is `disagree`. `make campaign-prove` proves the comparison first on
+the fake Mlucas built from the tree: its `run`, `fail`, `crash` and `hang` scripts give pass, fail,
+crash and hang on both paths, a pass followed by exit 2 is a crash on both, and a trial mislabelled
+with `--mislabel` is reported as a disagreement. `make campaign` then runs the spike's 144 trials on
+each Mlucas build of the processor (`scripts/campaign/campaign.sh`, in a private installation of the
+bundle). On the 5950X on 2026-12-05 all 288 trials agreed, none disagreed and none went unjudged:
+
+| Build | Mode | Trials | Detected | Crash | Masked | Hang | Spike 5 (detected, crash, masked, hang) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AVX2 | control | 12 | 0 | 0 | 12 | 0 | 0, 0, 12, 0 |
+|  | simd | 60 | 21 | 0 | 39 | 0 | 20, 0, 40, 0 |
+|  | mem | 48 | 15 | 0 | 33 | 0 | 15, 0, 33, 0 |
+|  | gpr | 24 | 4 | 8 | 12 | 0 | 2, 9, 13, 0 |
+| SSE2 | control | 12 | 0 | 0 | 12 | 0 | 0, 0, 12, 0 |
+|  | simd | 60 | 27 | 0 | 33 | 0 | 20, 2, 38, 0 |
+|  | mem | 48 | 23 | 2 | 23 | 0 | 26, 1, 21, 0 |
+|  | gpr | 24 | 4 | 5 | 15 | 0 | 1, 9, 13, 1 |
+
+No false alarm in the 24 control trials; every detection was a `failed` line with exit 1 on both
+paths; the spread from the spike's totals is that of random flips (the hang of spike 5 needs a
+pointer moved while the thread is in libc, which no flip of this campaign hit).
 
 ## Decided during implementation
 
