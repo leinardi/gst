@@ -520,6 +520,7 @@ dependencies = [
  "libadwaita",
  "machine",
  "serde_json",
+ "tempfile",
  "tracing",
  "tracing-subscriber",
 ]

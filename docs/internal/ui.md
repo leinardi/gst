@@ -230,6 +230,12 @@ that stays usable down to about 400 pixels. The content of a view is centred wit
 1180 pixels; the test chooser is limited to 920 pixels and the setup and sequence pages to 760
 pixels (an AdwClamp). (Main 2447, 2454; gst.css 33-35; brief 490-491)
 
+The application opens at 1220 by 720 pixels the first time and keeps its size and maximised state
+after that; its minimum is 360 by 294 (settled in M4a). The width is the prototype's, inside the
+brief's range; the height is the largest that fits the 1366 by 768 screens of the laptops at hand
+under GNOME's top bar, since the prototype's 856 does not. The narrow layout applies below 600 sp
+(rule 9), through one AdwBreakpoint on `max-width: 599sp`.
+
 ### Header bar of the main page
 
 The main page has an AdwHeaderBar with three parts. (Main 2391-2407)

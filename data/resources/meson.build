@@ -1,6 +1,7 @@
 # Blueprint: list outputs explicitly so ninja knows when every .ui exists
 # (output: '.' can race the gresource step).
 blueprint_files = [
+    'ui/test-view.blp',
     'ui/window.blp',
 ]
 

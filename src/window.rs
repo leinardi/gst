@@ -16,12 +16,16 @@
 // Adapted from gtk-rs-skills/skills/gtk-rs-new-app/assets/template/src/window.rs at 16b5462ea6e4,
 // originally MIT-licensed, Copyright (c) 2026 Roberto Leinardi
 
-//! `StressWindow`: the main window, empty so far, which keeps its size in `GSettings`.
+//! `StressWindow`: the main window (ui.md, "The window as a whole"): a navigation view whose root
+//! page holds the four views, which keeps its size in `GSettings`.
 
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{gio, glib};
 
 use crate::{application::Application, config};
+
+/// The views, by the names of their pages, in the order of the switcher and of Alt+1 to Alt+4.
+pub(crate) const VIEWS: [&str; 4] = ["test", "sensors", "hardware", "history"];
 
 mod imp {
     use std::cell::OnceCell;
@@ -29,11 +33,17 @@ mod imp {
     use adw::subclass::prelude::*;
     use gtk::{gio, glib, prelude::*};
 
-    use crate::config;
+    use crate::{config, widgets::TestView};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/com/leinardi/gst/ui/window.ui")]
     pub struct Window {
+        #[template_child]
+        pub navigation_view: TemplateChild<adw::NavigationView>,
+        #[template_child]
+        pub stack: TemplateChild<adw::ViewStack>,
+        #[template_child]
+        pub view_title: TemplateChild<adw::WindowTitle>,
         pub settings: OnceCell<gio::Settings>,
     }
 
@@ -44,7 +54,23 @@ mod imp {
         type ParentType = adw::ApplicationWindow;
 
         fn class_init(klass: &mut Self::Class) {
+            TestView::ensure_type();
             klass.bind_template();
+            klass.install_action(
+                "win.show-view",
+                Some(glib::VariantTy::STRING),
+                |window, _, view| {
+                    if let Some(view) = view.and_then(glib::Variant::str) {
+                        window.show_view(view);
+                    }
+                },
+            );
+            klass.install_action("win.close", None, |window, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                if !window.dialog_open() {
+                    window.close();
+                }
+            });
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -60,6 +86,16 @@ mod imp {
                 obj.add_css_class("devel");
             }
             obj.load_window_state();
+            // The narrow header bar shows the selected view's title.
+            let view_title = self.view_title.get();
+            self.stack.connect_visible_child_notify(move |stack| {
+                let title = stack
+                    .visible_child()
+                    .and_then(|child| stack.page(&child).title());
+                view_title.set_title(title.as_deref().unwrap_or_default());
+            });
+            self.stack.set_visible_child_name(super::VIEWS[0]);
+            self.stack.notify("visible-child");
         }
     }
 
@@ -94,6 +130,21 @@ glib::wrapper! {
 impl Window {
     pub fn new(app: &Application) -> Self {
         glib::Object::builder().property("application", app).build()
+    }
+
+    /// Whether a dialog is open over the window: shortcuts do nothing then (rule 7).
+    pub(crate) fn dialog_open(&self) -> bool {
+        self.visible_dialog().is_some()
+    }
+
+    /// Selects the view named `view` and returns to the main page (Alt+1 to Alt+4).
+    fn show_view(&self, view: &str) {
+        if self.dialog_open() || !VIEWS.contains(&view) {
+            return;
+        }
+        let imp = self.imp();
+        imp.stack.set_visible_child_name(view);
+        imp.navigation_view.pop_to_tag("main");
     }
 
     fn settings(&self) -> &gio::Settings {

@@ -678,6 +678,20 @@ The tasks of the plan of M4a, with their results:
    wording of `NoMlucasBuild`, that the busy warning names no programs (its samples carry
    none), and what a sequence with no step available here says instead of an estimate. The
    window uses none of it yet: the modules carry an `expect(dead_code)` until task 2.
+2. **The application shell.** **Done** on 2026-12-05: the window of ui.md 212 to 280 (a navigation
+   view whose root page "main" holds the header bar, a banner for M4b, the four views in an
+   `AdwViewStack` and the bottom bar), the switcher in the header bar when wide and the bar at the
+   bottom with the view's title in the header bar below 600 sp (one `AdwBreakpoint`), the primary
+   menu with "Quit" only (M6 adds the rest), Alt+1 to Alt+4, Ctrl+W and Ctrl+Q, none acting while
+   a dialog is open (rule 7); the Test view as a widget of its own in its 920 px clamp, the other
+   views as empty placeholders in 1180 px clamps; the default size of 1220 by 720 settled in
+   ui.md; `data/resources/style.css` with the quick-check tile, the round badge and the cells of
+   the CPU chooser in libadwaita's colours; the symbolic icons of the prototype, its state glyphs
+   turned from strokes into filled outlines, in the resource bundle; `src/paths.rs`; and the
+   keys of the Test view in the schema, typed in `src/settings.rs` and listed in architecture.md
+   ("The keys of the Test view"). The settings test compiles the real schema with `--strict` and
+   reads every default on the memory backend. A second launch presents the first window and
+   exits 0. The setup and sequence pages' 760 px clamp comes with those pages (tasks 9 and 10).
 
 ## M4b: the run
 

@@ -852,6 +852,26 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 - Exports (text for a forum, JSON) are built from a run record and leave out serial numbers and the
   host name unless the user asks.
 
+### The keys of the Test view
+
+The setup page's group "Safety and Errors" and Preferences (M6) read and write the same keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `temperature-unit` | `s`: `celsius`, `fahrenheit` | `celsius` | The unit of every temperature shown |
+| `temperature-stop` | `s`: `machine`, `on`, `off` | `machine` | The temperature stop. `machine` means never set: on where the processor reports a limit, off where it does not (ui.md, "Group Safety and Errors"), decided against the machine when a run starts, so the per-machine default holds until the user changes it |
+| `temperature-limit` | `md` | nothing | The user's limit in degrees Celsius to a tenth, 50 to 110; nothing until set, and then the processor's reported limit (or 95 °C on the page) applies |
+| `stop-on-battery` | `b` | true | Stop a run on a laptop that switches to battery |
+| `when-error-found` | `s`: `continue`, `stop` | `continue` | Go on to find every failing core, or stop at the first error |
+
+`src/settings.rs` types them; a stored value it does not know reads as the default, and a limit out
+of range as none.
+
+The application's directories are resolved once, when it starts, into one value (`src/paths.rs`)
+that is passed down, and never read from the environment later: the sequences under
+`$XDG_CONFIG_HOME/gst/sequences/` (`gst-devel` for the Devel build), the runs under
+`record::runs_dir`, and the runtime directory of the active-run lock.
+
 ### The sequence file
 
 `engine::sequence::file`, format 1. A file is read up to 64 KiB; a larger one, one that is not

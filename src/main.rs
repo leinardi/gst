@@ -28,11 +28,18 @@ mod harness;
     expect(dead_code, reason = "the window reads it from M4a's task 2 on")
 )]
 mod i18n;
+mod paths;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the setup page reads it from M4a's task 9 on")
+)]
+mod settings;
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the window reads it from M4a's task 2 on")
 )]
 mod time;
+mod widgets;
 mod window;
 #[cfg_attr(
     not(test),
@@ -85,7 +92,7 @@ fn main() -> glib::ExitCode {
         }
     }
 
-    Application::new().run()
+    Application::new(paths::Paths::resolve(paths::profile())).run()
 }
 
 /// Selects the translation domain.

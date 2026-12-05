@@ -97,14 +97,20 @@ pub enum Profile {
     Development,
 }
 
+/// The name of the application's directory under an XDG home: `gst`, or `gst-devel` for a
+/// development build, so that the two builds keep their files apart.
+#[must_use]
+pub const fn app_dir_name(profile: Profile) -> &'static str {
+    match profile {
+        Profile::Default => "gst",
+        Profile::Development => "gst-devel",
+    }
+}
+
 /// `$XDG_DATA_HOME/gst/runs`, or `gst-devel` for a development build.
 #[must_use]
 pub fn runs_dir(data_home: &Path, profile: Profile) -> PathBuf {
-    let name = match profile {
-        Profile::Default => "gst",
-        Profile::Development => "gst-devel",
-    };
-    data_home.join(name).join("runs")
+    data_home.join(app_dir_name(profile)).join("runs")
 }
 
 /// `run.json`: what ran and on what, written once at the start.

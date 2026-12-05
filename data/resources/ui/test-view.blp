@@ -1,0 +1,23 @@
+using Gtk 4.0;
+using Adw 1;
+// The Test view while no run is on display: the card for an interrupted run, the quick-check card,
+// the tests and the sequences, in a column of 920 px at most (ui.md 901 to 907). Task 7 of M4a fills
+// it.
+template $StressTestView: Adw.Bin {
+  child: ScrolledWindow {
+    hscrollbar-policy: never;
+
+    child: Adw.Clamp {
+      maximum-size: 920;
+
+      child: Box content {
+        orientation: vertical;
+        spacing: 24;
+        margin-top: 24;
+        margin-bottom: 40;
+        margin-start: 24;
+        margin-end: 24;
+      };
+    };
+  };
+}

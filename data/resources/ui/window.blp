@@ -5,9 +5,124 @@ template $StressWindow: Adw.ApplicationWindow {
   title: _("GST");
   width-request: 360;
   height-request: 294;
+  // Below 600 sp the switcher leaves the header bar for the bottom bar, and the header bar shows the
+  // view's title (rule 9).
+  Adw.Breakpoint {
+    condition ("max-width: 599sp")
 
-  content: Adw.ToolbarView {
-    [top]
-    Adw.HeaderBar {}
+    setters {
+      header_bar.title-widget: view_title;
+      switcher_bar.reveal: true;
+    }
+  }
+
+  content: Adw.ToastOverlay toast_overlay {
+    child: Adw.NavigationView navigation_view {
+      Adw.NavigationPage {
+        tag: "main";
+        title: _("GST");
+        can-pop: false;
+
+        child: Adw.ToolbarView {
+          [top]
+          Adw.HeaderBar header_bar {
+            title-widget: Adw.ViewSwitcher {
+              stack: stack;
+              policy: wide;
+
+              accessibility {
+                label: _("Views");
+              }
+            };
+
+            [end]
+            MenuButton {
+              primary: true;
+              icon-name: "open-menu-symbolic";
+              tooltip-text: _("Main Menu");
+              menu-model: primary_menu;
+            }
+          }
+
+          // The banner of a live run on the other views arrives with M4b.
+
+          [top]
+          Adw.Banner banner {}
+
+          content: Adw.ViewStack stack {
+            Adw.ViewStackPage {
+              name: "test";
+              title: _("Test");
+              icon-name: "gst-test-symbolic";
+
+              child: $StressTestView {};
+            }
+
+            Adw.ViewStackPage {
+              name: "sensors";
+              title: _("Sensors");
+              icon-name: "gst-thermometer-symbolic";
+
+              child: ScrolledWindow {
+                hscrollbar-policy: never;
+
+                child: Adw.Clamp {
+                  maximum-size: 1180;
+                };
+              };
+            }
+
+            Adw.ViewStackPage {
+              name: "hardware";
+              title: _("Hardware");
+              icon-name: "computer-symbolic";
+
+              child: ScrolledWindow {
+                hscrollbar-policy: never;
+
+                child: Adw.Clamp {
+                  maximum-size: 1180;
+                };
+              };
+            }
+
+            Adw.ViewStackPage {
+              name: "history";
+              title: _("History");
+              icon-name: "document-open-recent-symbolic";
+
+              child: ScrolledWindow {
+                hscrollbar-policy: never;
+
+                child: Adw.Clamp {
+                  maximum-size: 1180;
+                };
+              };
+            }
+          };
+
+          [bottom]
+          Adw.ViewSwitcherBar switcher_bar {
+            stack: stack;
+
+            accessibility {
+              label: _("Views");
+            }
+          }
+        };
+      }
+    };
   };
+}
+
+// The title of the narrow header bar: the selected view's, set by the window.
+Adw.WindowTitle view_title {}
+
+menu primary_menu {
+  section {
+    item {
+      label: _("Quit");
+      action: "app.quit";
+    }
+  }
 }

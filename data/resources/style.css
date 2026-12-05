@@ -1,0 +1,112 @@
+/* The application's own pieces, from art/prototype/gst.css, in libadwaita's named colours so that
+ * the dark style and high contrast follow (rule 8). libadwaita loads this file by itself from the
+ * resource base path. */
+
+/* The tile of the quick-check card: the accent colour, faint, behind the icon (.gs-hero-icon). */
+.quick-tile {
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 18px;
+  background-color: color-mix(in srgb, var(--accent-bg-color) 14%, transparent);
+  color: var(--accent-color);
+}
+
+/* The round badge of a verdict and of the card for an interrupted run (.gs-vicon, .v-*). */
+.round-badge {
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 9999px;
+}
+
+.round-badge.running {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 15%, transparent);
+  color: var(--accent-color);
+}
+
+.round-badge.passed {
+  background-color: color-mix(in srgb, var(--success-bg-color) 18%, transparent);
+  color: var(--success-color);
+}
+
+.round-badge.failed {
+  background-color: var(--error-bg-color);
+  color: var(--error-fg-color);
+}
+
+.round-badge.stopped {
+  background-color: var(--button-bg-color);
+  color: var(--window-fg-color);
+}
+
+.round-badge.aborted,
+.round-badge.interrupted {
+  background-color: color-mix(in srgb, var(--warning-bg-color) 24%, transparent);
+  color: var(--warning-color);
+}
+
+/* The CPU chooser: a package, a cache group, a core box, and a cell per logical CPU (.gs-pkg,
+ * .gs-grp, .gs-core, .gs-thr, .st-*). */
+.cpu-package {
+  border: 1px solid var(--border-color);
+  border-radius: 12px;
+  padding: 10px;
+}
+
+.cpu-group {
+  border-radius: 9px;
+  padding: 8px;
+  background-color: color-mix(in srgb, var(--window-fg-color) 5%, transparent);
+}
+
+.cpu-core {
+  border-radius: 6px;
+  padding: 4px;
+  background-color: var(--card-bg-color);
+  box-shadow: 0 0 0 1px var(--card-shade-color);
+}
+
+.cpu-core-heading {
+  font-size: 11px;
+  color: var(--dimmed-fg-color);
+}
+
+.cpu-cell {
+  min-height: 20px;
+  padding: 0 5px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-feature-settings: "tnum";
+  background: none;
+  box-shadow: none;
+  border: 1px dashed var(--border-color);
+  color: var(--dimmed-fg-color);
+}
+
+/* Chosen: a CPU that is selected, or a core that will be tested. */
+.cpu-cell:checked {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--success-bg-color) 20%, transparent);
+  color: var(--success-color);
+}
+
+/* Outside the process's affinity: shown, never chosen. */
+.cpu-cell:disabled {
+  border-style: dotted;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--window-fg-color) 12%, transparent) 4px 5px
+  );
+}
+
+/* From 24 cores: the small form, shape only (.gs-map.is-small). */
+.cpu-map.small .cpu-core {
+  padding: 2px;
+  border-radius: 4px;
+}
+
+.cpu-map.small .cpu-cell {
+  min-height: 12px;
+  padding: 0;
+  border-radius: 3px;
+}
