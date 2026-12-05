@@ -28,9 +28,6 @@ use gtk::{
 
 use super::{Args, Machine, State, Switch, Switches};
 
-/// The window's width while "Narrow Window" is on (ui.md 226).
-pub(crate) const NARROW_WIDTH: i32 = 400;
-
 /// The style of the demo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Style {

@@ -17,8 +17,10 @@
 //! on one of the five machines of the review (ui.md, "The machines A to E"), replayed from its
 //! recording, with a fixed wall time, a seeded history in a temporary directory, settings in memory,
 //! and the review controls in a "Demo" section of the primary menu (docs/architecture.md, "The demo
-//! mode"). It is a development tool: its menu, like the harness, speaks English only.
+//! mode"). It is a development tool: its menu, like the harness, speaks English only. With
+//! `--capture <dir>` it saves the shots of its manifest as PNGs and exits ([`capture`]).
 
+pub(crate) mod capture;
 pub(crate) mod controls;
 pub(crate) mod seed;
 
@@ -241,6 +243,42 @@ impl Default for Args {
     }
 }
 
+/// The demo's command line.
+const USAGE: &str = concat!(
+    "gst demo [--machine a|b|c|d|e] [--state <n>] ",
+    "[--capture <dir> [--never-ready] | --list-shots]"
+);
+
+/// What the demo does with the window.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum Mode {
+    /// Shows it, for a review by hand.
+    Window,
+    /// Captures the shots of the manifest into `dir` and exits (`--capture <dir>`).
+    Capture(Capture),
+    /// Prints the file names of the shots, one a line, and exits (`--list-shots`).
+    ListShots,
+}
+
+/// A capture asked for on the command line.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Capture {
+    /// Where the shots are saved.
+    pub(crate) dir: PathBuf,
+    /// Whether a last shot that is never ready is added (`--never-ready`): the capture's own
+    /// check that such a shot fails the run, naming it.
+    pub(crate) never_ready: bool,
+}
+
+/// The demo the command line asks for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Request {
+    /// The machine and the state it starts on.
+    pub(crate) args: Args,
+    /// What it does.
+    pub(crate) mode: Mode,
+}
+
 /// Why the command line asks for no valid demo.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) enum ArgsError {
@@ -250,6 +288,12 @@ pub(crate) enum ArgsError {
     Machine(String),
     /// `--state` without a number from 1 to 19.
     State(String),
+    /// `--capture` without a directory.
+    CaptureDir,
+    /// `--never-ready` without `--capture`.
+    NeverReadyAlone,
+    /// `--capture` together with `--list-shots`.
+    CaptureAndList,
     /// An argument the demo does not know.
     Unknown(String),
 }
@@ -264,17 +308,21 @@ impl fmt::Display for ArgsError {
                 write!(formatter, "--machine takes a, b, c, d or e, not {value:?}")
             }
             Self::State(value) => write!(formatter, "--state takes 1 to 19, not {value:?}"),
-            Self::Unknown(value) => write!(
-                formatter,
-                "unknown argument {value:?}; usage: gst demo [--machine a|b|c|d|e] [--state <n>]"
-            ),
+            Self::CaptureDir => formatter.write_str("--capture takes a directory"),
+            Self::NeverReadyAlone => formatter.write_str("--never-ready needs --capture"),
+            Self::CaptureAndList => {
+                formatter.write_str("--capture and --list-shots exclude each other")
+            }
+            Self::Unknown(value) => {
+                write!(formatter, "unknown argument {value:?}; usage: {USAGE}")
+            }
         }
     }
 }
 
 /// The demo in the command line `args` (program name first), when `demo` is its first argument;
 /// a release build refuses it.
-pub(crate) fn arguments(args: &[String], devel: bool) -> Option<Result<Args, ArgsError>> {
+pub(crate) fn arguments(args: &[String], devel: bool) -> Option<Result<Request, ArgsError>> {
     let (first, rest) = args.get(1..)?.split_first()?;
     if first != ARGUMENT {
         return None;
@@ -285,10 +333,24 @@ pub(crate) fn arguments(args: &[String], devel: bool) -> Option<Result<Args, Arg
     Some(parse(rest))
 }
 
-fn parse(args: &[String]) -> Result<Args, ArgsError> {
+fn parse(args: &[String]) -> Result<Request, ArgsError> {
     let mut parsed = Args::default();
+    let mut capture: Option<PathBuf> = None;
+    let mut never_ready = false;
+    let mut list_shots = false;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--never-ready" => {
+                never_ready = true;
+                continue;
+            }
+            "--list-shots" => {
+                list_shots = true;
+                continue;
+            }
+            _ => {}
+        }
         let (name, inline) = match arg.split_once('=') {
             Some((name, value)) => (name, Some(value.to_owned())),
             None => (arg.as_str(), None),
@@ -313,13 +375,27 @@ fn parse(args: &[String]) -> Result<Args, ArgsError> {
                     .and_then(State::new)
                     .ok_or_else(|| ArgsError::State(value.clone()))?;
             }
+            "--capture" => {
+                let value = value();
+                if value.is_empty() || value.starts_with('-') {
+                    return Err(ArgsError::CaptureDir);
+                }
+                capture = Some(PathBuf::from(value));
+            }
             _ => return Err(ArgsError::Unknown(arg.clone())),
         }
         if inline.is_none() {
             args.next();
         }
     }
-    Ok(parsed)
+    let mode = match (capture, list_shots) {
+        (Some(_), true) => return Err(ArgsError::CaptureAndList),
+        (Some(dir), false) => Mode::Capture(Capture { dir, never_ready }),
+        (None, _) if never_ready => return Err(ArgsError::NeverReadyAlone),
+        (None, true) => Mode::ListShots,
+        (None, false) => Mode::Window,
+    };
+    Ok(Request { args: parsed, mode })
 }
 
 /// Why the demo cannot start.

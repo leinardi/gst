@@ -224,7 +224,6 @@ impl Conditions {
     }
 
     /// The demo machine read now; `None` for this machine.
-    #[cfg(test)]
     pub(crate) fn demo_machine(&self) -> Option<Machine> {
         self.source()
             .and_then(|source| source.demo_switches().map(|(machine, _)| machine))

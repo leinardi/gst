@@ -24,24 +24,29 @@ use gtk::{
     glib::{self, clone},
 };
 
-use std::sync::{
-    Arc, Mutex, PoisonError,
-    atomic::{AtomicU64, Ordering},
+use std::{
+    cell::Cell,
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
 };
 
 use crate::{
     conditions::{Conditions, Tickets},
     config,
-    demo::{self, Milestone, State, controls::Demo, seed},
+    demo::{
+        self, Capture, Machine, Milestone, State,
+        capture::{self, manifest::Width},
+        controls::Demo,
+        seed,
+    },
     machine_source::MachineSource,
     paths::Paths,
     sequences::Queue,
     settings, time,
     window::{self, Window},
 };
-
-/// The window's width when "Narrow Window" is off: the default of the schema.
-const WIDE_WIDTH: i32 = 1220;
 
 /// The demo mode, when the application runs in it.
 #[derive(Debug)]
@@ -59,6 +64,14 @@ pub(crate) struct DemoMode {
     latest: Arc<AtomicU64>,
     /// Held by a reseeding job for as long as it writes, so that jobs run one at a time.
     reseeding: Arc<Mutex<()>>,
+    /// The machine and the state applied last; `None` while one is being applied.
+    applied: Cell<Option<(Machine, State)>>,
+    /// The capture asked for, if any.
+    capture: Option<Capture>,
+    /// Whether the capture has started: it starts once, with the first window.
+    capture_started: Cell<bool>,
+    /// Whether the capture failed, so that the process exits with 1.
+    capture_failed: Cell<bool>,
 }
 
 mod imp {
@@ -116,6 +129,9 @@ mod imp {
                 }
             }
             app.setup_demo();
+            if app.capture().is_some() {
+                crate::demo::capture::pin_look();
+            }
         }
 
         fn shutdown(&self) {
@@ -135,6 +151,7 @@ mod imp {
                 .active_window()
                 .unwrap_or_else(|| Window::new(&app).upcast());
             window.present();
+            app.start_capture(&window);
         }
     }
 
@@ -163,9 +180,14 @@ impl Application {
         app
     }
 
-    /// The application in the demo mode of `session`, its first machine replayed from `root`. It
-    /// does not take the single instance's name, so a running Devel instance is untouched.
-    pub(crate) fn demo(session: demo::Session, root: machine::Root) -> Self {
+    /// The application in the demo mode of `session`, its first machine replayed from `root`,
+    /// taking the shots of `capture` if one is asked for. It does not take the single instance's
+    /// name, so a running Devel instance is untouched.
+    pub(crate) fn demo(
+        session: demo::Session,
+        root: machine::Root,
+        capture: Option<Capture>,
+    ) -> Self {
         let app: Self = glib::Object::builder()
             .property("application-id", config::APP_ID)
             .property("resource-base-path", config::RESOURCE_BASE_PATH)
@@ -182,6 +204,10 @@ impl Application {
                 tickets: Tickets::default(),
                 latest: Arc::default(),
                 reseeding: Arc::default(),
+                applied: Cell::new(None),
+                capture,
+                capture_started: Cell::new(false),
+                capture_failed: Cell::new(false),
             })
             .ok();
         app
@@ -190,6 +216,54 @@ impl Application {
     /// The review controls, in the demo mode.
     pub(crate) fn demo_controls(&self) -> Option<&Demo> {
         self.imp().demo.get().map(|demo| &demo.controls)
+    }
+
+    /// The machine and the state the demo applied last; `None` while one is being applied, and
+    /// outside the demo mode.
+    pub(crate) fn demo_applied(&self) -> Option<(Machine, State)> {
+        self.imp().demo.get().and_then(|demo| demo.applied.get())
+    }
+
+    /// The capture asked for, in the demo mode.
+    fn capture(&self) -> Option<&Capture> {
+        self.imp().demo.get().and_then(|demo| demo.capture.as_ref())
+    }
+
+    /// Starts the capture in `window`, once, if one is asked for.
+    fn start_capture(&self, window: &gtk::Window) {
+        let Some(demo) = self.imp().demo.get() else {
+            return;
+        };
+        let (Some(capture), Some(window)) = (&demo.capture, window.downcast_ref::<Window>()) else {
+            return;
+        };
+        if !demo.capture_started.replace(true) {
+            capture::start(self, window, capture);
+        }
+    }
+
+    /// Ends the capture with a failure: the application quits and the process exits with 1.
+    pub(crate) fn fail_capture(&self, message: &str) {
+        tracing::error!("Capture: {message}");
+        if let Some(demo) = self.imp().demo.get() {
+            demo.capture_failed.set(true);
+        }
+        self.quit();
+    }
+
+    /// The process's exit code after the application ran to `code`: a failure after a failed
+    /// capture.
+    pub(crate) fn exit_code(&self, code: glib::ExitCode) -> glib::ExitCode {
+        let failed = self
+            .imp()
+            .demo
+            .get()
+            .is_some_and(|demo| demo.capture_failed.get());
+        if failed {
+            glib::ExitCode::FAILURE
+        } else {
+            code
+        }
     }
 
     /// The machine the application starts on: this one, or the demo's first.
@@ -247,12 +321,12 @@ impl Application {
                 self,
                 move |controls, _| {
                     let width = if controls.narrow() {
-                        demo::controls::NARROW_WIDTH
+                        Width::Narrow
                     } else {
-                        WIDE_WIDTH
+                        Width::Wide
                     };
+                    let (width, height) = width.size();
                     for window in app.windows() {
-                        let (_, height) = window.default_size();
                         window.unmaximize();
                         window.set_default_size(width, height);
                     }
@@ -282,6 +356,7 @@ impl Application {
             return;
         };
         let state = demo.controls.state_value();
+        demo.applied.set(None);
         match state.milestone() {
             Milestone::M4a => {}
             Milestone::M4b | Milestone::M7 => {
@@ -356,6 +431,7 @@ impl Application {
                             conditions
                                 .set_source(Arc::new(MachineSource::demo(root, machine, switches)));
                         }
+                        demo.applied.set(Some((machine, state)));
                         tracing::debug!("Demo: “{}” applied on {}", state.title(), machine.title());
                         demo.controls.emit_by_name::<()>("applied", &[]);
                     }

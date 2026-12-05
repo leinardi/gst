@@ -1,0 +1,213 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The shot manifest, without GTK: the states the demo can show by now, each with the machines it
+//! applies to, and the shots they make: every state on each of its machines, wide and narrow,
+//! light and dark (docs/architecture.md, "The demo mode").
+
+use std::fmt;
+
+use crate::demo::{Machine, Milestone, State, controls::Style};
+
+/// One state of the manifest and the machines it is captured on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Entry {
+    /// The state.
+    pub(crate) state: State,
+    /// The machines, in the order they are captured.
+    pub(crate) machines: &'static [Machine],
+}
+
+/// The manifest: each task of M4a adds the states it builds (docs/internal/roadmap.md). Until the
+/// Test view is built (task 7), the shell of the window on each machine.
+pub(crate) const MANIFEST: &[Entry] = &[Entry {
+    state: State::IDLE,
+    machines: &Machine::ALL,
+}];
+
+/// The window's width class in a shot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Width {
+    /// The prototype's window, 1220 × 856.
+    Wide,
+    /// Below the narrow breakpoint, 400 × 820 (ui.md 226).
+    Narrow,
+}
+
+impl Width {
+    /// Both, in the order they are captured.
+    pub(crate) const ALL: [Self; 2] = [Self::Wide, Self::Narrow];
+
+    /// The window's size, in application pixels.
+    pub(crate) const fn size(self) -> (i32, i32) {
+        match self {
+            Self::Wide => (1220, 856),
+            Self::Narrow => (400, 820),
+        }
+    }
+
+    /// Its part of a file name.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Wide => "wide",
+            Self::Narrow => "narrow",
+        }
+    }
+
+    /// Whether the review control "Narrow Window" is on.
+    pub(crate) const fn narrow(self) -> bool {
+        matches!(self, Self::Narrow)
+    }
+}
+
+/// The style of a shot.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Look {
+    /// Light.
+    Light,
+    /// Dark.
+    Dark,
+}
+
+impl Look {
+    /// Both, in the order they are captured.
+    pub(crate) const ALL: [Self; 2] = [Self::Light, Self::Dark];
+
+    /// Its part of a file name.
+    pub(crate) const fn name(self) -> &'static str {
+        match self {
+            Self::Light => "light",
+            Self::Dark => "dark",
+        }
+    }
+
+    /// The review control's style that shows it.
+    pub(crate) const fn style(self) -> Style {
+        match self {
+            Self::Light => Style::Light,
+            Self::Dark => Style::Dark,
+        }
+    }
+
+    /// Whether libadwaita draws it dark.
+    pub(crate) const fn dark(self) -> bool {
+        matches!(self, Self::Dark)
+    }
+}
+
+/// One shot: a state on a machine, at a width, in a style.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Shot {
+    /// The state.
+    pub(crate) state: State,
+    /// The machine.
+    pub(crate) machine: Machine,
+    /// The width.
+    pub(crate) width: Width,
+    /// The style.
+    pub(crate) look: Look,
+}
+
+impl Shot {
+    /// Its PNG's name without the extension: `<state>-<machine>-<width>-<style>`, the state's
+    /// number in the review control's list on two digits.
+    pub(crate) fn name(self) -> String {
+        format!(
+            "{:02}-{}-{}-{}",
+            self.state.number(),
+            self.machine.letter(),
+            self.width.name(),
+            self.look.name()
+        )
+    }
+}
+
+/// Why a manifest cannot be captured.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ManifestError {
+    /// The state never shows on the machine: it always moves to another one.
+    Excluded(State, Machine),
+    /// The state arrives with a later milestone, so its shot could never be ready.
+    NotYet(State),
+    /// The state, or one of its machines, is listed twice.
+    Twice(State, Machine),
+}
+
+impl fmt::Display for ManifestError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Excluded(state, machine) => write!(
+                formatter,
+                "“{}” is never shown on {}: it shows {}",
+                state.title(),
+                machine.title(),
+                state.machine(*machine).title()
+            ),
+            Self::NotYet(state) => {
+                write!(
+                    formatter,
+                    "“{}” arrives with a later milestone",
+                    state.title()
+                )
+            }
+            Self::Twice(state, machine) => write!(
+                formatter,
+                "“{}” on {} is listed twice",
+                state.title(),
+                machine.title()
+            ),
+        }
+    }
+}
+
+/// The shots of `manifest`, in the order they are taken: by state, then machine, width and
+/// style, so that a state is applied once per machine.
+///
+/// # Errors
+///
+/// [`ManifestError`] for an entry whose state never shows on one of its machines, arrives with a
+/// later milestone, or comes twice.
+pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
+    let mut shots = Vec::new();
+    let mut seen = Vec::new();
+    for entry in manifest {
+        if entry.state.milestone() != Milestone::M4a {
+            return Err(ManifestError::NotYet(entry.state));
+        }
+        for &machine in entry.machines {
+            if entry.state.machine(machine) != machine {
+                return Err(ManifestError::Excluded(entry.state, machine));
+            }
+            if seen.contains(&(entry.state, machine)) {
+                return Err(ManifestError::Twice(entry.state, machine));
+            }
+            seen.push((entry.state, machine));
+            for width in Width::ALL {
+                for look in Look::ALL {
+                    shots.push(Shot {
+                        state: entry.state,
+                        machine,
+                        width,
+                        look,
+                    });
+                }
+            }
+        }
+    }
+    Ok(shots)
+}
+
+#[cfg(test)]
+mod tests;

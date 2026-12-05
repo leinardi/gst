@@ -25,6 +25,13 @@ fn args(list: &[&str]) -> Vec<String> {
         .collect()
 }
 
+fn window(args: Args) -> Request {
+    Request {
+        args,
+        mode: Mode::Window,
+    }
+}
+
 fn recordings() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("machine/tests/testdata")
 }
@@ -33,20 +40,23 @@ fn recordings() -> PathBuf {
 fn the_arguments_choose_a_machine_and_a_state() {
     assert_eq!(arguments(&args(&[]), true), None);
     assert_eq!(arguments(&args(&["harness"]), true), None);
-    assert_eq!(arguments(&args(&["demo"]), true), Some(Ok(Args::default())));
+    assert_eq!(
+        arguments(&args(&["demo"]), true),
+        Some(Ok(window(Args::default())))
+    );
     assert_eq!(
         arguments(&args(&["demo", "--machine", "D", "--state=14"]), true),
-        Some(Ok(Args {
+        Some(Ok(window(Args {
             machine: Machine::Workstation,
             state: State::INTERRUPTED,
-        }))
+        })))
     );
     assert_eq!(
         arguments(&args(&["demo", "--machine=e"]), true),
-        Some(Ok(Args {
+        Some(Ok(window(Args {
             machine: Machine::Virtual,
             state: State::IDLE,
-        }))
+        })))
     );
     assert_eq!(
         arguments(&args(&["demo", "--machine", "f"]), true),
@@ -63,6 +73,59 @@ fn the_arguments_choose_a_machine_and_a_state() {
     assert_eq!(
         arguments(&args(&["demo", "--speed", "2"]), true),
         Some(Err(ArgsError::Unknown("--speed".to_owned())))
+    );
+}
+
+#[test]
+fn the_arguments_ask_for_a_capture_or_its_list() {
+    assert_eq!(
+        arguments(
+            &args(&["demo", "--capture", "out", "--never-ready", "--machine=c"]),
+            true
+        ),
+        Some(Ok(Request {
+            args: Args {
+                machine: Machine::OlderLaptop,
+                state: State::IDLE,
+            },
+            mode: Mode::Capture(Capture {
+                dir: PathBuf::from("out"),
+                never_ready: true,
+            }),
+        }))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--capture=out"]), true),
+        Some(Ok(Request {
+            args: Args::default(),
+            mode: Mode::Capture(Capture {
+                dir: PathBuf::from("out"),
+                never_ready: false,
+            }),
+        }))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--list-shots"]), true),
+        Some(Ok(Request {
+            args: Args::default(),
+            mode: Mode::ListShots,
+        }))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--capture"]), true),
+        Some(Err(ArgsError::CaptureDir))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--capture", "--never-ready"]), true),
+        Some(Err(ArgsError::CaptureDir))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--never-ready"]), true),
+        Some(Err(ArgsError::NeverReadyAlone))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--list-shots", "--capture", "out"]), true),
+        Some(Err(ArgsError::CaptureAndList))
     );
 }
 

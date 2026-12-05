@@ -1138,7 +1138,8 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   13, and the user's sequence "Undervolt Check".
 - **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
   property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
-  machine, state, the four "Before the Start" switches, "Narrow Window" (400 px wide) and the style.
+  machine, state, the four "Before the Start" switches, "Narrow Window" (400 × 820, the wide window
+  1220 × 856) and the style.
   Choosing a state or a machine resets the base of ui.md (the Test view's main page, the switches
   off, no card dismissed, the temperature stop at the machine's default) and writes the machine's
   history again off the main thread, the last choice winning: the jobs run one at a time, and one
@@ -1150,6 +1151,24 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   D-Bus session that activates nothing: the "Demo" section leads the primary menu, a machine
   chosen twice quickly ends on the second with its history alone, state 1 leaves no history, and
   "Narrow Window" and the style change the window's width and libadwaita's colour scheme.
+- **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
+  screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
+  the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
+  E's only, as ui.md forces it), a state of a later milestone and a state listed twice. Each entry
+  makes four shots a machine, wide and narrow, light and dark, saved as
+  `<state>-<machine>-<width>-<style>.png`, the state's number in the review control's list on two
+  digits. A pure driver orders the run: set a shot up through the review controls' actions, poll
+  its readiness by named conditions, which always check the machine and the state the shot names
+  so that none can pass on another, wait two frames, and save the window through its own renderer
+  with the rounded corners and the shadow; a shot not ready in 20 s, or a run past its deadline,
+  fails naming the shot and the condition, and the process exits with 1. The animations are off
+  and the fonts pinned. `--list-shots` prints the file names, and `--never-ready` adds a last shot
+  that never becomes ready, the check of that failure. `make demo-capture`
+  (`scripts/demo-capture.sh`) runs the installed Devel Flatpak on a private headless weston, in a
+  private D-Bus session and an environment built from scratch, into `_demo/captures/` (not kept in
+  git), and fails unless every listed shot was saved. Each task of M4a adds the states it builds
+  to the manifest; until the Test view (task 7) it holds the shell of the window, state 2, on each
+  machine. The captures become M5's screenshots.
 
 ## Decided during implementation
 

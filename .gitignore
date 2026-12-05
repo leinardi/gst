@@ -40,6 +40,9 @@ desktop.ini
 build/
 /builddir/
 
+# --- The demo's captures (make demo-capture) ---
+/_demo/
+
 # --- Flatpak ---
 .flatpak-builder/
 /_flatpak/

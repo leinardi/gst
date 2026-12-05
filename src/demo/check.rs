@@ -27,7 +27,7 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use super::{Args, Machine, State, controls::NARROW_WIDTH};
+use super::{Args, Machine, State, capture::manifest::Width};
 use crate::{application::Application, window::Window};
 
 /// Iterates the default context until `done`, failing after `within`.
@@ -57,7 +57,7 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
         .expect("the demo is prepared");
     let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
-    let app = Application::demo(session, root);
+    let app = Application::demo(session, root, None);
     // Registering runs startup: GTK, the conditions, the actions and the first state.
     app.register(None::<&gio::Cancellable>)
         .expect("the application registers");
@@ -104,9 +104,9 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
 
     // Narrow window, and back.
     app.activate_action("demo-narrow", None);
-    assert_eq!(window.default_size().0, NARROW_WIDTH);
+    assert_eq!(window.default_size(), Width::Narrow.size());
     app.activate_action("demo-narrow", None);
-    assert_eq!(window.default_size().0, 1220);
+    assert_eq!(window.default_size(), Width::Wide.size());
 
     // Style.
     app.activate_action("demo-style", Some(&"dark".to_variant()));

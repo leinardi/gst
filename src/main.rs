@@ -91,12 +91,37 @@ fn main() -> glib::ExitCode {
             tracing::error!("{error}");
             return glib::ExitCode::from(2);
         }
-        Some(Ok(demo_args)) => {
+        Some(Ok(demo::Request {
+            mode: demo::Mode::ListShots,
+            ..
+        })) => {
+            return match demo::capture::list() {
+                Ok(list) => match io::Write::write_all(&mut io::stdout(), list.as_bytes()) {
+                    Ok(()) => glib::ExitCode::SUCCESS,
+                    Err(error) => {
+                        tracing::error!("The list of the shots could not be written: {error}");
+                        glib::ExitCode::FAILURE
+                    }
+                },
+                Err(error) => {
+                    tracing::error!("The manifest of the capture is not valid: {error}");
+                    glib::ExitCode::FAILURE
+                }
+            };
+        }
+        Some(Ok(demo::Request {
+            args: demo_args,
+            mode,
+        })) => {
+            let capture = match mode {
+                demo::Mode::Capture(capture) => Some(capture),
+                demo::Mode::Window | demo::Mode::ListShots => None,
+            };
             let backend = env::var_os("GSETTINGS_BACKEND");
             let prepared = demo::prepare(demo_args, backend.as_deref()).and_then(|session| {
                 let machine = demo_args.state.machine(demo_args.machine);
                 demo::load(&session.recording(machine))
-                    .map(|root| (session, root))
+                    .map(|root| (session, root, capture))
                     .map_err(demo::PrepareError::Recording)
             });
             match prepared {
@@ -132,7 +157,11 @@ fn main() -> glib::ExitCode {
 
     match demo {
         // GTK sees only the program's name: the demo's arguments are not its options.
-        Some((session, root)) => Application::demo(session, root).run_with_args(&args[..1]),
+        Some((session, root, capture)) => {
+            let app = Application::demo(session, root, capture);
+            let code = app.run_with_args(&args[..1]);
+            app.exit_code(code)
+        }
         None => Application::new(paths::Paths::resolve(paths::profile())).run(),
     }
 }

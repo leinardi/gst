@@ -655,8 +655,9 @@ them.
   start, the dialog for choosing logical CPUs or cores, sequences and their editor, and the card
   for an interrupted run, read from the run records of M3.
 
-**Done when** the states 1 to 4, 13 and 14 of section 13 of the brief can be shown in the demo mode
-on each of the five machines, wide and narrow, light and dark, and captured; and on the development
+**Done when** the states 1 to 4 and 13 of section 13 of the brief can be shown in the demo mode on
+each of the five machines, and state 14 on E, the one machine it shows on (ui.md 675 to 760), wide
+and narrow, light and dark, and captured; and on the development
 machine "Start" builds the request of `engine::session` that the harness would build for the same
 options, warnings included. Starting the run is M4b's.
 
@@ -742,6 +743,21 @@ The tasks of the plan of M4a, with their results:
    machine choices end on the second with its history alone (the reseeding jobs run one at a
    time, the superseded one touching nothing), state 1 empties the history, and the narrow window
    and the style change the window and libadwaita. Switching from the menu by hand is still to do.
+6. **Capture of the demo.** **Done** on 2026-12-05: `gst demo --capture <dir>`
+   (`src/demo/capture/`) with GX52's pure driver, its readiness by named conditions and
+   `save_png` taken over; one manifest lists each state with the machines it applies to, and
+   checking it rejects a machine the state never shows on, a state of a later milestone and a
+   state listed twice. Every shot is wide (1220 × 856) or narrow (400 × 820), light or dark, named
+   `<state>-<machine>-<width>-<style>.png`, and its readiness checks the machine and the state it
+   names. `--list-shots` prints the names and `--never-ready` adds a shot that is never ready.
+   `make demo-capture` runs the installed Devel Flatpak on a private headless weston in a private
+   D-Bus session into `_demo/captures/` and fails unless every listed shot exists. Unit tests: the
+   driver's (a shot never ready fails with its condition, the run's deadline, an input out of
+   order), the manifest's (each state on its machines, four shots a machine in order, a machine
+   the state excludes and a later milestone rejected), the arguments. The manifest holds the shell
+   of the window, state 2, on the five machines: 20 shots; two runs gave byte-identical files, and
+   `--never-ready` made the script exit 1 naming the shot and its condition. The "Done when" of
+   M4a is corrected to state 14 on E only.
 
 ## M4b: the run
 

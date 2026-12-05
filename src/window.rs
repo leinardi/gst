@@ -188,6 +188,13 @@ impl Window {
         self.visible_dialog().is_some()
     }
 
+    /// Whether the window shows the base of the demo's states: the Test view's main page.
+    pub(crate) fn shows_base(&self) -> bool {
+        let imp = self.imp();
+        imp.stack.visible_child_name().as_deref() == Some(VIEWS[0])
+            && imp.navigation_view.navigation_stack().n_items() == 1
+    }
+
     /// Shows the base of the demo's states: the Test view's main page.
     pub(crate) fn show_base(&self) {
         let imp = self.imp();
