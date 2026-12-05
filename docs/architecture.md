@@ -816,6 +816,23 @@ The elements that are not stock widgets, from the design notes of the prototype:
 
 A verdict or a state is never told by colour alone: it is a word, a shape and a colour.
 
+Text that a run, an export or the command line could also say (durations, estimates, dates,
+temperatures and sizes, the tests' names and descriptions, why a test is unavailable, the warnings,
+the sequences' summaries, the card for an interrupted run) comes from `src/words/`, which uses no
+GTK, GLib or GIO path (the rule "Words without GTK" of the roadmap, checked by the
+`words_without_gtk` meta-test), so that the window, the text export and `gst run` say the same
+thing, translated once. It formats with `gettext_f` and `ngettext_f` of `src/i18n.rs`, whose
+placeholders are named (`"Only {free} of {total} is free, …"`) so that a translator can move them;
+`po/meson.build` gives xgettext their keywords. Strings that only the window says stay in the
+Blueprint templates. The interface never shows an engine type's `Display`, which is English for
+logs and the harness.
+
+The wall time and the local time zone, which only date things for people, are read through
+`src/time.rs` alone (clippy's `disallowed-methods` bans jiff's and the standard library's other
+readers), so that the demo mode can fix both before anything reads them; the time that measures a
+run is `machine::time::Clock`. The local zone may read `/etc/localtime`, so it is read off the
+main thread.
+
 The complete specification of every view is [internal/ui.md](internal/ui.md).
 
 ## Persistence

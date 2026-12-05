@@ -87,6 +87,8 @@ adw = { package = "libadwaita", version = "0.9", features = ["v1_9", "gtk_v4_22"
 gettextrs = { package = "gettext-rs", version = "0.8", features = ["gettext-system"] }
 # The harness runs tests and prints the machine snapshot (src/harness.rs).
 engine = { path = "engine" }
+# Wall time and the local zone, read only through src/time.rs, and the dates of src/words/.
+jiff = "1"
 machine = { path = "machine" }
 serde_json = "1"
 tracing = "0.1"

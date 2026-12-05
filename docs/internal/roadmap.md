@@ -660,6 +660,25 @@ on each of the five machines, wide and narrow, light and dark, and captured; and
 machine "Start" builds the request of `engine::session` that the harness would build for the same
 options, warnings included. Starting the run is M4b's.
 
+The tasks of the plan of M4a, with their results:
+
+1. **Words without GTK.** `src/i18n.rs` with `gettext_f` and `ngettext_f`, `src/time.rs` for
+   the wall time and the local zone, and `src/words/`. **Done** on 2026-12-05: the formats of
+   rules 1 to 3 (durations, estimates in whole minutes, relative dates, temperatures, sizes,
+   grouped numbers with the language's separators, "—"), lists of cores and logical CPUs,
+   ordinals, the six tests' titles, summaries, descriptions and engine lines, every
+   `Unavailable` by an exhaustive match, every `Warning`, the sequences' names, subtitles, step
+   summaries and total lines, and the card for an interrupted run. Unit tests compare every
+   English string with ui.md, line by line, and the dates in Europe/Berlin across midnight and
+   the change from summer time of 26 October 2025. The `words_without_gtk` meta-test fails on a
+   GTK path in a scratch copy of `src/words/`; the `translations` meta-test extracts a sample
+   with xgettext and the keywords of `po/meson.build` (both forms of `ngettext_f`), and checks
+   that every string literal the listed Rust sources pass to a gettext function reaches the
+   catalogue, with xgettext 0.23 (Rust read as C) and 1.0 (Rust) alike. Settled in ui.md: the
+   wording of `NoMlucasBuild`, that the busy warning names no programs (its samples carry
+   none), and what a sequence with no step available here says instead of an estimate. The
+   window uses none of it yet: the modules carry an `expect(dead_code)` until task 2.
+
 ## M4b: the run
 
 - The bridge between `engine::session` and the window: the run on a thread of its own, its events

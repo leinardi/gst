@@ -26,7 +26,14 @@ allow-expect-in-tests = true
 # place that reads it.
 disallowed-methods = [
     { path = "std::time::Instant::now", reason = "use a machine::time::Clock" },
-    { path = "std::time::SystemTime::now", reason = "use a machine::time::Clock" },
+    { path = "std::time::SystemTime::now", reason = "measure with a machine::time::Clock; the application reads the wall time through crate::time" },
+    # The application's wall time and local zone are read through src/time.rs, which the demo
+    # mode fixes; jiff's own readers would bypass it.
+    { path = "jiff::Timestamp::now", reason = "read the wall time through crate::time" },
+    { path = "jiff::ZonedDateTime::now", reason = "read the wall time through crate::time" },
+    { path = "jiff::tz::TimeZone::system", reason = "read the local zone through crate::time" },
+    { path = "jiff::tz::TimeZone::try_system", reason = "read the local zone through crate::time" },
+    { path = "jiff::tz::TimeZone::try_system_with_tz_env", reason = "read the local zone through crate::time" },
 ]
 
 # Proper names the docs cite (a technology, a format, a tool, a device), never an identifier that

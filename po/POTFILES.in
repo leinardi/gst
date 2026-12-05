@@ -3,3 +3,9 @@ data/com.leinardi.gst.desktop.in.in
 data/com.leinardi.gst.gschema.xml.in
 data/com.leinardi.gst.metainfo.xml.in.in
 data/resources/ui/window.blp
+src/i18n.rs
+src/words/format.rs
+src/words/interrupted.rs
+src/words/kinds.rs
+src/words/sequences.rs
+src/words/warnings.rs

@@ -1071,6 +1071,9 @@ The application has more cases than the prototype (`engine::plan::Unavailable`, 
   may be used by the application (its affinity, set by `taskset` or a cgroup): "None of the chosen
   logical CPUs is available to GST."; when less than 64 MiB is free beyond the headroom: "Too
   little memory is free to test."
+- When no build of Mlucas runs on the processor (none of the instruction sets of the builds
+  installed): "No build of Mlucas runs on this processor." (settled in M4a, the wording of
+  `engine::plan::Unavailable::NoMlucasBuild`).
 
 #### Group "Sequences"
 
@@ -1088,7 +1091,9 @@ it pushes the sequence page.
   this machine; the estimate leaves them out. Examples on A: "Built in · All Cores, Memory · about
   12 min 11 s"; "Built in · All Cores, Core by Core, Memory, Processor and Memory · about 3 h 44
   min"; "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min". On E
-  the last one reads "… repeated 2 times · about 38 min".
+  the last one reads "… repeated 2 times · about 38 min". When no step is available on this
+  machine, the subtitle ends in " · not available on this machine" instead of an estimate (settled
+  in M4a).
 - Icon: "gst-quick" for the Quick Check, "view-list-ordered" for every other sequence.
 - Suffix: a flat menu button, icon "view-more", tooltip "Sequence Menu". Its menu has two sections.
   First: "Start", disabled while a test runs; it starts the sequence through the start dialog
@@ -1158,7 +1163,7 @@ a test runs. It holds one AdwActionRow, not activatable, per condition that appl
 | --- | --- | --- | --- |
 | The power profile is Power Saver | "power-profile-power-saver" | "Power Saver mode is on" | "Clocks are held down, so the load is lighter than usual. Switch to Balanced or Performance in the system menu." |
 | The machine is a laptop and runs on battery | "battery-level-70" | "The laptop runs on battery" | "Laptops limit power on battery, so the result is not a fair one. Plug it in to test at full power." |
-| Other programs load the processor: over the last 10 s of samples they used more than a quarter of all logical CPUs | "utilities-terminal" | "Something else is using the processor" | "38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down." The share and the two program names are fixed sample values. |
+| Other programs load the processor: over the last 10 s of samples they used more than a quarter of all logical CPUs | "utilities-terminal" | "Something else is using the processor" | "38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down." The share and the two program names are fixed sample values; the application names no programs, since its load samples carry none (settled in M4a): "38 % of the processor is busy with other programs. The test and they will slow each other down." |
 | Little memory is free (the memory test's default size would be below a quarter of all memory), and the test is Memory or Processor and Memory, or a sequence (the Quick Check too) has a step of one of them that is available on this machine | "dialog-warning" | "Little memory is free" | "Only {free} of {total} is free, so the memory test can cover only a small part of the memory." Example on A: "Only 3.1 GiB of 64.0 GiB is free, …". The prototype always shows 3.1 GiB, or the machine's free memory when that is less ("Only 2.9 GiB of 4.0 GiB is free, …" on E). |
 | A test is already running | "media-playback-start" | "A test is already running" | "Only one test or sequence runs at a time. Stop it first." |
 
@@ -1433,6 +1438,8 @@ Content, in order:
    step is skipped on this machine." or " {n} steps are skipped on this machine.", counting the
    steps of the list once. Example for Undervolt Check on A: "About 2 h 04 min in all, 2 times
    through."; on E: "About 38 min in all, 2 times through. One step is skipped on this machine."
+   When no step is available on this machine, the caption is "No step of this sequence can run on
+   this machine." (settled in M4a).
 6. A group "Sequence":
    - an AdwSpinRow "Repeat" with the subtitle "Times through the whole sequence": from 1 to 50;
    - an AdwComboRow "When a Step Fails" with the choices "Stop the sequence" and "Go on to the next

@@ -21,7 +21,24 @@
 mod application;
 mod config;
 mod harness;
+// The window reads them from M4a's task 2 on (docs/internal/roadmap.md); until then only their tests
+// do.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the window reads it from M4a's task 2 on")
+)]
+mod i18n;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the window reads it from M4a's task 2 on")
+)]
+mod time;
 mod window;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the window reads it from M4a's task 2 on")
+)]
+mod words;
 
 use std::{
     env, io,
