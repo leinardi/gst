@@ -43,7 +43,7 @@ use engine::supervisor::{
     SafetyStop, Settings, StopReason, Unit, UnitResult,
 };
 use engine::test::{CoreOrder, CoreRef, Kind, Patterns};
-use machine::counters::{Counters, Interrupts};
+use machine::counters::{Counters, Interrupts, Throttle};
 use machine::features::MlucasBuild;
 use machine::power::{Power, PowerSupply};
 use machine::sampler::Sample;
@@ -915,7 +915,6 @@ fn core_by_core_runs_its_turns_in_order() {
         on_failure: OnFailure::Stop,
         cpus: vec![0, 1, 2, 3, 16, 17, 18, 19],
         cores: BTreeMap::new(),
-        temperatures: Vec::new(),
     });
     for event in &events {
         state.apply(event);
@@ -1003,15 +1002,13 @@ fn kernel_counters_that_rise_are_errors() {
         vec![0],
         Span::Time(Duration::from_secs(2)),
     );
-    let handle = supervisor::start(
-        bench.settings(plan, FirstError::GoOn),
-        lock,
-        clock(),
-        Some(received),
-    )
-    .unwrap();
+    let mut settings = bench.settings(plan, FirstError::GoOn);
+    settings.safety.temperatures = vec![processor_id()];
+    let handle = supervisor::start(settings, lock, clock(), Some(received)).unwrap();
     for (tick, machine_check) in [(0, 3), (1, 3), (2, 5)] {
-        samples.send(sample(tick, machine_check)).unwrap();
+        let mut sample = sample(tick, machine_check);
+        sample.sensors = heat(tick, 70_000 + i64::try_from(tick).unwrap() * 1_000).sensors;
+        samples.send(sample).unwrap();
     }
     let events = collect(handle);
     let kernel: Vec<ErrorDetail> = errors(&events)
@@ -1031,6 +1028,15 @@ fn kernel_counters_that_rise_are_errors() {
     );
     assert_eq!(result(&events, Unit::Machine), Some(UnitResult::Failed));
     assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Passed));
+    // The error carries the temperature of the sample that showed it.
+    let stamped: Vec<Option<i64>> = events
+        .iter()
+        .filter_map(|event| match &event.kind {
+            EventKind::Error(error) => Some(error.temperature),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(stamped, [Some(72_000)]);
 }
 
 #[test]
@@ -1056,6 +1062,72 @@ fn a_kernel_error_stops_the_run_at_the_first_error() {
             .any(|event| matches!(event.kind, EventKind::Stopping(StopReason::FirstError)))
     );
     assert_eq!(result(&events, Unit::Machine), Some(UnitResult::Failed));
+}
+
+/// A sample with CPU 0's throttle time at `ms`.
+fn throttled(tick: u64, ms: u64) -> Sample {
+    let mut sample = sample(tick, 0);
+    if let Reading::Value(counters) = &mut sample.counters {
+        counters.throttle = Reading::Value(BTreeMap::from([(
+            0,
+            Reading::Value(Throttle {
+                core_count: 1,
+                core_time_ms: Reading::Value(ms),
+                package_count: none(),
+                package_time_ms: none(),
+            }),
+        )]));
+    }
+    sample
+}
+
+#[test]
+fn throttling_is_reported_when_an_episode_ends_and_at_the_end() {
+    let bench = Bench::new();
+    let (samples, received) = std::sync::mpsc::channel();
+    let lock = ActiveRun::acquire(&bench.runtime()).unwrap();
+    let plan = all_cores(
+        bench.fake("mlucas", "run"),
+        vec![0],
+        Span::Time(Duration::from_secs(2)),
+    );
+    let handle = supervisor::start(
+        bench.settings(plan, FirstError::GoOn),
+        lock,
+        clock(),
+        Some(received),
+    )
+    .unwrap();
+    // An episode of 5 s that ends at the third sample, then one of 4 s still running at the end.
+    for (tick, ms) in [(0, 0), (1, 5_000), (2, 5_000), (3, 9_000)] {
+        samples.send(throttled(tick, ms)).unwrap();
+    }
+    let events = collect(handle);
+    let throttled: Vec<(usize, Duration)> = events
+        .iter()
+        .enumerate()
+        .filter_map(|(position, event)| match event.kind {
+            EventKind::Throttled { duration } => Some((position, duration)),
+            _ => None,
+        })
+        .collect();
+    let durations: Vec<Duration> = throttled.iter().map(|(_, duration)| *duration).collect();
+    assert_eq!(durations, [Duration::from_secs(5), Duration::from_secs(4)]);
+    let samples_at: Vec<usize> = events
+        .iter()
+        .enumerate()
+        .filter_map(|(position, event)| {
+            matches!(event.kind, EventKind::Sample(_)).then_some(position)
+        })
+        .collect();
+    // The first right after the sample that ended it, the second at the end of the run.
+    assert_eq!(throttled[0].0, samples_at[2] + 1);
+    assert!(throttled[1].0 > samples_at[3]);
+    assert!(
+        events[throttled[1].0..]
+            .iter()
+            .any(|event| matches!(event.kind, EventKind::Ended { .. }))
+    );
 }
 
 fn none<T>() -> Reading<T> {
@@ -1388,7 +1460,6 @@ fn memory_state() -> RunState {
         on_failure: OnFailure::Stop,
         cpus: vec![0, 1],
         cores: BTreeMap::new(),
-        temperatures: vec![processor_id()],
     })
 }
 
@@ -1580,7 +1651,6 @@ fn a_switch_to_battery_stops_the_run_or_is_an_event() {
             on_failure: OnFailure::Stop,
             cpus: vec![0],
             cores: BTreeMap::new(),
-            temperatures: Vec::new(),
         });
         for event in &events {
             state.apply(event);

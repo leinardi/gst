@@ -167,7 +167,7 @@ pub struct Mlucas {
 }
 
 /// One turn of Core by Core: a core and the logical CPUs loaded on it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Turn {
     /// The core.
     pub core: CoreRef,

@@ -411,8 +411,9 @@ are the same data in the same widgets.
 `engine::state` holds it, built with a `Setup`: the steps (a single test is a run of one step), each
 with its `Layout` (the CPUs it tests at once, the Core by Core turns with the CPUs of skipped cores
 and the rounds, or the memory worker's threads) or none when its test is not available here; what a
-failed step does to a sequence; the machine's logical CPUs, the core of each, and the processor's
-temperature sensors. It keeps no text: the window words what it holds.
+failed step does to a sequence; the machine's logical CPUs and the core of each. It keeps no text:
+the window words what it holds. It reads no sample: what it needs of them comes in other events,
+so that the journal, which keeps no samples, replays to the same state.
 
 - **Events it needs besides the engines'**: the supervisor reports each Core by Core turn
   (`TurnStarted`, `TurnEnded` with whether the turn ran its time) and the worker taking its memory
@@ -431,13 +432,15 @@ temperature sensors. It keeps no text: the window words what it holds.
   Passed, so a CPU whose engine verified nothing reads "No errors before the stop". Core by Core
   counts the turns each CPU completed without an error: a core passes with one per round; a run of
   a time or until stopped counts the rounds the most advanced core ran.
-- **Errors** keep the time into the run, the step, their CPUs (none for memory and the kernel), the
-  hottest processor temperature and the CPU's clock of the last sample. The first 1000 are kept
+- **Errors** keep the time into the run, the step, their CPUs (none for memory and the kernel), and
+  the package temperature and the CPU's clock of the last sample, which the supervisor stamps on
+  each error (`RunError::temperature`, `clock_khz`). The first 1000 are kept
   (`ERROR_CAP`), the rest counted. A unit the supervisor ended as Failed fails the run even without
   an error event, which the supervisor never sends but a record could hold.
-- **Throttling**: the throttle time the kernel counts for each CPU; the largest rise of a CPU between
-  two samples continues an episode (a CPU missing from either sample counts none), and the first
-  sample without a rise logs it, "the CPU throttled for 14 s".
+- **Throttling**: the supervisor turns the throttle time the kernel counts for each CPU into
+  episodes: the largest rise of a CPU between two samples continues one (a CPU missing from either
+  sample counts none), and the first sample without a rise, or the end of the run, reports it as
+  `Throttled`, logged as "the CPU throttled for 14 s".
 - **The event log** keeps its newest 400 lines (`LOG_CAP`, the most ui.md shows); "Ended: …" is
   always the last. The memory worker's rounds are not logged yet: the supervisor does not report
   them.
@@ -509,6 +512,49 @@ and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/g
 A directory without `result.json` that no live run owns is an interrupted run: its journal says what
 was running when it ended. Progress is recorded as checkpoints, not per report, so that eight hours
 on 32 CPUs stay a few megabytes.
+
+`engine::record` writes and reads it. The directory is `runs/<start in Unix milliseconds>`
+(`gst-devel` instead of `gst` for the development build), with `live.lock` beside the files.
+
+- **Who writes**: a `Recorder` belongs to whoever runs the test or the sequence (the harness, the
+  application), since a sequence is several starts of the supervisor and one record. It takes each
+  `RunEvent` without blocking and keeps the run's `RunState`; a writer thread owns the files and
+  takes its lines over a channel of 1024. Blocking record I/O never runs on the supervisor's loop
+  nor on the caller's: when the writer is behind, samples are dropped and counted, and journal
+  lines are kept in memory until it takes them. Routine lines (turns, starts of engines,
+  throttling, checkpoints) are kept up to 4096 and errors up to 1000 (`ERROR_CAP`), past which
+  they are dropped and counted; starts, stops, aborts, ends and the verdict are never dropped, so
+  a writer that recovers still writes the run's end and its errors before `result.json`.
+- **What the journal keeps**: one `Line` per line, an event or a checkpoint, each with `format` 1
+  in the files around it. No sample (they go to `samples.csv`), no verified report, and of the
+  memory worker's progress only the latest, at each checkpoint and before the run's end. Errors,
+  stops, aborts and ends are synced (`fdatasync`) as they are written, so an error survives a
+  reset once its line is written: the window is the time the writer takes to reach it, a few
+  milliseconds unless it is behind. A checkpoint every 10 s (`CHECKPOINT`), synced too, carries
+  the last values (`lastValues` of ui.md: the package temperature, the clock of the running turn's
+  CPUs or the mean clock, the first voltage labelled "Core"); `samples.csv` (the seconds into the
+  run, the mean clock, then every temperature and power channel of the first sample by identity,
+  a second channel of one identity marked `#2` and on) is flushed every 10 lines and never
+  synced. A failure to write it is logged and does not hold up `result.json`. Eight simulated
+  hours on 32 CPUs, with a restart of each CPU every minute, write a journal of 2.4 MB and samples
+  of 2.6 MB.
+- **Durability at the start**: before any engine runs the directory and `live.lock` are created,
+  the lock taken at once so that the record never looks ended, then `run.json`, an empty journal
+  and `samples.csv` are created and synced, then the directory and `runs/`.
+- **The end**: `Recorder::finish` hands the writer `result.json` and waits at most the save bound,
+  5 s (`SAVE_BOUND`). It releases the record's lock whatever happens: the lock is held on a
+  descriptor of the recorder's, never the writer's. Past the bound it reports "The record was not
+  saved within 5 s" with the verdict, which the caller shows, and the writer is left to finish: it
+  may publish `result.json` later, and then that file holds the verdict already reported, the
+  terminal lines are written before it and nothing after it. `result.json` goes to a temporary
+  file, synced, renamed, and the directory synced.
+- **Loading** (`record::load`): a record whose `live.lock` is held is live. Otherwise
+  `result.json`, when present and parseable, is authoritative; else the valid prefix of the
+  journal is, replayed: a line without its newline, or that does not parse, ends the prefix and is
+  counted with the lines after it, never a load error. Such a record ends at its last line as
+  Interrupted, or Failed "then interrupted" after an error (rule 47), with the time and the step
+  and turn of that line. This is also what a failed save leaves: History shows the record as its
+  files prove it, and a journal that reached the run's end replays to the verdict itself.
 
 ## The memory worker
 
@@ -644,7 +690,8 @@ in GX52.
 | --- | --- | --- |
 | Main | always | GTK, the application state, the sensor statistics, all decisions about windows, tray and notifications |
 | `sampler` | always | `machine::Sampler`, once a second |
-| `run` | during a run | The supervisor: processes, watchdog, safety stops, record |
+| `run` | during a run | The supervisor: processes, watchdog, safety stops |
+| `gst-record` | during a run | The run record's writer: the only thread that writes its files |
 | tray | while a tray host exists | `ksni`'s own executor |
 | blocking pool | on demand | `gio::spawn_blocking` for files: history, export, sequences |
 

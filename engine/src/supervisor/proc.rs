@@ -448,6 +448,8 @@ impl Proc {
                 unit,
                 detail,
                 output: None,
+                temperature: None,
+                clock_khz: None,
             })
         };
         match event {

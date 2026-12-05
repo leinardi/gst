@@ -22,6 +22,7 @@
 pub mod event;
 pub mod judge;
 mod proc;
+mod throttle;
 
 use std::collections::BTreeMap;
 use std::io;
@@ -112,7 +113,8 @@ impl Default for Bounds {
 }
 
 /// What the run does after an error.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum FirstError {
     /// It goes on, restarting the failed CPU's engine, to find every failing core.
     #[default]
@@ -281,6 +283,11 @@ struct Runner {
     open_turn: Option<(u64, Turn)>,
     /// The safety checks of the samples.
     watch: Watch,
+    /// The package temperature and the CPUs' clocks of the last sample, stamped on errors.
+    temperature: Option<i64>,
+    clocks: BTreeMap<u32, u64>,
+    /// The kernel's throttle time, turned into episodes.
+    throttling: throttle::Throttling,
 }
 
 impl Runner {
@@ -310,10 +317,20 @@ impl Runner {
             failures: BTreeMap::new(),
             open_turn: None,
             watch: Watch::new(),
+            temperature: None,
+            clocks: BTreeMap::new(),
+            throttling: throttle::Throttling::default(),
         }
     }
 
-    fn emit(&self, kind: EventKind) {
+    fn emit(&self, mut kind: EventKind) {
+        if let EventKind::Error(error) = &mut kind {
+            error.temperature = self.temperature;
+            error.clock_khz = match error.unit {
+                Unit::Cpu(cpu) => self.clocks.get(&cpu).copied(),
+                Unit::Diagnostic | Unit::Memory | Unit::Machine => None,
+            };
+        }
         let _gone = self.events.send(RunEvent {
             generation: self.settings.generation,
             at: self.clock.now(),
@@ -335,6 +352,9 @@ impl Runner {
             self.wait();
         }
         self.close_turn();
+        if let Some(duration) = self.throttling.end() {
+            self.emit(EventKind::Throttled { duration });
+        }
         for (unit, tally) in &self.units {
             self.emit(EventKind::Ended {
                 unit: *unit,
@@ -586,15 +606,34 @@ impl Runner {
             }
         }
         for sample in samples {
+            self.observe(&sample);
             self.kernel_errors(&sample.counters);
             let action = self.watch.check(&self.settings.safety, &sample);
+            let throttled = self.throttling.sample(&sample.counters);
             self.emit(EventKind::Sample(Box::new(sample)));
+            if let Some(duration) = throttled {
+                self.emit(EventKind::Throttled { duration });
+            }
             match action {
                 // Once stopping, a safety stop changes nothing (stop() ignores it).
                 Some(Action::Stop(stop)) => self.stop(StopReason::Safety(stop)),
                 Some(Action::SwitchedToBattery) => self.emit(EventKind::SwitchedToBattery),
                 None => {}
             }
+        }
+    }
+
+    /// What an error is stamped with: the package temperature and the clocks of a sample.
+    fn observe(&mut self, sample: &Sample) {
+        if let Some(sensors) = sample.sensors.value() {
+            self.temperature =
+                crate::safety::package_temperature(sensors, &self.settings.safety.temperatures);
+        }
+        if let Some(cpus) = sample.clocks.value().and_then(|clocks| clocks.cpus.value()) {
+            self.clocks = cpus
+                .iter()
+                .filter_map(|clock| clock.current.value().map(|current| (clock.id, current.khz)))
+                .collect();
         }
     }
 
@@ -641,6 +680,8 @@ impl Runner {
                 unit: Unit::Machine,
                 detail: ErrorDetail::Kernel { counter, by },
                 output: None,
+                temperature: None,
+                clock_khz: None,
             }));
             // The run cannot pass after the kernel counted an error.
             self.tally(Unit::Machine, End::Failed);
@@ -725,6 +766,8 @@ impl Runner {
                 unit,
                 detail,
                 output,
+                temperature: None,
+                clock_khz: None,
             }));
             self.on_error();
         }

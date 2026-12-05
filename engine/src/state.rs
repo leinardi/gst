@@ -25,8 +25,6 @@ use std::{
     time::Duration,
 };
 
-use machine::{Reading, counters::Counters, sampler::Sample, sensors::SensorId};
-
 use crate::{
     plan::{Plan, Span, Turn, Work},
     sequence::OnFailure,
@@ -44,7 +42,8 @@ pub const ERROR_CAP: usize = 1000;
 pub const LOG_CAP: usize = 400;
 
 /// What the CPU map shows for one step: which CPUs it tests and how.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Layout {
     /// All Cores, Processor Diagnostic, Cooling, Processor and Memory: these CPUs, all at once.
     Selected {
@@ -94,7 +93,7 @@ impl Layout {
 }
 
 /// One step of a run: a single test is a run of one step.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct StepSetup {
     /// Its test.
     pub kind: Kind,
@@ -103,7 +102,7 @@ pub struct StepSetup {
 }
 
 /// What a run is, as far as its state needs to know.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Setup {
     /// The steps, in order (a sequence's repeats spelled out).
     pub steps: Vec<StepSetup>,
@@ -113,8 +112,6 @@ pub struct Setup {
     pub cpus: Vec<u32>,
     /// The core of each logical CPU; a CPU missing here counts as a core of its own.
     pub cores: BTreeMap<u32, CoreRef>,
-    /// The processor's temperature sensors: an error records the hottest of them.
-    pub temperatures: Vec<SensorId>,
 }
 
 /// The phase of a run (ui.md, "Phases").
@@ -156,7 +153,8 @@ pub enum CpuState {
 }
 
 /// Why a run or a step was aborted.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum AbortReason {
     /// A safety stop.
     Safety(SafetyStop),
@@ -168,7 +166,7 @@ pub enum AbortReason {
 }
 
 /// Where a run was when the machine froze or restarted (ui.md, the "where" of an interrupted run).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Place {
     /// The step, from 0, in a run of more than one step.
     pub step: Option<usize>,
@@ -177,7 +175,7 @@ pub struct Place {
 }
 
 /// A Core by Core turn and how far into it.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TurnPlace {
     /// The core.
     pub core: CoreRef,
@@ -192,7 +190,7 @@ pub struct TurnPlace {
 }
 
 /// A run the machine's freeze or restart cut.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Interruption {
     /// The time into the run of its record's last line.
     pub after: Duration,
@@ -201,7 +199,8 @@ pub struct Interruption {
 }
 
 /// A verdict (docs/architecture.md, "Verdicts and state").
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Verdict {
     /// Every step ran to its end, verified, with no error.
     Passed,
@@ -216,7 +215,8 @@ pub enum Verdict {
 }
 
 /// What happened after the first error of a failed run: the "then …" of its sentence.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Then {
     /// The user stopped it this long into the run.
     Stopped {
@@ -237,7 +237,7 @@ pub enum Then {
 }
 
 /// How a run ended.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Outcome {
     /// The verdict.
     pub verdict: Verdict,
@@ -252,7 +252,8 @@ pub struct Outcome {
 }
 
 /// The state of a step in the steps strip.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StepState {
     /// Not reached (yet).
     Waiting,
@@ -283,7 +284,7 @@ pub struct ErrorEntry {
 }
 
 /// The errors so far, counted as the sentences count them.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Counts {
     /// Processor errors: Mlucas and OpenDCDiag.
     pub processor: u64,
@@ -399,13 +400,6 @@ impl Track {
     }
 }
 
-/// The kernel's throttle time of each CPU so far, and the episode being summed.
-#[derive(Clone, Debug, Default)]
-struct Throttling {
-    last_ms: BTreeMap<u32, u64>,
-    episode_ms: u64,
-}
-
 /// The state of a run.
 #[derive(Clone, Debug)]
 pub struct RunState {
@@ -429,9 +423,6 @@ pub struct RunState {
     dropped_log: u64,
     cut: Option<Cut>,
     outcome: Option<Outcome>,
-    temperature: Option<i64>,
-    clocks: BTreeMap<u32, u64>,
-    throttling: Throttling,
 }
 
 impl RunState {
@@ -462,9 +453,6 @@ impl RunState {
             dropped_log: 0,
             cut: None,
             outcome: None,
-            temperature: None,
-            clocks: BTreeMap::new(),
-            throttling: Throttling::default(),
         }
     }
 
@@ -677,8 +665,17 @@ impl RunState {
         self.now = self.now.max(at);
         match &event.kind {
             EventKind::Started => self.on_started(at),
-            EventKind::Sample(sample) => self.on_sample(sample, at),
-            EventKind::EngineStarted { .. } | EventKind::Verified { .. } => {}
+            EventKind::Throttled { duration } => {
+                self.push_log(
+                    at,
+                    LogKind::Throttled {
+                        duration: *duration,
+                    },
+                );
+            }
+            // A sample changes nothing: the supervisor stamps errors and reports throttling.
+            EventKind::Sample(_) | EventKind::EngineStarted { .. } | EventKind::Verified { .. } => {
+            }
             EventKind::TurnStarted { round, core, cpus } => {
                 if let Some(track) = self.track_mut() {
                     let index = if track.turns_in_round.0 == *round {
@@ -824,72 +821,6 @@ impl RunState {
         None
     }
 
-    fn on_sample(&mut self, sample: &Sample, at: Duration) {
-        if let Some(sensors) = sample.sensors.value() {
-            self.temperature =
-                crate::safety::package_temperature(sensors, &self.setup.temperatures);
-        }
-        if let Some(cpus) = sample.clocks.value().and_then(|clocks| clocks.cpus.value()) {
-            self.clocks = cpus
-                .iter()
-                .filter_map(|clock| clock.current.value().map(|current| (clock.id, current.khz)))
-                .collect();
-        }
-        self.throttle(&sample.counters, at);
-    }
-
-    /// The kernel's throttle time of each CPU: the largest rise of a CPU between two samples
-    /// continues an episode, a sample without one ends it with a line. A CPU missing from either
-    /// sample counts no rise.
-    fn throttle(&mut self, counters: &Reading<Counters>, at: Duration) {
-        let Some(cpus) = counters
-            .value()
-            .and_then(|counters| counters.throttle.value())
-        else {
-            return;
-        };
-        let now: BTreeMap<u32, u64> = cpus
-            .iter()
-            .filter_map(|(cpu, throttle)| {
-                throttle
-                    .value()
-                    .and_then(|throttle| throttle.core_time_ms.value().copied())
-                    .map(|ms| (*cpu, ms))
-            })
-            .collect();
-        if now.is_empty() {
-            return;
-        }
-        let rise = now
-            .iter()
-            .filter_map(|(cpu, ms)| {
-                self.throttling
-                    .last_ms
-                    .get(cpu)
-                    .map(|last| ms.saturating_sub(*last))
-            })
-            .max()
-            .unwrap_or(0);
-        self.throttling.last_ms = now;
-        if rise > 0 {
-            self.throttling.episode_ms += rise;
-        } else {
-            self.end_throttling(at);
-        }
-    }
-
-    fn end_throttling(&mut self, at: Duration) {
-        let episode = std::mem::take(&mut self.throttling.episode_ms);
-        if episode > 0 {
-            self.push_log(
-                at,
-                LogKind::Throttled {
-                    duration: Duration::from_millis(episode),
-                },
-            );
-        }
-    }
-
     fn on_turn_ended(
         &mut self,
         round: u64,
@@ -961,17 +892,13 @@ impl RunState {
                 turn.failed = true;
             }
         }
-        let clock_khz = match cpus.as_slice() {
-            [cpu] => self.clocks.get(cpu).copied(),
-            _ => None,
-        };
         let entry = ErrorEntry {
             error: error.clone(),
             at: self.time_into_run(at),
             step,
             cpus,
-            temperature: self.temperature,
-            clock_khz,
+            temperature: error.temperature,
+            clock_khz: error.clock_khz,
         };
         if self.errors.len() < ERROR_CAP {
             self.errors.push(entry.clone());
@@ -1077,7 +1004,6 @@ impl RunState {
 
     /// The run is over: its outcome, and "Ended: …" as the last line.
     fn finish(&mut self, at: Duration) {
-        self.end_throttling(at);
         let duration = self.time_into_run(at);
         let after = |when: Duration| when.saturating_sub(self.started.unwrap_or_default());
         let then = if self.failed() {

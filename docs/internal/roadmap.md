@@ -544,7 +544,25 @@ maintainer's choice.
    and a `result.json` that cannot be parsed and a journal cut at every line all load as ended
    without a result, never as a load error: Interrupted when cut before the first error, Failed
    "then interrupted" when cut after it, and in both cases with the time and the step where the run
-   ended.
+   ended. **Done** on 2026-12-04: `engine::record` (`Recorder` with its writer thread and `Sink`,
+   `RunInfo`, the journal's `Line`s, `ResultFile`, `load`), described in
+   [architecture.md](../architecture.md#the-run-record): checkpoints every 10 s and errors synced,
+   `samples.csv` flushed every 10 lines, a save bound of 5 s. The record is written by whoever runs
+   the test, not by the supervisor, since a sequence is several starts of the supervisor and one
+   record; so that the journal needs no samples, the supervisor now stamps each error with the
+   package temperature and the CPU's clock and reports throttling as `Throttled`, and `RunState`
+   reads no sample. `engine/tests/record.rs`: a real run with an error replays to the live state;
+   eight simulated hours on 32 CPUs write 2.4 MB of journal and 2.6 MB of samples; a locked record
+   loads as live; a journal cut at every byte of its last records, with a `result.json` that does
+   not parse, loads as Interrupted before the error and Failed "then interrupted" after it, with
+   time and step; a writer that never returns holds up neither a temperature stop (every engine
+   ended within the stop bound) nor the end (`finish` returns within its bound, the lock is
+   released, a next run starts); and a writer released after the bound publishes the verdict already
+   reported and changes no other file; a writer slow until it recovers loses routine lines but no
+   error and no end; two channels of one identity keep their own columns of `samples.csv`.
+   `engine/tests/supervisor.rs` checks that `Throttled` comes when an episode ends and at the
+   run's end. The harness's part (printing the save failure and exiting within the bound) is task
+   9's.
 9. **(code) Harness**: the commands `run`, `replay` and `machine`; the events are printed and the
    record is written. Done when: DW, plus on each architecture, every test kind the machine supports
    except Cooling runs from the harness in the Devel Flatpak, and its record replays to the same

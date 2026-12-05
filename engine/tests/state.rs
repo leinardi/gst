@@ -32,11 +32,6 @@ use engine::supervisor::{
     UnitResult,
 };
 use engine::test::{CoreRef, Kind};
-use machine::clock::{ClockSource, Clocks, CpuClock, Frequency};
-use machine::counters::{Counters, Interrupts, Throttle};
-use machine::sampler::Sample;
-use machine::sensors::{Channel, ChannelKind, SensorDevice, SensorId, Sensors};
-use machine::{Reading, Reason};
 use proptest::prelude::*;
 
 /// Events at whole seconds, in the order given.
@@ -99,7 +94,6 @@ fn setup(steps: Vec<StepSetup>, on_failure: OnFailure) -> Setup {
                 )
             })
             .collect(),
-        temperatures: vec![temperature_id()],
     }
 }
 
@@ -113,6 +107,8 @@ fn error(cpu: u32) -> EventKind {
         unit: Unit::Cpu(cpu),
         detail: ErrorDetail::Code("ERR_CARRY".to_owned()),
         output: None,
+        temperature: None,
+        clock_khz: None,
     })
 }
 
@@ -476,7 +472,7 @@ fn rule_33_a_stop_logs_the_request_then_the_end() {
         assert_eq!(feed.state.phase(), Phase::Stopping);
         let elapsed = feed.state.elapsed();
         // The time no longer advances while stopping.
-        feed.then(EventKind::Sample(Box::new(sample(None))));
+        feed.then(EventKind::Verified { unit: Unit::Cpu(0) });
         assert_eq!(feed.state.elapsed(), elapsed);
         feed.then(ended(0, UnitResult::NoErrorsBeforeStop))
             .at(EventKind::Finished);
@@ -521,168 +517,14 @@ fn rule_33_a_stop_logs_the_request_then_the_end() {
     ));
 }
 
-fn none<T>() -> Reading<T> {
-    Reading::NoValue(Reason::NotSampled)
-}
-
-fn temperature_id() -> SensorId {
-    SensorId {
-        driver: "k10temp".to_owned(),
-        device: "pci0000:00/0000:00:18.3".to_owned(),
-        channel: "temp1".to_owned(),
-    }
-}
-
-/// A sample with the processor at 81.5 °C, CPU 1 at 4.2 GHz, and CPU 0's throttle time given.
-fn sample(throttle_ms: Option<u64>) -> Sample {
-    throttled(&throttle_ms.map(|ms| vec![(0, ms)]).unwrap_or_default())
-}
-
-/// The same with each CPU's throttle time given; none when the list is empty.
-fn throttled(cpus: &[(u32, u64)]) -> Sample {
-    let throttle_ms = (!cpus.is_empty()).then_some(cpus);
-    let id = temperature_id();
-    Sample {
-        tick: 0,
-        at: Duration::ZERO,
-        clocks: Reading::Value(Clocks {
-            cpus: Reading::Value(vec![CpuClock {
-                id: 1,
-                current: Reading::Value(Frequency {
-                    khz: 4_200_000,
-                    source: ClockSource::KernelAverage,
-                }),
-                driver: none(),
-                governor: none(),
-                min_khz: none(),
-                max_khz: none(),
-                base_khz: none(),
-            }]),
-        }),
-        load: none(),
-        sensors: Reading::Value(Sensors {
-            devices: Reading::Value(vec![SensorDevice {
-                hwmon: "hwmon2".to_owned(),
-                driver: Reading::Value(id.driver.clone()),
-                device: Reading::Value(id.device.clone()),
-                channels: Reading::Value(vec![Channel {
-                    id: Some(id),
-                    kind: ChannelKind::Temperature,
-                    index: 1,
-                    label: none(),
-                    value: Reading::Value(81_500),
-                    limits: Vec::new(),
-                }]),
-            }]),
-        }),
-        counters: Reading::Value(Counters {
-            throttle: throttle_ms.map_or_else(none, |cpus| {
-                Reading::Value(
-                    cpus.iter()
-                        .map(|&(cpu, ms)| {
-                            (
-                                cpu,
-                                Reading::Value(Throttle {
-                                    core_count: 1,
-                                    core_time_ms: Reading::Value(ms),
-                                    package_count: none(),
-                                    package_time_ms: none(),
-                                }),
-                            )
-                        })
-                        .collect(),
-                )
-            }),
-            interrupts: Interrupts {
-                machine_check: none(),
-                thermal: none(),
-                deferred_error: none(),
-            },
-            edac: none(),
-            machine_check_banks: none(),
-        }),
-        pressure: none(),
-        power: none(),
-    }
-}
-
-#[test]
-fn an_error_keeps_its_moment_and_throttling_is_an_event() {
-    let mut feed = Feed::new(all_cores());
-    feed.at(EventKind::Started)
-        .then(EventKind::Sample(Box::new(sample(Some(1_000)))))
-        .then(EventKind::Sample(Box::new(sample(Some(15_000)))))
-        .then(error(1))
-        .then(EventKind::Sample(Box::new(sample(Some(15_000)))))
-        .then(EventKind::Error(RunError {
-            kind: ErrorKind::ReportedByKernel,
-            unit: Unit::Machine,
-            detail: ErrorDetail::Kernel {
-                counter: "machine check".to_owned(),
-                by: 2,
-            },
-            output: None,
-        }));
-    let (errors, dropped) = feed.state.errors();
-    assert_eq!(dropped, 0);
-    assert_eq!(errors.len(), 2);
-    assert_eq!(errors[0].at, Duration::from_secs(3));
-    assert_eq!(errors[0].cpus, [1]);
-    assert_eq!(errors[0].temperature, Some(81_500));
-    assert_eq!(errors[0].clock_khz, Some(4_200_000));
-    assert_eq!(errors[1].clock_khz, None);
-    let counts = feed.state.counts();
-    assert_eq!((counts.processor, counts.memory, counts.kernel), (1, 0, 2));
-    assert!(last_log(&feed.state).contains(&LogKind::Throttled {
-        duration: Duration::from_secs(14)
-    }));
-    assert!(feed.state.failed());
-}
-
-#[test]
-fn throttling_is_each_cpus_own_rise() {
-    let throttles = |state: &RunState| -> Vec<LogKind> {
-        last_log(state)
-            .into_iter()
-            .filter(|kind| matches!(kind, LogKind::Throttled { .. }))
-            .collect()
-    };
-    // CPU 0 throttled long before the run; CPU 1 throttles during it.
-    let mut feed = Feed::new(all_cores());
-    feed.at(EventKind::Started);
-    for cpu_1 in [0, 5_000, 20_000, 20_000] {
-        feed.then(EventKind::Sample(Box::new(throttled(&[
-            (0, 60_000),
-            (1, cpu_1),
-        ]))));
-    }
-    assert_eq!(
-        throttles(&feed.state),
-        [LogKind::Throttled {
-            duration: Duration::from_secs(20)
-        }]
-    );
-
-    // A CPU missing from a sample counts no rise when it comes back.
-    let mut feed = Feed::new(all_cores());
-    feed.at(EventKind::Started);
-    for cpus in [
-        vec![(0, 60_000), (1, 5)],
-        vec![(1, 5)],
-        vec![(0, 60_000), (1, 5)],
-        vec![(0, 60_000), (1, 5)],
-    ] {
-        feed.then(EventKind::Sample(Box::new(throttled(&cpus))));
-    }
-    assert!(throttles(&feed.state).is_empty());
-}
-
 fn memory_error() -> EventKind {
     EventKind::Error(RunError {
         kind: ErrorKind::Memory,
         unit: Unit::Memory,
         detail: ErrorDetail::None,
         output: None,
+        temperature: None,
+        clock_khz: None,
     })
 }
 
@@ -753,6 +595,48 @@ fn a_switch_to_battery_with_the_preference_off_is_an_event() {
             LogKind::Ended(Verdict::Passed)
         ]
     );
+}
+
+#[test]
+fn an_error_keeps_its_moment_and_throttling_is_an_event() {
+    let mut feed = Feed::new(all_cores());
+    feed.at(EventKind::Started)
+        .then(EventKind::Throttled {
+            duration: Duration::from_secs(14),
+        })
+        .then(EventKind::Error(RunError {
+            kind: ErrorKind::WrongResult,
+            unit: Unit::Cpu(1),
+            detail: ErrorDetail::None,
+            output: None,
+            temperature: Some(81_500),
+            clock_khz: Some(4_200_000),
+        }))
+        .then(EventKind::Error(RunError {
+            kind: ErrorKind::ReportedByKernel,
+            unit: Unit::Machine,
+            detail: ErrorDetail::Kernel {
+                counter: "machine check".to_owned(),
+                by: 2,
+            },
+            output: None,
+            temperature: Some(82_000),
+            clock_khz: None,
+        }));
+    let (errors, dropped) = feed.state.errors();
+    assert_eq!(dropped, 0);
+    assert_eq!(errors.len(), 2);
+    assert_eq!(errors[0].at, Duration::from_secs(2));
+    assert_eq!(errors[0].cpus, [1]);
+    assert_eq!(errors[0].temperature, Some(81_500));
+    assert_eq!(errors[0].clock_khz, Some(4_200_000));
+    assert_eq!(errors[1].clock_khz, None);
+    let counts = feed.state.counts();
+    assert_eq!((counts.processor, counts.memory, counts.kernel), (1, 0, 2));
+    assert!(last_log(&feed.state).contains(&LogKind::Throttled {
+        duration: Duration::from_secs(14)
+    }));
+    assert!(feed.state.failed());
 }
 
 #[test]
@@ -845,6 +729,8 @@ fn any_event() -> impl Strategy<Value = EventKind> {
                 by,
             },
             output: None,
+            temperature: None,
+            clock_khz: None,
         })),
         (0_u32..4, 0_u8..5).prop_map(|(cpu, result)| ended(
             cpu,

@@ -32,7 +32,7 @@ use crate::{plan, supervisor::SafetyStop};
 pub const BUSY_SHARE: f64 = 0.25;
 
 /// The temperature stop of Preferences (ui.md, "Safety and Errors").
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TemperaturePreference {
     /// The switch.
     pub enabled: bool,
@@ -41,7 +41,8 @@ pub struct TemperaturePreference {
 }
 
 /// Where the limit in force comes from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum LimitSource {
     /// "its own reported limit".
     Reported,
@@ -50,7 +51,7 @@ pub enum LimitSource {
 }
 
 /// The stop temperature in force for a run (rule 4: it is stored with the run).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Limit {
     /// In millidegrees Celsius.
     pub millidegrees: i64,
@@ -167,7 +168,7 @@ pub fn on_battery(power: &Power) -> Option<bool> {
 }
 
 /// What a run's safety checks act on: settled before the start and stored with the run.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Safety {
     /// The stop temperature in force.
     pub limit: Option<Limit>,

@@ -86,7 +86,7 @@ impl Reason {
 }
 
 /// What a second read of a wrong word gave.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Reread {
     /// The same wrong value.
@@ -118,8 +118,9 @@ pub struct ThreadProgress {
     pub sweeps: u64,
 }
 
-/// A wrong word.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Deserialize)]
+/// A wrong word. It is written back (in the run record) as the worker writes it, words in
+/// hexadecimal.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct MemoryError {
     /// The test that found it.
     pub test: Pattern,
@@ -128,22 +129,22 @@ pub struct MemoryError {
     /// Its round.
     pub round: u64,
     /// The virtual address of the word.
-    #[serde(deserialize_with = "hex")]
+    #[serde(deserialize_with = "hex", serialize_with = "to_hex")]
     pub address: u64,
     /// For the copy test, the address it was copied from.
-    #[serde(deserialize_with = "optional_hex")]
+    #[serde(deserialize_with = "optional_hex", serialize_with = "optional_to_hex")]
     pub source: Option<u64>,
     /// The value due.
-    #[serde(deserialize_with = "hex")]
+    #[serde(deserialize_with = "hex", serialize_with = "to_hex")]
     pub expected: u64,
     /// The value read.
-    #[serde(deserialize_with = "hex")]
+    #[serde(deserialize_with = "hex", serialize_with = "to_hex")]
     pub actual: u64,
     /// The bits that differ.
-    #[serde(deserialize_with = "hex")]
+    #[serde(deserialize_with = "hex", serialize_with = "to_hex")]
     pub difference: u64,
     /// What a second read gave.
-    #[serde(deserialize_with = "hex")]
+    #[serde(deserialize_with = "hex", serialize_with = "to_hex")]
     pub reread: u64,
     /// The second read compared with the first.
     pub reread_kind: Reread,
@@ -259,11 +260,33 @@ fn hex<'de, D: serde::Deserializer<'de>>(deserializer: D) -> Result<u64, D::Erro
         .ok_or_else(|| serde::de::Error::custom("not a hexadecimal word"))
 }
 
+#[expect(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "serde's serialize_with passes the field by reference"
+)]
+fn to_hex<S: serde::Serializer>(word: &u64, serializer: S) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&format!("{word:#018x}"))
+}
+
+#[expect(
+    clippy::ref_option,
+    reason = "serde's serialize_with passes the field by reference"
+)]
+fn optional_to_hex<S: serde::Serializer>(
+    word: &Option<u64>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    match word {
+        Some(word) => to_hex(word, serializer),
+        None => serializer.serialize_none(),
+    }
+}
+
 fn optional_hex<'de, D: serde::Deserializer<'de>>(
     deserializer: D,
 ) -> Result<Option<u64>, D::Error> {
     #[derive(serde::Deserialize)]
-    struct Word(#[serde(deserialize_with = "hex")] u64);
+    struct Word(#[serde(deserialize_with = "hex", serialize_with = "to_hex")] u64);
     let word: Option<Word> = serde::Deserialize::deserialize(deserializer)?;
     Ok(word.map(|word| word.0))
 }

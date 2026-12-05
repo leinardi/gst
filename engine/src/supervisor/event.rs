@@ -26,7 +26,7 @@ use crate::driver::ramtest::MemoryError;
 use crate::test::CoreRef;
 
 /// One thing that happened in a run.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RunEvent {
     /// The run it belongs to: events of an earlier run are told apart by it.
     pub generation: u64,
@@ -37,11 +37,13 @@ pub struct RunEvent {
 }
 
 /// What a [`RunEvent`] says.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum EventKind {
     /// The run began: the locks are held and the first engines are being started.
     Started,
-    /// A sample of the machine.
+    /// A sample of the machine: never in the journal (the record writes it to `samples.csv`).
+    #[serde(skip)]
     Sample(Box<Sample>),
     /// An engine process started on a unit.
     EngineStarted {
@@ -114,6 +116,12 @@ pub enum EventKind {
     Stopping(StopReason),
     /// The run cannot go on; its engines are being stopped.
     Aborted(Abort),
+    /// The processor throttled, by the kernel's count, for this long: an episode of samples whose
+    /// throttle time rose, reported when it ends.
+    Throttled {
+        /// How long.
+        duration: Duration,
+    },
     /// A laptop switched to battery while "Stop When Switched to Battery" is off: the run goes on.
     SwitchedToBattery,
     /// Every engine has ended and been reaped: the last event of a run.
@@ -124,7 +132,10 @@ pub enum EventKind {
 }
 
 /// What an engine works on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
 pub enum Unit {
     /// A logical CPU under Mlucas.
     Cpu(u32),
@@ -138,7 +149,8 @@ pub enum Unit {
 }
 
 /// How a unit ended.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum UnitResult {
     /// It did all its scheduled work, verified, with no error.
     Passed,
@@ -154,7 +166,7 @@ pub enum UnitResult {
 }
 
 /// An error of a unit.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RunError {
     /// Its kind.
     pub kind: ErrorKind,
@@ -164,11 +176,17 @@ pub struct RunError {
     pub detail: ErrorDetail,
     /// For a crash or a hang, the last text the engine printed, at most 4 KiB.
     pub output: Option<String>,
+    /// The package temperature of the last sample before it, in millidegrees Celsius: the
+    /// supervisor stamps it, so that a record replays it without the samples.
+    pub temperature: Option<i64>,
+    /// The clock of its CPU in that sample, in kHz, for an error on one CPU; stamped the same way.
+    pub clock_khz: Option<u64>,
 }
 
 /// The kinds of error (ui.md: "wrong result", "worker crashed", "worker hung", "diagnostic test
 /// failed", memory errors, kernel reports).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ErrorKind {
     /// A computation came out wrong.
     WrongResult,
@@ -185,7 +203,8 @@ pub enum ErrorKind {
 }
 
 /// The details of an error.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum ErrorDetail {
     /// Nothing more.
     None,
@@ -214,7 +233,8 @@ pub enum ErrorDetail {
 }
 
 /// Why a run stops before its scheduled end.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum StopReason {
     /// The user stopped it: "Stop requested by you".
     User,
@@ -229,7 +249,8 @@ pub enum StopReason {
 }
 
 /// The safety stops.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SafetyStop {
     /// The processor reached the limit in force.
     Temperature {
@@ -245,7 +266,8 @@ pub enum SafetyStop {
 }
 
 /// Why a run cannot go on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Abort {
     /// An engine could not be started: "The engine could not be started".
     NotStarted,
