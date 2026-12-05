@@ -176,6 +176,13 @@ jobs:
       - name: Launch the bundle on a headless weston
         run: scripts/smoke-test.sh gst-devel-${{ matrix.arch }}.flatpak
 
+      # Every test kind through the bundle's harness, its record replayed to the same verdict
+      # (make harness-check). It loads the engines for minutes, so it runs on a dispatch of the
+      # workflow, not on every push: the Processor Diagnostic is refused on aarch64.
+      - name: Run every test kind through the harness
+        if: github.event_name == 'workflow_dispatch'
+        run: scripts/harness-check.sh gst-devel-${{ matrix.arch }}.flatpak
+
       - name: Lint the Flatpak manifests
         run: make flatpak-lint-manifest FLATPAK_BUILDER_LINT=flatpak-builder-lint
 

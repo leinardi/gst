@@ -80,10 +80,11 @@ pub enum AcquireError {
     },
 }
 
-/// The active-run lock, held until dropped.
+/// The active-run lock, held until dropped, and until every handle [`ActiveRun::share`] made of
+/// it is dropped too.
 #[derive(Debug)]
 pub struct ActiveRun {
-    _held: File,
+    held: File,
     engines: PathBuf,
 }
 
@@ -126,8 +127,23 @@ impl ActiveRun {
         // Released here, before any guard of this run takes it shared.
         drop(probe);
         Ok(Self {
-            _held: active,
+            held: active,
             engines,
+        })
+    }
+
+    /// Another handle on the same hold, for one start of the supervisor within a run of several
+    /// (a sequence): a flock belongs to the open file description, which the duplicate shares, so
+    /// the lock stays held until this handle and every share of it are dropped, and no other run
+    /// can start between two steps.
+    ///
+    /// # Errors
+    ///
+    /// The descriptor could not be duplicated.
+    pub fn share(&self) -> io::Result<Self> {
+        Ok(Self {
+            held: self.held.try_clone()?,
+            engines: self.engines.clone(),
         })
     }
 
@@ -197,6 +213,20 @@ pub fn runtime_dir() -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_share_holds_the_lock_until_every_handle_is_dropped() {
+        let runtime = tempfile::tempdir().unwrap();
+        let run = ActiveRun::acquire(runtime.path()).unwrap();
+        let step = run.share().unwrap();
+        drop(step);
+        assert!(ActiveRun::acquire(runtime.path()).is_err());
+        let step = run.share().unwrap();
+        drop(run);
+        assert!(ActiveRun::acquire(runtime.path()).is_err());
+        drop(step);
+        drop(ActiveRun::acquire(runtime.path()).unwrap());
+    }
 
     #[test]
     fn a_second_start_is_refused_until_the_first_ends() {

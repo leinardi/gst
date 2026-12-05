@@ -184,7 +184,8 @@ pub struct WorkerLog {
 }
 
 /// The memory worker: it passes only with `done` `complete`, at least one round, no error and
-/// exit 0 (docs/architecture.md, "The memory test worker").
+/// exit 0 (docs/architecture.md, "The memory test worker"); `complete` without a round (its time
+/// ended first) is nothing verified.
 #[must_use]
 pub fn worker(ending: Ending, by: Option<Asked>, log: &WorkerLog) -> Judgement {
     let failed = log.failed || log.done.as_ref().is_some_and(|done| done.errors > 0);
@@ -203,6 +204,10 @@ pub fn worker(ending: Ending, by: Option<Asked>, log: &WorkerLog) -> Judgement {
             (_, Some(_)) | (Exit::Code(1), None) if failed => Judgement::end(End::Failed),
             (Exit::Code(0), Some(done)) if done.reason == Reason::Complete && done.rounds >= 1 => {
                 Judgement::end(End::Pass)
+            }
+            // Its time ended before a round did: it proved nothing (a pass needs a round).
+            (Exit::Code(0), Some(done)) if done.reason == Reason::Complete => {
+                Judgement::end(End::NothingVerified)
             }
             (Exit::Code(0), Some(done)) if done.reason == Reason::Stopped => {
                 Judgement::end(End::Stopped)
@@ -392,10 +397,7 @@ mod tests {
             failed: false,
             done: Some(done(Reason::Complete, 0, 0)),
         };
-        assert_eq!(
-            worker(engine(0), None, &no_round).end,
-            End::Aborted(Abort::WorkerEnd)
-        );
+        assert_eq!(worker(engine(0), None, &no_round).end, End::NothingVerified);
         let stopped = WorkerLog {
             failed: false,
             done: Some(done(Reason::Stopped, 0, 0)),

@@ -25,6 +25,7 @@ pub mod process;
 pub mod record;
 pub mod safety;
 pub mod sequence;
+pub mod session;
 pub mod state;
 pub mod supervisor;
 pub mod test;

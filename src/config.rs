@@ -32,6 +32,9 @@ pub const GETTEXT_PACKAGE: &str =
     default_env(option_env!("GETTEXT_PACKAGE"), env!("CARGO_PKG_NAME"));
 /// Where the compiled translations are installed.
 pub const LOCALEDIR: &str = default_env(option_env!("LOCALEDIR"), "/usr/share/locale");
+/// Where the engines, `gst-ramtest` and `gst-engine-guard` are installed (`/app/libexec` in the
+/// Flatpak); the harness's `--libexec` overrides it.
+pub const LIBEXECDIR: &str = default_env(option_env!("LIBEXECDIR"), "/usr/local/libexec");
 /// Where the `GResource` bundle is installed.
 pub const PKGDATADIR: &str = default_env(
     option_env!("PKGDATADIR"),

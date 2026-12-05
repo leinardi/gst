@@ -57,6 +57,7 @@ make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (m
 make flatpak-install  # the same, installed for the user: flatpak run com.leinardi.gst.Devel
 make flatpak-bundle   # _flatpak/com.leinardi.gst.Devel.flatpak
 make smoke-test    # flatpak-bundle, then launch it on a headless weston: window mapped, app.quit, exit 0
+make harness-check # flatpak-bundle, then every test kind and a sequence through gst harness, replayed
 make flatpak-build-stable  # the stable manifest offline from a clean state, then its binaries and licences
 make flatpak-lint-manifest # flatpak-builder-lint on both manifests (also a pre-commit hook)
 make flatpak-lint-repo     # flatpak-builder-lint on _flatpak/repo
@@ -151,6 +152,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `build-aux/*.json`, `build-aux/modules/**`, `build-aux/patches/**` | `make flatpak-lint-manifest`, `make flatpak-build` (engine self-test, strict), `make smoke-test`, `make flatpak-build-stable` |
 | `tests/engine-selftest.sh`, `tests/meson.build` | `make flatpak-build` (it runs only there) |
 | `scripts/smoke-test.sh` | `make smoke-test` |
+| `scripts/harness-check.sh`, `src/harness.rs`, `engine/src/session.rs` | `make harness-check` |
 | `scripts/check-flatpak-app.sh` | `make flatpak-build-stable` |
 | `.mk/meson.mk`, `.mk/verify.mk`, `.mk/flatpak.mk` | `make help`, and the targets the edit touched |
 | `meta/**` | `make verify` |

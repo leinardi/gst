@@ -206,7 +206,7 @@ common events: progress, error, ended.
 
 | Driver | Process | Reports through | An error is |
 | --- | --- | --- | --- |
-| Mlucas | One per logical CPU under test: `mlucas-<build> -fft <length> -iters <1000, or 100 above 512K> -cpu N -shift 0 -loop 0 -report <fifo>`, in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
+| Mlucas | One per logical CPU under test: `mlucas-<build> -fft <length> -iters <1000, or 100 above 512K> -cpu N -shift 0 -loop 0 -report <fifo>` (on aarch64 at 128K and above, `-radset <radices>` after `-fft`), in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
 | OpenDCDiag | One, with `--cpuset` and `--retest-on-failure=0` | Its YAML log on a pipe | a test with `result: fail`, with the logical CPU and, for wrong data, expected and actual values |
 | Memory | `gst-ramtest`, one process | JSON lines on its standard output | an `error` event: address (both addresses for a copy test), expected, actual, bits, second read, test, thread |
 
@@ -214,6 +214,13 @@ common events: progress, error, ended.
   for diagnosis and attached to a crash or a hang; its start-up text is on standard output and never
   parsed.
 - `-shift 0` is always passed with `-loop`. Other shifts fail on a healthy CPU.
+- On ARMv8 every radix set whose leading radix is 128 or 1024 halts by itself with `ERR_ROUNDOFF`
+  (a roundoff of 0.5) at the self-test's exponent, the largest of its length: 2 of the 5 sets at
+  128K, 1 of 7 at 256K, 1 of 9 at 512K, 3 of 12 at 1024K, 3 of 10 at 2048K, and none from 8K to
+  64K (every radix set of every length, `mlucas-asimd` in the Devel Flatpak on GitHub's arm64
+  runner, 2026-12-05). There a process is given one radix set that passes (`-radset`, the table
+  `ARMV8_RADIX_SETS` of `engine::plan`), a different one for each CPU and each slice so that a run
+  covers them; elsewhere Mlucas tries every set of the length.
 - A round-off rejection (`"status":"roundoff"`) is not an error.
 - The cooling test and the processor half of Processor and Memory are Mlucas plans: every logical
   CPU, small sizes for heat, large sizes next to the memory test.
@@ -556,6 +563,24 @@ on 32 CPUs stay a few megabytes.
   and turn of that line. This is also what a failed save leaves: History shows the record as its
   files prove it, and a journal that reached the run's end replays to the verdict itself.
 
+### A run
+
+`engine::session` runs a test or a sequence the way the harness and the application start one, so
+both share it. `Planned::new` plans every step on this machine (a step whose test is not available
+here keeps its reason and is skipped) and settles what `run.json` holds before the start: the
+setup of each step, the safety stops in force (rule 4), the snapshot. `session::run` refuses a run
+none of whose steps can run, with the reason of its first step, and takes the active-run lock,
+before any record exists: a refused start leaves nothing in History. It then creates the record and
+holds the lock until the record has ended, across every step, so no other run starts between two
+steps of a sequence (each start of the supervisor gets a share of it, `ActiveRun::share`, a
+duplicate of the locked descriptor). While the run's state has a next step it makes the step's
+directory below `$XDG_RUNTIME_DIR/gst`, starts a sampler and the supervisor (each step a
+generation), records each event and hands it on, and ends at `Finished`. A flag (set by SIGINT or
+SIGTERM in the harness) stops the run as the user would, which also ends a sequence; set before a
+step starts, the step is recorded as started and stopped at once with no engine started, so the run
+still ends Stopped and is saved. The record is ended within the save bound whatever happens. A step
+that cannot start after the first leaves the record without a verdict, so it loads as interrupted.
+
 ## The memory worker
 
 `gst-ramtest` grows out of the prototype of [spike 2](internal/research/spikes/04-ram-engine.md):
@@ -668,7 +693,8 @@ or the time asked for), `stopped` (by command or the end of input), `errors-limi
 | 0 | No error, and the run ended `complete` or `stopped` |
 
 Exit status 0 alone is not a pass. A run passed only when its `done` line (version 1) says
-`complete` with at least one round and no errors, and the reaped exit status agrees: 0. A valid
+`complete` with at least one round and no errors, and the reaped exit status agrees: 0;
+`complete` with no round (its time ended before a round did) is "Nothing verified". A valid
 `done` followed by a signal or another status is no completion: the run is Aborted, or Failed
 when an `error` line was received. `stopped` becomes the verdict Stopped, never Passed. With
 errors the verdict is Failed whatever the reason, which only says how it ended ("then stopped",
@@ -876,6 +902,39 @@ input that can be wrong.
 
 Two development-only entry points run before GTK starts, as in GX52: the demo mode, and a harness
 that runs a test from the command line and prints its events.
+
+### The harness
+
+`gst harness` is taken before GTK starts, by a development build only (`config::is_devel`):
+
+- `machine` prints the snapshot as JSON.
+- `run <kind> [options]` and `run --sequence <file> [options]` plan the test, or the sequence's
+  runs, and run them through `engine::session` with the live sampler, from the engines in
+  `LIBEXECDIR` (`/app/libexec` in the Flatpak), or in `GST_LIBEXEC_DIR` when it is set (as for
+  the application), or in `--libexec`, which overrides both, into the Devel
+  profile's records (`gst-devel/runs`; `--runs` overrides it). Every event but the samples is
+  printed as a JSON line, and a last line `{"end": {...}}` gives the record's directory, the
+  outcome and why the record was not saved, if it was not. `--seconds` runs every step for that
+  long instead of its own length: until the cooling result of task 10 it is how Cooling runs for
+  a fixed time. `--rounds` on Processor and Memory is the memory worker's rounds, which end the
+  test. The other options set the length (`--minutes`, `--rounds`), the CPUs, the memory
+  size, "stop at the first error", the temperature stop and the stop on battery. A test this
+  machine cannot run prints `{"refused": "<reason>"}`.
+- `replay <directory>` loads a record and prints its status, the verdict of `result.json` and the
+  verdict its journal replays to, with the steps and the counts.
+
+The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
+could not start), 4 refused here, 5 record not saved, because the save bound passed or a write
+failed (the verdict is printed all the same), 1 any other error. `--temperature-limit` takes the
+50 to 110 °C of Preferences.
+`scripts/harness-check.sh` (`make harness-check`, and a step of the Devel Flatpak job on a dispatch
+of the CI workflow) installs the bundle into a fresh user installation and runs every kind for 20 s
+(Memory, and Processor and Memory, for one round of 1 GiB instead: a round takes seconds alone on a
+desktop and minutes beside every Mlucas on a small runner, and only a completed round passes),
+then a sequence of two steps, and requires each to pass and its record to hold
+and replay to the verdict the run reported. A kind may be refused only where that is expected: the
+Processor Diagnostic on aarch64, or on x86-64 without AVX2, and Cooling without a processor
+temperature sensor.
 
 ## Decided during implementation
 

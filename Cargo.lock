@@ -513,6 +513,7 @@ dependencies = [
 name = "gst"
 version = "0.0.0"
 dependencies = [
+ "engine",
  "gettext-rs",
  "gtk4",
  "libadwaita",

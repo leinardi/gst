@@ -90,6 +90,14 @@ flatpak-lint-repo: ## Lint the repository flatpak-build exported (a release gate
 smoke-test: flatpak-bundle ## Launch the Devel bundle on a headless weston, wait for the window, quit it (exit 0)
 	scripts/smoke-test.sh $(FLATPAK_BUNDLE)
 
+# Every test kind through the harness of the bundle just built (scripts/harness-check.sh): a fresh
+# user installation, each kind for HARNESS_SECONDS, its record replayed to the same verdict.
+HARNESS_SECONDS ?= 20
+
+.PHONY: harness-check
+harness-check: flatpak-bundle ## Run every test kind through the Devel bundle's harness and replay each record
+	scripts/harness-check.sh $(FLATPAK_BUNDLE) $(HARNESS_SECONDS)
+
 # The stable build gate: the Flathub-style manifest from a clean state directory, so nothing comes
 # from a cache. Its build phase has no network (only flatpak-builder's download phase fetches
 # sources), so it proves cargo-sources.json is enough for an offline build; then the binary, the

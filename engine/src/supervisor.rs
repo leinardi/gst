@@ -503,10 +503,12 @@ impl Runner {
             .max()
             .unwrap_or(length.kilo);
         let watchdog = self.settings.bounds.mlucas_watchdog(largest);
+        let turn = usize::try_from(cpu).unwrap_or_default().wrapping_add(index);
         let role = Role::Mlucas {
             cpu,
             index,
             length,
+            radices: crate::plan::radix_set(mlucas.build, length.kilo, turn),
             slice: mlucas.slice,
             watchdog,
         };

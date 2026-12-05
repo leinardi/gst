@@ -567,7 +567,23 @@ maintainer's choice.
    record is written. Done when: DW, plus on each architecture, every test kind the machine supports
    except Cooling runs from the harness in the Devel Flatpak, and its record replays to the same
    verdict; on aarch64 the Processor Diagnostic is refused with its reason. Until task 10, Cooling
-   runs for a fixed duration.
+   runs for a fixed duration. **Done** on 2026-12-05: `gst harness run` (a kind or `--sequence`),
+   `replay` and `machine` ([architecture.md](../architecture.md#the-harness)), over
+   `engine::session`, which plans the steps, runs each start of the supervisor with the live sampler
+   into one record and is what the application will use ([A run](../architecture.md#a-run)).
+   `scripts/harness-check.sh` (`make harness-check`, and a step of the Devel Flatpak job on a
+   dispatch of CI) runs every kind in the Devel Flatpak, then a sequence of two steps, and replays
+   each record. On the 5950X every kind passed, Cooling included (20 s), and replayed to the same
+   verdict; on GitHub's runners (CI run 47508321064) every kind passed on x86-64 and aarch64 but
+   Cooling, refused for want of a temperature sensor, and the Processor Diagnostic on aarch64,
+   refused with "This one is not an x86 processor". Found on the way: on aarch64 Mlucas halted
+   with `ERR_ROUNDOFF` on every radix set with the leading radix 128 or 1024 from 128K up, so
+   Medium and Large failed on a healthy machine; `mlucas-asimd` now gets one passing radix set
+   per process there (`-radset`, measured on the runner,
+   [architecture.md](../architecture.md#engine-drivers)). And a memory worker whose time ended
+   before its first round (`complete` with 0 rounds) was judged a worker end; it is "Nothing
+   verified" now, the rule of task 6. `engine/tests/session.rs` covers a sequence with a skipped
+   step replaying to its verdict, a stop ending the sequence, and a refusal before any record.
 10. **(code) Cooling result**, in two steps. First the classification of a series: limited by
     temperature, by power or by clock, tested on the series of spike 3 (temperature on the desktop,
     power on the laptop). Then, with the full-length recordings that "By hand" takes with the

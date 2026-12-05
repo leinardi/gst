@@ -24,11 +24,15 @@ use std::{collections::BTreeSet, path::Path, time::Duration};
 use engine::{
     estimate::{estimate, memory_preparation, memory_round},
     inventory::{CpuMask, Engine, Inventory},
-    plan::{MLUCAS_RESIDENT_LARGE, Plan, Span, Unavailable, Work, core_ranks, memory_sizes},
+    plan::{
+        MLUCAS_RESIDENT_LARGE, Plan, Span, Unavailable, Work, core_ranks, fft_lengths,
+        memory_sizes, radix_set,
+    },
     sequence::Sequence,
     test::{
-        CoreByCoreOptions, CoreOrder, CoreRef, CoreThreads, CpuChoice, InstructionSet, Kind,
-        Length, MemoryOptions, Minutes, Options, Processor, Rounds, Test, Threads,
+        ComputationSize, CoreByCoreOptions, CoreOrder, CoreRef, CoreThreads, CpuChoice,
+        InstructionSet, Kind, Length, MemoryOptions, Minutes, Options, Processor, Rounds, Test,
+        Threads,
     },
 };
 use machine::{Root, Snapshot, cpulist::CpuList, features::MlucasBuild, recording::Recording};
@@ -474,4 +478,35 @@ fn estimates_add_up() {
         .with_length(Length::UntilStopped)
         .unwrap();
     assert_eq!(estimate(&plan(&until, &desktop).unwrap()), None);
+}
+
+#[test]
+fn on_armv8_mlucas_runs_only_radix_sets_that_pass_and_covers_them() {
+    // x86-64: Mlucas tries every radix set of every length.
+    for build in [MlucasBuild::Sse2, MlucasBuild::Avx2, MlucasBuild::Avx512] {
+        for length in fft_lengths(ComputationSize::All) {
+            assert_eq!(radix_set(build, length.kilo, 0), None);
+        }
+    }
+    // ARMv8: none at the lengths that pass whole, else never a leading radix of 128 or 1024,
+    // a different set for each turn, and every product the length.
+    for length in fft_lengths(ComputationSize::All) {
+        let sets: BTreeSet<&[u32]> = (0..16)
+            .filter_map(|turn| radix_set(MlucasBuild::Asimd, length.kilo, turn))
+            .collect();
+        if length.kilo <= 64 {
+            assert!(sets.is_empty(), "{} K", length.kilo);
+            continue;
+        }
+        assert!(sets.len() >= 3, "{} K: {sets:?}", length.kilo);
+        assert_ne!(
+            radix_set(MlucasBuild::Asimd, length.kilo, 0),
+            radix_set(MlucasBuild::Asimd, length.kilo, 1)
+        );
+        for set in sets {
+            assert!(![128, 1024].contains(&set[0]), "{} K: {set:?}", length.kilo);
+            // Mlucas's complex radices multiply to half the length in doubles: kilo K = 2 * 512 * kilo.
+            assert_eq!(set.iter().product::<u32>(), length.kilo * 512, "{set:?}");
+        }
+    }
 }

@@ -254,6 +254,7 @@ enum Message {
     },
     Result(Vec<u8>),
     /// Answered once everything before it is written (tests).
+    #[cfg(feature = "test-util")]
     Settle(mpsc::Sender<()>),
 }
 
@@ -294,6 +295,7 @@ fn write_loop(
                 let _gone = done.send(published);
                 return;
             }
+            #[cfg(feature = "test-util")]
             Message::Settle(answer) => {
                 let _gone = answer.send(());
             }

@@ -18,6 +18,7 @@ cargo_vars = {
     'GETTEXT_PACKAGE': gettext_package,
     'LOCALEDIR': localedir,
     'PKGDATADIR': pkgdatadir,
+    'LIBEXECDIR': libexecdir,
 }
 cargo_env = environment(cargo_vars)
 
