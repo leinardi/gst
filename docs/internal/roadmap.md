@@ -683,12 +683,26 @@ application has to be taken before this milestone, since the name is in the meta
   copy, or `--json` with a version, and its exit statuses are documented. The commands that exist
   only to develop GST (`trial`, `replay`, `--mislabel`) stay in the harness, in the Devel
   build.
+- The report for support: one archive the user saves and attaches to an issue by hand (nothing is
+  sent; the application only offers the link to the issue tracker). It holds a `README.txt` that
+  says what is inside and what was removed, the hardware text with the versions, the build, the
+  sandbox and the engines found, the same as versioned JSON, the redacted recording of M1 widened
+  to a fixed read-only list of places (every hwmon device, `/proc/modules`, the devices behind
+  sensors and SPD, the power and thermal classes), the recent log lines (kept in memory, since the
+  log goes only to standard error), and, if the user chooses, the records of recent runs. It goes
+  through the redaction and the validation of the capture tool, and its recording replays as a
+  test fixture, so a report can become a test. It is reached from the Troubleshooting section of
+  the About dialog (with the short summary as its debugging information), from the states that
+  point at a problem (no sensors, an engine that could not start, an Aborted run), and as
+  `gst report` on the command line. The issue template asks for it.
 
 **Done when** the remaining states of section 13 of the brief can be shown in the demo mode, and a
 run recorded by M3's harness opens in the History view. Also, in the installed Flatpak, each command
 agrees with its view: `gst hardware` prints the text the Hardware view copies, `gst sensors` the
 values of the Sensors view, `gst history` its list, and a test started with `gst run` is stopped
-with Ctrl+C, refused while the window runs one, and opens in the History view.
+with Ctrl+C, refused while the window runs one, and opens in the History view. And a report saved
+on the development machine and on a laptop holds none of their serial numbers, and its recording
+replays to the snapshot it was taken with.
 
 ## M7: background, tray, notifications
 
