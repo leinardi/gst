@@ -1,0 +1,963 @@
+command-line: 'opendcdiag --cpuset=1 -T 20s --strict-runtime -F -Y -o run.yaml'
+version: opendcdiag-f428e9a0108f
+os: Linux 7.0.0-44-generic
+runtime: glibc 2.43
+openssl: null
+timing: { duration: 1000.000, timeout: 300000.000 }
+cpu-info:
+- { logical: 1, package: 0, numa_node: 0, module: 1, core: 1, thread: 0, family: 25, model: 0x1, stepping: 2, microcode: 0xa201213, ppin: null }   # 0
+cache-info:
+  L1:
+    size: { instruction: 32768, data: 32768 }
+  L2:
+    size: { unified: 524288 }
+  L3:
+    size: { unified: 33554432 }
+    breakdown:
+    - { size: 33554432, starting_cpu: 1, count: 1 }
+test-plans:
+  fullsocket: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+  core_groups: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+  heuristic: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+tests:
+- test: ifs_array_bist
+  details: { quality: production, description: "Array BIST: Intel In-Field Scan (IFS) hardware selftest for cache and registers" }
+  state: { seed: 'LCG:126157177', iteration: 0, retry: false }
+  time-at-start: { elapsed:      0.000, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: skip
+  skip-category: OsNotSupported
+  skip-reason: 'could not find IFS control files in intel_ifs_1: either IFS is not supported on this system or this kernel does not support IFS (No such file or directory)'
+  time-at-end:   { elapsed:     10.000, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 3.869
+- test: ifs
+  details: { quality: production, description: "Intel In-Field Scan (IFS) hardware selftest" }
+  state: { seed: 'LCG:1616951722', iteration: 0, retry: false }
+  time-at-start: { elapsed:     20.001, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: skip
+  skip-category: OsNotSupported
+  skip-reason: 'could not find IFS control files in intel_ifs_0: either IFS is not supported on this system or this kernel does not support IFS (No such file or directory)'
+  time-at-end:   { elapsed:     31.002, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 2.724
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1583422447', iteration: 0, retry: false }
+  time-at-start: { elapsed:     41.003, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:     60.005, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.569
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:146975113', iteration: 1, retry: false }
+  time-at-start: { elapsed:     66.005, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:     87.007, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.634
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1497193582', iteration: 2, retry: false }
+  time-at-start: { elapsed:     97.008, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    117.010, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.437
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1764224231', iteration: 3, retry: false }
+  time-at-start: { elapsed:    127.010, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    148.012, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.588
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:256349169', iteration: 4, retry: false }
+  time-at-start: { elapsed:    158.013, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    179.015, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.199
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:429962785', iteration: 5, retry: false }
+  time-at-start: { elapsed:    189.016, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    210.018, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.896
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1451630127', iteration: 6, retry: false }
+  time-at-start: { elapsed:    219.018, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    240.020, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.485
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1393942454', iteration: 7, retry: false }
+  time-at-start: { elapsed:    250.021, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    270.023, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.108
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:2038569230', iteration: 8, retry: false }
+  time-at-start: { elapsed:    280.024, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    301.025, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.635
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1779628496', iteration: 9, retry: false }
+  time-at-start: { elapsed:    310.026, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    331.028, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.718
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:806283122', iteration: 10, retry: false }
+  time-at-start: { elapsed:    341.029, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    362.031, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.359
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1246447481', iteration: 11, retry: false }
+  time-at-start: { elapsed:    372.031, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    393.033, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.458
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1217017352', iteration: 12, retry: false }
+  time-at-start: { elapsed:    403.034, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    424.036, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.778
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:81951060', iteration: 13, retry: false }
+  time-at-start: { elapsed:    433.037, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    454.038, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.776
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:194739486', iteration: 14, retry: false }
+  time-at-start: { elapsed:    464.039, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    485.041, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.641
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:733805787', iteration: 15, retry: false }
+  time-at-start: { elapsed:    495.042, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    516.044, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.721
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:943870659', iteration: 16, retry: false }
+  time-at-start: { elapsed:    525.045, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    541.046, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.109
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:567525837', iteration: 17, retry: false }
+  time-at-start: { elapsed:    546.046, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    569.048, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.544
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1738276695', iteration: 18, retry: false }
+  time-at-start: { elapsed:    580.049, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    600.051, now: !!timestamp '2026-12-02T12:10:30Z' }
+  test-runtime: 10.534
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1873288761', iteration: 19, retry: false }
+  time-at-start: { elapsed:    611.052, now: !!timestamp '2026-12-02T12:10:30Z' }
+  result: pass
+  time-at-end:   { elapsed:    631.054, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.740
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1427858002', iteration: 20, retry: false }
+  time-at-start: { elapsed:    641.055, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    661.056, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.153
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:645964077', iteration: 21, retry: false }
+  time-at-start: { elapsed:    666.057, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    687.058, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.464
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:2016890074', iteration: 22, retry: false }
+  time-at-start: { elapsed:    694.059, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    714.061, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.214
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1129625309', iteration: 23, retry: false }
+  time-at-start: { elapsed:    724.062, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    739.063, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.181
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1386009762', iteration: 24, retry: false }
+  time-at-start: { elapsed:    749.064, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    769.065, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.285
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1371682864', iteration: 25, retry: false }
+  time-at-start: { elapsed:    779.066, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    800.068, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.211
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1287723840', iteration: 26, retry: false }
+  time-at-start: { elapsed:    806.069, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    826.070, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.216
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:803318225', iteration: 27, retry: false }
+  time-at-start: { elapsed:    831.071, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    851.073, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.118
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:2009308743', iteration: 28, retry: false }
+  time-at-start: { elapsed:    861.073, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    877.075, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.277
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:243416598', iteration: 29, retry: false }
+  time-at-start: { elapsed:    887.076, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    908.077, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.264
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1079569321', iteration: 30, retry: false }
+  time-at-start: { elapsed:    918.078, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    938.080, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.042
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1052515889', iteration: 31, retry: false }
+  time-at-start: { elapsed:    943.080, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    959.082, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.129
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:826357193', iteration: 32, retry: false }
+  time-at-start: { elapsed:    968.083, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:    988.084, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.290
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1726803925', iteration: 33, retry: false }
+  time-at-start: { elapsed:    998.085, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1013.086, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 9.565
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:2121989017', iteration: 34, retry: false }
+  time-at-start: { elapsed:   1019.087, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1040.089, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.028
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:2004328648', iteration: 35, retry: false }
+  time-at-start: { elapsed:   1046.089, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1068.091, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.148
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:367419317', iteration: 36, retry: false }
+  time-at-start: { elapsed:   1078.092, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1099.094, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.349
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1777893981', iteration: 37, retry: false }
+  time-at-start: { elapsed:   1108.095, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1129.096, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.393
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:831371790', iteration: 38, retry: false }
+  time-at-start: { elapsed:   1139.097, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1158.099, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 9.179
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1120763601', iteration: 39, retry: false }
+  time-at-start: { elapsed:   1163.099, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1184.101, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.465
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:971748647', iteration: 40, retry: false }
+  time-at-start: { elapsed:   1194.102, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1214.104, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.108
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1941121563', iteration: 41, retry: false }
+  time-at-start: { elapsed:   1219.104, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1239.106, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 9.835
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:872481669', iteration: 42, retry: false }
+  time-at-start: { elapsed:   1244.106, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1265.108, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.324
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1260842982', iteration: 43, retry: false }
+  time-at-start: { elapsed:   1275.109, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1295.111, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 9.965
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:317544495', iteration: 44, retry: false }
+  time-at-start: { elapsed:   1305.111, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1325.113, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.371
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1599529506', iteration: 45, retry: false }
+  time-at-start: { elapsed:   1335.114, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1355.116, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.374
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:261739888', iteration: 46, retry: false }
+  time-at-start: { elapsed:   1365.117, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1385.118, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.179
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:799838347', iteration: 47, retry: false }
+  time-at-start: { elapsed:   1395.119, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1416.121, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.440
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1535842271', iteration: 48, retry: false }
+  time-at-start: { elapsed:   1426.122, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1448.124, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.654
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1211801707', iteration: 49, retry: false }
+  time-at-start: { elapsed:   1458.125, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1480.126, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.029
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1720621611', iteration: 50, retry: false }
+  time-at-start: { elapsed:   1490.127, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1510.129, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.151
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:48253209', iteration: 51, retry: false }
+  time-at-start: { elapsed:   1520.130, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1541.132, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 10.926
+- test: eigen_gemm_double14
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1358378291', iteration: 52, retry: false }
+  time-at-start: { elapsed:   1550.133, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1566.134, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 5.426
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1160291010', iteration: 0, retry: false }
+  time-at-start: { elapsed:   1583.135, now: !!timestamp '2026-12-02T12:10:31Z' }
+  result: pass
+  time-at-end:   { elapsed:   1619.138, now: !!timestamp '2026-12-02T12:10:31Z' }
+  test-runtime: 27.238
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:2033829950', iteration: 1, retry: false }
+  time-at-start: { elapsed:   1627.139, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   1664.142, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 26.970
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:643110198', iteration: 2, retry: false }
+  time-at-start: { elapsed:   1673.143, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   1709.146, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 26.935
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1696250273', iteration: 3, retry: false }
+  time-at-start: { elapsed:   1717.147, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   1755.150, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.734
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:440435167', iteration: 4, retry: false }
+  time-at-start: { elapsed:   1763.151, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   1800.154, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.195
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:157840957', iteration: 5, retry: false }
+  time-at-start: { elapsed:   1807.155, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   1845.158, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.588
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:2016339438', iteration: 6, retry: false }
+  time-at-start: { elapsed:   1853.158, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   1891.162, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.297
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:319678717', iteration: 7, retry: false }
+  time-at-start: { elapsed:   1899.162, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   1935.166, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 26.159
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1541344612', iteration: 8, retry: false }
+  time-at-start: { elapsed:   1945.166, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   1983.170, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.342
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:527331890', iteration: 9, retry: false }
+  time-at-start: { elapsed:   1990.170, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2029.174, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 28.104
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:713994299', iteration: 10, retry: false }
+  time-at-start: { elapsed:   2036.174, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2074.177, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.307
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:253756326', iteration: 11, retry: false }
+  time-at-start: { elapsed:   2081.178, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2119.181, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.345
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1972373505', iteration: 12, retry: false }
+  time-at-start: { elapsed:   2127.182, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2166.185, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 28.570
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1901453757', iteration: 13, retry: false }
+  time-at-start: { elapsed:   2172.186, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2211.189, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 28.702
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1623231367', iteration: 14, retry: false }
+  time-at-start: { elapsed:   2218.190, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2255.193, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.359
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1912972015', iteration: 15, retry: false }
+  time-at-start: { elapsed:   2264.194, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2302.197, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 27.324
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1422798712', iteration: 16, retry: false }
+  time-at-start: { elapsed:   2310.198, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2348.201, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 28.558
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1242112245', iteration: 17, retry: false }
+  time-at-start: { elapsed:   2355.202, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2394.205, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 28.608
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:256754155', iteration: 18, retry: false }
+  time-at-start: { elapsed:   2400.205, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2438.209, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 28.093
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:651689168', iteration: 19, retry: false }
+  time-at-start: { elapsed:   2447.209, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2484.213, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 26.922
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1347367272', iteration: 20, retry: false }
+  time-at-start: { elapsed:   2492.213, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2530.217, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 28.249
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:75853670', iteration: 21, retry: false }
+  time-at-start: { elapsed:   2537.217, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2576.221, now: !!timestamp '2026-12-02T12:10:32Z' }
+  test-runtime: 28.497
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:72886435', iteration: 22, retry: false }
+  time-at-start: { elapsed:   2584.221, now: !!timestamp '2026-12-02T12:10:32Z' }
+  result: pass
+  time-at-end:   { elapsed:   2622.224, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 27.986
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:722890099', iteration: 23, retry: false }
+  time-at-start: { elapsed:   2629.225, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   2667.228, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 27.339
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:166188726', iteration: 24, retry: false }
+  time-at-start: { elapsed:   2672.229, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   2710.232, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 27.851
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:1244571201', iteration: 25, retry: false }
+  time-at-start: { elapsed:   2719.233, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   2757.236, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 28.262
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:841418646', iteration: 26, retry: false }
+  time-at-start: { elapsed:   2764.237, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   2802.240, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 27.941
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:761245355', iteration: 27, retry: false }
+  time-at-start: { elapsed:   2810.241, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   2848.244, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 27.184
+- test: eigen_gemm_cdouble_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (cplx double, dynamic, square)" }
+  state: { seed: 'LCG:481847388', iteration: 28, retry: false }
+  time-at-start: { elapsed:   2856.245, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   2877.246, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 11.627
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:2007369138', iteration: 0, retry: false }
+  time-at-start: { elapsed:   2889.247, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   2943.252, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.514
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1106024111', iteration: 1, retry: false }
+  time-at-start: { elapsed:   2952.253, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3005.257, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.365
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:298914014', iteration: 2, retry: false }
+  time-at-start: { elapsed:   3012.258, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3061.262, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.732
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:2083229248', iteration: 3, retry: false }
+  time-at-start: { elapsed:   3069.263, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3124.268, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.710
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1489775786', iteration: 4, retry: false }
+  time-at-start: { elapsed:   3131.268, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3185.273, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.515
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:182078917', iteration: 5, retry: false }
+  time-at-start: { elapsed:   3193.273, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3247.278, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.453
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1628318983', iteration: 6, retry: false }
+  time-at-start: { elapsed:   3252.278, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3301.283, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.532
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:536664546', iteration: 7, retry: false }
+  time-at-start: { elapsed:   3310.283, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3360.288, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.530
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:239066205', iteration: 8, retry: false }
+  time-at-start: { elapsed:   3369.289, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3424.293, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 44.093
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1535146224', iteration: 9, retry: false }
+  time-at-start: { elapsed:   3433.294, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3482.298, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.440
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1972655322', iteration: 10, retry: false }
+  time-at-start: { elapsed:   3488.299, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3542.303, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.236
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:472656635', iteration: 11, retry: false }
+  time-at-start: { elapsed:   3549.304, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3603.309, now: !!timestamp '2026-12-02T12:10:33Z' }
+  test-runtime: 43.366
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:742162357', iteration: 12, retry: false }
+  time-at-start: { elapsed:   3612.309, now: !!timestamp '2026-12-02T12:10:33Z' }
+  result: pass
+  time-at-end:   { elapsed:   3666.314, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 43.664
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:596935493', iteration: 13, retry: false }
+  time-at-start: { elapsed:   3673.315, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   3726.319, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 43.209
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1885090804', iteration: 14, retry: false }
+  time-at-start: { elapsed:   3732.320, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   3785.324, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 43.341
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:2041109200', iteration: 15, retry: false }
+  time-at-start: { elapsed:   3792.325, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   3846.329, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 43.691
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:1979952487', iteration: 16, retry: false }
+  time-at-start: { elapsed:   3853.330, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   3907.335, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 43.429
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:526790242', iteration: 17, retry: false }
+  time-at-start: { elapsed:   3915.335, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   3972.340, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 44.242
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:337907455', iteration: 18, retry: false }
+  time-at-start: { elapsed:   3979.341, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   4034.346, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 44.663
+- test: eigen_gemm_double_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (double, dynamic, square)" }
+  state: { seed: 'LCG:992461340', iteration: 19, retry: false }
+  time-at-start: { elapsed:   4043.346, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   4077.349, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 23.343
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:1036145864', iteration: 0, retry: false }
+  time-at-start: { elapsed:   4090.350, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   4123.353, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 24.081
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:902862514', iteration: 1, retry: false }
+  time-at-start: { elapsed:   4129.354, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   4160.356, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 24.643
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:1043281076', iteration: 2, retry: false }
+  time-at-start: { elapsed:   4165.357, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   4199.360, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 24.157
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:1729297446', iteration: 3, retry: false }
+  time-at-start: { elapsed:   4205.360, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   4239.363, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 24.187
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:80173329', iteration: 4, retry: false }
+  time-at-start: { elapsed:   4245.364, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   4279.367, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 24.384
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 5, retry: false }
+  time-at-start: { elapsed:   4285.367, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: fail
+  fail: { cpu-mask: 'X', time-to-fail: 6.536, seed: 'LCG:281232265'}
+  time-at-end:   { elapsed:   4302.369, now: !!timestamp '2026-12-02T12:10:34Z' }
+  test-runtime: 7.052
+  threads:
+  - thread: 0
+    id: { logical: 1, package: 0, numa_node: 0, module: 1, core: 1, thread: 0, family: 25, model: 0x1, stepping: 2, microcode: 0xa201213, ppin: null }
+    state: failed
+    time-to-fail: 6.536
+    loop-count: 5
+    freq_mhz: 0.0
+    messages:
+    - level: error
+      data-miscompare:
+       description: ''
+       type:        float
+       offset:      [ 144952, 1 ]
+       address:     '0x74d4080a4439'
+       actual:      '0xbf5f8db2 (-0x1.bf1b64p-1)'
+       expected:    '0xbf5f8cb2 (-0x1.bf1964p-1)'
+       mask:        '0x00000100'
+       actual data:
+        19 5d 40 54  3d ac c0 49  00 95 bf e9  64 71 c0 7d   bd 06 c0 d1  86 bf 3f 48  73 2e c0 30  c6 6e c0 b2
+        8d 5f bf df  e6 65 c0 60  a8 e5 bf a0  8d 59 c0 43   12 43 c1 0a  14 35 be 2f  78 97 3f 01  2b 03 41 9a
+       expected data:
+        19 5d 40 54  3d ac c0 49  00 95 bf e9  64 71 c0 7d   bd 06 c0 d1  86 bf 3f 48  73 2e c0 30  c6 6e c0 b2
+        8c 5f bf df  e6 65 c0 60  a8 e5 bf a0  8d 59 c0 43   12 43 c1 0a  14 35 be 2f  78 97 3f 01  2b 03 41 9a
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 1, retry: true }
+  time-at-start: { elapsed:   4311.369, now: !!timestamp '2026-12-02T12:10:34Z' }
+  result: pass
+  time-at-end:   { elapsed:   5322.456, now: !!timestamp '2026-12-02T12:10:35Z' }
+  test-runtime: 1000.723
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 2, retry: true }
+  time-at-start: { elapsed:   5329.457, now: !!timestamp '2026-12-02T12:10:35Z' }
+  result: pass
+  time-at-end:   { elapsed:   6340.543, now: !!timestamp '2026-12-02T12:10:36Z' }
+  test-runtime: 1000.420
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 3, retry: true }
+  time-at-start: { elapsed:   6345.544, now: !!timestamp '2026-12-02T12:10:36Z' }
+  result: pass
+  time-at-end:   { elapsed:   7350.630, now: !!timestamp '2026-12-02T12:10:37Z' }
+  test-runtime: 1000.662
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 4, retry: true }
+  time-at-start: { elapsed:   7358.630, now: !!timestamp '2026-12-02T12:10:37Z' }
+  result: pass
+  time-at-end:   { elapsed:   8368.717, now: !!timestamp '2026-12-02T12:10:38Z' }
+  test-runtime: 1000.854
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 5, retry: true }
+  time-at-start: { elapsed:   8374.718, now: !!timestamp '2026-12-02T12:10:38Z' }
+  result: pass
+  time-at-end:   { elapsed:   9384.804, now: !!timestamp '2026-12-02T12:10:39Z' }
+  test-runtime: 1000.730
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 6, retry: true }
+  time-at-start: { elapsed:   9390.805, now: !!timestamp '2026-12-02T12:10:39Z' }
+  result: pass
+  time-at-end:   { elapsed:  10401.891, now: !!timestamp '2026-12-02T12:10:40Z' }
+  test-runtime: 1000.573
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 7, retry: true }
+  time-at-start: { elapsed:  10406.892, now: !!timestamp '2026-12-02T12:10:40Z' }
+  result: pass
+  time-at-end:   { elapsed:  11416.978, now: !!timestamp '2026-12-02T12:10:41Z' }
+  test-runtime: 1000.626
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 8, retry: true }
+  time-at-start: { elapsed:  11424.979, now: !!timestamp '2026-12-02T12:10:41Z' }
+  result: pass
+  time-at-end:   { elapsed:  12436.065, now: !!timestamp '2026-12-02T12:10:42Z' }
+  test-runtime: 1000.500
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 9, retry: true }
+  time-at-start: { elapsed:  12443.066, now: !!timestamp '2026-12-02T12:10:42Z' }
+  result: pass
+  time-at-end:   { elapsed:  13449.152, now: !!timestamp '2026-12-02T12:10:43Z' }
+  test-runtime: 1000.768
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 10, retry: true }
+  time-at-start: { elapsed:  13456.153, now: !!timestamp '2026-12-02T12:10:43Z' }
+  result: pass
+  time-at-end:   { elapsed:  14462.239, now: !!timestamp '2026-12-02T12:10:44Z' }
+  test-runtime: 1000.629
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 11, retry: true }
+  time-at-start: { elapsed:  14468.239, now: !!timestamp '2026-12-02T12:10:44Z' }
+  result: pass
+  time-at-end:   { elapsed:  15474.325, now: !!timestamp '2026-12-02T12:10:45Z' }
+  test-runtime: 1000.821
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 12, retry: true }
+  time-at-start: { elapsed:  15484.326, now: !!timestamp '2026-12-02T12:10:45Z' }
+  result: pass
+  time-at-end:   { elapsed:  16490.412, now: !!timestamp '2026-12-02T12:10:46Z' }
+  test-runtime: 1000.704
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 13, retry: true }
+  time-at-start: { elapsed:  16495.413, now: !!timestamp '2026-12-02T12:10:46Z' }
+  result: pass
+  time-at-end:   { elapsed:  17501.499, now: !!timestamp '2026-12-02T12:10:47Z' }
+  test-runtime: 1000.693
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 14, retry: true }
+  time-at-start: { elapsed:  17506.499, now: !!timestamp '2026-12-02T12:10:47Z' }
+  result: pass
+  time-at-end:   { elapsed:  18512.585, now: !!timestamp '2026-12-02T12:10:48Z' }
+  test-runtime: 1000.528
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 15, retry: true }
+  time-at-start: { elapsed:  18517.585, now: !!timestamp '2026-12-02T12:10:48Z' }
+  result: pass
+  time-at-end:   { elapsed:  19526.672, now: !!timestamp '2026-12-02T12:10:49Z' }
+  test-runtime: 1000.362
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 16, retry: true }
+  time-at-start: { elapsed:  19531.672, now: !!timestamp '2026-12-02T12:10:49Z' }
+  result: pass
+  time-at-end:   { elapsed:  19985.711, now: !!timestamp '2026-12-02T12:10:50Z' }
+  test-runtime: 444.502
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 17, retry: true }
+  time-at-start: { elapsed:  19993.712, now: !!timestamp '2026-12-02T12:10:50Z' }
+  result: pass
+  time-at-end:   { elapsed:  20006.713, now: !!timestamp '2026-12-02T12:10:50Z' }
+  test-runtime: 3.315
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 18, retry: true }
+  time-at-start: { elapsed:  20014.713, now: !!timestamp '2026-12-02T12:10:50Z' }
+  result: pass
+  time-at-end:   { elapsed:  20027.715, now: !!timestamp '2026-12-02T12:10:50Z' }
+  test-runtime: 3.286
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 19, retry: true }
+  time-at-start: { elapsed:  20034.715, now: !!timestamp '2026-12-02T12:10:50Z' }
+  result: pass
+  time-at-end:   { elapsed:  20047.716, now: !!timestamp '2026-12-02T12:10:50Z' }
+  test-runtime: 3.225
+- test: eigen_gemm_float_dynamic_square
+  details: { quality: production, description: "Eigen GEMM payload (float, dynamic, square)" }
+  state: { seed: 'LCG:281232265', iteration: 20, retry: true }
+  time-at-start: { elapsed:  20054.717, now: !!timestamp '2026-12-02T12:10:50Z' }
+  result: pass
+  time-at-end:   { elapsed:  20067.718, now: !!timestamp '2026-12-02T12:10:50Z' }
+  test-runtime: 3.178
+# Test failed 1 out of 21 times (4.8%)
+# All threads failed equally. This is highly unlikely (SW bug?)
+exit: fail

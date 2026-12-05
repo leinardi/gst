@@ -41,7 +41,7 @@ GX52.
 | Member | Kind | Purpose | May depend on |
 | --- | --- | --- | --- |
 | `.` (`gst`) | binary | The application: GTK, libadwaita, tray, portals | everything below |
-| `engine/` | library | Tests, sequences, engine drivers, supervisor, verdicts, safety stops, cooling analysis, run records | `machine` |
+| `engine/` | library, binary `gst-engine-guard` | Tests, sequences, engine drivers, supervisor, verdicts, safety stops, cooling analysis, run records | `machine` |
 | `machine/` | library | Reads the machine: topology, CPU features, sensors, counters, memory modules, SPD, firmware names | nothing of ours |
 | `ramtest/` | binary `gst-ramtest` | The memory test worker | nothing of ours |
 | `meta/` | tests | Tests of the repository itself, as in GX52 | nothing of ours |
@@ -55,8 +55,9 @@ Rules the compiler enforces through these boundaries:
 - `unsafe_code` is denied for the whole workspace, and every member opts into the workspace lints,
   so an exception is made item by item with `#[expect(unsafe_code, reason = "...")]`. `ramtest` is
   the only member with such items: it maps memory and reads it back in ways the compiler must not
-  optimise away. Every block states its safety argument. One more `unsafe` is allowed, in
-  `engine`, see [Starting and ending processes](#starting-and-ending-processes).
+  optimise away. Every block states its safety argument. `engine` starts and ends processes
+  without any (see [Starting and ending processes](#starting-and-ending-processes)), and the
+  `unsafe_items` meta-test keeps the exceptions in `ramtest`.
 
 Mlucas and OpenDCDiag are not Cargo members. They are modules of the Flatpak manifest, built from
 pinned commits ([spike 5](internal/research/spikes/07-engine-modules.md)).
@@ -140,6 +141,65 @@ preferred cores first, on a CPU with two kinds of cores" is a unit test. A plan 
 test cannot run, and why: the diagnostic without AVX2, the cooling test without a CPU temperature
 sensor.
 
+- **Options are values.** Each option of [ui.md](internal/ui.md#setup-page-of-a-test) is a type
+  that checks its range when it is made (`engine::test`), so a test with an out-of-range option
+  cannot exist. Rounds exist for Core by Core and Memory only; Cooling has its maximum time
+  instead of a length.
+- **What the snapshot lacks is passed in.** `Plan::new(test, snapshot, inventory, mask)` also
+  takes the `Inventory` of engine programs found in `libexec` (a regular file with an execute
+  bit), and the `CpuMask` of the process, its affinity, read from `Cpus_allowed_list` of
+  `/proc/self/status` (the same mask as `sched_getaffinity`, without the 1024 CPUs of a fixed
+  `cpu_set_t`). Only online CPUs in the mask are planned; a core with none of its CPUs in the mask
+  is left out of Core by Core, and the memory test's default threads count only the cores with
+  one.
+- **Computation sizes**, the FFT lengths a Mlucas process runs: Small 8K, 16K and 32K, which stay
+  in the cache and were the hottest of [spike 3](internal/research/spikes/05-cpu-heat.md); Medium
+  64K, 128K and 256K; Large 512K, 1024K and 2048K, the validation engine's set of [spike
+  1a](internal/research/spikes/01-cpu-engines-baseline.md). "All sizes, in turn" goes through the
+  nine. Each self-test runs 1000 iterations up to 512K and 100 above, because Mlucas has reference
+  residues for 100, 1000 and 10000 iterations only. A process runs one length with `-loop 0` and
+  is replaced by the next length of its size after `ROTATION_SLICE`, 60 s: a start costs about
+  0.14 s ([spike 5](internal/research/spikes/07-engine-modules.md#the-loop): 20 passes at 64K
+  took 30.9 s as 20 starts and 28.2 s in one loop).
+- **The Mlucas build**: "Automatic" is the build `machine` chooses, capped at AVX2 (an AVX-512
+  processor gets `mlucas-avx2`); SSE2, AVX2 and AVX-512 can be chosen where the processor has
+  them, and an instruction set it lacks makes the test unavailable.
+- **Core by Core**: skipped cores are removed first. "In sequence" sorts the cores by package, by
+  the group of cores that share the last-level cache and by core number; "Alternating" takes in
+  turn from the two halves of that list, the first the larger; "Random" shuffles it for each
+  round from a seed the run draws once; "Preferred cores first" sorts by the highest
+  `highest_perf` of a core's CPUs, falling, with ties in sequence order, and is the order in
+  sequence where the system ranks nothing. One thread per core is its first CPU in the mask.
+- **Memory**: the default size is the worker's ([below](#size-filling-and-back-off)), the most is
+  what is available less the headroom, and a size above the most this machine can give now
+  (from a sequence file, say) is capped to it and the plan says so. Below 64 MiB the test is
+  unavailable. Threads default to one per core.
+- **Processor and Memory** takes 96 MiB per Mlucas process from the memory test's default and
+  maximum: the resident size of one process at Large, measured in the Devel Flatpak on
+  2026-12-04 (AVX2 build, 20 s per length: at most 26 MB at 512K, 55 MB at 1024K, 91 MB at 2048K),
+  rounded up.
+- **Cooling** runs Small on every logical CPU in the mask. It needs a processor temperature
+  sensor: a temperature channel that reports a value, of a driver that measures the processor
+  (`k10temp`, `zenpower`, `coretemp`, and the SoC zone `cpu_thermal` of a Raspberry Pi). A
+  chosen settle sensor the machine does not have becomes Automatic.
+- **Estimates** are pure functions of a plan (`engine::estimate`): a fixed time is that time;
+  Core by Core in rounds is the time on each core times the cores times the rounds; Memory in
+  rounds is a preparation (the 2 s baseline and one pass that fills) plus the rounds, each the
+  traffic of its pattern tests (counted in passes over the memory, a pass that reads and writes
+  each word as two) at 14.5 GiB/s plus the 10 s of the hold test. That rate is the lowest of
+  [spike 2](internal/research/spikes/04-ram-engine.md), the second laptop with four threads, so
+  the estimate is on the long side; M6 can refine it from the machine's history. Cooling is
+  estimated at its maximum time, the most it can take: when it settles depends on the cooling,
+  from minutes on a laptop to most of an hour on a water loop. A sequence sums
+  the steps that are available on this machine, over all repetitions, and has no estimate when
+  its last step runs until stopped.
+- **Sequences**: one to 100 steps, "Repeat" 1 to 50, "When a Step Fails" go on or stop, a name
+  that is not blank and at most 200 characters. Only the last step can run until stopped: an
+  edit that leaves such a step elsewhere converts it as rule 17 of ui.md says. A test set to
+  "Until stopped" keeps the rounds (Core by Core, Memory) or the time (the others) it had, and the
+  conversion brings that back, else the default rounds or 1 hour. A file with such a step
+  elsewhere than last is refused.
+
 ### Engine drivers
 
 Each driver knows how to start one engine, how to read what it reports, and how to map that to
@@ -147,47 +207,195 @@ common events: progress, error, ended.
 
 | Driver | Process | Reports through | An error is |
 | --- | --- | --- | --- |
-| Mlucas | One per logical CPU under test: `mlucas-<build> <sizes> -iters 1000 -cpu N -shift 0 -loop 0 -report <fifo>`, in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
+| Mlucas | One per logical CPU under test: `mlucas-<build> -fft <length> -iters <1000, or 100 above 512K> -cpu N -shift 0 -loop 0 -report <fifo>` (on aarch64 at 128K and above, `-radset <radices>` after `-fft`), in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
 | OpenDCDiag | One, with `--cpuset` and `--retest-on-failure=0` | Its YAML log on a pipe | a test with `result: fail`, with the logical CPU and, for wrong data, expected and actual values |
 | Memory | `gst-ramtest`, one process | JSON lines on its standard output | an `error` event: address (both addresses for a copy test), expected, actual, bits, second read, test, thread |
 
-- Mlucas text output goes to a small ring buffer kept for diagnosis; its start-up text is on
-  standard output and never parsed.
+- Mlucas text output goes to a small ring buffer (4 KiB, with every engine's standard error) kept
+  for diagnosis and attached to a crash or a hang; its start-up text is on standard output and never
+  parsed.
 - `-shift 0` is always passed with `-loop`. Other shifts fail on a healthy CPU.
+- On ARMv8 every radix set whose leading radix is 128 or 1024 halts by itself with `ERR_ROUNDOFF`
+  (a roundoff of 0.5) at the self-test's exponent, the largest of its length: 2 of the 5 sets at
+  128K, 1 of 7 at 256K, 1 of 9 at 512K, 3 of 12 at 1024K, 3 of 10 at 2048K, and none from 8K to
+  64K (every radix set of every length, `mlucas-asimd` in the Devel Flatpak on GitHub's arm64
+  runner, 2026-12-05). There a process is given one radix set that passes (`-radset`, the table
+  `ARMV8_RADIX_SETS` of `engine::plan`), a different one for each CPU and each slice so that a run
+  covers them; elsewhere Mlucas tries every set of the length.
 - A round-off rejection (`"status":"roundoff"`) is not an error.
 - The cooling test and the processor half of Processor and Memory are Mlucas plans: every logical
   CPU, small sizes for heat, large sizes next to the memory test.
 - What an engine prints is untrusted input, see [Untrusted input](#untrusted-input).
+- **The parsers** (`engine::driver`) read a stream line by line through one `Reader`, which keeps at
+  most one line (1 KiB for Mlucas, 16 KiB for OpenDCDiag, whose `cpu-mask` has a character per CPU,
+  1 MiB for the worker, whose `progress` names every thread), discards a longer line up to its
+  newline and counts it, and reads any amount: a failure after hours of healthy output is still
+  seen. A line it does not understand is counted and logged once; a last line without its newline
+  was cut, and is counted, never parsed. Mlucas's lines and the worker's are JSON objects read into
+  typed values: a line with an unknown type, event or status, a `failed` line whose error code is
+  not `ERR_` and capitals, digits or underscores, or a worker line of a version other than 1 is
+  unknown, not guessed. OpenDCDiag's log is read by an incremental line parser for the part GST
+  uses, not by a YAML library, because the document is incomplete until its end and a crash leaves
+  it cut (the heat spike's 514-line file): `- test:` starts an entry, `result:` gives its result,
+  `fail:`, the threads whose `state` is `failed` with their `logical` CPU and the `data-miscompare`
+  fields are kept for a failed entry (the whole `cpu-mask`, at most 64 threads and 8 miscompares,
+  each value at most 128 bytes, and a count of what is beyond) and handed out when the entry ends or
+  the log does, and `exit:` ends the log. Other lines are known by their YAML shape and skipped; a
+  line of no such shape is unknown. Each fixture is in `engine/tests/testdata/engines/`, with its
+  source.
 
 ### The supervisor
 
-One supervisor thread per run owns the engine processes. It starts them as the plan says, reads all
-their pipes on one thread (no thread per child: a machine can have 256 logical CPUs), applies the
-watchdog, takes the samples of the `Sampler`, applies the safety stops, writes the run record, and
-sends `RunEvent`s to whoever listens.
+One supervisor thread per run (`engine::supervisor`) owns the engine processes. It starts them as
+the plan says, reads all their pipes on one thread (no thread per child: a machine can have 256
+logical CPUs), applies the watchdog, takes the samples of the `Sampler`, and sends `RunEvent`s,
+each tagged with the run's generation and the time on the run's clock, to whoever listens; commands
+(`Stop` and `End`) come in on a channel. A Cooling test ends itself: the supervisor follows its
+temperatures on the samples and ends it as scheduled once they settle ([The cooling
+result](#the-cooling-result)).
 
-- **Watchdog**: per process, the time since its last report line against a bound derived from the
-  size of its computation. It looks at reports, never at CPU use ([spike
-  5](internal/research/spikes/07-engine-modules.md)).
+- **One thread, `poll(2)`**: the thread that starts every guard (the kernel ties a guard's
+  parent-death signal to it) waits on every pipe, report FIFO, status channel and guard pidfd at
+  once, at most 50 ms at a time so that commands, samples and the clock are seen, and lives until
+  every engine has ended and been reaped. Settled here instead of an `async-io` executor: one thread
+  already owns every descriptor and nothing else in the run would be asynchronous; 256 fake engines
+  start, run and stop within the bound (`engine/tests/supervisor.rs`). The thread raises its soft
+  limit of open files to the hard limit, since each engine holds several.
+- **Fairness**: at most 64 KiB per stream per turn, so a flooding engine starves neither the others,
+  the clock nor a stop; valid output past every cap is still parsed.
+- **Positive evidence**: a Mlucas slice counts only once it has reported a verified radix set
+  (`passed`, or `roundoff` with a correct residue); the rotation to the next length and the
+  scheduled end wait for one, within the watchdog: a process that keeps reporting radix sets it
+  skipped, and verifies nothing for longer than the watchdog, is killed and counts as "nothing
+  verified". A CPU passes only when every process it ran passed. OpenDCDiag passes only with exit 0,
+  `exit: pass`, at least one `result: pass` and no `result: fail` (every test skipped is "nothing
+  verified", never a pass). The worker passes with the rule of [its
+  protocol](#the-workers-protocol). Before a result is final, the process's pipes and FIFO are
+  drained to end of file.
 - **Continue after an error** is the default: a Mlucas process that failed is restarted on its CPU
-  unless "stop at the first error" is set; the CPU stays failed.
-- **Stopping** is a state of its own. The supervisor asks, waits a bounded time, then kills; a
-  killed worker is never an error.
-- **Time** comes from an injected monotonic clock and wall clock. Reading the time directly is
-  banned by clippy, as in GX52.
+  at the next length unless "stop at the first error" is set; the CPU stays failed. After three
+  failed processes in a row on one CPU (`RESTARTS`) it is not started again for the rest of the run,
+  so a binary that dies at its start is not started on every turn of the loop. An engine that could
+  not be started or whose guard failed aborts the run, and so does a memory worker that backed off
+  ("Short of Memory", the safety stop below), which in Processor and Memory stops the CPU load too.
+  In Processor and Memory the worker's end is the run's scheduled end.
+- **Errors reported by the kernel**: a rise between two samples of an EDAC corrected or uncorrected
+  count, of the `MCE` or of the `DFR` interrupts is an error of its own kind, with the counter and
+  the rise. No engine owns it: it belongs to the unit `Machine`, which ends Failed, and it counts
+  as the first error for "stop at the first error".
+- **Stopping** is a state of its own: `term` with the grace to the guard of Mlucas and OpenDCDiag,
+  `stop` on the worker's standard input and `kill` to its guard one second later; a killed process
+  is never an error, but a run that had an error stays Failed.
+- **Time** comes from the injected clock (`machine::time::Clock`); every deadline and bound is read
+  on it, so a test with a fake clock decides a hang when its clock says so. Reading the time
+  directly is banned by clippy, as in GX52.
+
+The bounds, settled here (`supervisor::Bounds::DEFAULT`). The Mlucas watchdog comes from the
+development machine alone for now: the measurement on the slowest machine at hand (laptop 2, an
+i7-6600U) was deferred on 2026-12-04 to a later task, which may raise it.
+
+| Bound | Value | Source |
+| --- | --- | --- |
+| Mlucas watchdog, rotation up to 32K | 12 s | slowest radix set under an all-core load 1.3 s (32 processes of `mlucas-sse2` at 32K, 5950X, Devel Flatpak), times 4, at least the 12 s of [spike 5](internal/research/spikes/07-engine-modules.md) |
+| Mlucas watchdog, up to 256K | 30 s | 7.6 s at 256K, the same way, times 4 |
+| Mlucas watchdog, above | 35 s | 8.3 s at 2048K (100 iterations), the same way, times 4 |
+| OpenDCDiag deadline | its `-T` plus 60 s | it ran past `-T` by up to 12.4 s (`-T 10s` on one CPU, three runs) and by 3.5 s (`-T 20s` on 32 CPUs) |
+| OpenDCDiag without a new test or result | 360 s | its own per-test timeout, 300 s in its header (`timing`), plus 60 s |
+| Worker silence | 5 s | it writes a line every second in every phase |
+| Guard startup | 10 s | `process::STARTUP_BOUND` |
+| Grace between SIGTERM and SIGKILL | 5 s | Mlucas exits within 0.06 s of SIGTERM, OpenDCDiag within 0.007 s |
+| Worker between `stop` and `kill` | 1 s | [its protocol](#the-workers-protocol) |
+
+The **termination table** (`supervisor::judge`), one for the drivers and the campaign's reference
+classifier alike, by the guard's outcome (who ended the process, how) and why the supervisor asked:
+
+| End of a Mlucas process | Outcome for the process | The CPU when nothing else failed |
+| --- | --- | --- |
+| `term` for rotation, after verified work | slice accepted, next length follows | as its other slices; a rotation that meets the scheduled end is a pass, one that meets a stop is a stop |
+| `term` at the scheduled end (time, rounds, a turn, the trial's dwell), after verified work | pass | Passed |
+| `term` for a user stop or a safety stop | not an error | "No errors before the stop" |
+| any `term` before verified work | not an error, not a pass | "No errors before the stop" |
+| `kill` by the watchdog | hang | Failed |
+| `kill` after the watchdog's time without verified work, the process still reporting | nothing verified | "Nothing verified" when it is the CPU's only end |
+| own exit 1, or a `failed` line | wrong result | Failed |
+| own death by a signal | crash | Failed |
+| own exit with any other status, 0 included (`-loop 0` never ends by itself) | unexpected exit, "worker crashed" | Failed |
+
+OpenDCDiag and the worker follow the same split: a scheduled end with the driver's positive
+evidence passes, a stop is "no errors before the stop", anything the engine did by itself outside
+its documented completion is an error of its kind (OpenDCDiag's own exit 1 with `exit: fail` is a
+diagnostic failure; a worker's valid `done` followed by a signal or another status, Aborted).
+
+### One run at a time
+
+One active run per user, and its lock lives as long as its engines (`engine::lock`): two lock
+files in `$XDG_RUNTIME_DIR/gst/`. The supervisor holds `active-run.lock` exclusively for the
+run; every guard holds `engines.lock` shared, through a descriptor its engine inherits, from before
+it starts its engine until it has reaped everything. A start takes `active-run.lock` and then
+`engines.lock`, both exclusively and without waiting, and releases the second before it spawns its
+guards: a start while another run is live is refused ("A test is already running"), and one while
+the engines of a run whose owner was killed are still ending is refused ("The previous test is
+still ending"). The guarantee holds within one **lock domain**, the runtime directory as the process
+sees it: every launch of one installed Flatpak sees the same one (two launches of the Devel
+Flatpak contend, `engine/tests/supervisor.rs`), the Devel and the stable application see the same
+path but different directories, and a native build has its own, so across domains nothing is
+enforced. The application and the harness share it.
 
 ### Starting and ending processes
 
-- Engines are found in the package's `libexec` directory, a build constant. A development build
-  outside Flatpak can point to another directory through an environment variable; an engine that is
-  not found makes its tests unavailable, with that reason.
-- Every child gets its own process group and working directory below a temporary directory of the
-  run.
-- **Children must not outlive the application.** In Flatpak the sandbox sees to it. Outside, a child
-  that writes to a pipe nobody reads dies at its next report; for the one that hangs, the child asks
-  the kernel to kill it when its parent dies (`PR_SET_PDEATHSIG`). That needs a `pre_exec` hook,
-  which is the single `unsafe` in this crate. The kernel ties the signal to the thread that started
-  the child, here the supervisor thread, which lives exactly as long as its run.
+- Engines and the guard are found in the package's `libexec` directory, a build constant; a
+  development build outside Flatpak points to another directory through `GST_LIBEXEC_DIR`
+  (`process::libexec_dir`). An engine that is not found makes its tests unavailable, with that
+  reason.
+- Every engine runs under a **guard**, `gst-engine-guard` (a binary of `engine`, installed in
+  `libexec`), because the kernel's parent-death signal reaches only a direct child and is cleared
+  across `fork`, while OpenDCDiag runs its tests in subprocesses. The supervisor starts the guard in
+  a new process group of its own, so the group's id is the guard's pid and is known the moment the
+  spawn returns, with standard input, output and error piped (the engine inherits them, so the
+  worker's standard input keeps its single reader) and a working directory of its own below the
+  run's temporary directory. Two FIFOs in that directory are the guard's channels
+  (`process::protocol`): control, from the supervisor (`term <ms>`, `kill`), and status, from the
+  guard (`ready <pid>`, `failed owner|lease|spawn|stopped`, and one last `outcome <exit|signal>
+  <number> <engine|term|kill|owner> <ms>`). The supervisor opens both for reading and writing, so no
+  open blocks and the guard sees end of file on the control channel only once the supervisor is
+  gone.
+- The guard, in this order: asks for SIGHUP when its parent dies; catches SIGTERM and SIGHUP (a
+  caught handler is reset by `exec`, while an ignored signal would stay ignored in the engine) and
+  unblocks both (a launcher may have blocked them, and the mask survives `exec`); becomes a child
+  subreaper; opens its channels; takes a shared lease on the engines lock, on a descriptor without
+  close-on-exec, so the engine and everything it starts hold the lease until the last of them has
+  exited; checks that its parent is still the owner it was given, and that no stop arrived
+  meanwhile; and only then starts the engine in its own process group and writes `ready`. A guard
+  that finds its owner gone or a stop pending starts nothing and says so.
+- **The guard alone ends engines.** `term` sends SIGTERM to the group, waits the grace, then sends
+  SIGKILL; `kill`, end of file on the control channel or SIGHUP (the owner is gone), and SIGTERM to
+  the guard itself, kill at once. Processes are found in `/proc` but signalled only through pidfds,
+  once the process the pidfd opened has been checked to have the listed start time and to belong
+  still to the group or the guard, so a reused pid is never hit. Whatever ended the engine, the
+  guard then kills and reaps every process left in its group and every one reparented to it, pass
+  after pass until none is left, releases its lease and writes the outcome. The supervisor takes the
+  engine's end from that line, never from the guard's exit status.
+- The supervisor is a child subreaper too. A guard that has not written `ready` within the startup
+  bound, 10 s (`process::STARTUP_BOUND`; a guard answers in milliseconds), is killed. A guard that
+  dies before its outcome, at any point, is the one case where the supervisor kills an engine:
+  SIGKILL to the guard's process group (its id cannot be reused while the guard's zombie is not
+  reaped, so the guard is reaped only after), then it kills and reaps whatever was reparented to it
+  from below the guard (in the group, or holding the lease), and the step ends Aborted ("The
+  engine's supervisor process failed"), or Failed when an error was already received. The engines
+  lock stays held until the last of those processes is gone.
+- The kernel ties the parent-death signal to the thread that started the guard, so the supervisor
+  starts guards from the thread that lives as long as its run; a guard whose thread ends ends its
+  engine, as when the owner dies.
+- No `unsafe`: `rustix` for the pidfds, FIFOs, locks and waits, `nix` for the signal mask,
+  `signal-hook` for the caught handlers. In Flatpak the sandbox's process namespace also ends
+  everything with the application.
+- The report channel of Mlucas is a FIFO in its working directory, given as `-report <fifo>`
+  (`process::Report`). The supervisor opens it for reading, non-blocking, before the spawn, then a
+  write end of its own, so the reader never sees end of file while Mlucas has not opened it yet or
+  between its writes. The end of the reports is decided by the process, not the FIFO: once the guard
+  has reported the engine's exit, the supervisor closes its write end and drains the FIFO to end of
+  file, so a line written just before the exit is read. Standard output is drained into a small ring
+  buffer, never parsed.
 
 ### Verdicts and state
 
@@ -210,6 +418,48 @@ The same function serves three users: the supervisor, to know the verdict; the a
 a run; and the history, which opens a past run by replaying its record. A past result and a live one
 are the same data in the same widgets.
 
+`engine::state` holds it, built with a `Setup`: the steps (a single test is a run of one step), each
+with its `Layout` (the CPUs it tests at once, the Core by Core turns with the CPUs of skipped cores
+and the rounds, or the memory worker's threads) or none when its test is not available here; what a
+failed step does to a sequence; the machine's logical CPUs and the core of each. It keeps no text:
+the window words what it holds. It reads no sample: what it needs of them comes in other events,
+so that the journal, which keeps no samples, replays to the same state.
+
+- **Events it needs besides the engines'**: the supervisor reports each Core by Core turn
+  (`TurnStarted`, `TurnEnded` with whether the turn ran its time) and the worker taking its memory
+  (`MemoryPreparing`, `MemoryTaken`), and a stop says who asked: "Stop" (`User`), the window closed
+  (`WindowClosed`) or GST quit (`Quit`). `Interrupted` is never emitted live: the record's loader
+  adds it to a record without an end.
+- **Steps**: each `Started` of the supervisor begins the next available step; unavailable steps
+  before it are marked skipped and logged at that time. `next_step()` names the step the next start
+  runs, and is none once a stop or abort came, the last step ended, or a failed step ended a sequence
+  that stops (rule 17: the failing step runs to its end first). "Stop at the first error" ends the
+  whole run at the error whatever the sequence says. The step that was running when a run stopped,
+  was aborted or was interrupted takes that verdict (rule 24); the steps after it stay waiting.
+- **CPU states** follow ui.md, "Which state a CPU has", with two choices of this task: a CPU that had
+  an error in any step reads Failed in every later step too ("so far" is the run), and once a step
+  of CPUs tested at once has ended, a CPU reads Passed only when the supervisor ended its unit as
+  Passed, so a CPU whose engine verified nothing reads "No errors before the stop". Core by Core
+  counts the turns each CPU completed without an error: a core passes with one per round; a run of
+  a time or until stopped counts the rounds the most advanced core ran.
+- **Errors** keep the time into the run, the step, their CPUs (none for memory and the kernel), and
+  the package temperature and the CPU's clock of the last sample, which the supervisor stamps on
+  each error (`RunError::temperature`, `clock_khz`). The first 1000 are kept
+  (`ERROR_CAP`), the rest counted. A unit the supervisor ended as Failed fails the run even without
+  an error event, which the supervisor never sends but a record could hold.
+- **Throttling**: the supervisor turns the throttle time the kernel counts for each CPU into
+  episodes: the largest rise of a CPU between two samples continues one (a CPU missing from either
+  sample counts none), and the first sample without a rise, or the end of the run, reports it as
+  `Throttled`, logged as "the CPU throttled for 14 s".
+- **The event log** keeps its newest 400 lines (`LOG_CAP`, the most ui.md shows); "Ended: …" is
+  always the last. The memory worker's rounds are not logged yet: the supervisor does not report
+  them.
+- **Nothing verified**: a step that reached its scheduled end with an engine that proved nothing
+  (every diagnostic test skipped, a Mlucas that verified no radix set) is Aborted, with the reason
+  `NothingVerified`; never a pass. Without a stop a step passes only when every unit the supervisor
+  ended passed, so a CPU one of whose processes verified nothing does not pass the run. Decided with
+  the user on 2026-12-04; ui.md gains its short reason and sentence in M4.
+
 ### Safety stops and warnings
 
 Pure functions over samples: a temperature at or above the limit in force (the sensor's own, where
@@ -217,14 +467,90 @@ plausible, or the user's), a laptop that went to battery, memory that ran short 
 reports itself). Each ends the run as Aborted with its reason. The checks before a start (power
 saver, battery, a busy CPU, little free memory) are the same kind of function and only warn.
 
+`engine::safety` holds them; the run's `Safety` (the limit in force, "Stop When Switched to Battery",
+the processor's temperature sensors) is settled before the start and goes into the record (rule 4).
+
+- **The limit in force** (`limit_in_force`): none with the preference off; else the user's value
+  when set; else the processor's reported limit. The reported limit is the lowest plausible `crit`
+  of the processor's temperature sensors, else the lowest plausible `max` (desk research, "Safety
+  stops"): 100 °C on the Intel captures, where the Xeon E-2124G also reports a `max` of 80 °C, and
+  none on AMD's `k10temp`. The temperature compared is the package temperature, as ui.md says: the
+  hottest channel labelled `Package id` (`coretemp`), else `Tdie`, else `Tctl` (`k10temp`), else the
+  hottest channel of those sensors; an error records the same value.
+- **When**: the supervisor checks every sample with a `Watch`, while the run prepares as while it
+  runs, and no longer once it is stopping. A stop is `Stopping(Safety(…))` right after the sample's
+  event; the temperature stop carries the temperature reached and the limit, for the sentence.
+- **Battery**: a laptop is a machine with a system battery (not a device's, such as a mouse's); it
+  is on battery when no mains supply is online, or without a readable mains supply when a battery
+  discharges; an unreadable value is unknown, never "offline", so a failed read is no switch. Only a
+  switch from mains to battery during the run counts: it stops the run with the preference on, and
+  is the event `SwitchedToBattery` with it off. A run that starts on battery had the warning before
+  its start.
+- **Short of Memory**: the worker's status 3 (it backed off) is the safety stop Short of Memory; after
+  an error the run stays Failed, "then aborted".
+- **Warnings** (`warnings`), in ui.md's order: Power Saver (read by the application from
+  power-profiles-daemon), on battery, a busy processor, little memory (only when a memory test can
+  run), another run (`lock::another_run`). Busy is other programs using more than a quarter of all
+  logical CPUs (`BUSY_SHARE`) over the last 10 s of samples; little memory is the memory test's
+  default size below a quarter of all memory, never claimed without `MemAvailable`. The probe for
+  another run holds the active-run lock shared for an instant, and a start tries the lock five times
+  2 ms apart, so a probe never refuses a start. The user's "Stop At" is not range-checked here: the
+  settings keep it within ui.md's 50 to 110 °C. Naming the busiest programs needs a reading of
+  `/proc` that `machine` does not have yet; the warning gives the share alone.
+
 ### The cooling result
 
-A pure function over the recorded series decides which limit held the CPU: temperature, power or
-clock. It uses the limit and the throttle counters where the kernel has them; otherwise it infers
-from behaviour (the temperature stopped rising while the clock fell) and says so. "Settled" is
-decided on the slowest sensor the user chose. Its test data are recorded series. Those of [spike
-3](internal/research/spikes/05-cpu-heat.md) are 60 to 90 seconds long, too short for a slow sensor
-to settle, so full-length runs are recorded for it when the test is built.
+`engine::cooling`, in two parts, with the numbers below.
+
+**Settling.** The supervisor follows the temperatures of a Cooling test on every sample
+(`Settling`): the sensor chosen under "Settled When", or with Automatic every temperature channel of
+the machine but those of graphics cards (`amdgpu`, `radeon`, `nouveau`, `i915`, `xe`), whose
+temperature follows the card's own load, not the processor's. A channel is steady when the means of
+its last two windows differ by at most the change below, and the test settles at the first sample at
+which every channel it follows is steady. Each curve flattened where its two windows meet, one
+window before it became steady: that is when the test "settled after", named with the channel that
+became steady last, the slowest. The supervisor then sends `Settled` (a journal line) and ends the
+test as scheduled. When the maximum time comes first the test ends there, passes when it found no
+errors, and did not settle (rule 23 of [ui.md](internal/ui.md)). Nothing settles within the first two
+windows, ten minutes.
+
+**The limit.** `classify` reads the series of the package temperature and the mean clock of the CPUs
+under load, and the sustained values are the medians of its last half. In this order: the throttle
+counters rose in that half, or the sustained temperature is within the margin of the reported limit
+(`crit`): temperature, reported. No limit reported and the temperature held at a ceiling (its 90th
+percentile within the spread of its median) from the floor up: temperature, inferred from
+behaviour, the 5950X's case, whose `k10temp` reports neither a limit nor a throttle count. The
+sustained clock is at least the clock share of the mean highest clock (`cpuinfo_max_freq`, or the
+highest mean clock seen when that is higher, since `acpi-cpufreq` reports the base clock): clock.
+Anything else holds the clock below its highest at a temperature below the limit: power. Measured
+power takes no part: most machines have no power sensor without root ([spike
+3](internal/research/spikes/05-cpu-heat.md), finding 6). `Analysis` follows the events of a run and
+gives the result of a Cooling test that ended as scheduled, settled or at its maximum; a run stopped
+or aborted has none (ui.md, "Cooling result card"). The harness prints it for a run of one Cooling
+test; the card, also after a sequence whose last step is Cooling, is M5's.
+
+| Number | Value | Source |
+| --- | --- | --- |
+| Window | 5 min | windows of 2 min fit inside one step of a sensor that reads whole degrees: the desktop's water sensor (`asus_wmi_sensors`) read 33 °C for three minutes while rising 0.3 °C a minute, and was called settled after 10 minutes instead of the 20 its curve reads |
+| Change | 0.5 °C | with the window, a rise of at most 0.1 °C a minute; the laptop's NVMe drive held 27.9 °C from minute 14, its third sensor still rising 0.06 °C a minute |
+| Clock share | 86 % | servers at their highest all-core clock under load on every CPU: 91 % (Xeon E-2124G) and 95 % (Ryzen 5 PRO 5655G); the highest of a laptop held by power, 82 % (i7-6600U, Mlucas SSE2) |
+| Floor | 85 °C | the 5950X (limit 90 °C) held Tctl at 88.3 to 90.3 °C under every Mlucas and mprime load; the laptops held by power stayed at 72 to 79 °C |
+| Spread | 1 °C | the 5950X's 90th percentile is within 0.4 °C of its median, though it dips to 86 °C when Mlucas changes its length |
+| Margin | 5 °C | not measured: no recorded machine came within 20 °C of a reported limit |
+
+The recordings of [spike 3](internal/research/spikes/05-cpu-heat.md) (`engine/tests/testdata/series`)
+are classified as the spike found them: the desktop limited by temperature, inferred, the laptops by
+power, the two servers by clock. Full-length Cooling recordings taken with the harness
+(`engine/tests/testdata/cooling`) settle where the curves read: laptop 1 after 15.6 min on its NVMe
+drive (read off the curve: 14 min), its package alone after 7.4 min (flat from minute 4: a sensor
+that settles within seconds is read up to one window late, which the slowest sensor, being slow,
+is not); cut at 15 min it reaches its maximum unsettled. The desktop, its water already at 36 °C
+from a run an hour before, settled after 40.2 min on its NVMe drive, which steps up a whole degree
+every nine minutes or so, the last time at minute 38; the water was flat from minute 24, the
+regulator from minute 32, and the memory modules still rose 0.08 °C a minute, within the change;
+cut at 40 min it reaches its maximum unsettled. Through the harness both ended by themselves: the
+desktop after 45 min, limited by temperature, inferred; laptop 1, from cold, after 17.5 min
+(settled after 12.5 min, on its NVMe drive), limited by power.
 
 ### The run record
 
@@ -241,6 +567,67 @@ and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/g
 A directory without `result.json` that no live run owns is an interrupted run: its journal says what
 was running when it ended. Progress is recorded as checkpoints, not per report, so that eight hours
 on 32 CPUs stay a few megabytes.
+
+`engine::record` writes and reads it. The directory is `runs/<start in Unix milliseconds>`
+(`gst-devel` instead of `gst` for the development build), with `live.lock` beside the files.
+
+- **Who writes**: a `Recorder` belongs to whoever runs the test or the sequence (the harness, the
+  application), since a sequence is several starts of the supervisor and one record. It takes each
+  `RunEvent` without blocking and keeps the run's `RunState`; a writer thread owns the files and
+  takes its lines over a channel of 1024. Blocking record I/O never runs on the supervisor's loop
+  nor on the caller's: when the writer is behind, samples are dropped and counted, and journal
+  lines are kept in memory until it takes them. Routine lines (turns, starts of engines,
+  throttling, checkpoints) are kept up to 4096 and errors up to 1000 (`ERROR_CAP`), past which
+  they are dropped and counted; starts, stops, aborts, ends and the verdict are never dropped, so
+  a writer that recovers still writes the run's end and its errors before `result.json`.
+- **What the journal keeps**: one `Line` per line, an event or a checkpoint, each with `format` 1
+  in the files around it. No sample (they go to `samples.csv`), no verified report, and of the
+  memory worker's progress only the latest, at each checkpoint and before the run's end. Errors,
+  stops, aborts and ends are synced (`fdatasync`) as they are written, so an error survives a
+  reset once its line is written: the window is the time the writer takes to reach it, a few
+  milliseconds unless it is behind. A checkpoint every 10 s (`CHECKPOINT`), synced too, carries
+  the last values (`lastValues` of ui.md: the package temperature, the clock of the running turn's
+  CPUs or the mean clock, the first voltage labelled "Core"); `samples.csv` (the seconds into the
+  run, the mean clock, then every temperature and power channel of the first sample by identity,
+  a second channel of one identity marked `#2` and on) is flushed every 10 lines and never
+  synced. A failure to write it is logged and does not hold up `result.json`. Eight simulated
+  hours on 32 CPUs, with a restart of each CPU every minute, write a journal of 2.4 MB and samples
+  of 2.6 MB.
+- **Durability at the start**: before any engine runs the directory and `live.lock` are created,
+  the lock taken at once so that the record never looks ended, then `run.json`, an empty journal
+  and `samples.csv` are created and synced, then the directory and `runs/`.
+- **The end**: `Recorder::finish` hands the writer `result.json` and waits at most the save bound,
+  5 s (`SAVE_BOUND`). It releases the record's lock whatever happens: the lock is held on a
+  descriptor of the recorder's, never the writer's. Past the bound it reports "The record was not
+  saved within 5 s" with the verdict, which the caller shows, and the writer is left to finish: it
+  may publish `result.json` later, and then that file holds the verdict already reported, the
+  terminal lines are written before it and nothing after it. `result.json` goes to a temporary
+  file, synced, renamed, and the directory synced.
+- **Loading** (`record::load`): a record whose `live.lock` is held is live. Otherwise
+  `result.json`, when present and parseable, is authoritative; else the valid prefix of the
+  journal is, replayed: a line without its newline, or that does not parse, ends the prefix and is
+  counted with the lines after it, never a load error. Such a record ends at its last line as
+  Interrupted, or Failed "then interrupted" after an error (rule 47), with the time and the step
+  and turn of that line. This is also what a failed save leaves: History shows the record as its
+  files prove it, and a journal that reached the run's end replays to the verdict itself.
+
+### A run
+
+`engine::session` runs a test or a sequence the way the harness and the application start one, so
+both share it. `Planned::new` plans every step on this machine (a step whose test is not available
+here keeps its reason and is skipped) and settles what `run.json` holds before the start: the
+setup of each step, the safety stops in force (rule 4), the snapshot. `session::run` refuses a run
+none of whose steps can run, with the reason of its first step, and takes the active-run lock,
+before any record exists: a refused start leaves nothing in History. It then creates the record and
+holds the lock until the record has ended, across every step, so no other run starts between two
+steps of a sequence (each start of the supervisor gets a share of it, `ActiveRun::share`, a
+duplicate of the locked descriptor). While the run's state has a next step it makes the step's
+directory below `$XDG_RUNTIME_DIR/gst`, starts a sampler and the supervisor (each step a
+generation), records each event and hands it on, and ends at `Finished`. A flag (set by SIGINT or
+SIGTERM in the harness) stops the run as the user would, which also ends a sequence; set before a
+step starts, the step is recorded as started and stopped at once with no engine started, so the run
+still ends Stopped and is saved. The record is ended within the save bound whatever happens. A step
+that cannot start after the first leaves the record without a verdict, so it loads as interrupted.
 
 ## The memory worker
 
@@ -354,7 +741,8 @@ or the time asked for), `stopped` (by command or the end of input), `errors-limi
 | 0 | No error, and the run ended `complete` or `stopped` |
 
 Exit status 0 alone is not a pass. A run passed only when its `done` line (version 1) says
-`complete` with at least one round and no errors, and the reaped exit status agrees: 0. A valid
+`complete` with at least one round and no errors, and the reaped exit status agrees: 0;
+`complete` with no round (its time ended before a round did) is "Nothing verified". A valid
 `done` followed by a signal or another status is no completion: the run is Aborted, or Failed
 when an `error` line was received. `stopped` becomes the verdict Stopped, never Passed. With
 errors the verdict is Failed whatever the reason, which only says how it ended ("then stopped",
@@ -376,7 +764,8 @@ in GX52.
 | --- | --- | --- |
 | Main | always | GTK, the application state, the sensor statistics, all decisions about windows, tray and notifications |
 | `sampler` | always | `machine::Sampler`, once a second |
-| `run` | during a run | The supervisor: processes, watchdog, safety stops, record |
+| `run` | during a run | The supervisor: processes, watchdog, safety stops |
+| `gst-record` | during a run | The run record's writer: the only thread that writes its files |
 | tray | while a tray host exists | `ksni`'s own executor |
 | blocking pool | on demand | `gio::spawn_blocking` for files: history, export, sequences |
 
@@ -434,7 +823,7 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 | What | Where | Format |
 | --- | --- | --- |
 | Window state and preferences (units, safety stops, what happens at an error and when the window closes, notifications, how long history is kept, privacy of exports) | GSettings, schema `com.leinardi.gst` (its own for `.Devel`) | keys |
-| The user's sequences | `$XDG_CONFIG_HOME/gst/sequences/`, one file each | TOML |
+| The user's sequences | `$XDG_CONFIG_HOME/gst/sequences/`, one file each | TOML, [format 1](#the-sequence-file) |
 | Sensor names, hidden and pinned sensors, derived sensors | `$XDG_CONFIG_HOME/gst/sensors.toml` | TOML |
 | Runs | `$XDG_DATA_HOME/gst/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 
@@ -445,6 +834,41 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 - Nothing is imported from 0.7. Its `gst.db` held only settings and is neither read nor deleted.
 - Exports (text for a forum, JSON) are built from a run record and leave out serial numbers and the
   host name unless the user asks.
+
+### The sequence file
+
+`engine::sequence::file`, format 1. A file is read up to 64 KiB; a larger one, one that is not
+text or not TOML, and one with an unknown, mistyped or inapplicable key are refused with the path
+of the key (`step[1].rounds`); a `format` above 1 is refused as written by a newer GST. A step
+holds its test and only the options that differ from that test's defaults.
+
+```toml
+format = 1
+name = "Undervolt Check"
+repeat = 2                        # 1 to 50; absent: 1
+when_a_step_fails = "stop"        # or "go_on", the default
+
+[[step]]
+test = "core_by_core"             # all_cores, core_by_core, processor_diagnostic, memory,
+                                  # cooling, processor_and_memory
+time_on_each_core_seconds = 120   # 30 to 1800, in steps of 30
+order = "preferred_first"         # in_sequence, alternating, random, preferred_first
+
+[[step]]
+test = "all_cores"
+minutes = 15                      # or rounds = N (Core by Core, Memory), or until_stopped = true
+computation_size = "small"        # all, small, medium, large
+```
+
+With `until_stopped = true`, a step may also hold the `rounds` (Core by Core, Memory) or the
+`minutes` (the others) it keeps for when it can no longer run until stopped. The other keys:
+`instruction_set` (`automatic`, `sse2`, `avx2`, `avx512`) for All Cores, Core by
+Core and Processor and Memory; `cpus`, a CPU list as the kernel writes it, for All Cores, the
+Processor Diagnostic and Processor and Memory; `threads_per_core` (`one`, `both`) and
+`skip_cores` (`[{ package = 0, core = 3 }]`) for Core by Core; `memory_mib`, a multiple of 512,
+for Memory and Processor and Memory; `memory_threads` and `patterns` (the worker's test names, in
+order) for Memory; `maximum_minutes` (10 to 180, in steps of 5) and `settle_sensor` (`{ driver,
+device, channel }`) for Cooling.
 
 ## Desktop integration
 
@@ -472,7 +896,9 @@ Text from an engine, a file in the configuration directory, an SPD EEPROM and a 
 input that can be wrong.
 
 - Parsers are strict about what they use and ignore what they do not know. Sizes are capped. No
-  parser panics; the lints deny `unwrap` and `expect` outside tests.
+  parser panics; the lints deny `unwrap` and `expect` outside tests. Files the user's own
+  settings come from, like a sequence, refuse an unknown key with its path instead, so that a typo
+  is reported rather than silently ignored.
 - A line from an engine that does not parse is logged once and counted; it never becomes a verdict.
   Only the documented signals do: a `failed` line, an exit status, a signal, silence.
 - Numbers from sensors are checked for plausibility before they are compared with anything.
@@ -514,7 +940,7 @@ input that can be wrong.
 | `machine` | Recorded trees of the five machines the research measured (a desktop, two laptops, two servers) as fixtures; every reader runs against each. The `capture` example of the crate records a tree, strips serial numbers and publishes it only once it holds no private value and replays to its snapshot. `scripts/compare-machine.sh` reads the host, the Devel Flatpak and the host again and compares them (`machine::compare`): stable fields equal, live ones equal in presence and reason |
 | `machine::spd` | Byte images of real modules and the published examples |
 | Planning, verdicts, safety stops, cooling result | Unit tests of pure functions; recorded series |
-| Supervisor | Fake engines: small test programs that follow a script (pass, fail, exit, crash, hang, ignore a stop), run by the real supervisor with a fake clock |
+| Supervisor | Fake engines: `fake-engine`, a test-only binary of `engine` (the `test-util` feature, never installed) that speaks for Mlucas, OpenDCDiag or the worker and follows a script (pass, fail, exit, crash, hang, ignore a stop, garbage, flood, chatter, fork, the FIFO opened late or never, and the rest its documentation lists), run by the real supervisor with a fake clock |
 | `gst-ramtest` | Flips at every checkpoint; from outside with the injector, `ramtest/examples/inject.rs` |
 | Real engines | A short self-test in the Flatpak build on both architectures; the fault-injection campaigns of the spikes as a manual target |
 | Run records | Replay of recorded journals; a record cut off at every line gives Interrupted and never fails to load |
@@ -525,15 +951,92 @@ input that can be wrong.
 Two development-only entry points run before GTK starts, as in GX52: the demo mode, and a harness
 that runs a test from the command line and prints its events.
 
+### The harness
+
+`gst harness` is taken before GTK starts, by a development build only (`config::is_devel`):
+
+- `machine` prints the snapshot as JSON.
+- `run <kind> [options]` and `run --sequence <file> [options]` plan the test, or the sequence's
+  runs, and run them through `engine::session` with the live sampler, from the engines in
+  `LIBEXECDIR` (`/app/libexec` in the Flatpak), or in `GST_LIBEXEC_DIR` when it is set (as for
+  the application), or in `--libexec`, which overrides both, into the Devel
+  profile's records (`gst-devel/runs`; `--runs` overrides it). Every event but the samples is
+  printed as a JSON line, and a last line `{"end": {...}}` gives the record's directory, the
+  outcome and why the record was not saved, if it was not. `--seconds` runs every step for that
+  long instead of its own length; on Cooling it is the maximum time, and the test still ends when
+  its temperatures settle, after which a line `{"cooling": {...}}` gives its cooling result.
+  `--rounds` on Processor and Memory is the memory worker's rounds, which end the test. The other
+  options set the length (`--minutes`, `--rounds`), the CPUs, the memory size, "stop at the first
+  error", the temperature stop and the stop on battery. A test this
+  machine cannot run prints `{"refused": "<reason>"}`.
+- `replay <directory>` loads a record and prints its status, the verdict of `result.json` and the
+  verdict its journal replays to, with the steps and the counts.
+- `trial --build <b> --cpu <n> --fft <K> --dwell <s>` runs what one trial of the fault-injection
+  campaign of [spike 5](internal/research/spikes/07-engine-modules.md#validation-by-fault-injection)
+  ran, one Mlucas on one CPU at one length for the dwell (`engine::trial`), through the real
+  supervisor, driver and watchdog, with no rotation (the slice is twice the dwell) and no restart
+  after a failure (the run stops at its first error). It holds the machine's active-run lock
+  shared, a lock of its CPU exclusive and the machine's engines lock for its guards, so that the
+  campaign runs trials on several CPUs side by side, one per CPU, but no run starts beside a trial
+  nor a trial beside a run (`lock::ActiveRun::acquire_trial`). It prints,
+  independently of the outcome, the raw evidence the supervisor's `Settings::evidence` collects
+  (`supervisor::evidence`): the start with the watchdog bound in force, every read of the report
+  with the time on the run's clock it was read, what the supervisor asked of the process (the
+  scheduled end, which is the dwell, a stop, the watchdog), and the guard's terminal outcome (exit
+  code or signal, and whether the engine ended itself or the guard's `term` or `kill` did); then a
+  last line `{"trial": {...}}` with the supervisor's outcome (pass, fail, crash, hang or other) and
+  the bound. `--mislabel <outcome>` prints that outcome instead, for the campaign's own test.
+
+The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
+could not start), 4 refused here, 5 record not saved, because the save bound passed or a write
+failed (the verdict is printed all the same), 1 any other error. `--temperature-limit` takes the
+50 to 110 °C of Preferences.
+`scripts/harness-check.sh` (`make harness-check`, and a step of the Devel Flatpak job on a dispatch
+of the CI workflow) installs the bundle into a fresh user installation and runs every kind for 20 s
+(Memory, and Processor and Memory, for one round of 1 GiB instead: a round takes seconds alone on a
+desktop and minutes beside every Mlucas on a small runner, and only a completed round passes),
+then a sequence of two steps, and requires each to pass and its record to hold
+and replay to the verdict the run reported. A kind may be refused only where that is expected: the
+Processor Diagnostic on aarch64, or on x86-64 without AVX2, and Cooling without a processor
+temperature sensor. It installs the bundle with `scripts/private-flatpak.sh`, which runs a command
+against a bundle in a fresh user installation of its own, with a private session bus and HOME.
+
+The fault-injection campaign (`scripts/campaign/`) runs the trials of spike 5 through the trial
+mode. `inject.py` is the spike's injector, copied, with `hang` and `disagree` as outcomes of their
+own; it flips one bit of a running Mlucas through `ptrace` from the host (the sandboxed engine is
+its descendant) and runs each trial through `engine-harness.sh`, the adapter that speaks the
+`RESULT` line of the spike's `engine-patched.sh`. The adapter judges each trial twice: the
+supervisor's outcome, and `classify.py`, a reference classifier written apart from the supervisor's
+code that reads the raw evidence alone: fail on a `failed` line or exit 1; crash on a signal nobody
+asked the guard for; hang on a kill the dwell did not request after a gap longer than the bound
+(before the first line, between two lines, or from the last line to the end), so that a kill by the
+watchdog is judged by the timestamps and not by the kill; pass on verified lines and an end the dwell
+requested; any other end by the engine itself, exit 0 included, a crash, as in the table above. The
+two must agree, or the trial is `disagree`. `make campaign-prove` proves the comparison first on
+the fake Mlucas built from the tree: its `run`, `fail`, `crash` and `hang` scripts give pass, fail,
+crash and hang on both paths, a pass followed by exit 2 is a crash on both, and a trial mislabelled
+with `--mislabel` is reported as a disagreement. `make campaign` then runs the spike's 144 trials on
+each Mlucas build of the processor (`scripts/campaign/campaign.sh`, in a private installation of the
+bundle). On the 5950X on 2026-12-05 all 288 trials agreed, none disagreed and none went unjudged:
+
+| Build | Mode | Trials | Detected | Crash | Masked | Hang | Spike 5 (detected, crash, masked, hang) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| AVX2 | control | 12 | 0 | 0 | 12 | 0 | 0, 0, 12, 0 |
+|  | simd | 60 | 21 | 0 | 39 | 0 | 20, 0, 40, 0 |
+|  | mem | 48 | 15 | 0 | 33 | 0 | 15, 0, 33, 0 |
+|  | gpr | 24 | 4 | 8 | 12 | 0 | 2, 9, 13, 0 |
+| SSE2 | control | 12 | 0 | 0 | 12 | 0 | 0, 0, 12, 0 |
+|  | simd | 60 | 27 | 0 | 33 | 0 | 20, 2, 38, 0 |
+|  | mem | 48 | 23 | 2 | 23 | 0 | 26, 1, 21, 0 |
+|  | gpr | 24 | 4 | 5 | 15 | 0 | 1, 9, 13, 1 |
+
+No false alarm in the 24 control trials; every detection was a `failed` line with exit 1 on both
+paths; the spread from the spike's totals is that of random flips (the hang of spike 5 needs a
+pointer moved while the thread is in libc, which no flip of this campaign hit).
+
 ## Decided during implementation
 
 Left open on purpose, each settled by the first task that needs it:
 
-- The report channel of Mlucas. A FIFO needs no descriptor passed to the child; the spike tested an
-  inherited descriptor in the sandbox and names the FIFO only as possible.
-- How the supervisor waits on many pipes and children at once. `async-io` is already in the tree;
-  the test is 256 fake engines.
-- The parser for OpenDCDiag's YAML log.
-- The bound of the watchdog per computation size.
 - Whether a cell of the CPU map is a widget of its own on machines with hundreds of CPUs, or the map
   draws itself.

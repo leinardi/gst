@@ -1,0 +1,42 @@
+command-line: 'opendcdiag --cpuset=2 -T 1s -Y -o - --max-test-count=2 -e ifs -e ifs_array_bist --disable=mce_check --disable=smi_count'
+version: opendcdiag-f428e9a0108f
+os: Linux 7.0.0-44-generic
+runtime: glibc 2.44
+openssl: null
+timing: { duration: 1000.000, timeout: 300000.000 }
+virtualization-state: { container: flatpak }
+cpu-info:
+- { logical: 2, package: 0, numa_node: 0, module: 2, core: 2, thread: 0, family: 25, model: 0x1, stepping: 2, microcode: 0xa201213, ppin: null }   # 0
+cache-info:
+  L1:
+    size: { instruction: 32768, data: 32768 }
+  L2:
+    size: { unified: 524288 }
+  L3:
+    size: { unified: 33554432 }
+    breakdown:
+    - { size: 33554432, starting_cpu: 2, count: 1 }
+test-plans:
+  fullsocket: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+  core_groups: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+  heuristic: [ { starting_cpu: 0, count: 1, threads: 1 } ]
+tests:
+- test: ifs
+  details: { quality: production, description: "Intel In-Field Scan (IFS) hardware selftest" }
+  state: { seed: 'AES:588ee7e1bdd016a8648daa9a82358e73a771181e422fe9579b7255657dca718c', iteration: 0, retry: false }
+  time-at-start: { elapsed:      0.000, now: !!timestamp '2026-12-04T18:12:18Z' }
+  result: skip
+  skip-category: OsNotSupported
+  skip-reason: 'could not find IFS control files in intel_ifs_0: either IFS is not supported on this system or this kernel does not support IFS (No such file or directory)'
+  time-at-end:   { elapsed:      2.000, now: !!timestamp '2026-12-04T18:12:18Z' }
+  test-runtime: 1.946
+- test: ifs_array_bist
+  details: { quality: production, description: "Array BIST: Intel In-Field Scan (IFS) hardware selftest for cache and registers" }
+  state: { seed: 'AES:c09bcb79b03cef76ea63ee3d8f9a268ca771181e422fe9579b7255657dca718c', iteration: 0, retry: false }
+  time-at-start: { elapsed:      2.000, now: !!timestamp '2026-12-04T18:12:18Z' }
+  result: skip
+  skip-category: OsNotSupported
+  skip-reason: 'could not find IFS control files in intel_ifs_1: either IFS is not supported on this system or this kernel does not support IFS (No such file or directory)'
+  time-at-end:   { elapsed:      3.000, now: !!timestamp '2026-12-04T18:12:18Z' }
+  test-runtime: 0.790
+exit: pass

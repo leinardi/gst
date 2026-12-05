@@ -20,7 +20,8 @@ engines report into verdicts; `machine/` reads the machine; `ramtest/` is the me
 `gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
 templates, a GResource bundle, a GSettings schema and gettext; so far it shows an empty window.
-`engine` is a stub; `ramtest`, installed into `libexec`, is being built in M2. The Flatpak
+`engine` is being built in M3; its engine guard `gst-engine-guard` and `ramtest` are installed
+into `libexec`. The Flatpak
 manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules
 (`build-aux/modules/`, Mlucas with the patches in `build-aux/patches/mlucas/`, OpenDCDiag on
 x86-64), which install into `/app/libexec`.
@@ -56,6 +57,9 @@ make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (m
 make flatpak-install  # the same, installed for the user: flatpak run com.leinardi.gst.Devel
 make flatpak-bundle   # _flatpak/com.leinardi.gst.Devel.flatpak
 make smoke-test    # flatpak-bundle, then launch it on a headless weston: window mapped, app.quit, exit 0
+make harness-check # flatpak-bundle, then every test kind and a sequence through gst harness, replayed
+make campaign-prove  # the campaign's comparison proved on the fake Mlucas through gst harness trial
+make campaign      # flatpak-bundle, campaign-prove, then spike 5's fault injection through the trial mode
 make flatpak-build-stable  # the stable manifest offline from a clean state, then its binaries and licences
 make flatpak-lint-manifest # flatpak-builder-lint on both manifests (also a pre-commit hook)
 make flatpak-lint-repo     # flatpak-builder-lint on _flatpak/repo
@@ -102,8 +106,8 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
   `[lints] workspace = true` (the `workspace_lints` meta-test checks it) and adds no lint table of
   its own. `unsafe_code` is denied for the whole workspace. `ramtest` (the memory test worker) is
   the only member that uses `unsafe`, with `#[expect(unsafe_code, reason = "...")]` and a safety
-  argument on each item that needs it; the one other exception is in `engine`, for starting and
-  ending processes (architecture.md).
+  argument on each item that needs it (the `unsafe_items` meta-test). `engine` starts and ends
+  processes through the safe APIs of `rustix`, `nix` and `signal-hook` (architecture.md).
 - `machine`, `engine` and `ramtest` depend on no GLib or GTK crate; `machine` starts no process
   and writes nothing (but the temporary trees of its `test-util` feature, for tests).
 - Nothing blocks the GTK main thread. Engines, sensors and file I/O run in their own processes,
@@ -150,6 +154,8 @@ Run before considering an edit done. `make check` applies to every row.
 | `build-aux/*.json`, `build-aux/modules/**`, `build-aux/patches/**` | `make flatpak-lint-manifest`, `make flatpak-build` (engine self-test, strict), `make smoke-test`, `make flatpak-build-stable` |
 | `tests/engine-selftest.sh`, `tests/meson.build` | `make flatpak-build` (it runs only there) |
 | `scripts/smoke-test.sh` | `make smoke-test` |
+| `scripts/harness-check.sh`, `scripts/private-flatpak.sh`, `src/harness.rs`, `engine/src/session.rs` | `make harness-check` |
+| `scripts/campaign/**`, `engine/src/trial.rs`, `engine/src/supervisor/evidence.rs` | `make campaign-prove`; `make campaign` when the trial or the judgement changes |
 | `scripts/check-flatpak-app.sh` | `make flatpak-build-stable` |
 | `.mk/meson.mk`, `.mk/verify.mk`, `.mk/flatpak.mk` | `make help`, and the targets the edit touched |
 | `meta/**` | `make verify` |

@@ -77,8 +77,9 @@ generic reviewers miss. Read `AGENTS.md` and `docs/architecture.md` for the full
   nothing; it only reads, below the root directory it is given.
 - **`unsafe` stays where it is allowed.** `unsafe_code` is denied for the workspace. `ramtest`
   uses it on the items that need it, each with a `// SAFETY:` argument and an
-  `#[expect(unsafe_code, reason = "...")]`; the one other exception is in `engine`, for starting
-  and ending processes. `unsafe` anywhere else, or without its argument, is a finding.
+  `#[expect(unsafe_code, reason = "...")]`, and no other member does (`engine` starts and ends
+  processes through safe APIs; the `unsafe_items` meta-test checks it). `unsafe` anywhere else, or
+  without its argument, is a finding.
 - **Nothing blocks the GTK main thread.** Engines, sensor reads, file I/O and run records run in
   their own processes, threads or async tasks; the UI reaches them through channels. A blocking
   call reachable from a signal handler or a `glib` main-loop callback is a finding, and so is a

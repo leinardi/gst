@@ -16,5 +16,18 @@
 //! Tests, sequences, engine drivers, the supervisor, verdicts, safety stops, the cooling analysis
 //! and run records. It depends on no GLib or GTK crate.
 
-// The dependency on machine is the crate's place in the workspace; nothing uses it yet.
-use machine as _;
+pub mod cooling;
+pub mod driver;
+pub mod estimate;
+pub mod inventory;
+pub mod lock;
+pub mod plan;
+pub mod process;
+pub mod record;
+pub mod safety;
+pub mod sequence;
+pub mod session;
+pub mod state;
+pub mod supervisor;
+pub mod test;
+pub mod trial;

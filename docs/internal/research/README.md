@@ -191,7 +191,11 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
   16 of 127 radix sets on ARM and on none on x86, with the leading radices 20, 32, 40, 60, 128, 192,
   320, 960 and 1024. All of them run at the largest exponent of their FFT length, where ARMv8 lacks
   the accurate carry, so the FFT lengths, exponents and radix sets the stress test uses on ARM have
-  to allow for it.
+  to allow for it. M3 measured the lengths GST runs (2026-12-05, after patch 0005, every radix set
+  of 8K to 2048K on GitHub's arm64 runner): the sets with the leading radix 128 or 1024 halt at a
+  roundoff of 0.5 from 128K up, and GST gives `mlucas-asimd` only the others there
+  ([architecture.md](../../architecture.md#engine-drivers)). Left open: a fix in Mlucas itself,
+  which would give ARM every radix set back.
   The AVX-512 binary at run time stays untested: no machine has it.
 - Recognising the temperature limit on AMD, where the kernel exposes neither the limit nor a
   throttle counter.

@@ -1,0 +1,12 @@
+{"type":"radix_set","pass":"zero"}
+{"type":"warp_drive","pass":0}
+{"event":"done","version":2,"reason":"complete"}
+not json at all
+- test: but not inside tests
+  result: maybe
+exit:
+}{][
+{"type":"radix_set","pass":0,"number":"M1","fft_k":64,"radix_set":-1,"radices":[],"iters":1000,"status":"passed","error":null,"max_err":0.1,"seconds":0.1}
+{"type":"radix_set","pass":0,"number":"M1","fft_k":64,"radix_set":0,"radices":[64],"iters":1000,"status":"exploded","error":null,"max_err":0.1,"seconds":0.1}
+			
+ERR_ROUNDOFF failed failed failed

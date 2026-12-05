@@ -113,8 +113,9 @@ original gaps is in the history of this file (commit 9e6e0d4).
     Both Threads of a Core". Cores to skip are listed by number. In the skip dialog the cores that
     will be tested read "Tested", not "Selected".
 14. **"Random" order** is shuffled anew for every round.
-15. **Processor Diagnostic** shows no "Computation Size", which belongs to Mlucas. Processor and
-    Memory defaults to "Large: also exercises memory", as its description says.
+15. **Processor Diagnostic** shows no "Computation Size" and no "Instruction Set", which belong to
+    Mlucas; its group "Processor" holds only "Logical CPUs". Processor and Memory defaults to
+    "Large: also exercises memory", as its description says.
 16. **A step of a sequence** is edited like everything else on the sequence page: changes apply at
     once, the header has no "Done", and the back button keeps them. Step mode leaves out "Before You
     Start" and "Safety and Errors", which are global.
@@ -1056,6 +1057,21 @@ A test is unavailable in two cases (Main 926-930); in the prototype both apply t
 - Cooling, when the machine has no processor temperature sensor: "Needs a processor temperature
   sensor, and this machine has none."
 
+The application has more cases than the prototype (`engine::plan::Unavailable`, M3):
+
+- A test whose engine is not installed: "The {engine} engine is not installed.", with "Mlucas",
+  "OpenDCDiag" or "GST memory" as the engine.
+- Processor Diagnostic on an x86-64 processor that has AVX2 but lacks FMA or BMI2: "Needs a 64-bit
+  x86 processor with AVX2. This one lacks {flags}.", the flags in capitals joined by ", "; on any
+  other processor: "Needs a 64-bit x86 processor with AVX2. This one is not an x86 processor."
+- A test of Mlucas set to an instruction set the processor lacks (from a sequence made on another
+  machine): "This processor has no {set}."
+- When the machine cannot be read: "The processor could not be identified.", "The logical CPUs
+  could not be read.", "The free memory could not be read."; when none of the chosen logical CPUs
+  may be used by the application (its affinity, set by `taskset` or a cgroup): "None of the chosen
+  logical CPUs is available to GST."; when less than 64 MiB is free beyond the headroom: "Too
+  little memory is free to test."
+
 #### Group "Sequences"
 
 An AdwPreferencesGroup with the title "Sequences" and the description "Tests that run one after
@@ -1142,8 +1158,8 @@ a test runs. It holds one AdwActionRow, not activatable, per condition that appl
 | --- | --- | --- | --- |
 | The power profile is Power Saver | "power-profile-power-saver" | "Power Saver mode is on" | "Clocks are held down, so the load is lighter than usual. Switch to Balanced or Performance in the system menu." |
 | The machine is a laptop and runs on battery | "battery-level-70" | "The laptop runs on battery" | "Laptops limit power on battery, so the result is not a fair one. Plug it in to test at full power." |
-| Other programs load the processor | "utilities-terminal" | "Something else is using the processor" | "38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down." The share and the two program names are fixed sample values. |
-| Little memory is free, and the test is Memory or Processor and Memory, or a sequence (the Quick Check too) has a step of one of them that is available on this machine | "dialog-warning" | "Little memory is free" | "Only {free} of {total} is free, so the memory test can cover only a small part of the memory." Example on A: "Only 3.1 GiB of 64.0 GiB is free, …". The prototype always shows 3.1 GiB, or the machine's free memory when that is less ("Only 2.9 GiB of 4.0 GiB is free, …" on E). |
+| Other programs load the processor: over the last 10 s of samples they used more than a quarter of all logical CPUs | "utilities-terminal" | "Something else is using the processor" | "38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down." The share and the two program names are fixed sample values. |
+| Little memory is free (the memory test's default size would be below a quarter of all memory), and the test is Memory or Processor and Memory, or a sequence (the Quick Check too) has a step of one of them that is available on this machine | "dialog-warning" | "Little memory is free" | "Only {free} of {total} is free, so the memory test can cover only a small part of the memory." Example on A: "Only 3.1 GiB of 64.0 GiB is free, …". The prototype always shows 3.1 GiB, or the machine's free memory when that is less ("Only 2.9 GiB of 4.0 GiB is free, …" on E). |
 | A test is already running | "media-playback-start" | "A test is already running" | "Only one test or sequence runs at a time. Stop it first." |
 
 The review controls simulate the first four with the switches "Power Saver Mode", "On Battery"

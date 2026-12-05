@@ -41,8 +41,8 @@ repository = "https://github.com/leinardi/gst"
 # not inherit it otherwise), and every clippy run is workspace-wide.
 [workspace.lints.rust]
 # deny, not forbid: only #[expect] can lift a denied lint. ramtest lifts it on the items that map and
-# read memory, and engine on the one hook that starts processes (docs/architecture.md, "Workspace");
-# each with its reason.
+# read memory (docs/architecture.md, "Workspace"), each with its reason, and no other member does
+# (the unsafe_items meta-test).
 unsafe_code = "deny"
 
 [workspace.lints.clippy]
@@ -85,7 +85,8 @@ gtk = { package = "gtk4", version = "0.11", features = ["gnome_50"] }
 adw = { package = "libadwaita", version = "0.9", features = ["v1_9", "gtk_v4_22"] }
 # Named after its library (gettextrs), so cargo-machete matches it to the code that uses it.
 gettextrs = { package = "gettext-rs", version = "0.8", features = ["gettext-system"] }
-# The harness prints the machine snapshot (src/harness.rs).
+# The harness runs tests and prints the machine snapshot (src/harness.rs).
+engine = { path = "engine" }
 machine = { path = "machine" }
 serde_json = "1"
 tracing = "0.1"
