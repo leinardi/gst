@@ -146,6 +146,7 @@ fn planned(plans: Vec<Result<Plan, Unavailable>>) -> Planned {
         .collect();
     Planned {
         info: RunInfo {
+            origin: None,
             format: FORMAT,
             title: "Steps".to_owned(),
             setup: Setup {

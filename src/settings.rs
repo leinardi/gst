@@ -31,6 +31,8 @@ pub(crate) const TEMPERATURE_LIMIT: &str = "temperature-limit";
 pub(crate) const STOP_ON_BATTERY: &str = "stop-on-battery";
 /// `when-error-found`.
 pub(crate) const WHEN_ERROR_FOUND: &str = "when-error-found";
+/// `dismissed-interrupted-run`.
+pub(crate) const DISMISSED_INTERRUPTED_RUN: &str = "dismissed-interrupted-run";
 
 /// The lowest temperature limit the user can set, in degrees Celsius (ui.md 1348).
 pub(crate) const LIMIT_MIN: f64 = 50.0;
@@ -162,6 +164,23 @@ pub(crate) fn set_first_error(
     settings.set_string(WHEN_ERROR_FOUND, value)
 }
 
+/// The directory name of the interrupted run whose card the user dismissed; empty for none.
+pub(crate) fn dismissed_interrupted_run(settings: &gio::Settings) -> glib::GString {
+    settings.string(DISMISSED_INTERRUPTED_RUN)
+}
+
+/// Remembers that the card of the interrupted run in `name` was dismissed (rule 46).
+///
+/// # Errors
+///
+/// When the key is not writable.
+pub(crate) fn dismiss_interrupted_run(
+    settings: &gio::Settings,
+    name: &str,
+) -> Result<(), glib::BoolError> {
+    settings.set_string(DISMISSED_INTERRUPTED_RUN, name)
+}
+
 #[cfg(test)]
 mod tests {
     use std::{fs, process::Command};
@@ -209,6 +228,7 @@ mod tests {
         assert_eq!(temperature_limit(&settings), None);
         assert!(stop_on_battery(&settings));
         assert_eq!(first_error(&settings), FirstError::GoOn);
+        assert_eq!(dismissed_interrupted_run(&settings), "");
         assert_eq!(settings.int("window-width"), 1220);
         assert_eq!(settings.int("window-height"), 720);
         assert!(!settings.boolean("is-maximized"));
@@ -235,6 +255,8 @@ mod tests {
         assert_eq!(temperature_limit(&settings), Some(LIMIT_MAX));
         set_first_error(&settings, FirstError::Stop).expect("writable");
         assert_eq!(first_error(&settings), FirstError::Stop);
+        dismiss_interrupted_run(&settings, "1764000000000").expect("writable");
+        assert_eq!(dismissed_interrupted_run(&settings), "1764000000000");
     }
 
     #[test]

@@ -571,6 +571,12 @@ on 32 CPUs stay a few megabytes.
 `engine::record` writes and reads it. The directory is `runs/<start in Unix milliseconds>`
 (`gst-devel` instead of `gst` for the development build), with `live.lock` beside the files.
 
+`run.json` (`RunInfo`) carries the run's `origin` when its caller gave one: `{"test": "<kind>"}`
+for a test started on its own, `{"built_in": "quick_check"}` or `"overnight"` for a built-in
+sequence, `"sequence"` for one of the user's. The field is optional and format 1 is unchanged: a
+record written before it loads with no origin, and none is inferred from its title or steps, so it
+gives the Test view no "Last run" caption but can still be its interrupted card.
+
 - **Who writes**: a `Recorder` belongs to whoever runs the test or the sequence (the harness, the
   application), since a sequence is several starts of the supervisor and one record. It takes each
   `RunEvent` without blocking and keeps the run's `RunState`; a writer thread owns the files and
@@ -863,6 +869,7 @@ The setup page's group "Safety and Errors" and Preferences (M6) read and write t
 | `temperature-limit` | `md` | nothing | The user's limit in degrees Celsius to a tenth, 50 to 110; nothing until set, and then the processor's reported limit (or 95 °C on the page) applies |
 | `stop-on-battery` | `b` | true | Stop a run on a laptop that switches to battery |
 | `when-error-found` | `s`: `continue`, `stop` | `continue` | Go on to find every failing core, or stop at the first error |
+| `dismissed-interrupted-run` | `s` | `""` | The directory name of the interrupted run whose card was dismissed, so that a later interrupted run shows its card again (rule 46) |
 
 `src/settings.rs` types them; a stored value it does not know reads as the default, and a limit out
 of range as none.
@@ -870,7 +877,28 @@ of range as none.
 The application's directories are resolved once, when it starts, into one value (`src/paths.rs`)
 that is passed down, and never read from the environment later: the sequences under
 `$XDG_CONFIG_HOME/gst/sequences/` (`gst-devel` for the Devel build), the runs under
-`record::runs_dir`, and the runtime directory of the active-run lock.
+`record::runs_dir`, the runtime directory of the active-run lock, and the engines' directory
+(`GST_LIBEXEC_DIR` or the configured libexec).
+
+What the Test view reads comes off the main thread:
+
+- **The machine** (`src/machine_source.rs`): the snapshot, the engine inventory and the CPU mask
+  once; the free memory (`MemAvailable`) and the active-run lock again every second
+  (`src/conditions.rs`) while a Start is reachable (the Test view, or a page pushed over it, in a
+  mapped window), each answer carrying a ticket so that one from before a stop is dropped. The
+  sampler's load and power samples are forwarded from its `mpsc` receiver into an
+  `async-channel` by a thread of their own, the load averaged over 10 s; power saver comes from
+  `GPowerProfileMonitor`.
+- **The history** (`src/history_index.rs`): one scan of the runs directory gives the last
+  standalone run of each test and the last Quick Check, by origin, and the newest record when it
+  is interrupted and was not dismissed; a newer completed run means no card. A record that does
+  not load is skipped and logged once. Each scan carries a ticket, so an older scan that answers
+  after a newer one is dropped.
+- **The sequences** (`src/sequences.rs`): the built-ins and the user's files, sorted, a broken file
+  left out and logged. Saves and deletions go through one queue on a thread of its own, debounced by
+  500 ms per file and run in order: a deletion cancels the file's pending save once the file is gone
+  (a failed one keeps it), and a file that was never written counts as deleted. The application is
+  held while the queue has work, and the pending saves are written when it shuts down.
 
 ### The sequence file
 

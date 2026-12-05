@@ -32,15 +32,19 @@ pub(crate) struct Paths {
     pub(crate) runs: PathBuf,
     /// The runtime directory of the active-run lock, when `XDG_RUNTIME_DIR` is usable.
     pub(crate) runtime: Option<PathBuf>,
+    /// The engines: `GST_LIBEXEC_DIR`, else where Meson installed them.
+    pub(crate) libexec: PathBuf,
 }
 
 impl Paths {
     /// The directories of this build's profile, from the XDG directories of the session.
     pub(crate) fn resolve(profile: Profile) -> Self {
+        let libexec = engine::process::libexec_dir(Path::new(crate::config::LIBEXECDIR));
         Self::under(
             &gtk::glib::user_config_dir(),
             &gtk::glib::user_data_dir(),
             lock::runtime_dir(),
+            libexec,
             profile,
         )
     }
@@ -50,9 +54,11 @@ impl Paths {
         config_home: &Path,
         data_home: &Path,
         runtime: Option<PathBuf>,
+        libexec: PathBuf,
         profile: Profile,
     ) -> Self {
         Self {
+            libexec,
             sequences: config_home
                 .join(record::app_dir_name(profile))
                 .join("sequences"),
@@ -79,13 +85,20 @@ mod tests {
     fn each_profile_has_its_own_directories() {
         let config = Path::new("/home/u/.config");
         let data = Path::new("/home/u/.local/share");
-        let stable = Paths::under(config, data, None, Profile::Default);
+        let stable = Paths::under(
+            config,
+            data,
+            None,
+            PathBuf::from("/app/libexec"),
+            Profile::Default,
+        );
         assert_eq!(stable.sequences, Path::new("/home/u/.config/gst/sequences"));
         assert_eq!(stable.runs, Path::new("/home/u/.local/share/gst/runs"));
         let devel = Paths::under(
             config,
             data,
             Some(PathBuf::from("/run/user/1000")),
+            PathBuf::from("/app/libexec"),
             Profile::Development,
         );
         assert_eq!(

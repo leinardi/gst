@@ -391,6 +391,15 @@ fn is_i2c_device(name: &str) -> bool {
     })
 }
 
+impl MemInfo {
+    /// `/proc/meminfo` alone, without the slots and modules of [`Memory::read`]: cheap enough to
+    /// read again every second, as the warning "Little memory is free" does.
+    #[must_use]
+    pub fn read(root: &Root) -> Reading<Self> {
+        read_meminfo(root)
+    }
+}
+
 fn read_meminfo(root: &Root) -> Reading<MemInfo> {
     let text = match root.read_text(MEMINFO, MEMINFO_BOUND) {
         Ok(text) => text,

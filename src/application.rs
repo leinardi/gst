@@ -19,26 +19,43 @@
 //! `StressApplication`: the single-instance application object and its actions.
 
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::{gio, glib};
+use gtk::{
+    gio,
+    glib::{self, clone},
+};
 
 use crate::{
+    conditions::Conditions,
     config,
     paths::Paths,
+    sequences::Queue,
     window::{self, Window},
 };
 
 mod imp {
-    use std::cell::OnceCell;
+    use std::{
+        cell::{OnceCell, RefCell},
+        sync::Arc,
+    };
 
     use adw::subclass::prelude::*;
-    use gtk::{glib, prelude::*};
+    use gtk::{gio, glib, prelude::*};
 
-    use crate::{config, paths::Paths, window::Window};
+    use crate::{
+        conditions::Conditions, config, machine_source::MachineSource, paths::Paths,
+        sequences::Queue, window::Window,
+    };
 
     #[derive(Debug, Default)]
     pub struct Application {
         /// Where the application keeps its files, set once by [`super::Application::new`].
         pub(super) paths: OnceCell<Paths>,
+        /// The conditions of the warnings, sampled for as long as the application runs.
+        pub(super) conditions: OnceCell<Conditions>,
+        /// The queue that saves and deletes the user's sequences.
+        pub(super) sequences: OnceCell<Queue>,
+        /// Held while the queue has work, so the application does not end before it is written.
+        pub(super) hold: RefCell<Option<gio::ApplicationHoldGuard>>,
     }
 
     #[glib::object_subclass]
@@ -56,7 +73,28 @@ mod imp {
             // Chain up first: it initializes GTK and libadwaita (styles, icons, shortcuts).
             self.parent_startup();
             gtk::Window::set_default_icon_name(config::APP_ID);
-            self.obj().setup_actions();
+            let app = self.obj();
+            app.setup_actions();
+            let source = Arc::new(MachineSource::live(app.paths()));
+            let conditions = Conditions::new(source);
+            conditions.start();
+            self.conditions.set(conditions).ok();
+            match Queue::start() {
+                Ok(queue) => {
+                    self.sequences.set(queue).ok();
+                }
+                Err(error) => {
+                    tracing::error!("The queue of the sequences could not start: {error}");
+                }
+            }
+        }
+
+        fn shutdown(&self) {
+            if let Some(conditions) = self.conditions.get() {
+                // The forwarding thread ends with the sampler; nothing waits for it.
+                drop(conditions.stop());
+            }
+            self.parent_shutdown();
         }
 
         // Runs on every launch, including a second launch of the single instance: present the
@@ -96,11 +134,49 @@ impl Application {
         app
     }
 
-    /// Where the application keeps its files.
+    /// The conditions of the warnings; `None` before `startup`.
+    pub(crate) fn conditions(&self) -> Option<&Conditions> {
+        self.imp().conditions.get()
+    }
+
+    /// The queue of the sequences, holding the application up until it has written what was sent.
     #[expect(
         dead_code,
-        reason = "the Test view reads the paths from M4a's task 3 on"
+        reason = "the Test view saves and deletes sequences from M4a's task 7 on"
     )]
+    pub(crate) fn sequences(&self) -> Option<&Queue> {
+        let queue = self.imp().sequences.get()?;
+        self.hold_while_writing(queue);
+        Some(queue)
+    }
+
+    /// Holds the application until `queue` is idle, looking again every tenth of a second.
+    fn hold_while_writing(&self, queue: &Queue) {
+        let imp = self.imp();
+        if imp.hold.borrow().is_some() {
+            return;
+        }
+        imp.hold.replace(Some(self.hold()));
+        let queue = queue.clone();
+        glib::timeout_add_local(
+            std::time::Duration::from_millis(100),
+            clone!(
+                #[weak(rename_to = app)]
+                self,
+                #[upgrade_or]
+                glib::ControlFlow::Break,
+                move || {
+                    if queue.outstanding() > 0 {
+                        return glib::ControlFlow::Continue;
+                    }
+                    app.imp().hold.take();
+                    glib::ControlFlow::Break
+                }
+            ),
+        );
+    }
+
+    /// Where the application keeps its files.
     pub(crate) fn paths(&self) -> &Paths {
         // new() sets them; were they missing, the session's are the only ones there could be,
         // and the error says that they were taken from the environment after all.

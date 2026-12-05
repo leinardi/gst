@@ -692,6 +692,23 @@ The tasks of the plan of M4a, with their results:
    ("The keys of the Test view"). The settings test compiles the real schema with `--strict` and
    reads every default on the memory backend. A second launch presents the first window and
    exits 0. The setup and sequence pages' 760 px clamp comes with those pages (tasks 9 and 10).
+3. **The machine and the facts behind the Test view.** **Done** on 2026-12-05:
+   `src/machine_source.rs` (an enum, live only until task 5: the facts once, the free memory and the
+   active-run lock at each refresh), `src/conditions.rs` (the conditions of the warnings, refreshed
+   every second while a Start is reachable, with tickets that drop a stale answer; the sampler
+   forwarded into an `async-channel` and stopped with the application; power saver from
+   `GPowerProfileMonitor`), `src/history_index.rs` and `src/sequences.rs` with its queue. `RunInfo`
+   gains an optional `origin`, set by the harness and written to `run.json`, format 1 unchanged; the
+   dismissed interrupted run is the GSettings key `dismissed-interrupted-run`. Unit tests: the
+   history scan on records made with `Recorder` (a one-step user sequence of All Cores is no All
+   Cores run, an interrupted Quick Check is the last Quick Check, an older record without origin
+   gives no caption but becomes the card, a broken record is skipped, a dismissal holds, a newer
+   completed run hides the card); the queue (the last of several edits written once, a write error
+   logged, a broken file untouched, edit then delete with the save held by a test hook, a delete
+   before the first save, a failed delete reported with the last edit kept, the stable files byte
+   for byte unchanged by Devel); the conditions (a read in flight when they go inactive dropped, the
+   forwarding thread ending with its sender, a lock taken by another process and `MemAvailable`
+   crossing the threshold both ways seen within the refresh period, nothing read while inactive).
 
 ## M4b: the run
 

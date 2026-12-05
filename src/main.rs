@@ -19,8 +19,14 @@
 //! GST: stress-tests the processor and the memory, and watches the machine meanwhile.
 
 mod application;
+mod conditions;
 mod config;
 mod harness;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the Test view reads it from M4a's task 7 on")
+)]
+mod history_index;
 // The window reads them from M4a's task 2 on (docs/internal/roadmap.md); until then only their tests
 // do.
 #[cfg_attr(
@@ -28,7 +34,13 @@ mod harness;
     expect(dead_code, reason = "the window reads it from M4a's task 2 on")
 )]
 mod i18n;
+mod machine_source;
 mod paths;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the Test view reads it from M4a's task 7 on")
+)]
+mod sequences;
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the setup page reads it from M4a's task 9 on")

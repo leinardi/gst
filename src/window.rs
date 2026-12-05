@@ -96,14 +96,34 @@ mod imp {
             });
             self.stack.set_visible_child_name(super::VIEWS[0]);
             self.stack.notify("visible-child");
+            // The conditions of the warnings are read again while a start is reachable: the Test
+            // view, or a page pushed over it.
+            let window = obj.downgrade();
+            self.stack.connect_visible_child_name_notify(move |_| {
+                if let Some(window) = window.upgrade() {
+                    window.update_conditions();
+                }
+            });
+            let window = obj.downgrade();
+            self.navigation_view.connect_visible_page_notify(move |_| {
+                if let Some(window) = window.upgrade() {
+                    window.update_conditions();
+                }
+            });
         }
     }
 
     impl WidgetImpl for Window {
         fn map(&self) {
             self.parent_map();
+            self.obj().update_conditions();
             // The launch smoke test waits for this line (RUST_LOG=gst=debug).
             tracing::debug!("window mapped");
+        }
+
+        fn unmap(&self) {
+            self.parent_unmap();
+            self.obj().update_conditions();
         }
     }
 
@@ -130,6 +150,20 @@ glib::wrapper! {
 impl Window {
     pub fn new(app: &Application) -> Self {
         glib::Object::builder().property("application", app).build()
+    }
+
+    /// Reads the conditions of the warnings again every second while a start is reachable.
+    fn update_conditions(&self) {
+        let imp = self.imp();
+        let reachable = imp.stack.visible_child_name().as_deref() == Some(VIEWS[0])
+            || imp.navigation_view.navigation_stack().n_items() > 1;
+        let conditions = self
+            .application()
+            .and_downcast::<Application>()
+            .and_then(|app| app.conditions().cloned());
+        if let Some(conditions) = conditions {
+            conditions.set_active(reachable && self.is_mapped());
+        }
     }
 
     /// Whether a dialog is open over the window: shortcuts do nothing then (rule 7).

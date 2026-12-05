@@ -32,7 +32,7 @@ use engine::{
     lock,
     plan::{self, Plan, Span},
     process,
-    record::{self, Profile, SaveError, Status},
+    record::{self, Origin, Profile, SaveError, Status},
     safety::{self, TemperaturePreference},
     sequence::{OnFailure, file as sequence_file},
     session::{self, Ended, Environment, Planned, Request},
@@ -288,13 +288,23 @@ impl RunArgs {
 
     /// The request: the test or the sequence's runs, with the safety options.
     fn request(&self) -> Result<Request, String> {
-        let (title, tests, on_failure) = match &self.what {
-            What::Test(kind) => (kind.to_string(), vec![self.test(*kind)?], OnFailure::GoOn),
+        let (title, tests, on_failure, origin) = match &self.what {
+            What::Test(kind) => (
+                kind.to_string(),
+                vec![self.test(*kind)?],
+                OnFailure::GoOn,
+                Origin::Test(*kind),
+            ),
             What::Sequence(path) => {
                 let sequence = sequence_file::load(path)
                     .map_err(|error| format!("{}: {error}", path.display()))?;
                 let tests = sequence.runs().cloned().collect();
-                (sequence.name().to_owned(), tests, sequence.on_failure())
+                (
+                    sequence.name().to_owned(),
+                    tests,
+                    sequence.on_failure(),
+                    Origin::Sequence,
+                )
             }
             What::Nothing => return Err(USAGE.to_owned()),
         };
@@ -308,6 +318,7 @@ impl RunArgs {
             span: self.span(),
             started_unix_ms: u64::try_from(glib::real_time() / 1000).unwrap_or_default(),
             versions: BTreeMap::from([("gst".to_owned(), config::VERSION.to_owned())]),
+            origin,
         })
     }
 }

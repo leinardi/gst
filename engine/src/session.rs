@@ -41,7 +41,7 @@ use crate::{
     inventory::{CpuMask, Inventory},
     lock::{self, AcquireError, ActiveRun},
     plan::{self, Plan, Span, Unavailable},
-    record::{self, Recorder, RunInfo, SaveError},
+    record::{self, Origin, Recorder, RunInfo, SaveError},
     safety::{self, Safety, TemperaturePreference},
     sequence::OnFailure,
     state::{Layout, Outcome, Setup, StepSetup},
@@ -77,6 +77,8 @@ pub struct Request {
     pub started_unix_ms: u64,
     /// GST and the engines, by name.
     pub versions: BTreeMap<String, String>,
+    /// Where the run came from, kept in its record.
+    pub origin: Origin,
 }
 
 /// A run planned on this machine.
@@ -147,6 +149,7 @@ impl Planned {
             first_error: request.first_error,
             started_unix_ms: request.started_unix_ms,
             versions: request.versions.clone(),
+            origin: Some(request.origin),
             snapshot: serde_json::to_value(snapshot).unwrap_or_else(|error| {
                 tracing::warn!(%error, "the snapshot could not be serialised for the record");
                 serde_json::Value::Null

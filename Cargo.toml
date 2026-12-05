@@ -77,6 +77,8 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+# Results of threads and blocking reads, read on the main loop (glib::spawn_future_local).
+async-channel = "2"
 # Keep the version features in sync with the dependency() checks in meson.build and the
 # runtime-version of the Flatpak manifests (build-aux/). Required: GNOME 50 (GTK 4.22, libadwaita
 # 1.9, what Ubuntu 26.04 ships); built and tested on the GNOME 51 runtime. adw's gtk_v4_* feature
@@ -97,6 +99,10 @@ tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # The settings tests compile the real schema into a temporary directory (src/settings.rs).
 [dev-dependencies]
 tempfile = "3.27.0"
+# Machine trees for the tests of the facts the Test view reads (src/conditions.rs), and the
+# recorder's settling for the fixture records of the history (src/history_index.rs).
+engine = { path = "engine", features = ["test-util"] }
+machine = { path = "machine", features = ["test-util"] }
 
 [lints]
 workspace = true
