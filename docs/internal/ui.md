@@ -100,8 +100,8 @@ original gaps is in the history of this file (commit 9e6e0d4).
 10. **Built-in sequences** are Quick Check and Overnight. "Undervolt Check" is sample data and is
     not shipped.
 11. **Memory threads**: the default is one thread per physical core, as [spike
-    2](research/spikes/04-ram-engine.md) concluded. The prototype's cap at 16 is dropped. (To
-    confirm with the maintainer.)
+    2](research/spikes/04-ram-engine.md) concluded. The prototype's cap at 16 is dropped. (Confirmed
+    with the maintainer on 2026-12-05.)
 12. **Memory size**: the default is what is available less a reserve, and the row's maximum is the
     available memory less the headroom the worker always keeps, so that the interface never offers
     a size the worker would refuse or could only take by eating into the headroom; the default

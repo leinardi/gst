@@ -458,7 +458,7 @@ so that the journal, which keeps no samples, replays to the same state.
   (every diagnostic test skipped, a Mlucas that verified no radix set) is Aborted, with the reason
   `NothingVerified`; never a pass. Without a stop a step passes only when every unit the supervisor
   ended passed, so a CPU one of whose processes verified nothing does not pass the run. Decided with
-  the user on 2026-12-04; ui.md gains its short reason and sentence in M4.
+  the user on 2026-12-04; ui.md gains its short reason and sentence in M4b.
 
 ### Safety stops and warnings
 
@@ -527,7 +527,7 @@ power takes no part: most machines have no power sensor without root ([spike
 3](internal/research/spikes/05-cpu-heat.md), finding 6). `Analysis` follows the events of a run and
 gives the result of a Cooling test that ended as scheduled, settled or at its maximum; a run stopped
 or aborted has none (ui.md, "Cooling result card"). The harness prints it for a run of one Cooling
-test; the card, also after a sequence whose last step is Cooling, is M5's.
+test; the card, also after a sequence whose last step is Cooling, is M4b's.
 
 | Number | Value | Source |
 | --- | --- | --- |

@@ -6,9 +6,9 @@ The order of the work from the project setup to `1.0.0`. What to build is in
 same is in the [reference note](research/02-gx52-reference.md).
 
 This document holds the order of the work and, for the milestones planned so far, their tasks.
-M0 to M3 are planned as ordered tasks, each with its own "done when"; M4 to M8 are still at the
-level of milestones and get their tasks when M3 ends (those of M4 from [ui.md](ui.md)). Dated
-results are appended to a task as it finishes, as in GX52.
+M0 to M3 are planned as ordered tasks, each with its own "done when"; M4a to M8 are still at the
+level of milestones and get their tasks when the milestone before them ends (those of M4a and M4b
+from [ui.md](ui.md)). Dated results are appended to a task as it finishes, as in GX52.
 
 ## Rules for every code task
 
@@ -37,7 +37,7 @@ A task marked **(code)** touches code, build files or CI. For each one:
   Conventional Commits with a scope.
 - Something that needs a person (a machine, a desktop, a decision) is listed under "By hand" in its
   milestone, so that it can be done in one sitting.
-- **Words without GTK.** From M4 on, what the interface says in words (verdict sentences, durations,
+- **Words without GTK.** From M4a on, what the interface says in words (verdict sentences, durations,
   error lines, the text of the hardware and of the sensors) is produced by code that uses no GTK
   type, so that the window, the text export and the command line of M6 say the same thing from one
   source, translated once.
@@ -640,20 +640,41 @@ run, unplugged 89 s in, stopped as "Aborted, safety: battery" with its 20 engine
 the laptop waits for replacement parts, and the user chose on 2026-12-05 to close M3 without
 them.
 
-## M4: the window, the Test view and the run
+## M4a: the window and the Test view
 
 - The application object, single instance, settings, the window with its four views, three of them
   placeholders.
-- The demo mode over the machines A to E of the brief (three recorded, two built by hand) and
-  scripted runs.
-- The Test view: the quick check, the tests with their pages of options, sequences and their editor.
-- The run: verdict, CPU map, package and memory cards, graph over time, errors, events; stopping;
-  the result. Whether a cell of the CPU map is a widget of its own on machines with hundreds of
-  CPUs, or the map draws itself, is settled here.
+- The demo mode over the machines A to E of the brief: A, B and C from the recordings of M1, D (the
+  workstation with 128 logical CPUs) and E (the virtual machine) as trees built by hand. It takes a
+  fixed time and a fixed style, so that it can capture the window into images on a headless
+  compositor, as the screenshot mode of GX52 does; the captures check the states of this milestone
+  and of M4b, and become the screenshots of M5.
+- The first code without GTK of the rule "Words without GTK": durations, estimates, the names and
+  descriptions of the tests and the reasons a test is unavailable.
+- The Test view: the quick check, the tests with their pages of options, the warnings before a
+  start, the dialog for choosing logical CPUs or cores, sequences and their editor, and the card
+  for an interrupted run, read from the run records of M3.
 
-**Done when** every state of section 13 of the brief that concerns a test can be shown in the demo
-mode on each of the five machines, wide and narrow, light and dark, and a real test can be started,
-watched, stopped and read on the development machine.
+**Done when** the states 1 to 4, 13 and 14 of section 13 of the brief can be shown in the demo mode
+on each of the five machines, wide and narrow, light and dark, and captured; and on the development
+machine "Start" builds the request of `engine::session` that the harness would build for the same
+options, warnings included. Starting the run is M4b's.
+
+## M4b: the run
+
+- The bridge between `engine::session` and the window: the run on a thread of its own, its events
+  on the main loop, events of an old generation dropped, "Stop" as a command; the scripted runs of
+  the demo mode through the same bridge.
+- The run: phases, the header card, verdict, steps strip, CPU map, package and memory cards, pinned
+  sensors, graph over time, errors and the bit histogram, events; stopping; the result, the Cooling
+  result card and the safety stops. Whether a cell of the CPU map is a widget of its own on machines
+  with hundreds of CPUs, or the map draws itself, is settled here, on machine D.
+
+**Done when** the states 5 to 12 of section 13 of the brief, and the cases of its data that concern
+a run (a value missing, a limit that is unknown, a result inferred and not measured), can be shown in
+the demo mode on each of the five machines, wide and narrow, light and dark, and captured; and a
+real test can be started, watched, stopped and read on the development machine. State 15, the
+window closed during a run, is M7's.
 
 ## M5: the release pipeline and a beta on Flathub
 
