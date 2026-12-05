@@ -673,9 +673,12 @@ impl RunState {
                     },
                 );
             }
-            // A sample changes nothing: the supervisor stamps errors and reports throttling.
-            EventKind::Sample(_) | EventKind::EngineStarted { .. } | EventKind::Verified { .. } => {
-            }
+            // A sample changes nothing: the supervisor stamps errors and reports throttling. A
+            // settled temperature is the cooling result's (engine::cooling::Analysis).
+            EventKind::Sample(_)
+            | EventKind::EngineStarted { .. }
+            | EventKind::Verified { .. }
+            | EventKind::Settled(_) => {}
             EventKind::TurnStarted { round, core, cpus } => {
                 if let Some(track) = self.track_mut() {
                     let index = if track.turns_in_round.0 == *round {

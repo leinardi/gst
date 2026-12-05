@@ -38,6 +38,7 @@ use machine::counters::Counters;
 use machine::sampler::Sample;
 use machine::time::Clock;
 
+use crate::cooling::Settling;
 use crate::lock::ActiveRun;
 use crate::plan::{Memory, Mlucas, Plan, Span, Turn, Work};
 use crate::process::Control;
@@ -288,6 +289,8 @@ struct Runner {
     clocks: BTreeMap<u32, u64>,
     /// The kernel's throttle time, turned into episodes.
     throttling: throttle::Throttling,
+    /// Whether the temperatures of a Cooling test have settled.
+    settling: Option<Settling>,
 }
 
 impl Runner {
@@ -320,6 +323,7 @@ impl Runner {
             temperature: None,
             clocks: BTreeMap::new(),
             throttling: throttle::Throttling::default(),
+            settling: None,
         }
     }
 
@@ -372,6 +376,9 @@ impl Runner {
             Span::Settle { maximum, .. } => Some(now.saturating_add(*maximum)),
             Span::Rounds(_) | Span::UntilStopped => None,
         };
+        if let Span::Settle { sensor, .. } = &self.settings.plan.span {
+            self.settling = Some(Settling::new(sensor.clone(), now));
+        }
         match self.settings.plan.work.clone() {
             Work::Mlucas { mlucas, cpus } => {
                 for cpu in cpus {
@@ -612,7 +619,20 @@ impl Runner {
             self.kernel_errors(&sample.counters);
             let action = self.watch.check(&self.settings.safety, &sample);
             let throttled = self.throttling.sample(&sample.counters);
+            let settled = self.settling.as_mut().and_then(|settling| {
+                sample
+                    .sensors
+                    .value()
+                    .and_then(|sensors| settling.observe(sample.at, sensors))
+            });
             self.emit(EventKind::Sample(Box::new(sample)));
+            // The temperatures settled: the scheduled end of a Cooling test.
+            if let Some(settled) = settled
+                && self.phase == Phase::Running
+            {
+                self.emit(EventKind::Settled(settled));
+                self.end();
+            }
             if let Some(duration) = throttled {
                 self.emit(EventKind::Throttled { duration });
             }

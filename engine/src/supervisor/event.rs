@@ -22,6 +22,7 @@ use std::time::Duration;
 
 use machine::sampler::Sample;
 
+use crate::cooling::Settled;
 use crate::driver::ramtest::MemoryError;
 use crate::test::CoreRef;
 
@@ -122,6 +123,8 @@ pub enum EventKind {
         /// How long.
         duration: Duration,
     },
+    /// The temperatures of a Cooling test settled: its scheduled end.
+    Settled(Settled),
     /// A laptop switched to battery while "Stop When Switched to Battery" is off: the run goes on.
     SwitchedToBattery,
     /// Every engine has ended and been reaped: the last event of a run.

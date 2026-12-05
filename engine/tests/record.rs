@@ -575,7 +575,16 @@ fn a_locked_record_loads_as_live_and_an_ended_one_with_its_verdict() {
     assert_eq!(record::load(&directory).must().status, Status::Live);
     // The run is not over: nothing to save, and the lock goes.
     assert_eq!(recorder.finish(record::SAVE_BOUND), Err(SaveError::NotOver));
-    let loaded = record::load(&directory).must();
+    // A process another test starts at that moment holds a copy of the lock between its fork and
+    // its exec, which closes it: on a loaded machine that takes a moment.
+    let mut loaded = record::load(&directory).must();
+    for _ in 0..100 {
+        if loaded.status != Status::Live {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+        loaded = record::load(&directory).must();
+    }
     assert_eq!(loaded.status, Status::WithoutResult);
     assert!(matches!(
         loaded.state.outcome().map(|outcome| &outcome.verdict),

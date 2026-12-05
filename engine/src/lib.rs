@@ -16,6 +16,7 @@
 //! Tests, sequences, engine drivers, the supervisor, verdicts, safety stops, the cooling analysis
 //! and run records. It depends on no GLib or GTK crate.
 
+pub mod cooling;
 pub mod driver;
 pub mod estimate;
 pub mod inventory;

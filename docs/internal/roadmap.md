@@ -592,7 +592,18 @@ maintainer's choice.
     temperature without a limit or a throttle counter in its input; the full-length recordings
     settle on the chosen sensor at the time a person reads off the curve; a recording cut before
     that reaches the maximum and gives "did not settle", with a pass when there were no errors; and
-    the Cooling test ends by itself through the harness.
+    the Cooling test ends by itself through the harness. **Done** on 2026-12-05: `engine::cooling`
+    ([architecture.md](../architecture.md#the-cooling-result)): `classify` names the limit from the
+    package temperature and the mean clock, with the limit and the throttle counters where the
+    kernel has them; `Settling` ends a Cooling test once every temperature it follows has risen by
+    at most 0.5 °C between two windows of 5 min, through a new `Settled` event; `Analysis` gives
+    the result, which the harness prints, and `--seconds` is Cooling's maximum there. The series of
+    spike 3 classify as the spike found them, the desktop's from behaviour alone; the recordings of
+    "By hand" (`engine/tests/testdata/cooling`) settle where their curves read, laptop 1 after 15.6
+    min and the desktop after 40.2 min, and cut before that they do not; `engine/tests/supervisor.rs`
+    checks that a settled test ends by itself and passes, and one that does not settle passes at its
+    maximum. Both machines ended Cooling by themselves through the harness. Automatic leaves out the
+    temperatures of graphics cards, which follow the card's own load.
 
 **Done when** every test kind the machine supports runs from the harness in the Devel Flatpak and
 leaves a record that replays to the same verdict (on aarch64 the Processor Diagnostic is refused

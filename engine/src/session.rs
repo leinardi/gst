@@ -70,7 +70,8 @@ pub struct Request {
     pub temperature: TemperaturePreference,
     /// "Stop When Switched to Battery".
     pub stop_on_battery: bool,
-    /// Every step runs for this instead of its own length: the harness's short runs.
+    /// Every step runs for this instead of its own length: the harness's short runs. A Cooling
+    /// test still ends when its temperatures settle, and a `Time` is then its maximum.
     pub span: Option<Span>,
     /// The start, in milliseconds since the Unix epoch: the record's name.
     pub started_unix_ms: u64,
@@ -102,9 +103,14 @@ impl Planned {
             .iter()
             .map(|test| {
                 Plan::new(test, snapshot, inventory, mask).map(|mut plan| {
-                    if let Some(span) = &request.span {
-                        plan.span = span.clone();
-                    }
+                    plan.span = match (&request.span, plan.span) {
+                        (Some(Span::Time(maximum)), Span::Settle { sensor, .. }) => Span::Settle {
+                            maximum: *maximum,
+                            sensor,
+                        },
+                        (Some(span), _) => span.clone(),
+                        (None, span) => span,
+                    };
                     plan
                 })
             })

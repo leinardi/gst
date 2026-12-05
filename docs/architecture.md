@@ -189,7 +189,8 @@ sensor.
   each word as two) at 14.5 GiB/s plus the 10 s of the hold test. That rate is the lowest of
   [spike 2](internal/research/spikes/04-ram-engine.md), the second laptop with four threads, so
   the estimate is on the long side; M6 can refine it from the machine's history. Cooling is
-  estimated at its maximum time until the settling rule exists (M3, task 10). A sequence sums
+  estimated at its maximum time, the most it can take: when it settles depends on the cooling,
+  from minutes on a laptop to most of an hour on a water loop. A sequence sums
   the steps that are available on this machine, over all repetitions, and has no estimate when
   its last step runs until stopped.
 - **Sequences**: one to 100 steps, "Repeat" 1 to 50, "When a Step Fails" go on or stop, a name
@@ -249,7 +250,9 @@ One supervisor thread per run (`engine::supervisor`) owns the engine processes. 
 the plan says, reads all their pipes on one thread (no thread per child: a machine can have 256
 logical CPUs), applies the watchdog, takes the samples of the `Sampler`, and sends `RunEvent`s,
 each tagged with the run's generation and the time on the run's clock, to whoever listens; commands
-(`Stop`, and `End` for a Cooling run whose temperatures settled) come in on a channel.
+(`Stop` and `End`) come in on a channel. A Cooling test ends itself: the supervisor follows its
+temperatures on the samples and ends it as scheduled once they settle ([The cooling
+result](#the-cooling-result)).
 
 - **One thread, `poll(2)`**: the thread that starts every guard (the kernel ties a guard's
   parent-death signal to it) waits on every pipe, report FIFO, status channel and guard pidfd at
@@ -497,12 +500,57 @@ the processor's temperature sensors) is settled before the start and goes into t
 
 ### The cooling result
 
-A pure function over the recorded series decides which limit held the CPU: temperature, power or
-clock. It uses the limit and the throttle counters where the kernel has them; otherwise it infers
-from behaviour (the temperature stopped rising while the clock fell) and says so. "Settled" is
-decided on the slowest sensor the user chose. Its test data are recorded series. Those of [spike
-3](internal/research/spikes/05-cpu-heat.md) are 60 to 90 seconds long, too short for a slow sensor
-to settle, so full-length runs are recorded for it when the test is built.
+`engine::cooling`, in two parts, with the numbers below.
+
+**Settling.** The supervisor follows the temperatures of a Cooling test on every sample
+(`Settling`): the sensor chosen under "Settled When", or with Automatic every temperature channel of
+the machine but those of graphics cards (`amdgpu`, `radeon`, `nouveau`, `i915`, `xe`), whose
+temperature follows the card's own load, not the processor's. A channel is steady when the means of
+its last two windows differ by at most the change below, and the test settles at the first sample at
+which every channel it follows is steady. Each curve flattened where its two windows meet, one
+window before it became steady: that is when the test "settled after", named with the channel that
+became steady last, the slowest. The supervisor then sends `Settled` (a journal line) and ends the
+test as scheduled. When the maximum time comes first the test ends there, passes when it found no
+errors, and did not settle (rule 23 of [ui.md](internal/ui.md)). Nothing settles within the first two
+windows, ten minutes.
+
+**The limit.** `classify` reads the series of the package temperature and the mean clock of the CPUs
+under load, and the sustained values are the medians of its last half. In this order: the throttle
+counters rose in that half, or the sustained temperature is within the margin of the reported limit
+(`crit`): temperature, reported. No limit reported and the temperature held at a ceiling (its 90th
+percentile within the spread of its median) from the floor up: temperature, inferred from
+behaviour, the 5950X's case, whose `k10temp` reports neither a limit nor a throttle count. The
+sustained clock is at least the clock share of the mean highest clock (`cpuinfo_max_freq`, or the
+highest mean clock seen when that is higher, since `acpi-cpufreq` reports the base clock): clock.
+Anything else holds the clock below its highest at a temperature below the limit: power. Measured
+power takes no part: most machines have no power sensor without root ([spike
+3](internal/research/spikes/05-cpu-heat.md), finding 6). `Analysis` follows the events of a run and
+gives the result of a Cooling test that ended as scheduled, settled or at its maximum; a run stopped
+or aborted has none (ui.md, "Cooling result card"). The harness prints it for a run of one Cooling
+test; the card, also after a sequence whose last step is Cooling, is M5's.
+
+| Number | Value | Source |
+| --- | --- | --- |
+| Window | 5 min | windows of 2 min fit inside one step of a sensor that reads whole degrees: the desktop's water sensor (`asus_wmi_sensors`) read 33 °C for three minutes while rising 0.3 °C a minute, and was called settled after 10 minutes instead of the 20 its curve reads |
+| Change | 0.5 °C | with the window, a rise of at most 0.1 °C a minute; the laptop's NVMe drive held 27.9 °C from minute 14, its third sensor still rising 0.06 °C a minute |
+| Clock share | 86 % | servers at their highest all-core clock under load on every CPU: 91 % (Xeon E-2124G) and 95 % (Ryzen 5 PRO 5655G); the highest of a laptop held by power, 82 % (i7-6600U, Mlucas SSE2) |
+| Floor | 85 °C | the 5950X (limit 90 °C) held Tctl at 88.3 to 90.3 °C under every Mlucas and mprime load; the laptops held by power stayed at 72 to 79 °C |
+| Spread | 1 °C | the 5950X's 90th percentile is within 0.4 °C of its median, though it dips to 86 °C when Mlucas changes its length |
+| Margin | 5 °C | not measured: no recorded machine came within 20 °C of a reported limit |
+
+The recordings of [spike 3](internal/research/spikes/05-cpu-heat.md) (`engine/tests/testdata/series`)
+are classified as the spike found them: the desktop limited by temperature, inferred, the laptops by
+power, the two servers by clock. Full-length Cooling recordings taken with the harness
+(`engine/tests/testdata/cooling`) settle where the curves read: laptop 1 after 15.6 min on its NVMe
+drive (read off the curve: 14 min), its package alone after 7.4 min (flat from minute 4: a sensor
+that settles within seconds is read up to one window late, which the slowest sensor, being slow,
+is not); cut at 15 min it reaches its maximum unsettled. The desktop, its water already at 36 °C
+from a run an hour before, settled after 40.2 min on its NVMe drive, which steps up a whole degree
+every nine minutes or so, the last time at minute 38; the water was flat from minute 24, the
+regulator from minute 32, and the memory modules still rose 0.08 °C a minute, within the change;
+cut at 40 min it reaches its maximum unsettled. Through the harness both ended by themselves: the
+desktop after 45 min, limited by temperature, inferred; laptop 1, from cold, after 17.5 min
+(settled after 12.5 min, on its NVMe drive), limited by power.
 
 ### The run record
 
@@ -915,10 +963,11 @@ that runs a test from the command line and prints its events.
   profile's records (`gst-devel/runs`; `--runs` overrides it). Every event but the samples is
   printed as a JSON line, and a last line `{"end": {...}}` gives the record's directory, the
   outcome and why the record was not saved, if it was not. `--seconds` runs every step for that
-  long instead of its own length: until the cooling result of task 10 it is how Cooling runs for
-  a fixed time. `--rounds` on Processor and Memory is the memory worker's rounds, which end the
-  test. The other options set the length (`--minutes`, `--rounds`), the CPUs, the memory
-  size, "stop at the first error", the temperature stop and the stop on battery. A test this
+  long instead of its own length; on Cooling it is the maximum time, and the test still ends when
+  its temperatures settle, after which a line `{"cooling": {...}}` gives its cooling result.
+  `--rounds` on Processor and Memory is the memory worker's rounds, which end the test. The other
+  options set the length (`--minutes`, `--rounds`), the CPUs, the memory size, "stop at the first
+  error", the temperature stop and the stop on battery. A test this
   machine cannot run prints `{"refused": "<reason>"}`.
 - `replay <directory>` loads a record and prints its status, the verdict of `result.json` and the
   verdict its journal replays to, with the steps and the counts.

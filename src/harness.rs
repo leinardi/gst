@@ -27,12 +27,13 @@ use std::{
 };
 
 use engine::{
+    cooling::Analysis,
     inventory::{CpuMask, Inventory},
     lock,
-    plan::Span,
+    plan::{Plan, Span},
     process,
     record::{self, Profile, SaveError, Status},
-    safety::TemperaturePreference,
+    safety::{self, TemperaturePreference},
     sequence::{OnFailure, file as sequence_file},
     session::{self, Ended, Environment, Planned, Request},
     state::Verdict,
@@ -330,19 +331,42 @@ fn run_test(args: &RunArgs) -> Result<u8, String> {
         sources: Box::new(|| Source::of(&Root::live("/"))),
     };
     let stop = session::stop_on_signals().map_err(|error| format!("the signals: {error}"))?;
+    let mut analysis = cooling_analysis(&planned, &snapshot);
     let mut printed = Ok(());
     let ended = session::run(&planned, &environment, &stop, |event| {
+        if let Some(analysis) = &mut analysis {
+            analysis.observe(event);
+        }
         if printed.is_ok() {
             printed = print_event(event);
         }
     })
     .map_err(|error| error.to_string())?;
     printed?;
+    if let Some(result) = analysis.as_ref().and_then(Analysis::result) {
+        print_line(&serde_json::json!({ "cooling": result }))?;
+    }
     print_line(&end_line(&ended))?;
     if let Err(error @ (SaveError::NotWithin(_) | SaveError::Failed(_))) = &ended.saved {
         tracing::error!("{error}");
     }
     Ok(exit_status(&ended))
+}
+
+/// The cooling analysis of a run whose one step is a Cooling test that can run here.
+fn cooling_analysis(planned: &Planned, snapshot: &Snapshot) -> Option<Analysis> {
+    let [
+        Ok(Plan {
+            span: Span::Settle { maximum, .. },
+            ..
+        }),
+    ] = planned.plans.as_slice()
+    else {
+        return None;
+    };
+    let processor = planned.info.safety.temperatures.clone();
+    let limit = safety::reported_limit(&snapshot.sensors, &processor);
+    Some(Analysis::new(processor, limit, *maximum))
 }
 
 /// Why the record was not saved: a bound passed or a write failed. A run that ended without a

@@ -458,7 +458,7 @@ impl Recorder {
                 self.line(&Line::Event(event.clone()), true, Keep::Always);
             }
             EventKind::Error(_) => self.line(&Line::Event(event.clone()), true, Keep::Error),
-            EventKind::Stopping(_) | EventKind::Aborted(_) => {
+            EventKind::Stopping(_) | EventKind::Aborted(_) | EventKind::Settled(_) => {
                 self.line(&Line::Event(event.clone()), true, Keep::Always);
             }
             EventKind::Started => self.line(&Line::Event(event.clone()), false, Keep::Always),

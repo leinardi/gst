@@ -31,6 +31,7 @@ use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
+use engine::cooling::Settled;
 use engine::lock::{AcquireError, ActiveRun, Refused};
 use engine::plan::{FftLength, Memory, Mlucas, Plan, Span, Turn, Work};
 use engine::safety::{Limit, LimitSource, Safety, TemperaturePreference, limit_in_force};
@@ -42,7 +43,7 @@ use engine::supervisor::{
     self, Bounds, Command, ErrorDetail, ErrorKind, EventKind, FirstError, Handle, RunEvent,
     SafetyStop, Settings, StopReason, Unit, UnitResult,
 };
-use engine::test::{CoreOrder, CoreRef, Kind, Patterns};
+use engine::test::{CoreOrder, CoreRef, Kind, Patterns, SettleSensor};
 use machine::counters::{Counters, Interrupts, Throttle};
 use machine::features::MlucasBuild;
 use machine::power::{Power, PowerSupply};
@@ -1128,6 +1129,97 @@ fn throttling_is_reported_when_an_episode_ends_and_at_the_end() {
             .iter()
             .any(|event| matches!(event.kind, EventKind::Ended { .. }))
     );
+}
+
+/// Cooling's span on the fake Mlucas: at most `maximum`, settled on `sensor`.
+fn cooling(bench: &Bench, maximum: Duration, sensor: SettleSensor) -> Plan {
+    all_cores(
+        bench.fake("mlucas", "run"),
+        vec![0],
+        Span::Settle { maximum, sensor },
+    )
+}
+
+fn settled(events: &[RunEvent]) -> Vec<(usize, Settled)> {
+    events
+        .iter()
+        .enumerate()
+        .filter_map(|(position, event)| match &event.kind {
+            EventKind::Settled(settled) => Some((position, settled.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_cooling_test_ends_by_itself_once_its_temperature_settles() {
+    let bench = Bench::new();
+    let (samples, received) = std::sync::mpsc::channel();
+    let lock = ActiveRun::acquire(&bench.runtime()).unwrap();
+    let maximum = Duration::from_secs(3600);
+    let handle = supervisor::start(
+        bench.settings(
+            cooling(&bench, maximum, SettleSensor::Sensor(processor_id())),
+            FirstError::GoOn,
+        ),
+        lock,
+        clock(),
+        Some(received),
+    )
+    .unwrap();
+    // 60 °C rising towards 80 °C with a time constant of five minutes, one sample a second: the
+    // rise falls to 0.1 °C a minute at about 1107 s, the time the rule names.
+    let mut millidegrees = 60_000;
+    for tick in 0..3000 {
+        samples.send(heat(tick, millidegrees)).unwrap();
+        millidegrees += (80_000 - millidegrees) / 300;
+    }
+    let events = collect(handle);
+    let settled = settled(&events);
+    assert_eq!(settled.len(), 1, "{settled:?}");
+    let (position, settled) = &settled[0];
+    assert_eq!(settled.sensor, processor_id());
+    assert!(
+        (Duration::from_mins(18)..=Duration::from_mins(19)).contains(&settled.after),
+        "{settled:?}"
+    );
+    // The scheduled end: it passed long before its maximum.
+    assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Passed));
+    assert!(events.last().unwrap().at < maximum);
+    assert!(
+        events[..*position]
+            .iter()
+            .all(|event| !matches!(event.kind, EventKind::Ended { .. }))
+    );
+}
+
+#[test]
+fn a_cooling_test_that_does_not_settle_passes_at_its_maximum() {
+    let bench = Bench::new();
+    let (samples, received) = std::sync::mpsc::channel();
+    let lock = ActiveRun::acquire(&bench.runtime()).unwrap();
+    let handle = supervisor::start(
+        bench.settings(
+            cooling(&bench, Duration::from_secs(2), SettleSensor::Automatic),
+            FirstError::GoOn,
+        ),
+        lock,
+        clock(),
+        Some(received),
+    )
+    .unwrap();
+    // Still rising a degree a minute after twenty minutes.
+    for tick in 0..1200_u64 {
+        samples
+            .send(heat(
+                tick,
+                60_000 + i64::try_from(tick).unwrap() * 1_000 / 60,
+            ))
+            .unwrap();
+    }
+    let events = collect(handle);
+    assert!(settled(&events).is_empty());
+    assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Passed));
 }
 
 fn none<T>() -> Reading<T> {

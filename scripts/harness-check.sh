@@ -18,8 +18,9 @@
 
 # Every test kind through the harness of a Devel bundle (make harness-check): installs the given
 # .flatpak file into a fresh user installation of its own, as the smoke test does, then runs each
-# kind for a short time (Memory and Processor and Memory for one round of 1 GiB) with
-# `gst harness run` and replays its record with `gst harness replay`.
+# kind for a short time (Memory and Processor and Memory for one round of 1 GiB; Cooling at most that
+# long, with its cooling result) with `gst harness run` and replays its record with
+# `gst harness replay`.
 # A kind must pass and its record must hold, and replay to, the verdict the run reported; a kind
 # this machine cannot run must be refused with its reason, and only where that is expected: the
 # Processor Diagnostic on aarch64 (always) or on an x86-64 processor without AVX2, and Cooling
@@ -141,6 +142,17 @@ for kind in "${KINDS[@]}"; do
 		echo "harness-check: $kind reported $outcome, its record says $replayed" >&2
 		failures=$((failures + 1))
 		continue
+	fi
+	# Cooling ends when its temperatures settle or at its maximum, here the given seconds, and gives
+	# the limit it saw.
+	if [[ $kind == cooling ]]; then
+		cooling=$(jq -c 'select(has("cooling")) | .cooling' "$log")
+		if [[ -z $cooling ]]; then
+			echo "harness-check: $kind passed without a cooling result" >&2
+			failures=$((failures + 1))
+			continue
+		fi
+		echo "harness-check: $kind result: $cooling"
 	fi
 	echo "harness-check: $kind passed in $(jq -r '.duration.secs' <<<"$outcome") s and replays to the same verdict"
 done
