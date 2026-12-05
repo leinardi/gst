@@ -248,6 +248,48 @@ fn the_arm_machine_refuses_the_diagnostic_and_cooling() {
     assert!(plan(&Test::default_for(Kind::CoreByCore), &arm).is_ok());
 }
 
+fn built(name: &str) -> Snapshot {
+    let dir = machine_dir().join("testdata/built").join(name);
+    Snapshot::read(&Recording::load(&dir).unwrap().into_root())
+}
+
+#[test]
+fn the_demo_machines_plan_as_ui_md_says() {
+    let vm = built("virtual-machine");
+    let diagnostic = plan(&Test::default_for(Kind::ProcessorDiagnostic), &vm).unwrap_err();
+    assert_eq!(
+        diagnostic,
+        Unavailable::DiagnosticFlags {
+            missing: vec!["avx2".to_owned(), "bmi2".to_owned(), "fma".to_owned()],
+        }
+    );
+    assert_eq!(
+        diagnostic.to_string(),
+        "Needs a 64-bit x86 processor with AVX2. This one has SSE2 only."
+    );
+    let cooling = plan(&Test::default_for(Kind::Cooling), &vm).unwrap_err();
+    assert_eq!(cooling, Unavailable::NoTemperatureSensor);
+    assert_eq!(
+        cooling.to_string(),
+        "Needs a processor temperature sensor, and this machine has none."
+    );
+    for kind in [
+        Kind::AllCores,
+        Kind::CoreByCore,
+        Kind::Memory,
+        Kind::ProcessorAndMemory,
+    ] {
+        assert!(plan(&Test::default_for(kind), &vm).is_ok(), "{kind:?}");
+    }
+    let workstation = built("workstation");
+    for kind in Kind::ALL {
+        assert!(
+            plan(&Test::default_for(kind), &workstation).is_ok(),
+            "{kind:?}"
+        );
+    }
+}
+
 #[test]
 fn the_hand_built_trees_plan() {
     let hybrid = tree("intel-hybrid");

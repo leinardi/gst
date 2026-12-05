@@ -709,6 +709,21 @@ The tasks of the plan of M4a, with their results:
    for byte unchanged by Devel); the conditions (a read in flight when they go inactive dropped, the
    forwarding thread ending with its sender, a lock taken by another process and `MemAvailable`
    crossing the threshold both ways seen within the refresh period, nothing read while inactive).
+4. **The demo machines D and E.** **Done** on 2026-12-05: `machine::test_util::demo` builds the
+   workstation and the virtual machine as trees with what ui.md shows of them: on D 2 packages of
+   32 cores and 2 threads, four core complexes of 8 cores with 32 MiB of level 3 cache per package,
+   256 GiB with 241 free, `P1-DIMMA1` to `P2-DIMMH1` with A, C, E and G filled, a Tctl per package
+   and no limit, the power sensor "Processors", the board's nct6779, two `amd64_edac` controllers,
+   the microcode 0x0a0011d5, 106 flags and no core ranking; on E 2 CPUs with the 41 flags of ui.md
+   and no AVX, 4.0 GiB with 2.9 free, and no sensors, clocks, caches or module information. The
+   `built` test publishes them through the capture tool, validation included, to
+   `machine/tests/testdata/built/{workstation,virtual-machine}/` and fails when the committed copy
+   differs (`GST_BLESS=1` rewrites it); their replays give those values, and `Plan::new` refuses
+   the Processor Diagnostic ("This one has SSE2 only.") and Cooling ("Needs a processor temperature
+   sensor, and this machine has none.") on E and plans every test on D. The validation now knows a
+   microcode revision in `/proc/cpuinfo` and the snapshot as public: it refused D's, which is a real
+   EPYC 7543's, and would have refused a capture of one. Settled here: ui.md is followed where the
+   plan said "two cache groups per package" for D; the brief's machine has four.
 
 ## M4b: the run
 

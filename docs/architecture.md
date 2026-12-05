@@ -124,6 +124,17 @@ that never returns costs its source's one thread. The sampler takes its time fro
 `machine::time::Clock` (`machine::clock` is the clock of the CPUs), so tests drive it with a fake
 one.
 
+The demo machines D and E of the interface brief, which no capture covers, are built under
+`test-util` (`machine::test_util::demo`) with what ui.md shows of them. D is a workstation: 2
+packages of 32 cores with 2 threads each, four core complexes of 8 cores and 32 MiB of level 3
+cache per package, 256 GiB of which 241 are free, the slots `P1-DIMMA1` to `P2-DIMMH1` with A, C, E
+and G of each processor filled, a Tctl per package without a reported limit, the power sensor
+"Processors", a Super I/O chip with three fans and two temperatures, two `amd64_edac` memory
+controllers, and no core ranking. E is a virtual machine: 2 logical CPUs without AVX, 4.0 GiB of
+which 2.9 are free, and no sensor, clock, cache or module information. The `built` test publishes
+each through the capture tool, validation included, and fails when the copy in
+`machine/tests/testdata/built/` differs; `GST_BLESS=1` rewrites it.
+
 `Statistics` is a plain value fed with samples: for every sensor the minimum, maximum and average
 since the last reset, and the last five minutes for a sparkline. It exists with or without a test.
 

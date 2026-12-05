@@ -20,6 +20,8 @@ use std::{fs, os::unix::fs::symlink, path::Path};
 
 use tempfile::TempDir;
 
+pub mod demo;
+
 /// A temporary directory standing for `/`, built from files, directories and links. Every
 /// method panics on an I/O error: it is test code.
 #[derive(Debug)]
