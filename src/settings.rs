@@ -171,6 +171,16 @@ pub(crate) fn set_first_error(
     settings.set_string(WHEN_ERROR_FOUND, value)
 }
 
+/// The safety preferences of a start, the temperature stop as stored.
+pub(crate) fn preferences(settings: &gio::Settings) -> crate::start::Preferences {
+    crate::start::Preferences {
+        stop: temperature_stop(settings),
+        limit_celsius: temperature_limit(settings),
+        stop_on_battery: stop_on_battery(settings),
+        first_error: first_error(settings),
+    }
+}
+
 /// The directory name of the interrupted run whose card the user dismissed; empty for none.
 pub(crate) fn dismissed_interrupted_run(settings: &gio::Settings) -> glib::GString {
     settings.string(DISMISSED_INTERRUPTED_RUN)

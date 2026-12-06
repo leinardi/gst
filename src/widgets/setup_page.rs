@@ -22,7 +22,10 @@
 use std::sync::LazyLock;
 
 use adw::{prelude::*, subclass::prelude::*};
-use engine::test::{ComputationSize, CoreThreads, InstructionSet, Kind, SettleSensor, Test};
+use engine::{
+    safety::Warning,
+    test::{ComputationSize, CoreThreads, InstructionSet, Kind, SettleSensor, Test},
+};
 use gtk::{
     gio,
     glib::{self, clone, subclass::Signal},
@@ -34,6 +37,7 @@ use crate::{
     cpu_map::Layout,
     settings::{self, TemperatureStop},
     setup_model::{Group, Mode, Row, Setup, Spin, SpinRange},
+    start::{self, SafetySettings, StartInput},
     test_view_model::test_icon,
     widgets::CpuChooser,
     words::{
@@ -41,6 +45,7 @@ use crate::{
         format::TemperatureUnit,
         kinds,
         setup::{self as words, RunChoice, StopForm},
+        warnings as warning_words,
     },
 };
 
@@ -51,6 +56,17 @@ const SIZES: [ComputationSize; 4] = [
     ComputationSize::Medium,
     ComputationSize::Large,
 ];
+/// The icon of a warning's row (ui.md 1175 to 1181).
+const fn warning_icon(warning: &Warning) -> &'static str {
+    match warning {
+        Warning::PowerSaver => "power-profile-power-saver-symbolic",
+        Warning::OnBattery => "battery-level-70-symbolic",
+        Warning::Busy { .. } => "utilities-terminal-symbolic",
+        Warning::LittleMemory { .. } => "dialog-warning-symbolic",
+        Warning::AlreadyRunning => "media-playback-start-symbolic",
+    }
+}
+
 /// The stop temperature the row shows until the user sets one, in degrees Celsius (ui.md 1345).
 const STOP_AT_DEFAULT: f64 = 95.0;
 
@@ -134,6 +150,17 @@ mod imp {
         pub(super) syncing: Cell<bool>,
         pub(super) pattern_rows: RefCell<Vec<super::PatternRow>>,
         pub(super) settings: OnceCell<gio::Settings>,
+        /// The rows of "Before You Start" shown.
+        pub(super) warning_rows: RefCell<Vec<(adw::ActionRow, gtk::Image)>>,
+        /// The conditions last read, which the group "Before You Start" shows.
+        pub(super) conditions: RefCell<Option<engine::safety::Conditions>>,
+        /// The handler of the conditions' changes.
+        pub(super) conditions_handler: RefCell<
+            Option<(
+                glib::WeakRef<crate::conditions::Conditions>,
+                glib::SignalHandlerId,
+            )>,
+        >,
     }
 
     #[glib::object_subclass]
@@ -144,12 +171,7 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             klass.bind_template();
-            klass.install_action("setup.start", None, |page, _, _| {
-                tracing::info!(
-                    "Starting {:?} from its setup page arrives with M4a's task 11",
-                    page.test().map(|test| test.kind())
-                );
-            });
+            klass.install_action("setup.start", None, |page, _, _| page.start());
             klass.install_action("setup.choose-cpus", None, |page, _, _| {
                 page.choose(false);
             });
@@ -169,6 +191,14 @@ mod imp {
         fn constructed(&self) {
             self.parent_constructed();
             self.obj().connect_rows();
+        }
+
+        fn dispose(&self) {
+            if let Some((conditions, handler)) = self.conditions_handler.take()
+                && let Some(conditions) = conditions.upgrade()
+            {
+                glib::prelude::ObjectExt::disconnect(&conditions, handler);
+            }
         }
     }
 
@@ -228,6 +258,130 @@ impl SetupPage {
     #[cfg(test)]
     pub(crate) fn shows_start(&self) -> bool {
         self.imp().start.get_visible()
+    }
+
+    /// Shows the warnings of `conditions` in "Before You Start", now and whenever they change.
+    pub(crate) fn follow(&self, conditions: &crate::conditions::Conditions) {
+        let handler = conditions.connect_local(
+            "changed",
+            false,
+            clone!(
+                #[weak(rename_to = page)]
+                self,
+                #[upgrade_or]
+                None,
+                move |values| {
+                    if let Some(conditions) = values
+                        .first()
+                        .and_then(|value| value.get::<crate::conditions::Conditions>().ok())
+                    {
+                        page.show_conditions(conditions.gathered());
+                    }
+                    None
+                }
+            ),
+        );
+        if let Some((old, handler)) = self
+            .imp()
+            .conditions_handler
+            .replace(Some((conditions.downgrade(), handler)))
+            && let Some(old) = old.upgrade()
+        {
+            old.disconnect(handler);
+        }
+        self.show_conditions(conditions.gathered());
+    }
+
+    /// The titles of the warnings shown, for the demo's check and the capture's readiness.
+    pub(crate) fn warning_titles(&self) -> Vec<String> {
+        self.imp()
+            .warning_rows
+            .borrow()
+            .iter()
+            .filter(|_| self.imp().before.is_visible())
+            .map(|(row, _)| row.title().to_string())
+            .collect()
+    }
+
+    /// Whether "Start" can be pressed, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn can_start(&self) -> bool {
+        self.imp().start.is_sensitive()
+    }
+
+    /// "Start": the Test view starts the test with the options shown, unless a run began meanwhile.
+    fn start(&self) {
+        let Some(test) = self.test() else {
+            return;
+        };
+        if let Some(window) = self.root().and_downcast::<crate::window::Window>() {
+            window.test_view().start_test(test);
+        }
+    }
+
+    /// Keeps `conditions` and shows them.
+    fn show_conditions(&self, conditions: engine::safety::Conditions) {
+        self.imp().conditions.replace(Some(conditions));
+        self.sync_warnings();
+    }
+
+    /// The group "Before You Start" (ui.md 1169 to 1183): a row a warning, only in a run's page,
+    /// and "Start" disabled while a test runs (rule 20).
+    fn sync_warnings(&self) {
+        let imp = self.imp();
+        let warnings = {
+            let setup = imp.setup.borrow();
+            let conditions = imp.conditions.borrow();
+            match (setup.as_ref(), conditions.as_ref()) {
+                (Some(setup), Some(conditions)) if setup.mode() == Mode::Run => {
+                    let input = StartInput::test(setup.test().clone(), SafetySettings::default());
+                    start::warnings(&input, setup.facts(), conditions)
+                }
+                _ => Vec::new(),
+            }
+        };
+        let running = warnings.contains(&Warning::AlreadyRunning);
+        // The action, not only the button: Start stays out of reach of a test that cannot run
+        // here (its button hidden) and while a test runs.
+        let runs_here = imp
+            .setup
+            .borrow()
+            .as_ref()
+            .is_some_and(|setup| setup.mode() == Mode::Run && setup.unavailable().is_none());
+        self.action_set_enabled("setup.start", runs_here && !running);
+        imp.before
+            .set_description(Some(&warning_words::before_description(running)));
+        // The rows are updated in place, so that a poll that changes nothing redraws nothing.
+        let mut rows = imp.warning_rows.take();
+        for (row, _) in rows.drain(warnings.len().min(rows.len())..) {
+            imp.before.remove(&row);
+        }
+        for (index, warning) in warnings.iter().enumerate() {
+            let words = warning_words::warning(warning);
+            if rows.get(index).is_none() {
+                let row = adw::ActionRow::builder().use_markup(false).build();
+                let icon = gtk::Image::builder()
+                    .accessible_role(gtk::AccessibleRole::Presentation)
+                    .build();
+                row.add_prefix(&icon);
+                imp.before.add(&row);
+                rows.push((row, icon));
+            }
+            let Some((row, icon)) = rows.get(index) else {
+                continue;
+            };
+            if row.title() != words.title {
+                row.set_title(&words.title);
+            }
+            if row.subtitle().as_deref() != Some(words.subtitle.as_str()) {
+                row.set_subtitle(&words.subtitle);
+            }
+            if icon.icon_name().as_deref() != Some(warning_icon(warning)) {
+                icon.set_icon_name(Some(warning_icon(warning)));
+            }
+        }
+        imp.before.set_visible(!rows.is_empty());
+        imp.warning_rows.replace(rows);
     }
 
     /// Whether the page shows only that the test cannot run here.
@@ -357,6 +511,7 @@ impl SetupPage {
         }
         self.sync_patterns();
         self.sync_safety();
+        self.sync_warnings();
         imp.syncing.set(false);
     }
 
@@ -375,7 +530,6 @@ impl SetupPage {
             return;
         }
         imp.stack.set_visible_child_name("options");
-        imp.before.set_visible(false);
         imp.duration.set_visible(setup.shows(Group::Duration));
         imp.cooling.set_visible(setup.shows(Group::CoolingDuration));
         imp.processor.set_visible(setup.shows(Group::Processor));

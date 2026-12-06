@@ -74,6 +74,14 @@ mod imp {
                     }
                 },
             );
+            klass.install_action("win.start-quick-check", None, |window, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                if !window.dialog_open() {
+                    window
+                        .test_view()
+                        .start_sequence(engine::sequence::Sequence::quick_check());
+                }
+            });
             klass.install_action("win.close", None, |window, _, _| {
                 // Rule 7: no shortcut acts while a dialog is open.
                 if !window.dialog_open() {
@@ -234,16 +242,33 @@ impl Window {
             .and_downcast::<crate::widgets::SequencePage>()
     }
 
-    /// Tells the pages of the sequence in `file` that it was deleted, so they save nothing more.
-    pub(crate) fn forget_sequence(&self, file: &std::path::Path) {
+    /// The pages of the sequence in `file`.
+    fn sequence_pages(&self, file: &std::path::Path) -> Vec<crate::widgets::SequencePage> {
         let pages = self.imp().navigation_view.navigation_stack();
-        for page in pages.iter::<glib::Object>().flatten() {
-            if let Some(page) = page.downcast_ref::<crate::widgets::SequencePage>()
-                && page.file().as_deref() == Some(file)
-            {
-                page.forget();
-            }
+        pages
+            .iter::<glib::Object>()
+            .flatten()
+            .filter_map(|page| page.downcast::<crate::widgets::SequencePage>().ok())
+            .filter(|page| page.file().as_deref() == Some(file))
+            .collect()
+    }
+
+    /// Tells the pages of the sequence in `file` that it is being deleted, so they save nothing
+    /// more; they are returned, to be told should the deletion fail, also once left.
+    pub(crate) fn forget_sequence(
+        &self,
+        file: &std::path::Path,
+    ) -> Vec<crate::widgets::SequencePage> {
+        let pages = self.sequence_pages(file);
+        for page in &pages {
+            page.forget();
         }
+        pages
+    }
+
+    /// The page on top.
+    pub(crate) fn visible_page(&self) -> Option<adw::NavigationPage> {
+        self.imp().navigation_view.visible_page()
     }
 
     /// Shows a toast saying `text` over the window, as plain text: a sequence's name comes from a

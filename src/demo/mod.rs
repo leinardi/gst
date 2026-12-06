@@ -189,6 +189,9 @@ impl State {
     pub(crate) const CONFIGURING: Self = Self(3);
     /// "3 · Editing a sequence": the page of the user's "Undervolt Check".
     pub(crate) const EDITING: Self = Self(4);
+    /// "4 · Warnings before the start": the setup page of All Cores with Power Saver on, and on
+    /// battery on a laptop or other programs loading a desktop.
+    pub(crate) const WARNINGS: Self = Self(5);
     /// "13 · Start after an interrupted run".
     pub(crate) const INTERRUPTED: Self = Self(14);
     /// "14 · A test unavailable here", always on machine E.
@@ -232,9 +235,23 @@ impl State {
     pub(crate) const fn setup_kind(self) -> Option<engine::test::Kind> {
         match self {
             Self::CONFIGURING => Some(engine::test::Kind::CoreByCore),
+            Self::WARNINGS => Some(engine::test::Kind::AllCores),
             Self::UNAVAILABLE => Some(engine::test::Kind::ProcessorDiagnostic),
             _ => None,
         }
+    }
+
+    /// The switches of "Before the Start" the state turns on, on `machine` (ui.md 1183 to 1187).
+    pub(crate) fn switches(self, machine: Machine) -> Vec<Switch> {
+        if self != Self::WARNINGS {
+            return Vec::new();
+        }
+        let second = if machine.laptop() {
+            Switch::OnBattery
+        } else {
+            Switch::Busy
+        };
+        vec![Switch::PowerSaver, second]
     }
 
     /// Whether the state shows the page of the user's "Undervolt Check" over the main page.
@@ -509,7 +526,7 @@ fn is_memory_backend(backend: Option<&OsStr>) -> bool {
 
 /// Where the recordings of the five machines are: `GST_DEMO_DIR`, else beside the sources under
 /// `meson devenv`, else where Meson installs them for the Devel profile.
-fn recordings_dir() -> PathBuf {
+pub(crate) fn recordings_dir() -> PathBuf {
     if let Some(dir) = env::var_os("GST_DEMO_DIR").filter(|dir| !dir.is_empty()) {
         return PathBuf::from(dir);
     }

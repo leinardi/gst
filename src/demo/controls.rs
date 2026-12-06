@@ -231,6 +231,11 @@ impl Demo {
         }
     }
 
+    /// Turns `switch` on, as a state that shows warnings does.
+    pub(crate) fn turn_on(&self, switch: Switch) {
+        self.set_property(switch_property(switch), true);
+    }
+
     /// The actions of the review controls, `demo-<property>`, for the application.
     pub(crate) fn actions(&self) -> Vec<gio::PropertyAction> {
         PROPERTIES

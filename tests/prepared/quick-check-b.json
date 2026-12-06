@@ -1,0 +1,64 @@
+{
+  "prepared": {
+    "request": {
+      "first_error": "go_on",
+      "on_failure": "go_on",
+      "origin": {
+        "built_in": "quick_check"
+      },
+      "span": null,
+      "stop_on_battery": false,
+      "temperature": {
+        "enabled": true,
+        "user_limit": null
+      },
+      "tests": [
+        {
+          "kept": null,
+          "length": {
+            "minutes": 10
+          },
+          "options": {
+            "all_cores": {
+              "cpus": "all",
+              "instruction_set": "automatic",
+              "size": "all"
+            }
+          }
+        },
+        {
+          "kept": null,
+          "length": {
+            "rounds": 1
+          },
+          "options": {
+            "memory": {
+              "patterns": [
+                "own-address",
+                "mirror-copy",
+                "random",
+                "jump",
+                "block-sequential",
+                "moving-inversions",
+                "walking-bits",
+                "hold"
+              ],
+              "size": null,
+              "threads": null
+            }
+          }
+        }
+      ],
+      "title": "Quick Check"
+    },
+    "warnings": [
+      "on_battery",
+      {
+        "little_memory": {
+          "free": 6606788608,
+          "total": 66067886080
+        }
+      }
+    ]
+  }
+}

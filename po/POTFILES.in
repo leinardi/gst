@@ -14,6 +14,7 @@ src/widgets/sequence_page.rs
 src/widgets/setup_page.rs
 src/widgets/test_view.rs
 src/widgets/test_view/actions.rs
+src/widgets/test_view/starting.rs
 src/words/cpu_map.rs
 src/words/format.rs
 src/words/interrupted.rs

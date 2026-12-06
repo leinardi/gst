@@ -950,6 +950,21 @@ the page or closes, and a deleted sequence's page saves nothing more. The Test v
 once the facts and the sequences are read off the main thread, under the same ticket as a setup
 page.
 
+A start goes through `src/start.rs`, without GTK, which the window and the harness's dry run share:
+a `StartInput` holds the test or the sequence, its origin, the safety settings already resolved
+against the machine (`Preferences::resolve` turns a temperature stop never set into on or off by
+the processor's reported limit) and a span only the harness sets; `start::prepare` gives the
+`Prepared` request of `engine::session` with its warnings (`safety::warnings` on the conditions
+`MachineSource::gather` collects: the power profile, the power supplies and the load of the last
+10 s, the free memory and the active-run lock). The setup page's "Before You Start" follows the
+conditions and its "Start" starts at once; every other start (the quick-check card, Ctrl+Return, a
+sequence's menu and page) opens the alert "Start with warnings" when a warning applies. Each start
+reads the conditions again off the main thread, and "Start Anyway" reads the lock once more: a run
+that began meanwhile refuses the start with the toast "A test is already running". "Start" is an
+action, disabled with its button where the test cannot run here or while a run is live, and on a
+sequence's page where no step can run (`start::refused`). Until M4b runs it, a start logs its
+`Prepared` line at the debug level.
+
 The CPU map is built in two layers. `src/cpu_map.rs` turns a snapshot's topology into packages,
 groups of cores, core boxes and cells without GTK, so the dialog for choosing logical CPUs or cores
 and M4b's live map show the same structure. Cores come in the order of `cores_in_sequence`. On a
@@ -1098,9 +1113,21 @@ that runs a test from the command line and prints its events.
   long instead of its own length; on Cooling it is the maximum time, and the test still ends when
   its temperatures settle, after which a line `{"cooling": {...}}` gives its cooling result.
   `--rounds` on Processor and Memory is the memory worker's rounds, which end the test. The other
-  options set the length (`--minutes`, `--rounds`), the CPUs, the memory size, "stop at the first
-  error", the temperature stop and the stop on battery. A test this
-  machine cannot run prints `{"refused": "<reason>"}`.
+  options set the length (`--minutes`, `--rounds`, `--until-stopped`), the CPUs, the memory
+  size, "stop at the first error", the temperature stop and the stop on battery, and the options
+  of the setup page: `--size` and `--instruction-set` by their names in the sequence file,
+  `--time-on-each-core <seconds>` (a multiple of 30), `--skip-cores <package>:<core>,...`,
+  `--order`, `--both-threads`, `--threads`, `--patterns <name>,...` in their order,
+  `--settle-sensor <driver>,<device>,<channel>` and `--maximum-minutes`; `--memory-gib` takes a
+  whole or half GiB (`8`, `8.5`). An option that does not apply to the kind is refused.
+  `--built-in quick-check|overnight` runs a built-in sequence with its built-in origin, and
+  `--sequence <file>` a user's sequence with that origin. A test this machine cannot run prints
+  `{"refused": "<reason>"}`.
+  With `--dry-run` nothing starts: after sampling the machine for 10 s, as the window has, it
+  prints the `Prepared` line of `start::prepare`, `{"prepared": {"request": ..., "warnings":
+  [...]}}`, the request the window would start for the same options. `--demo <a-e>` takes a demo
+  machine's recording instead, with no load sampled, and `--condition` (`power-saver`,
+  `on-battery`, `busy`, `little-memory`, repeatable) fixes its conditions.
 - `replay <directory>` loads a record and prints its status, the verdict of `result.json` and the
   verdict its journal replays to, with the steps and the counts.
 - `trial --build <b> --cpu <n> --fft <K> --dwell <s>` runs what one trial of the fault-injection
@@ -1122,16 +1149,20 @@ that runs a test from the command line and prints its events.
 The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
 could not start), 4 refused here, 5 record not saved, because the save bound passed or a write
 failed (the verdict is printed all the same), 1 any other error. `--temperature-limit` takes the
-50 to 110 °C of Preferences.
+50 to 110 °C of Preferences with at most one decimal, as Preferences stores it (`93.3`).
 `scripts/harness-check.sh` (`make harness-check`, and a step of the Devel Flatpak job on a dispatch
 of the CI workflow) installs the bundle into a fresh user installation and runs every kind for 20 s
 (Memory, and Processor and Memory, for one round of 1 GiB instead: a round takes seconds alone on a
 desktop and minutes beside every Mlucas on a small runner, and only a completed round passes),
-then a sequence of two steps, and requires each to pass and its record to hold
-and replay to the verdict the run reported. A kind may be refused only where that is expected: the
-Processor Diagnostic on aarch64, or on x86-64 without AVX2, and Cooling without a processor
-temperature sensor. It installs the bundle with `scripts/private-flatpak.sh`, which runs a command
-against a bundle in a fresh user installation of its own, with a private session bus and HOME.
+then a sequence of two steps, and requires each to pass and its record to hold and replay to the
+verdict the run reported. A kind may be refused only where that is expected: the Processor
+Diagnostic on aarch64, or on x86-64 without AVX2, and Cooling without a processor temperature
+sensor. Three dry runs on demo machines (a Core by Core with changed options on A, the Quick Check
+on B, a user's sequence on E, each with fixed conditions) must then print the lines of
+`tests/prepared/`, the start time and the versions aside; a unit test checks the same files
+against the window's starts. It installs the bundle with `scripts/private-flatpak.sh`, which runs a
+command against a bundle in a fresh user installation of its own, with a private session bus and
+HOME.
 
 The fault-injection campaign (`scripts/campaign/`) runs the trials of spike 5 through the trial
 mode. `inject.py` is the spike's injector, copied, with `hang` and `disagree` as outcomes of their

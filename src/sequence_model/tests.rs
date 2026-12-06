@@ -204,6 +204,42 @@ fn only_the_last_step_runs_until_stopped() {
 }
 
 #[test]
+fn a_step_appended_after_a_run_until_stopped_gives_back_its_rounds() {
+    // Rule 17: Memory set to 8 rounds, then until stopped, keeps the 8 rounds for when a step is
+    // appended after it.
+    let mut editor = undervolt(Machine::Desktop);
+    let eight = Test::default_for(Kind::Memory)
+        .with_length(Length::Rounds(Rounds::new(8).expect("8")))
+        .expect("8 rounds");
+    editor
+        .replace(
+            2,
+            eight
+                .with_length(Length::UntilStopped)
+                .expect("until stopped"),
+        )
+        .expect("replaced");
+    editor.add(Kind::AllCores).expect("added");
+    assert_eq!(
+        editor.sequence().steps()[2].length(),
+        Length::Rounds(Rounds::new(8).expect("8"))
+    );
+}
+
+#[test]
+fn add_step_offers_nothing_at_the_most_steps() {
+    let mut editor = undervolt(Machine::Desktop);
+    assert!(editor.can_add(Kind::Memory));
+    while editor.sequence().steps().len() < engine::sequence::MAX_STEPS {
+        editor.add(Kind::Memory).expect("added");
+    }
+    assert!(!editor.can_add(Kind::Memory));
+    assert!(editor.add(Kind::Memory).is_err());
+    let virtual_machine = undervolt(Machine::Virtual);
+    assert!(!virtual_machine.can_add(Kind::ProcessorDiagnostic));
+}
+
+#[test]
 fn a_name_is_settled_when_the_page_is_left() {
     // Rule 19.
     let mut editor = undervolt(Machine::Desktop);

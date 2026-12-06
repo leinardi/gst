@@ -72,6 +72,43 @@ pub(crate) fn warning(warning: &Warning) -> WarningWords {
     }
 }
 
+/// The description of the group "Before You Start" (ui.md 1171 to 1173).
+pub(crate) fn before_description(running: bool) -> String {
+    if running {
+        gettextrs::gettext("Stop the running test first.")
+    } else {
+        gettextrs::gettext("These may spoil the result. The test still starts if you want it to.")
+    }
+}
+
+/// The heading of the alert "Start with warnings": "Start the Quick Check?" for the Quick Check,
+/// otherwise "Start “{name}”?" (ui.md 345).
+pub(crate) fn start_heading(quick_check: bool, name: &str) -> String {
+    if quick_check {
+        gettextrs::gettext("Start the Quick Check?")
+    } else {
+        gettext_f(
+            // Translators: the heading of the alert before a start; {name} is a sequence's name.
+            "Start “{name}”?",
+            &[("name", name)],
+        )
+    }
+}
+
+/// The body of the alert "Start with warnings", above the list of the warnings' titles.
+pub(crate) fn start_body(running: bool) -> String {
+    if running {
+        gettextrs::gettext("Stop the running test first.")
+    } else {
+        gettextrs::gettext("Something may spoil the result:")
+    }
+}
+
+/// The toast when a start finds a test already running (ui.md 1143).
+pub(crate) fn already_running() -> String {
+    gettextrs::gettext("A test is already running")
+}
+
 /// A share from 0 to 1 as whole percent, in the language's digits.
 fn percent(share: f64) -> String {
     format::decimal((share * 100.0).clamp(0.0, 100.0), 0)
@@ -129,6 +166,21 @@ mod tests {
             assert_eq!(words.title, title);
             assert_eq!(words.subtitle, subtitle);
         }
+    }
+
+    #[test]
+    fn the_words_around_a_start() {
+        // ui.md 345 and 1143 to 1185.
+        assert_eq!(start_heading(true, "Quick Check"), "Start the Quick Check?");
+        assert_eq!(start_heading(false, "Overnight"), "Start “Overnight”?");
+        assert_eq!(start_body(false), "Something may spoil the result:");
+        assert_eq!(start_body(true), "Stop the running test first.");
+        assert_eq!(
+            before_description(false),
+            "These may spoil the result. The test still starts if you want it to."
+        );
+        assert_eq!(before_description(true), "Stop the running test first.");
+        assert_eq!(already_running(), "A test is already running");
     }
 
     #[test]

@@ -19,6 +19,7 @@
 //! and carries out the actions of its cards and rows.
 
 mod actions;
+mod starting;
 
 use std::sync::{Arc, Mutex, PoisonError};
 
@@ -86,6 +87,11 @@ mod imp {
         pub(crate) narrow: Cell<bool>,
         /// The settings whose temperature unit the view follows.
         pub(crate) settings: OnceCell<gio::Settings>,
+        /// Whether a start is being prepared or waits in its alert: another is ignored meanwhile.
+        pub(crate) starting: Cell<bool>,
+        /// The last start prepared, for the checks.
+        #[cfg(test)]
+        pub(crate) last_prepared: RefCell<Option<crate::start::Prepared>>,
     }
 
     #[glib::object_subclass]
@@ -245,7 +251,11 @@ impl TestView {
                     crate::setup_model::Mode::Run,
                     facts,
                 );
-                window.push_page(&crate::widgets::SetupPage::new(setup));
+                let page = crate::widgets::SetupPage::new(setup);
+                if let Some(conditions) = view.app().as_ref().and_then(Application::conditions) {
+                    page.follow(conditions);
+                }
+                window.push_page(&page);
             }
         ));
     }
@@ -377,6 +387,12 @@ impl TestView {
         self.imp().interrupted_card.get_visible()
     }
 
+    /// The last start prepared, taken, for the checks.
+    #[cfg(test)]
+    pub(crate) fn take_prepared(&self) -> Option<crate::start::Prepared> {
+        self.imp().last_prepared.take()
+    }
+
     /// The quick-check card's title.
     pub(crate) fn quick_check_title(&self) -> glib::GString {
         self.imp().quick_check_card.title()
@@ -461,7 +477,7 @@ impl TestView {
 }
 
 /// The facts of `source`, read once a machine.
-fn facts(cache: &FactsCache, source: &Arc<MachineSource>) -> Arc<Facts> {
+pub(super) fn facts(cache: &FactsCache, source: &Arc<MachineSource>) -> Arc<Facts> {
     let mut cache = cache.lock().unwrap_or_else(PoisonError::into_inner);
     if let Some((cached, facts)) = cache.as_ref()
         && Arc::ptr_eq(cached, source)

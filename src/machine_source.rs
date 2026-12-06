@@ -24,11 +24,13 @@ use std::{
 
 use engine::{
     inventory::{CpuMask, Engine, Inventory},
-    lock,
+    lock, safety,
 };
 use machine::{
-    Root, Snapshot,
+    Reading, Reason, Root, Snapshot,
+    load::CpuTimes,
     memory::MemInfo,
+    power::{Power, PowerSupply},
     sampler::{Source, SourceKind},
 };
 
@@ -82,7 +84,38 @@ pub(crate) struct Polled {
     pub(crate) running: bool,
 }
 
+/// What the sampler and the power profile give for this machine; a demo machine has its review
+/// controls instead.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct Sampled {
+    /// The power profile is Power Saver.
+    pub(crate) power_saver: bool,
+    /// The latest power reading.
+    pub(crate) power: Option<Power>,
+    /// The load at both ends of the last 10 s of samples.
+    pub(crate) load: Option<(CpuTimes, CpuTimes)>,
+}
+
 impl MachineSource {
+    /// The conditions of the warnings, from `polled` and `sampled` on this machine and from the
+    /// review controls on a demo machine: the one gatherer of the window and the harness. Whether
+    /// the start tests the memory is the start's to say (`start::warnings`).
+    pub(crate) fn gather(&self, polled: Polled, sampled: &Sampled) -> safety::Conditions {
+        match self {
+            Self::Live { .. } => safety::Conditions {
+                power_saver: sampled.power_saver,
+                power: sampled.power.clone(),
+                load: sampled.load,
+                memory: polled.memory,
+                tests_memory: false,
+                running: polled.running,
+            },
+            Self::Demo {
+                machine, switches, ..
+            } => demo_conditions(*machine, switches, polled),
+        }
+    }
+
     /// This machine, with the engines and the lock of `paths`.
     pub(crate) fn live(paths: &Paths) -> Self {
         Self::Live {
@@ -177,6 +210,60 @@ impl MachineSource {
             // The review controls set the load and the power of a demo machine.
             Self::Demo { .. } => Vec::new(),
         }
+    }
+}
+
+/// The conditions of a demo machine: the review controls' switches, and its free memory.
+fn demo_conditions(machine: Machine, switches: &Switches, polled: Polled) -> safety::Conditions {
+    let supply = |name: &str, kind: &str, online: Option<bool>, status: Option<&str>| PowerSupply {
+        name: name.to_owned(),
+        kind: Reading::Value(kind.to_owned()),
+        scope: Reading::NoValue(Reason::NoSuchFile),
+        online: online.map_or(Reading::NoValue(Reason::NoSuchFile), Reading::Value),
+        status: status.map_or(Reading::NoValue(Reason::NoSuchFile), |status| {
+            Reading::Value(status.to_owned())
+        }),
+        current_ua: Reading::NoValue(Reason::NoSuchFile),
+        voltage_uv: Reading::NoValue(Reason::NoSuchFile),
+        power_uw: Reading::NoValue(Reason::NoSuchFile),
+    };
+    // "On Battery" works on the laptops B and C only (ui.md 849).
+    let power = machine.laptop().then(|| {
+        let on_battery = switches.get(Switch::OnBattery);
+        Power {
+            supplies: Reading::Value(vec![
+                supply("AC", "Mains", Some(!on_battery), None),
+                supply(
+                    "BAT0",
+                    "Battery",
+                    None,
+                    Some(if on_battery {
+                        "Discharging"
+                    } else {
+                        "Charging"
+                    }),
+                ),
+            ]),
+            zones: Reading::NoValue(Reason::NoSuchFile),
+        }
+    });
+    // "Other Programs Load the Processor": nine tenths of the time busy over the window.
+    let busy = |share: u64| CpuTimes {
+        user: share,
+        idle: 100 - share,
+        ..CpuTimes::default()
+    };
+    let load = Some((
+        CpuTimes::default(),
+        busy(if switches.get(Switch::Busy) { 90 } else { 2 }),
+    ));
+    safety::Conditions {
+        power_saver: switches.get(Switch::PowerSaver),
+        power,
+        load,
+        memory: polled.memory,
+        tests_memory: false,
+        running: polled.running,
     }
 }
 

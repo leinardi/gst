@@ -868,6 +868,49 @@ The tasks of the plan of M4a, with their results:
     through." as ui.md does, and E "About 38 min in all, 2 times through. One step is skipped on
     this machine." Dragging with the mouse is the maintainer's hands-on check: the headless
     compositor has no pointer, so the check drives the drop itself.
+11. **Warnings and Start.** **Done** on 2026-12-06: `src/start.rs`, without GTK, prepares every
+    start for the window and the harness alike: `StartInput` (the test or the sequence, its
+    origin, the safety settings resolved against the machine, a span only the harness sets) and
+    `start::prepare`, which gives the request of `engine::session` and its warnings on the
+    conditions `MachineSource::gather` collects. The setup page shows "Before You Start" and starts
+    at once; the quick-check card, Ctrl+Return, a sequence's menu and its page open the alert
+    "Start with warnings" when a warning applies. The lock is read again when a start is prepared
+    and when "Start Anyway" is chosen, and a run that began meanwhile gives the toast "A test is
+    already running". "Start" logs the request at the debug level until M4b. The harness gains
+    `--dry-run`, `--demo` and `--condition`, `--built-in`, and a flag for every option of the
+    setup page it could not express (architecture.md, "The harness"); its existing flags keep their
+    form. The engine's request types serialise for the line. Unit tests: on the five demo machines,
+    with no condition, each alone and all four, and four sets of preferences (one with a limit of
+    93.3 °C, 200 °F stored to a tenth, which `--temperature-limit` now takes), the window's
+    `Prepared` equals the dry run's for each kind's defaults, a set of changed options per kind,
+    both built-in sequences and a user's sequence (1560 comparisons); the spans of `make
+    harness-check` give the requests they gave before; the new options are parsed and refused where
+    they do not apply, a length on Cooling included; and a start is refused as the session would
+    refuse it, though only its steps are planned, so the sequence page asks at each edit. `make
+    harness-check` runs three dry runs of the installed binary against `tests/prepared/`, which a
+    unit test checks against the window. `make demo-check` sees the
+    warnings of state 5 on A, a sequence of the Processor Diagnostic alone without "Start" on E,
+    and the unavailable Diagnostic's Start action disabled. Its second part
+    (`src/start_check.rs`) runs the real window on this machine, with every engine present as far
+    as the inventory looks: the requests of All Cores for 15 minutes and of the Quick Check equal
+    those of `--dry-run`, with neither a load nor a run warned of; with busy loops on half of the
+    logical CPUs both warn of the load; a run lock taken while the alert is open refuses "Start
+    Anyway" with the toast; and with the lock held both warn of the run and the alert opens with
+    "Start Anyway" disabled. The lock is taken by the check itself, as a run takes it, since the
+    host has no engines to run. The check found the setup page's "Start" action enabled for a test
+    that cannot run here, its button only hidden: the action is now disabled with it, as the
+    sequence page's is. The capture adds state 5 on the five machines, All Cores with Power Saver
+    on, B and C on battery and A, D and E loaded: 124 shots. Its first run drew three dark shots of
+    state 5 blank, because the page rebuilt its warning rows at every poll of the conditions; the
+    rows are now updated in place, so a poll that changes nothing redraws nothing, and two more
+    runs were byte-identical to each other and to the good run before. A start asked for while
+    another is prepared or waits in its alert is ignored (`make demo-check` presses Ctrl+Return
+    twice and sees one alert at most), and one prepared for a machine the view no longer shows is
+    dropped. The dry run lets the main context run while it samples, and reads the power profile
+    at the end. The low findings of task 10's review are fixed here too: "Add Step" stops at the
+    sequence's limit of steps, a new sequence's page opens only over the page it was asked from,
+    and a sequence's pages save nothing while its deletion is pending; should it fail, a page
+    saves what it held back meanwhile, such as a name settled when it was left.
 
 ## M4b: the run
 

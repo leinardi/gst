@@ -465,6 +465,23 @@ fn the_setup_page_follows_its_rows(app: &Application, window: &Window) {
     );
     assert_eq!(run.subtitle().as_deref(), Some("Takes about 1 h."));
 
+    // "4 · Warnings before the start": All Cores, Power Saver on and A loaded.
+    app.activate_action("demo-state", Some(&5_u32.to_variant()));
+    until(Duration::from_secs(30), "the warnings on A", || {
+        window.setup_page().is_some_and(|page| {
+            page.kind() == Some(engine::test::Kind::AllCores) && !page.warning_titles().is_empty()
+        })
+    });
+    let page = window.setup_page().expect("the setup page");
+    assert_eq!(
+        page.warning_titles(),
+        [
+            "Power Saver mode is on",
+            "Something else is using the processor"
+        ]
+    );
+    assert!(page.can_start(), "the warnings do not stop a start");
+
     app.activate_action("demo-state", Some(&15_u32.to_variant()));
     until(
         Duration::from_secs(30),
@@ -481,6 +498,7 @@ fn the_setup_page_follows_its_rows(app: &Application, window: &Window) {
         !page.shows_start(),
         "no Start for a test that cannot run here"
     );
+    assert!(!page.can_start(), "nor its action");
     shoot(window, "setup-unavailable-e");
     app.activate_action("demo-state", Some(&2_u32.to_variant()));
     until(Duration::from_secs(30), "the main page", || {
@@ -607,6 +625,24 @@ fn the_sequence_page_follows_its_edits(app: &Application, window: &Window) {
         )
     );
     shoot(window, "sequence-e");
+    // The Processor Diagnostic alone runs nothing on E: no Start.
+    until(Duration::from_secs(10), "the Diagnostic alone", || {
+        let titles = step_titles(&page);
+        match titles
+            .iter()
+            .position(|title| title != "Processor Diagnostic")
+        {
+            Some(other) => {
+                assert!(page.step_action(other, "remove"), "{titles:?}");
+                false
+            }
+            None => true,
+        }
+    });
+    assert!(
+        !page.can_start(),
+        "no Start for a sequence that runs nothing here"
+    );
     let file = a_new_sequence_is_edited(app, window);
     a_built_in_sequence_is_read_only_and_a_page_deletes(window, &file);
 }

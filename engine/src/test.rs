@@ -136,7 +136,7 @@ impl fmt::Display for Kind {
 }
 
 /// A fixed time of a test, in whole minutes: 1 to 2880 (the row "Minutes").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct Minutes(u16);
 
 impl Minutes {
@@ -180,7 +180,7 @@ impl Minutes {
 }
 
 /// A number of rounds: 1 to 100 (the row "Rounds").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct Rounds(u8);
 
 impl Rounds {
@@ -216,7 +216,8 @@ impl Rounds {
 }
 
 /// How long a test runs (the row "Run").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Length {
     /// For a fixed time: the three fixed choices and "For a custom time" alike.
     Minutes(Minutes),
@@ -292,7 +293,8 @@ impl fmt::Display for InstructionSet {
 }
 
 /// The logical CPUs a test runs on (the row "Logical CPUs").
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CpuChoice {
     /// All of them ("All {n}").
     #[default]
@@ -323,7 +325,7 @@ impl CpuChoice {
 }
 
 /// The group "Processor" of All Cores and of Processor and Memory.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Processor {
     /// "Computation Size".
     pub size: ComputationSize,
@@ -334,7 +336,7 @@ pub struct Processor {
 }
 
 /// "Time on Each Core": 0.5 to 30 minutes in steps of 0.5, kept in half minutes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct CoreTime(u8);
 
 impl CoreTime {
@@ -421,7 +423,7 @@ pub struct CoreRef {
 }
 
 /// The group "Core by Core".
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct CoreByCoreOptions {
     /// "Time on Each Core".
     pub time_on_each_core: CoreTime,
@@ -435,7 +437,7 @@ pub struct CoreByCoreOptions {
 
 /// "Memory to Test": at least 1 GiB, in steps of 0.5 GiB, kept in half GiB. The upper end is the
 /// machine's (what is free less the headroom), so the plan caps it, not this value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct MemorySize(u32);
 
 impl MemorySize {
@@ -471,7 +473,7 @@ impl MemorySize {
 
 /// "Threads" of the memory test, at most the 8192 CPUs a kernel can have; the plan caps it to the
 /// CPUs the process may use.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct Threads(u32);
 
 impl Threads {
@@ -553,7 +555,7 @@ impl Pattern {
 }
 
 /// "Pattern Tests": one to eight different tests, in the order they run.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Patterns(Vec<Pattern>);
 
 impl Patterns {
@@ -588,7 +590,7 @@ impl Default for Patterns {
 }
 
 /// The group "Memory". `None` is the default: most of what is free, and one thread per core.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct MemoryOptions {
     /// "Memory to Test".
     pub size: Option<MemorySize>,
@@ -599,7 +601,7 @@ pub struct MemoryOptions {
 }
 
 /// "Maximum Time" of Cooling: 10 to 180 minutes in steps of 5.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct CoolingMaximum(u8);
 
 impl CoolingMaximum {
@@ -643,7 +645,8 @@ impl Default for CoolingMaximum {
 }
 
 /// "Settled When".
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SettleSensor {
     /// "Automatic: the slowest sensor".
     #[default]
@@ -653,7 +656,8 @@ pub enum SettleSensor {
 }
 
 /// The options of each kind.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Options {
     /// All Cores.
     AllCores(Processor),
@@ -735,7 +739,7 @@ impl Options {
 }
 
 /// A test: its kind, how long it runs and its options.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Test {
     length: Length,
     /// While the test runs until stopped: the rounds (Core by Core, Memory) or the time (the

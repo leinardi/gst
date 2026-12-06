@@ -79,6 +79,10 @@ mod imp {
         pub(super) rows: RefCell<Vec<(adw::ActionRow, Option<gtk::MenuButton>)>>,
         /// The sequence was deleted: nothing is saved any more.
         pub(super) deleted: Cell<bool>,
+        /// A save was held back while the deletion was pending: made should it fail.
+        pub(super) held_back: Cell<bool>,
+        /// The actions of "Add Step", one a test in the order of `Kind::ALL`.
+        pub(super) add_actions: RefCell<Vec<gtk::gio::SimpleAction>>,
     }
 
     #[glib::object_subclass]
@@ -89,12 +93,7 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             klass.bind_template();
-            klass.install_action("sequence.start", None, |page, _, _| {
-                tracing::info!(
-                    "Starting the sequence {:?} from its page arrives with M4a's task 11",
-                    adw::prelude::NavigationPageExt::title(page)
-                );
-            });
+            klass.install_action("sequence.start", None, |page, _, _| page.start());
             klass.install_action("sequence.duplicate", None, |page, _, _| page.duplicate());
             klass.install_action("sequence.delete", None, |page, _, _| page.delete());
         }
@@ -147,9 +146,19 @@ impl SequencePage {
             .and_then(|editor| editor.file().map(std::path::Path::to_path_buf))
     }
 
-    /// The sequence was deleted: the page saves nothing more, also when it is left.
+    /// The sequence is being deleted: the page saves nothing more, also when it is left.
     pub(crate) fn forget(&self) {
         self.imp().deleted.set(true);
+    }
+
+    /// The deletion failed: the page saves its edits again, and through `window` now the edits
+    /// it held back meanwhile, such as a name settled when it was left.
+    pub(crate) fn remember(&self, window: &Window) {
+        self.imp().deleted.set(false);
+        if self.imp().held_back.take() {
+            self.save_through(window);
+            window.test_view().refresh_after_writes();
+        }
     }
 
     /// The page was popped from `window` (for anything but a step's options): the name is settled
@@ -248,6 +257,7 @@ impl SequencePage {
     /// was deleted.
     fn save_through(&self, window: &Window) {
         if self.imp().deleted.get() {
+            self.imp().held_back.set(true);
             return;
         }
         let Some((file, sequence)) = self.imp().editor.borrow().as_ref().and_then(|editor| {
@@ -292,10 +302,11 @@ impl SequencePage {
     fn add_step_menu(&self, editor: &Editor) {
         let group = gio::SimpleActionGroup::new();
         let menu = gio::Menu::new();
+        let mut actions = Vec::new();
         for (index, kind) in Kind::ALL.into_iter().enumerate() {
             let name = format!("kind-{index}");
             let action = gio::SimpleAction::new(&name, None);
-            action.set_enabled(editor.available(kind));
+            action.set_enabled(editor.can_add(kind));
             action.connect_activate(clone!(
                 #[weak(rename_to = page)]
                 self,
@@ -304,12 +315,14 @@ impl SequencePage {
                 }
             ));
             group.add_action(&action);
+            actions.push(action);
             menu.append(
                 Some(&crate::words::kinds::title(kind)),
                 Some(&format!("add.{name}")),
             );
         }
         self.insert_action_group("add", Some(&group));
+        self.imp().add_actions.replace(actions);
         self.imp().add_step.set_menu_model(Some(&menu));
     }
 
@@ -320,7 +333,7 @@ impl SequencePage {
         let shown = imp.editor.borrow().as_ref().map(|editor| {
             let editable = editor.editable();
             self.set_title(&editor.title());
-            imp.start.set_sensitive(editor.runs_anything());
+            self.action_set_enabled("sequence.start", editor.runs_anything());
             imp.built_in_card.set_visible(!editable);
             imp.name_group.set_visible(editable);
             imp.add_step.set_visible(editable);
@@ -329,6 +342,9 @@ impl SequencePage {
                 imp.name.set_text(editor.typed_name());
             }
             imp.total.set_label(&editor.total());
+            for (action, kind) in imp.add_actions.borrow().iter().zip(Kind::ALL) {
+                action.set_enabled(editor.can_add(kind));
+            }
             let sequence = editor.sequence();
             imp.repeat.set_value(f64::from(sequence.repeat().get()));
             imp.repeat.set_sensitive(editable);
@@ -595,6 +611,22 @@ impl SequencePage {
         ));
         if let Some(window) = self.window() {
             window.push_page(&step);
+        }
+    }
+
+    /// "Start": the Test view starts the sequence, through the alert when a warning applies.
+    fn start(&self) {
+        let Some(sequence) = self
+            .imp()
+            .editor
+            .borrow()
+            .as_ref()
+            .map(|editor| editor.sequence().clone())
+        else {
+            return;
+        };
+        if let Some(window) = self.window() {
+            window.test_view().start_sequence(sequence);
         }
     }
 

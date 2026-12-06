@@ -33,6 +33,9 @@ mod sequence_model;
 mod sequences;
 mod settings;
 mod setup_model;
+mod start;
+#[cfg(test)]
+mod start_check;
 mod test_view_model;
 mod time;
 mod widgets;

@@ -35,16 +35,15 @@ use gtk::{
     subclass::prelude::*,
 };
 use machine::{
-    Reading, Reason,
     load::CpuTimes,
-    power::{Power, PowerSupply},
+    power::Power,
     sampler::{Sample, Sampler},
-    time::SystemClock,
+    time::{Clock, SystemClock},
 };
 
 use crate::{
-    demo::{Machine, Switch, Switches},
-    machine_source::{MachineSource, Polled},
+    demo::Machine,
+    machine_source::{MachineSource, Polled, Sampled},
 };
 
 /// The samples the load warning looks back on (ui.md 1161).
@@ -90,6 +89,44 @@ impl LoadWindow {
     /// The latest power reading.
     pub(crate) const fn power(&self) -> Option<&Power> {
         self.power.as_ref()
+    }
+}
+
+/// How often the dry run's sampling lets the main context run.
+const PROFILE_POLL: Duration = Duration::from_millis(100);
+
+/// Samples the load and the power supplies of `source` for [`LOAD_WINDOW`] and reads the power
+/// profile, as the window has them by the time a start is reachable: the harness's dry run. It
+/// blocks for the whole window, iterating the default main context meanwhile so that the power
+/// profile monitor, which may learn the profile asynchronously, has it by the end.
+pub(crate) fn sample_for_a_window(source: &MachineSource) -> Sampled {
+    let monitor = gio::PowerProfileMonitor::get_default();
+    let context = glib::MainContext::default();
+    let mut window = LoadWindow::default();
+    let clock = Arc::new(SystemClock::new());
+    match Sampler::start(
+        source.sampler_sources(),
+        Arc::clone(&clock) as Arc<dyn Clock>,
+    ) {
+        Ok((running, received)) => {
+            let deadline = clock.now() + LOAD_WINDOW + Duration::from_secs(1);
+            while let Some(left) = deadline.checked_sub(clock.now()) {
+                while context.iteration(false) {}
+                match received.recv_timeout(left.min(PROFILE_POLL)) {
+                    Ok(sample) => window.push(&sample),
+                    Err(mpsc::RecvTimeoutError::Timeout) => {}
+                    Err(mpsc::RecvTimeoutError::Disconnected) => break,
+                }
+            }
+            drop(running);
+        }
+        Err(error) => tracing::warn!("The sampler of the warnings could not start: {error}"),
+    }
+    while context.iteration(false) {}
+    Sampled {
+        power_saver: monitor.is_power_saver_enabled(),
+        power: window.power().cloned(),
+        load: window.load(),
     }
 }
 
@@ -235,7 +272,7 @@ impl Conditions {
             .and_then(|source| source.demo_switches().map(|(machine, _)| machine))
     }
 
-    /// Announces a change of the review controls' switches, which [`Self::conditions`] reads.
+    /// Announces a change of the review controls' switches, which [`Self::gathered`] reads.
     pub(crate) fn switches_changed(&self) {
         if self.imp().refresh.borrow().is_some() {
             self.refresh();
@@ -356,91 +393,30 @@ impl Conditions {
         ));
     }
 
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the warnings before a start read it from M4a's task 11 on"
-        )
-    )]
-    /// The conditions now; `tests_memory` says whether the test, or an available step of the
-    /// sequence, is Memory or Processor and Memory.
-    pub(crate) fn conditions(&self, tests_memory: bool) -> safety::Conditions {
+    /// The conditions of the warnings now, as the last refresh read them; `tests_memory` is left
+    /// to the start (`start::warnings`).
+    pub(crate) fn gathered(&self) -> safety::Conditions {
+        self.gathered_with(self.imp().polled.get().unwrap_or_default())
+    }
+
+    /// The conditions of the warnings with `polled` read just now.
+    fn gathered_with(&self, polled: Polled) -> safety::Conditions {
+        let sampled = self.sampled();
+        self.source()
+            .map(|source| source.gather(polled, &sampled))
+            .unwrap_or_default()
+    }
+
+    /// The power profile, and the load and power of the last 10 s of samples: what a start reads
+    /// on the main thread before it reads the rest again off it.
+    pub(crate) fn sampled(&self) -> Sampled {
         let imp = self.imp();
-        let polled = imp.polled.get().unwrap_or_default();
-        if let Some(source) = self.source()
-            && let Some((machine, switches)) = source.demo_switches()
-        {
-            return demo_conditions(machine, switches, polled, tests_memory);
-        }
         let window = imp.window.borrow();
-        safety::Conditions {
+        Sampled {
             power_saver: imp.power_saver.get(),
             power: window.power().cloned(),
             load: window.load(),
-            memory: polled.memory,
-            tests_memory,
-            running: polled.running,
         }
-    }
-}
-
-/// The conditions of a demo machine: the review controls' switches, and its free memory.
-fn demo_conditions(
-    machine: Machine,
-    switches: &Switches,
-    polled: Polled,
-    tests_memory: bool,
-) -> safety::Conditions {
-    let supply = |name: &str, kind: &str, online: Option<bool>, status: Option<&str>| PowerSupply {
-        name: name.to_owned(),
-        kind: Reading::Value(kind.to_owned()),
-        scope: Reading::NoValue(Reason::NoSuchFile),
-        online: online.map_or(Reading::NoValue(Reason::NoSuchFile), Reading::Value),
-        status: status.map_or(Reading::NoValue(Reason::NoSuchFile), |status| {
-            Reading::Value(status.to_owned())
-        }),
-        current_ua: Reading::NoValue(Reason::NoSuchFile),
-        voltage_uv: Reading::NoValue(Reason::NoSuchFile),
-        power_uw: Reading::NoValue(Reason::NoSuchFile),
-    };
-    // "On Battery" works on the laptops B and C only (ui.md 849).
-    let power = machine.laptop().then(|| {
-        let on_battery = switches.get(Switch::OnBattery);
-        Power {
-            supplies: Reading::Value(vec![
-                supply("AC", "Mains", Some(!on_battery), None),
-                supply(
-                    "BAT0",
-                    "Battery",
-                    None,
-                    Some(if on_battery {
-                        "Discharging"
-                    } else {
-                        "Charging"
-                    }),
-                ),
-            ]),
-            zones: Reading::NoValue(Reason::NoSuchFile),
-        }
-    });
-    // "Other Programs Load the Processor": nine tenths of the time busy over the window.
-    let busy = |share: u64| CpuTimes {
-        user: share,
-        idle: 100 - share,
-        ..CpuTimes::default()
-    };
-    let load = Some((
-        CpuTimes::default(),
-        busy(if switches.get(Switch::Busy) { 90 } else { 2 }),
-    ));
-    safety::Conditions {
-        power_saver: switches.get(Switch::PowerSaver),
-        power,
-        load,
-        memory: polled.memory,
-        tests_memory,
-        running: polled.running,
     }
 }
 
@@ -504,9 +480,12 @@ mod tests {
     }
 
     fn little_memory(conditions: &Conditions) -> bool {
-        safety::warnings(&conditions.conditions(true))
-            .iter()
-            .any(|warning| matches!(warning, Warning::LittleMemory { .. }))
+        safety::warnings(&safety::Conditions {
+            tests_memory: true,
+            ..conditions.gathered()
+        })
+        .iter()
+        .any(|warning| matches!(warning, Warning::LittleMemory { .. }))
     }
 
     #[test]
@@ -598,10 +577,10 @@ mod tests {
             until(context, REFRESH * 3, "the first read", || {
                 conditions.imp().polled.get().is_some()
             });
-            assert!(!conditions.conditions(false).running);
+            assert!(!conditions.gathered().running);
             let _run = ActiveRun::acquire(runtime.path()).expect("the lock is taken");
             until(context, REFRESH * 3, "the run", || {
-                conditions.conditions(false).running
+                conditions.gathered().running
             });
             conditions.set_active(false);
         });

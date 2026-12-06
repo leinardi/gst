@@ -25,7 +25,8 @@
 # this machine cannot run must be refused with its reason, and only where that is expected: the
 # Processor Diagnostic on aarch64 (always) or on an x86-64 processor without AVX2, and Cooling
 # without a processor temperature sensor. Then a sequence of two steps goes into one record that
-# replays to its verdict. Everything temporary is removed on exit.
+# replays to its verdict, and the dry runs of three starts on the demo's machines prepare what the
+# window prepares (tests/prepared). Everything temporary is removed on exit.
 #
 # Usage: scripts/harness-check.sh <bundle.flatpak> [seconds per kind, default 20]
 
@@ -157,5 +158,30 @@ else
 	fi
 fi
 
+# The dry runs of the window's starts on the demo's machines (tests/prepared, which the unit test
+# `the_window_gives_the_dry_runs_of_the_harness_check` checks against the window): the same request
+# and warnings from the installed binary, the start time and the versions aside.
+prepared=$(dirname "$0")/../tests/prepared
+cp "$prepared/undervolt-check.toml" "$data/undervolt-check.toml"
+dry_runs=(
+	"core-by-core-a.json|core-by-core --time-on-each-core 150 --skip-cores 0:1 --order alternating --both-threads --demo a --condition busy"
+	"quick-check-b.json|--built-in quick-check --demo b --condition on-battery --condition little-memory"
+	"sequence-e.json|--sequence $data/undervolt-check.toml --demo e --condition power-saver"
+)
+for dry_run in "${dry_runs[@]}"; do
+	fixture=${dry_run%%|*}
+	read -ra options <<<"${dry_run#*|}"
+	status=0
+	line=$(harness run "${options[@]}" --dry-run 2>"$work/$fixture.log") || status=$?
+	got=$(jq -cS 'del(.prepared.request.started_unix_ms, .prepared.request.versions)' <<<"$line" 2>/dev/null || true)
+	if [[ $status -ne 0 || $got != "$(jq -cS . "$prepared/$fixture")" ]]; then
+		cat "$work/$fixture.log" >&2
+		echo "harness-check: the dry run of $fixture ended with status $status: $line" >&2
+		failures=$((failures + 1))
+	else
+		echo "harness-check: the dry run of $fixture prepares what the window prepares"
+	fi
+done
+
 [[ $failures -eq 0 ]] || die "$failures checks failed"
-echo "harness-check: every kind passed or was refused as expected on $arch, and so did a sequence"
+echo "harness-check: every kind passed or was refused as expected on $arch, and so did a sequence and the dry runs"

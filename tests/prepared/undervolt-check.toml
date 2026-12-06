@@ -1,0 +1,17 @@
+format = 1
+name = "Undervolt Check"
+repeat = 2
+when_a_step_fails = "stop"
+
+[[step]]
+test = "core_by_core"
+time_on_each_core_seconds = 120
+order = "preferred_first"
+
+[[step]]
+test = "all_cores"
+minutes = 15
+computation_size = "small"
+
+[[step]]
+test = "processor_diagnostic"

@@ -26,7 +26,9 @@ use engine::{
     estimate,
     inventory::CpuMask,
     plan::{Plan, Unavailable, Work},
-    sequence::{MAX_NAME_CHARS, OnFailure, Repeat, Sequence, SequenceError, SequenceEstimate},
+    sequence::{
+        MAX_NAME_CHARS, MAX_STEPS, OnFailure, Repeat, Sequence, SequenceError, SequenceEstimate,
+    },
     test::{Kind, Test},
 };
 
@@ -34,6 +36,7 @@ use crate::{
     machine_source::Facts,
     sequences::{self, Stored},
     setup_model::{Mode, Setup},
+    start::{self, SafetySettings, StartInput},
     test_view_model::SequenceId,
     words::{kinds, sequences as words},
 };
@@ -179,9 +182,11 @@ impl Editor {
         words::total(&self.sequence, &self.estimate())
     }
 
-    /// Whether any step runs on this machine: "Start" is offered only then.
+    /// Whether any step runs on this machine: "Start" is offered only then, as the engine's
+    /// `Planned::refused` decides (ui.md 1401 to 1403).
     pub(crate) fn runs_anything(&self) -> bool {
-        self.estimate().skipped < self.sequence.steps().len()
+        let input = StartInput::sequence(self.sequence.clone(), SafetySettings::default());
+        start::refused(&input, &self.facts).is_none()
     }
 
     /// The steps, in order.
@@ -211,9 +216,14 @@ impl Editor {
             .collect()
     }
 
-    /// Whether "Add Step" offers `kind`: only a test that runs here.
+    /// Whether a step of `kind` runs here.
     pub(crate) fn available(&self, kind: Kind) -> bool {
         self.plan(&Test::default_for(kind)).is_ok()
+    }
+
+    /// Whether "Add Step" offers `kind`: a test that runs here, while the sequence has room.
+    pub(crate) fn can_add(&self, kind: Kind) -> bool {
+        self.editable() && self.sequence.steps().len() < MAX_STEPS && self.available(kind)
     }
 
     /// Fails for a built-in sequence, which is never changed.

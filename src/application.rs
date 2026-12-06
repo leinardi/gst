@@ -376,6 +376,9 @@ impl Application {
         // The base: the Test view's main page, no warning condition, no card dismissed, the
         // temperature stop at the machine's default.
         demo.controls.clear_switches();
+        for switch in state.switches(machine) {
+            demo.controls.turn_on(switch);
+        }
         let settings = gio::Settings::new(config::APP_ID);
         settings.reset(settings::DISMISSED_INTERRUPTED_RUN);
         settings.reset(settings::TEMPERATURE_STOP);
@@ -538,6 +541,7 @@ impl Application {
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
         self.set_accels_for_action("win.close", &["<Control>w"]);
+        self.set_accels_for_action("win.start-quick-check", &["<Control>Return"]);
         for (index, view) in window::VIEWS.iter().enumerate() {
             let accel = format!("<Alt>{}", index + 1);
             self.set_accels_for_action(&format!("win.show-view::{view}"), &[accel.as_str()]);

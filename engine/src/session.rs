@@ -56,7 +56,7 @@ const POLL: Duration = Duration::from_millis(100);
 const SAMPLER_STOP: Duration = Duration::from_secs(1);
 
 /// What to run.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
 pub struct Request {
     /// The test's title or the sequence's name.
     pub title: String,

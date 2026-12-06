@@ -202,10 +202,16 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
                 "the state's setup page is shown",
             )?;
             check(
-                page.is_some_and(|page| {
+                page.as_ref().is_some_and(|page| {
                     page.shows_unavailable() == (shot.state == State::UNAVAILABLE)
                 }),
                 "the setup page shows the options, or that the test cannot run here",
+            )?;
+            check(
+                page.is_some_and(|page| {
+                    page.warning_titles().len() == shot.state.switches(shot.machine).len()
+                }),
+                "the setup page shows the warnings of the state's conditions",
             )?;
         }
     }

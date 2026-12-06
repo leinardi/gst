@@ -1,0 +1,50 @@
+{
+  "prepared": {
+    "request": {
+      "first_error": "go_on",
+      "on_failure": "go_on",
+      "origin": {
+        "test": "core_by_core"
+      },
+      "span": null,
+      "stop_on_battery": false,
+      "temperature": {
+        "enabled": true,
+        "user_limit": null
+      },
+      "tests": [
+        {
+          "kept": null,
+          "length": {
+            "rounds": 1
+          },
+          "options": {
+            "core_by_core": {
+              "cores": {
+                "order": "alternating",
+                "skip": [
+                  {
+                    "core": 1,
+                    "package": 0
+                  }
+                ],
+                "threads": "both",
+                "time_on_each_core": 5
+              },
+              "instruction_set": "automatic",
+              "size": "all"
+            }
+          }
+        }
+      ],
+      "title": "Core by Core"
+    },
+    "warnings": [
+      {
+        "busy": {
+          "share": 0.9
+        }
+      }
+    ]
+  }
+}

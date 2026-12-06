@@ -14,7 +14,6 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The actions of the Test view, `test.*`: its cards' buttons, its rows and the sequence menu.
-//! The start (task 11) is not there yet: its actions only say so in the log.
 
 use adw::prelude::*;
 use engine::{
@@ -41,8 +40,8 @@ pub(super) fn install(klass: &mut <super::imp::TestView as ObjectSubclass>::Clas
     klass.install_action("test.dismiss-interrupted", None, |view, _, _| {
         view.dismiss_interrupted();
     });
-    klass.install_action("test.start-quick-check", None, |_, _, _| {
-        tracing::info!("Starting the Quick Check arrives with M4a's task 11");
+    klass.install_action("test.start-quick-check", None, |view, _, _| {
+        view.start_sequence(Sequence::quick_check());
     });
     klass.install_action(
         "test.open-test",
@@ -65,11 +64,13 @@ pub(super) fn install(klass: &mut <super::imp::TestView as ObjectSubclass>::Clas
     klass.install_action(
         "test.start-sequence",
         Some(glib::VariantTy::STRING),
-        |_, _, target| {
-            tracing::info!(
-                "Starting the sequence {:?} arrives with M4a's task 11",
-                target.and_then(glib::Variant::str)
-            );
+        |view, _, target| {
+            if let Some(row) = target
+                .and_then(glib::Variant::str)
+                .and_then(|target| view.sequence_row(target))
+            {
+                view.start_sequence(row.sequence);
+            }
         },
     );
     klass.install_action("test.new-sequence", None, |view, _, _| view.new_sequence());
@@ -199,7 +200,7 @@ impl TestView {
     }
 
     /// Shows a toast over the window.
-    fn toast(&self, text: &str) {
+    pub(super) fn toast(&self, text: &str) {
         if let Some(window) = self.window() {
             window.toast(text);
         }
@@ -217,6 +218,8 @@ impl TestView {
         };
         let file = sequences::new_file(&app.paths().sequences);
         let target = crate::test_view_model::SequenceId::File(file.clone()).to_target();
+        // The page the request came from: the new sequence's page replaces only that one.
+        let from = self.window().and_then(|window| window.visible_page());
         queue.save(file.clone(), sequence);
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
@@ -233,6 +236,7 @@ impl TestView {
                 }
                 if let Some(window) = view.window()
                     && window.shows_test_view()
+                    && window.visible_page() == from
                 {
                     window.show_base();
                     view.open_sequence(&target);
@@ -296,24 +300,31 @@ impl TestView {
                 let Some(queue) = app.sequences() else {
                     return;
                 };
-                match queue.delete(file.clone()).recv().await {
+                // Its pages save nothing from now on, even when left before the answer.
+                let window = view.window();
+                let pages = window
+                    .as_ref()
+                    .map(|window| window.forget_sequence(&file))
+                    .unwrap_or_default();
+                let failed = match queue.delete(file.clone()).recv().await {
                     Ok(Ok(())) => {
                         view.refresh();
-                        if let Some(window) = view.window() {
-                            window.forget_sequence(&file);
+                        if let Some(window) = &window {
                             window.show_base();
                         }
                         view.toast(&words::deleted());
+                        return;
                     }
-                    Ok(Err(error)) => {
-                        tracing::error!("The sequence could not be deleted: {error}");
-                        view.toast(&words::not_deleted());
-                    }
-                    Err(_) => {
-                        tracing::error!("The queue of the sequences has stopped");
-                        view.toast(&words::not_deleted());
+                    Ok(Err(error)) => error,
+                    Err(_) => "the queue of the sequences has stopped".to_owned(),
+                };
+                tracing::error!("The sequence could not be deleted: {failed}");
+                if let Some(window) = &window {
+                    for page in &pages {
+                        page.remember(window);
                     }
                 }
+                view.toast(&words::not_deleted());
             }
         ));
     }
