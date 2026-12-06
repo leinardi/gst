@@ -11,6 +11,12 @@
   color: var(--accent-color);
 }
 
+/* The cards of the Test view: padding inside the libadwaita card. */
+.interrupted-card,
+.quick-check-card {
+  padding: 18px;
+}
+
 /* The round badge of a verdict and of the card for an interrupted run (.gs-vicon, .v-*). */
 .round-badge {
   min-width: 56px;

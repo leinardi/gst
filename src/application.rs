@@ -448,10 +448,6 @@ impl Application {
     }
 
     /// The queue of the sequences, holding the application up until it has written what was sent.
-    #[expect(
-        dead_code,
-        reason = "the Test view saves and deletes sequences from M4a's task 7 on"
-    )]
     pub(crate) fn sequences(&self) -> Option<&Queue> {
         let queue = self.imp().sequences.get()?;
         self.hold_while_writing(queue);

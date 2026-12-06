@@ -30,10 +30,6 @@ use engine::{
     state::Verdict,
     test::Kind,
 };
-use gtk::gio;
-
-use crate::conditions::Tickets;
-
 /// A run as a "Last run" caption gives it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LastRun {
@@ -67,47 +63,6 @@ pub(crate) struct HistoryIndex {
 
 /// The records already reported as not loading, so each is logged once.
 static REPORTED: LazyLock<Mutex<BTreeSet<PathBuf>>> = LazyLock::new(Mutex::default);
-
-/// The scans the Test view asks for, run off the main thread: an answer older than the last one
-/// applied is dropped, so a slow scan never overwrites what a newer one found (a dismissal, a run
-/// that ended).
-#[derive(Debug, Default)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the Test view scans the history from M4a's task 7 on"
-    )
-)]
-pub(crate) struct Scanner {
-    tickets: Tickets,
-}
-
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the Test view scans the history from M4a's task 7 on"
-    )
-)]
-impl Scanner {
-    /// Scans `runs` off the main thread; `None` when a newer scan answered first.
-    pub(crate) async fn scan(&self, runs: PathBuf, dismissed: String) -> Option<HistoryIndex> {
-        self.answer(move || scan(&runs, &dismissed)).await
-    }
-
-    async fn answer(
-        &self,
-        read: impl FnOnce() -> HistoryIndex + Send + 'static,
-    ) -> Option<HistoryIndex> {
-        let ticket = self.tickets.issue();
-        let Ok(index) = gio::spawn_blocking(read).await else {
-            tracing::warn!("Scanning the history panicked");
-            return None;
-        };
-        self.tickets.accept(ticket).then_some(index)
-    }
-}
 
 /// Scans the records in `runs`. `dismissed` is the directory name of the interrupted record the
 /// user dismissed, which brings no card back; a later one does (rule 46).
@@ -208,9 +163,7 @@ fn report_once(directory: &Path, error: &record::LoadError) {
 
 #[cfg(test)]
 mod tests {
-    use std::{collections::BTreeMap, rc::Rc, sync::mpsc, time::Duration};
-
-    use gtk::glib;
+    use std::{collections::BTreeMap, time::Duration};
 
     use engine::{
         record::{FORMAT, Recorder, RunInfo, SAVE_BOUND},
@@ -425,51 +378,5 @@ mod tests {
         let index = scan(runs.path(), "");
         assert!(index.last_tests.contains_key(&Kind::AllCores));
         assert!(index.interrupted.is_none());
-    }
-
-    #[test]
-    fn an_older_scan_answering_late_is_dropped() {
-        let context = glib::MainContext::new();
-        context
-            .with_thread_default(|| {
-                let scanner = Rc::new(Scanner::default());
-                let (release, held) = mpsc::channel::<()>();
-                let older = context.spawn_local({
-                    let scanner = Rc::clone(&scanner);
-                    async move {
-                        scanner
-                            .answer(move || {
-                                held.recv().ok();
-                                HistoryIndex::default()
-                            })
-                            .await
-                    }
-                });
-                let newer = context.spawn_local({
-                    let scanner = Rc::clone(&scanner);
-                    async move {
-                        scanner
-                            .answer(|| HistoryIndex {
-                                has_runs: true,
-                                ..HistoryIndex::default()
-                            })
-                            .await
-                    }
-                });
-                let newer = context.block_on(newer).expect("not cancelled");
-                assert!(newer.is_some_and(|index| index.has_runs));
-                release.send(()).expect("the older scan waits");
-                let older = context.block_on(older).expect("not cancelled");
-                assert!(
-                    older.is_none(),
-                    "the older scan answered after the newer one"
-                );
-                let missing = TempDir::new().expect("a temporary directory");
-                let latest = context
-                    .block_on(scanner.scan(missing.path().join("runs"), String::new()))
-                    .expect("the latest scan applies");
-                assert!(!latest.has_runs);
-            })
-            .expect("the context is free");
     }
 }

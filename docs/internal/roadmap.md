@@ -758,6 +758,30 @@ The tasks of the plan of M4a, with their results:
    of the window, state 2, on the five machines: 20 shots; two runs gave byte-identical files, and
    `--never-ready` made the script exit 1 naming the shot and its condition. The "Done when" of
    M4a is corrected to state 14 on E only.
+7. **The Test view.** **Done** on 2026-12-06: the view in a 920 clamp with the card for an
+   interrupted run (`InterruptedCard`), the quick-check card (`QuickCheckCard`), each with its own
+   Blueprint template, and the groups "Tests" and "Sequences", built by one load off the main
+   thread under a ticket into a plain model (`src/test_view_model.rs`; the history's own scanner
+   of task 3 is folded into it). The card's pairs are those the record holds: the test, when the
+   log ended, where the run was, and the last package temperature, clock and core voltage, named
+   as the record's snapshot names their sensors; the demo's interrupted run now ends with a turn
+   (Core 5 on A) and a sample of the recording, so its checkpoint has values. "Dismiss" stores the
+   record; "Open Result" arrives with the result page in M6, and the pinned sensors of ui.md 944
+   with pinning in M6, as an optional field of the checkpoint that older records lack. The rows:
+   six tests with their summary and "Last run: …", or "Not available on this machine. {reason}"
+   with `action-unavailable`; the built-in and the user's sequences with their subtitles and the
+   sequence menu, whose "Duplicate" saves a copy and shows its toast and whose "Delete" goes
+   through its alert. Opening a test's setup page (task 9), a sequence's page (task 10) and every
+   Start (task 11) only log until those tasks. The narrow layout of ui.md 608 to 614 comes from the
+   window's breakpoint through the view's `narrow` property. Unit tests without a display: the
+   words of the cards and rows, the row models (subtitle, last run, unavailable; E's Diagnostic and
+   Cooling with their reasons), the card of the demo's interrupted run on A and E. `make
+   demo-check` dismisses the card for good, duplicates "Overnight" and deletes the copy through its
+   alert. The capture's manifest adds states 1, 2 and 13 on the five machines: 60 shots, two
+   Flatpak runs byte-identical; checked by hand against ui.md on A and E, wide and narrow. The
+   estimates are `engine::estimate`'s in whole minutes (rule 3), not the prototype's examples:
+   the Quick Check is about 13 min on A where ui.md says 12 min 11 s, and about 35 min on D, whose
+   memory round covers 241 GiB, where ui.md says 16 min 31 s.
 
 ## M4b: the run
 
@@ -792,8 +816,11 @@ application has to be taken before this milestone, since the name is in the meta
 ## M6: Sensors, Hardware, History, and the command line
 
 - Sensors: devices and values, statistics, renaming, hiding, pinning, sparklines, derived power.
+  Pinning adds the pinned sensors to the run record's checkpoint, as an optional field that older
+  records lack, so the card for an interrupted run shows their last values (ui.md 944).
 - Hardware: processor, memory with slots and SPD, machine, versions; copy as text.
-- History: the list, opening a past run, interrupted runs, deleting, retention.
+- History: the list, opening a past run, interrupted runs, deleting, retention. The result page
+  brings "Open Result" to the Test view's card for an interrupted run (ui.md 961).
 - Export as text and JSON. Preferences. The shortcuts and About dialogs.
 - The command line for users, in every build, handled before GTK starts as the harness is:
   `gst run` (a test or a sequence, with the options of the Test view, progress on the terminal,

@@ -957,10 +957,14 @@ is its title. (Main 35-48, 1830-1834, 2133-2137)
      Tctl" "73.5 °C", "Last Core 5 clock" "4.68 GHz", "Last CPU Core Voltage" "1.333 V", "Last
      Water In" "37.4 °C", "Last CPU VRM Temperature" "48.6 °C"; on C a pinned fan reads "Last fan1"
      "3,374 RPM". A pair is left out when the machine lacks the value: E, with no temperature sensor
-     and no readable clock, shows no such pair. (Main 1744-1755)
-5. Two pill buttons: "Open Result" removes the card and opens the result page of that run;
-   "Dismiss" (flat) removes the card. Starting any run removes the card too (Main 2255), and so
-   does "Clear History" (Main 2337).
+     and no readable clock, shows no such pair. (Main 1744-1755) In the application the record's
+     checkpoint holds the package temperature, the clock and the core voltage, named as the
+     record's snapshot names their sensors; the pinned sensors join it with pinning, in M6, as a
+     field that older records lack. A core is numbered as the kernel numbers it (`core_id`), so a
+     laptop whose cores are numbered 0, 4, 8 … shows "Core 20" (settled in M4a).
+5. Two pill buttons: "Open Result" removes the card and opens the result page of that run (in
+   the application from M6, with the result page); "Dismiss" (flat) removes the card. Starting
+   any run removes the card too (Main 2255), and so does "Clear History" (Main 2337).
 
 The durations in this card use the one duration format of the prototype, described under
 "Estimates and duration formats", for example "17 min 40 s into the run" or "30 min 30 s into the

@@ -30,12 +30,23 @@ pub(crate) struct Entry {
     pub(crate) machines: &'static [Machine],
 }
 
-/// The manifest: each task of M4a adds the states it builds (docs/internal/roadmap.md). Until the
-/// Test view is built (task 7), the shell of the window on each machine.
-pub(crate) const MANIFEST: &[Entry] = &[Entry {
-    state: State::IDLE,
-    machines: &Machine::ALL,
-}];
+/// The manifest: each task of M4a adds the states it builds (docs/internal/roadmap.md). The Test
+/// view (task 7) shows the first start, the idle view with a history, and the start after an
+/// interrupted run, on each machine.
+pub(crate) const MANIFEST: &[Entry] = &[
+    Entry {
+        state: State::FIRST_START,
+        machines: &Machine::ALL,
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &Machine::ALL,
+    },
+    Entry {
+        state: State::INTERRUPTED,
+        machines: &Machine::ALL,
+    },
+];
 
 /// The window's width class in a shot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

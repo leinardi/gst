@@ -25,4 +25,5 @@ pub(crate) mod format;
 pub(crate) mod interrupted;
 pub(crate) mod kinds;
 pub(crate) mod sequences;
+pub(crate) mod test_view;
 pub(crate) mod warnings;

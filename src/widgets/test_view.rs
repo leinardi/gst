@@ -13,20 +13,77 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `StressTestView`: the Test view while no run is on display (ui.md, "Test view when no test
-//! runs").
+//! `StressTestView`: the Test view while no run is on display (ui.md 905 to 1114). What it shows
+//! is built off the main thread (`test_view_model`) from the machine's facts, the history and the
+//! sequences, under a ticket, so an older answer never replaces a newer one; the view lays it out
+//! and carries out the actions of its cards and rows.
 
-use gtk::glib;
+mod actions;
+
+use std::sync::{Arc, Mutex, PoisonError};
+
+use adw::{prelude::*, subclass::prelude::*};
+use gtk::{
+    gio,
+    glib::{self, clone},
+};
+
+use crate::{
+    application::Application,
+    config, history_index,
+    machine_source::{Facts, MachineSource},
+    sequences, settings, test_view_model,
+    test_view_model::{Model, SequenceRow, TestRow},
+    time,
+};
 
 mod imp {
+    use std::{
+        cell::{Cell, OnceCell, RefCell},
+        sync::Arc,
+    };
+
     use adw::subclass::prelude::*;
-    use gtk::glib;
+    use gtk::{gio, glib, prelude::*};
+
+    use crate::{
+        application::Application,
+        conditions::Conditions,
+        machine_source::MachineSource,
+        test_view_model::{Loads, Model},
+        widgets::{InterruptedCard, QuickCheckCard},
+    };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/com/leinardi/gst/ui/test-view.ui")]
     pub struct TestView {
         #[template_child]
         pub content: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub interrupted_card: TemplateChild<InterruptedCard>,
+        #[template_child]
+        pub quick_check_card: TemplateChild<QuickCheckCard>,
+        #[template_child]
+        pub tests_group: TemplateChild<adw::PreferencesGroup>,
+        #[template_child]
+        pub sequences_group: TemplateChild<adw::PreferencesGroup>,
+        /// The application, once bound.
+        pub(crate) app: glib::WeakRef<Application>,
+        /// The rows built for the last model, removed before the next one's.
+        pub(crate) rows: RefCell<Vec<(adw::PreferencesGroup, adw::ActionRow)>>,
+        /// The model shown, and the machine it was built for.
+        pub(crate) shown: RefCell<Option<(Model, Arc<MachineSource>)>>,
+        /// The loads asked for: only the last one's answer is shown.
+        pub(crate) loads: Loads,
+        /// The handler of the machine's changes, on the application's conditions.
+        pub(crate) source_handler:
+            RefCell<Option<(glib::WeakRef<Conditions>, glib::SignalHandlerId)>>,
+        /// The facts of the last machine read: the engines' probes run once a machine.
+        pub(crate) facts: super::FactsCache,
+        /// Whether the window is narrow.
+        pub(crate) narrow: Cell<bool>,
+        /// The settings whose temperature unit the view follows.
+        pub(crate) settings: OnceCell<gio::Settings>,
     }
 
     #[glib::object_subclass]
@@ -36,7 +93,10 @@ mod imp {
         type ParentType = adw::Bin;
 
         fn class_init(klass: &mut Self::Class) {
+            InterruptedCard::ensure_type();
+            QuickCheckCard::ensure_type();
             klass.bind_template();
+            super::actions::install(klass);
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -44,7 +104,36 @@ mod imp {
         }
     }
 
-    impl ObjectImpl for TestView {}
+    impl ObjectImpl for TestView {
+        fn dispose(&self) {
+            if let Some((conditions, handler)) = self.source_handler.take()
+                && let Some(conditions) = conditions.upgrade()
+            {
+                conditions.disconnect(handler);
+            }
+        }
+
+        fn properties() -> &'static [glib::ParamSpec] {
+            static PROPERTIES: std::sync::LazyLock<Vec<glib::ParamSpec>> =
+                std::sync::LazyLock::new(|| {
+                    vec![glib::ParamSpecBoolean::builder("narrow").build()]
+                });
+            PROPERTIES.as_ref()
+        }
+
+        fn set_property(&self, _id: usize, value: &glib::Value, pspec: &glib::ParamSpec) {
+            if pspec.name() == "narrow" {
+                self.obj().set_narrow(value.get().unwrap_or_default());
+            }
+        }
+
+        fn property(&self, _id: usize, pspec: &glib::ParamSpec) -> glib::Value {
+            match pspec.name() {
+                "narrow" => self.narrow.get().to_value(),
+                _ => glib::Value::from_type(pspec.value_type()),
+            }
+        }
+    }
 
     impl WidgetImpl for TestView {}
     impl BinImpl for TestView {}
@@ -60,4 +149,264 @@ impl Default for TestView {
     fn default() -> Self {
         glib::Object::new()
     }
+}
+
+/// The facts of the last machine read, shared with the loads off the main thread.
+pub(crate) type FactsCache = Arc<Mutex<Option<(Arc<MachineSource>, Arc<Facts>)>>>;
+
+/// The margin around the view's column and the gap between its parts, wide and narrow (ui.md 610).
+const SPACING: (i32, i32) = (24, 12);
+
+impl TestView {
+    /// Shows the machine, the history and the sequences of `app`, now and whenever its machine or
+    /// the temperature unit changes.
+    pub(crate) fn bind(&self, app: &Application) {
+        self.imp().app.set(Some(app));
+        if let Some(conditions) = app.conditions() {
+            let handler = conditions.connect_local(
+                "source-changed",
+                false,
+                clone!(
+                    #[weak(rename_to = view)]
+                    self,
+                    #[upgrade_or]
+                    None,
+                    move |_| {
+                        view.refresh();
+                        None
+                    }
+                ),
+            );
+            self.imp()
+                .source_handler
+                .replace(Some((conditions.downgrade(), handler)));
+        }
+        let settings = gio::Settings::new(config::APP_ID);
+        settings.connect_changed(
+            Some(settings::TEMPERATURE_UNIT),
+            clone!(
+                #[weak(rename_to = view)]
+                self,
+                move |_, _| view.refresh()
+            ),
+        );
+        // Kept with the view, so its handler lives as long as the view does.
+        self.imp().settings.set(settings).ok();
+        self.refresh();
+    }
+
+    pub(crate) fn app(&self) -> Option<Application> {
+        self.imp().app.upgrade()
+    }
+
+    /// Reads the machine, the history and the sequences again, off the main thread, and shows
+    /// them when they come: only the last load asked for is shown.
+    pub(crate) fn refresh(&self) {
+        let imp = self.imp();
+        let Some(app) = self.app() else {
+            return;
+        };
+        let Some(source) = app
+            .conditions()
+            .and_then(crate::conditions::Conditions::source)
+        else {
+            return;
+        };
+        let paths = app.paths();
+        let runs = paths.runs.clone();
+        let directory = paths.sequences.clone();
+        let settings = gio::Settings::new(config::APP_ID);
+        let dismissed = settings::dismissed_interrupted_run(&settings).to_string();
+        let unit = settings::temperature_unit(&settings);
+        let now = time::now_local();
+        let cache = Arc::clone(&imp.facts);
+        let ticket = imp.loads.ask();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = view)]
+            self,
+            async move {
+                let read_source = Arc::clone(&source);
+                let model = gio::spawn_blocking(move || {
+                    let facts = facts(&cache, &read_source);
+                    let history = history_index::scan(&runs, &dismissed);
+                    let user = sequences::load_all(&directory);
+                    test_view_model::build(&facts, &history, &user, &now, unit)
+                })
+                .await;
+                let imp = view.imp();
+                if !imp.loads.answer(ticket) {
+                    return;
+                }
+                if let Ok(model) = model {
+                    view.show(&model);
+                    imp.shown.replace(Some((model, source)));
+                } else {
+                    tracing::error!("Reading what the Test view shows panicked");
+                }
+            }
+        ));
+    }
+
+    /// Whether the view shows the last load asked for, read from `source`: the capture's
+    /// readiness.
+    pub(crate) fn shows(&self, source: &Arc<MachineSource>) -> bool {
+        let imp = self.imp();
+        imp.loads.settled()
+            && imp
+                .shown
+                .borrow()
+                .as_ref()
+                .is_some_and(|(_, shown)| Arc::ptr_eq(shown, source))
+    }
+
+    /// Whether the card for an interrupted run is shown.
+    pub(crate) fn shows_interrupted(&self) -> bool {
+        self.imp().interrupted_card.get_visible()
+    }
+
+    /// The quick-check card's title.
+    pub(crate) fn quick_check_title(&self) -> glib::GString {
+        self.imp().quick_check_card.title()
+    }
+
+    /// The names and the menu targets of the sequences shown, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn sequence_targets(&self) -> Vec<(String, String)> {
+        self.imp()
+            .shown
+            .borrow()
+            .as_ref()
+            .map(|(model, _)| {
+                model
+                    .sequences
+                    .iter()
+                    .map(|row| (row.name.clone(), row.id.to_target()))
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// The row of the sequence shown with `id`.
+    pub(crate) fn sequence_row(&self, target: &str) -> Option<SequenceRow> {
+        let id = test_view_model::SequenceId::from_target(target)?;
+        self.imp()
+            .shown
+            .borrow()
+            .as_ref()?
+            .0
+            .sequences
+            .iter()
+            .find(|row| row.id == id)
+            .cloned()
+    }
+
+    fn set_narrow(&self, narrow: bool) {
+        let imp = self.imp();
+        if imp.narrow.replace(narrow) == narrow {
+            return;
+        }
+        let (margin, gap) = if narrow {
+            (SPACING.1, SPACING.1 + 6)
+        } else {
+            (SPACING.0, SPACING.0)
+        };
+        imp.content.set_spacing(gap);
+        imp.content.set_margin_start(margin);
+        imp.content.set_margin_end(margin);
+        imp.content.set_margin_top(margin);
+        imp.interrupted_card.set_narrow(narrow);
+        imp.quick_check_card.set_narrow(narrow);
+        self.notify("narrow");
+    }
+
+    /// Lays `model` out.
+    fn show(&self, model: &Model) {
+        let imp = self.imp();
+        match &model.interrupted {
+            Some(card) => {
+                imp.interrupted_card.set_card(card.card.clone());
+                imp.interrupted_card.set_visible(true);
+            }
+            None => imp.interrupted_card.set_visible(false),
+        }
+        imp.quick_check_card.set_model(&model.quick_check);
+        for (group, row) in imp.rows.take() {
+            group.remove(&row);
+        }
+        let mut rows = Vec::new();
+        for test in &model.tests {
+            rows.push((imp.tests_group.get(), test_row(test)));
+        }
+        for sequence in &model.sequences {
+            rows.push((imp.sequences_group.get(), sequence_row(sequence)));
+        }
+        for (group, row) in &rows {
+            group.add(row);
+        }
+        imp.rows.replace(rows);
+    }
+}
+
+/// The facts of `source`, read once a machine.
+fn facts(cache: &FactsCache, source: &Arc<MachineSource>) -> Arc<Facts> {
+    let mut cache = cache.lock().unwrap_or_else(PoisonError::into_inner);
+    if let Some((cached, facts)) = cache.as_ref()
+        && Arc::ptr_eq(cached, source)
+    {
+        return Arc::clone(facts);
+    }
+    let facts = Arc::new(source.facts());
+    *cache = Some((Arc::clone(source), Arc::clone(&facts)));
+    facts
+}
+
+/// An activatable row that opens a page: a title, a subtitle, an icon before, an arrow after.
+fn page_row(title: &str, subtitle: &str, icon: &str) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .subtitle(subtitle)
+        .use_markup(false)
+        .activatable(true)
+        .build();
+    row.add_prefix(&decoration(icon));
+    row
+}
+
+/// An icon that only decorates: the row's title and subtitle say what it means, so assistive
+/// technology skips it (ui.md, "Principles").
+fn decoration(icon: &str) -> gtk::Image {
+    gtk::Image::builder()
+        .icon_name(icon)
+        .accessible_role(gtk::AccessibleRole::Presentation)
+        .build()
+}
+
+/// The row of a test (ui.md 1004 to 1016): it opens the test's setup page, also when the test
+/// cannot run here.
+fn test_row(test: &TestRow) -> adw::ActionRow {
+    let row = page_row(&test.title, &test.subtitle, test.icon);
+    row.add_suffix(&decoration("go-next-symbolic"));
+    let index = test_view_model::kind_index(test.kind);
+    row.set_action_name(Some("test.open-test"));
+    row.set_action_target_value(Some(&index.to_variant()));
+    row
+}
+
+/// The row of a sequence (ui.md 1090 to 1108), with its menu.
+fn sequence_row(sequence: &SequenceRow) -> adw::ActionRow {
+    let row = page_row(&sequence.name, &sequence.subtitle, sequence.icon);
+    let target = sequence.id.to_target();
+    let menu = actions::sequence_menu(&target, sequence.built_in());
+    let button = gtk::MenuButton::builder()
+        .icon_name("view-more-symbolic")
+        .tooltip_text(gettextrs::gettext("Sequence Menu"))
+        .menu_model(&menu)
+        .valign(gtk::Align::Center)
+        .css_classes(["flat"])
+        .build();
+    row.add_suffix(&button);
+    row.add_suffix(&decoration("go-next-symbolic"));
+    row.set_action_name(Some("test.open-sequence"));
+    row.set_action_target_value(Some(&target.to_variant()));
+    row
 }

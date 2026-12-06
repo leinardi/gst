@@ -38,7 +38,7 @@ use engine::{
         Options, Processor, Rounds, Test,
     },
 };
-use machine::Snapshot;
+use machine::{Reading, Reason, Snapshot, sampler::Sample};
 
 use super::Machine;
 use crate::config;
@@ -315,8 +315,16 @@ fn write_run(
         }
         at += *step;
         if run.end == End::Interrupted && index == last {
-            // The run's last line: the machine froze after it.
-            recorder.record(&event(at, last_line(test.kind())));
+            // The run's last lines: a turn or an engine started, then a sample whose checkpoint
+            // keeps the last values; the machine froze after it.
+            recorder.record(&event(
+                at.saturating_sub(INTO_TURN),
+                last_line(test.kind(), snapshot),
+            ));
+            recorder.record(&event(
+                at,
+                EventKind::Sample(Box::new(last_sample(snapshot))),
+            ));
         } else {
             recorder.record(&event(at, EventKind::Finished));
         }
@@ -347,17 +355,22 @@ fn wrong_result(cpu: u32) -> RunError {
     }
 }
 
-/// The last line an interrupted run of `kind` wrote: a turn beginning, or an engine starting.
-fn last_line(kind: Kind) -> EventKind {
+/// How long before its end an interrupted run started its last turn: "2 min 40 s into its turn"
+/// (ui.md 950).
+const INTO_TURN: Duration = Duration::from_secs(2 * MINUTE + 40);
+
+/// The line an interrupted run of `kind` wrote before its last sample: a turn beginning, or an
+/// engine starting.
+fn last_line(kind: Kind, snapshot: &Snapshot) -> EventKind {
     match kind {
-        Kind::CoreByCore => EventKind::TurnStarted {
-            round: 0,
-            core: CoreRef {
-                package: 0,
-                core: 5,
-            },
-            cpus: vec![5],
-        },
+        Kind::CoreByCore => {
+            let (core, cpus) = interrupted_core(snapshot);
+            EventKind::TurnStarted {
+                round: 0,
+                core,
+                cpus,
+            }
+        }
         Kind::AllCores
         | Kind::ProcessorDiagnostic
         | Kind::Memory
@@ -367,6 +380,48 @@ fn last_line(kind: Kind) -> EventKind {
             pid: 1,
             fft_kilo: Some(64),
         },
+    }
+}
+
+/// The core of the interrupted turn: the sixth of the first package, Core 5 on A (ui.md 950), or
+/// the last of a machine with fewer; with its logical CPUs.
+fn interrupted_core(snapshot: &Snapshot) -> (CoreRef, Vec<u32>) {
+    let mut cores: BTreeMap<(u32, u32), Vec<u32>> = BTreeMap::new();
+    for cpu in &snapshot.topology.cpus {
+        if let (Some(&package), Some(&core)) = (cpu.package.value(), cpu.core.value()) {
+            cores.entry((package, core)).or_default().push(cpu.id);
+        }
+    }
+    cores
+        .into_iter()
+        .filter(|((package, _), _)| *package == 0)
+        .take(6)
+        .last()
+        .map_or_else(
+            || {
+                (
+                    CoreRef {
+                        package: 0,
+                        core: 0,
+                    },
+                    vec![0],
+                )
+            },
+            |((package, core), cpus)| (CoreRef { package, core }, cpus),
+        )
+}
+
+/// The last sample of an interrupted run: what the machine's recording reads.
+fn last_sample(snapshot: &Snapshot) -> Sample {
+    Sample {
+        tick: 0,
+        at: Duration::ZERO,
+        clocks: Reading::Value(snapshot.clocks.clone()),
+        load: Reading::Value(snapshot.load.clone()),
+        sensors: Reading::Value(snapshot.sensors.clone()),
+        counters: Reading::Value(snapshot.counters.clone()),
+        pressure: Reading::NoValue(Reason::NotRecorded),
+        power: Reading::Value(snapshot.power.clone()),
     }
 }
 

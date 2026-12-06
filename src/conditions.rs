@@ -181,8 +181,12 @@ mod imp {
 
     impl ObjectImpl for Conditions {
         fn signals() -> &'static [Signal] {
-            static SIGNALS: LazyLock<Vec<Signal>> =
-                LazyLock::new(|| vec![Signal::builder("changed").build()]);
+            static SIGNALS: LazyLock<Vec<Signal>> = LazyLock::new(|| {
+                vec![
+                    Signal::builder("changed").build(),
+                    Signal::builder("source-changed").build(),
+                ]
+            });
             SIGNALS.as_ref()
         }
 
@@ -206,7 +210,8 @@ impl Conditions {
         conditions
     }
 
-    fn source(&self) -> Option<Arc<MachineSource>> {
+    /// The machine read now.
+    pub(crate) fn source(&self) -> Option<Arc<MachineSource>> {
         self.imp().source.borrow().clone()
     }
 
@@ -220,6 +225,7 @@ impl Conditions {
         if imp.refresh.borrow().is_some() {
             self.refresh();
         }
+        self.emit_by_name::<()>("source-changed", &[]);
         self.emit_by_name::<()>("changed", &[]);
     }
 

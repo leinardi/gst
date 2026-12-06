@@ -35,5 +35,5 @@ fn the_list_names_every_shot_s_png() {
             .extension()
             .is_some_and(|extension| extension == "png")
     }));
-    assert_eq!(names.first(), Some(&"02-a-wide-light.png"));
+    assert_eq!(names.first(), Some(&"01-a-wide-light.png"));
 }

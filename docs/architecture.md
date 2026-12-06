@@ -903,13 +903,28 @@ What the Test view reads comes off the main thread:
 - **The history** (`src/history_index.rs`): one scan of the runs directory gives the last
   standalone run of each test and the last Quick Check, by origin, and the newest record when it
   is interrupted and was not dismissed; a newer completed run means no card. A record that does
-  not load is skipped and logged once. Each scan carries a ticket, so an older scan that answers
-  after a newer one is dropped.
+  not load is skipped and logged once.
 - **The sequences** (`src/sequences.rs`): the built-ins and the user's files, sorted, a broken file
   left out and logged. Saves and deletions go through one queue on a thread of its own, debounced by
   500 ms per file and run in order: a deletion cancels the file's pending save once the file is gone
   (a failed one keeps it), and a file that was never written counts as deleted. The application is
   held while the queue has work, and the pending saves are written when it shuts down.
+
+The Test view (`src/widgets/test_view.rs`) asks for all three in one load off the main thread: the
+facts of the machine, read once a machine and kept, the history scan and the sequences, from which
+`src/test_view_model.rs` builds what the view shows as plain data, words included: the card for an
+interrupted run, the quick-check card, a row per test with its subtitle, last run or reason, and a
+row per sequence with its subtitle and estimate. Each load carries a ticket, and only the last one
+asked for is shown. It loads again when the machine changes (the conditions' `source-changed`),
+when the temperature unit changes, when the Test view is shown again, and after its own actions:
+"Dismiss" stores the record's name in `dismissed-interrupted-run`; "New Sequence" and "Duplicate"
+save a file of the user's through the queue and load once it is written; "Delete" asks first
+(ui.md, "Delete a sequence") and loads once the file is gone. The card's pairs are those the record
+holds: the test, when the log ended and where the run was, from the interruption the journal
+replays, and the package temperature, clock and core voltage of the last checkpoint, named as the
+record's snapshot names their sensors. The cards and the view each have their Blueprint template;
+the window's narrow breakpoint sets the view's `narrow` property, which stacks the cards and
+narrows the margins (ui.md, "Narrow window").
 
 ### The sequence file
 
@@ -1167,8 +1182,10 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   (`scripts/demo-capture.sh`) runs the installed Devel Flatpak on a private headless weston, in a
   private D-Bus session and an environment built from scratch, into `_demo/captures/` (not kept in
   git), and fails unless every listed shot was saved. Each task of M4a adds the states it builds
-  to the manifest; until the Test view (task 7) it holds the shell of the window, state 2, on each
-  machine. The captures become M5's screenshots.
+  to the manifest, with the readiness of each: the Test view (task 7) adds states 1, 2 and 13 on
+  every machine, each ready once the view shows what it read last of the shot's machine, with the
+  first-start wording for state 1 and the interrupted card for state 13 alone. The captures become
+  M5's screenshots.
 
 ## Decided during implementation
 

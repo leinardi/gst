@@ -19,7 +19,8 @@ root package `gst` in `src/` is the application; `engine/` runs the tests and tu
 engines report into verdicts; `machine/` reads the machine; `ramtest/` is the memory test worker
 `gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
-templates, a GResource bundle, a GSettings schema and gettext; so far it shows an empty window.
+templates, a GResource bundle, a GSettings schema and gettext; so far it shows the Test view, the
+other views empty.
 `engine` is being built in M3; its engine guard `gst-engine-guard` and `ramtest` are installed
 into `libexec`. The Flatpak
 manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules

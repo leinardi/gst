@@ -23,34 +23,17 @@ mod conditions;
 mod config;
 mod demo;
 mod harness;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the Test view reads it from M4a's task 7 on")
-)]
 mod history_index;
-// The window reads them from M4a's task 2 on (docs/internal/roadmap.md); until then only their tests
-// do.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the window reads it from M4a's task 2 on")
-)]
 mod i18n;
 mod machine_source;
 mod paths;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the Test view reads it from M4a's task 7 on")
-)]
 mod sequences;
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the setup page reads it from M4a's task 9 on")
 )]
 mod settings;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the window reads it from M4a's task 2 on")
-)]
+mod test_view_model;
 mod time;
 mod widgets;
 mod window;

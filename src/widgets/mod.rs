@@ -15,6 +15,10 @@
 
 //! The views and cards of the window, each a widget of its own with its own template.
 
+mod interrupted_card;
+mod quick_check_card;
 mod test_view;
 
+pub(crate) use interrupted_card::InterruptedCard;
+pub(crate) use quick_check_card::QuickCheckCard;
 pub(crate) use test_view::TestView;

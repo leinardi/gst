@@ -13,6 +13,7 @@ template $StressWindow: Adw.ApplicationWindow {
     setters {
       header_bar.title-widget: view_title;
       switcher_bar.reveal: true;
+      test_view.narrow: true;
     }
   }
 
@@ -55,7 +56,7 @@ template $StressWindow: Adw.ApplicationWindow {
               title: _("Test");
               icon-name: "gst-test-symbolic";
 
-              child: $StressTestView {};
+              child: $StressTestView test_view {};
             }
 
             Adw.ViewStackPage {

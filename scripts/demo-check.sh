@@ -82,4 +82,4 @@ WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GTK_A11Y=none \
 	GST_DEMO_DIR="$PWD/machine/tests/testdata" \
 	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 \
 	demo::check::the_demo_actions_change_the_menu_the_window_the_style_and_the_machine
-echo "demo-check: the demo's menu, window, style and machine follow its actions"
+echo "demo-check: the demo's menu, window, style and machine follow its actions, and so does the Test view"

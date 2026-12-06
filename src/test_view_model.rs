@@ -1,0 +1,317 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! What the Test view shows when no run is on display (ui.md 905 to 1114), as plain data: built off
+//! the main thread from the machine's facts, the history and the sequences, and unit-tested without
+//! a display. The view only lays it out.
+
+use std::{cell::Cell, path::PathBuf};
+
+use engine::{
+    inventory::CpuMask,
+    plan::{Plan, Unavailable},
+    sequence::{BuiltIn, Sequence},
+    test::{Kind, Test},
+};
+use jiff::{Timestamp, ZonedDateTime};
+
+use crate::{
+    history_index::{HistoryIndex, LastRun},
+    machine_source::Facts,
+    sequences::{self, Stored},
+    words::{format::TemperatureUnit, interrupted, kinds, sequences as sequence_words, test_view},
+};
+
+/// What the Test view shows.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Model {
+    /// The card "The Last Test Did Not Finish", when the newest run was cut.
+    pub(crate) interrupted: Option<InterruptedCard>,
+    /// The quick-check card.
+    pub(crate) quick_check: QuickCheckCard,
+    /// The rows of the group "Tests", in the order of ui.md.
+    pub(crate) tests: Vec<TestRow>,
+    /// The rows of the group "Sequences": the built-ins, then the user's by name.
+    pub(crate) sequences: Vec<SequenceRow>,
+}
+
+/// The card of an interrupted run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct InterruptedCard {
+    /// The record's directory name, which "Dismiss" stores.
+    pub(crate) name: String,
+    /// The text and the pairs.
+    pub(crate) card: interrupted::Card,
+}
+
+/// The quick-check card.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct QuickCheckCard {
+    /// "Is Anything Broken in This Machine?" or "Check This Machine".
+    pub(crate) title: String,
+    /// The dimmed text.
+    pub(crate) text: String,
+    /// "Last quick check: …", when the history has one.
+    pub(crate) caption: Option<String>,
+}
+
+/// A row of the group "Tests".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct TestRow {
+    /// The test.
+    pub(crate) kind: Kind,
+    /// Its title.
+    pub(crate) title: String,
+    /// Its summary and last run, or why it cannot run here.
+    pub(crate) subtitle: String,
+    /// The icon of its prefix.
+    pub(crate) icon: &'static str,
+    /// Whether it can run on this machine.
+    pub(crate) available: bool,
+}
+
+/// Which sequence a row is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum SequenceId {
+    /// A built-in one.
+    BuiltIn(BuiltIn),
+    /// One of the user's, in its file.
+    File(PathBuf),
+}
+
+impl SequenceId {
+    /// The target of the actions of its menu.
+    pub(crate) fn to_target(&self) -> String {
+        match self {
+            Self::BuiltIn(BuiltIn::QuickCheck) => "built-in:quick-check".to_owned(),
+            Self::BuiltIn(BuiltIn::Overnight) => "built-in:overnight".to_owned(),
+            Self::File(file) => format!("file:{}", file.display()),
+        }
+    }
+
+    /// The sequence of an action's `target`.
+    pub(crate) fn from_target(target: &str) -> Option<Self> {
+        match target {
+            "built-in:quick-check" => Some(Self::BuiltIn(BuiltIn::QuickCheck)),
+            "built-in:overnight" => Some(Self::BuiltIn(BuiltIn::Overnight)),
+            _ => target
+                .strip_prefix("file:")
+                .filter(|path| !path.is_empty())
+                .map(|path| Self::File(PathBuf::from(path))),
+        }
+    }
+}
+
+/// A row of the group "Sequences".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SequenceRow {
+    /// Which one.
+    pub(crate) id: SequenceId,
+    /// Its name.
+    pub(crate) name: String,
+    /// "Built in · All Cores, Memory · about 12 min".
+    pub(crate) subtitle: String,
+    /// The icon of its prefix.
+    pub(crate) icon: &'static str,
+    /// The sequence.
+    pub(crate) sequence: Sequence,
+}
+
+impl SequenceRow {
+    /// Whether it is built in: viewed, not edited, and never deleted.
+    pub(crate) const fn built_in(&self) -> bool {
+        matches!(self.id, SequenceId::BuiltIn(_))
+    }
+}
+
+/// The loads of the Test view: each one asked for gets a ticket, and only the answer to the last one
+/// asked for is shown, so neither an older answer arriving late nor one asked before a change (a
+/// dismissal, a deletion) can bring back what the change removed.
+#[derive(Debug, Default)]
+pub(crate) struct Loads {
+    asked: Cell<u64>,
+    answered: Cell<u64>,
+}
+
+impl Loads {
+    /// A ticket for a new load, which makes every earlier one stale.
+    pub(crate) fn ask(&self) -> u64 {
+        let ticket = self.asked.get() + 1;
+        self.asked.set(ticket);
+        ticket
+    }
+
+    /// Whether the answer to `ticket` is to be shown: only the last one asked for is.
+    pub(crate) fn answer(&self, ticket: u64) -> bool {
+        let last = ticket == self.asked.get();
+        if last {
+            self.answered.set(ticket);
+        }
+        last
+    }
+
+    /// Whether the last load asked for has been shown.
+    pub(crate) fn settled(&self) -> bool {
+        self.asked.get() > 0 && self.answered.get() == self.asked.get()
+    }
+}
+
+/// The icon of a test's row (ui.md 1022 to 1029).
+pub(crate) const fn test_icon(kind: Kind) -> &'static str {
+    match kind {
+        Kind::AllCores => "gst-cpu-symbolic",
+        Kind::CoreByCore => "gst-cores-symbolic",
+        Kind::ProcessorDiagnostic => "gst-diag-symbolic",
+        Kind::Memory => "gst-memory-symbolic",
+        Kind::Cooling => "gst-cool-symbolic",
+        Kind::ProcessorAndMemory => "gst-combined-symbolic",
+    }
+}
+
+/// The number of `kind` in an action's target: its place in [`Kind::ALL`].
+pub(crate) fn kind_index(kind: Kind) -> u32 {
+    Kind::ALL
+        .iter()
+        .position(|other| *other == kind)
+        .and_then(|index| u32::try_from(index).ok())
+        .unwrap_or_default()
+}
+
+/// The kind numbered `index` in an action's target.
+pub(crate) fn kind_at(index: u32) -> Option<Kind> {
+    Kind::ALL.get(usize::try_from(index).ok()?).copied()
+}
+
+/// The icon of a test that cannot run here.
+const UNAVAILABLE_ICON: &str = "action-unavailable-symbolic";
+
+/// A record's start as a timestamp.
+fn timestamp(unix_ms: u64) -> Timestamp {
+    i64::try_from(unix_ms)
+        .ok()
+        .and_then(|ms| Timestamp::from_millisecond(ms).ok())
+        .unwrap_or(Timestamp::UNIX_EPOCH)
+}
+
+/// What the Test view shows on the machine of `facts`, with `history` and the user's sequences
+/// `user`, dates relative to `now` and temperatures in `unit`. It plans every test and
+/// sequence, so it runs off the main thread.
+pub(crate) fn build(
+    facts: &Facts,
+    history: &HistoryIndex,
+    user: &[Stored],
+    now: &ZonedDateTime,
+    unit: TemperatureUnit,
+) -> Model {
+    // An affinity that could not be read allows every CPU: the run itself finds out.
+    let mask = facts.mask.clone().unwrap_or_else(|| {
+        CpuMask::new(
+            facts
+                .snapshot
+                .topology
+                .cpus
+                .iter()
+                .map(|cpu| cpu.id)
+                .collect(),
+        )
+    });
+    let plan = |test: &Test| Plan::new(test, &facts.snapshot, &facts.inventory, &mask);
+    let first_start = !history.has_runs;
+    let quick_check = Sequence::quick_check();
+    let estimate = quick_check.estimate(plan);
+    let quick_check = QuickCheckCard {
+        title: test_view::quick_check_title(first_start),
+        text: test_view::quick_check_text(
+            first_start,
+            (estimate.skipped < quick_check.steps().len())
+                .then_some(estimate.total)
+                .flatten(),
+        ),
+        caption: history.last_quick_check.as_ref().map(|last| {
+            test_view::last_quick_check(&last.verdict, timestamp(last.started_unix_ms), now)
+        }),
+    };
+    let tests = Kind::ALL
+        .into_iter()
+        .map(|kind| {
+            test_row(
+                kind,
+                plan(&Test::default_for(kind)).err().as_ref(),
+                history.last_tests.get(&kind),
+                now,
+            )
+        })
+        .collect();
+    let built_ins = sequences::built_ins().into_iter().map(|sequence| {
+        let id = SequenceId::BuiltIn(sequence.built_in().unwrap_or(BuiltIn::QuickCheck));
+        (id, sequence)
+    });
+    let users = user.iter().map(|stored| {
+        (
+            SequenceId::File(stored.file.clone()),
+            stored.sequence.clone(),
+        )
+    });
+    let sequences = built_ins
+        .chain(users)
+        .map(|(id, sequence)| SequenceRow {
+            subtitle: sequence_words::subtitle(&sequence, &sequence.estimate(plan)),
+            name: sequence_words::name(&sequence),
+            icon: if sequence.built_in() == Some(BuiltIn::QuickCheck) {
+                "gst-quick-symbolic"
+            } else {
+                "view-list-ordered-symbolic"
+            },
+            id,
+            sequence,
+        })
+        .collect();
+    Model {
+        interrupted: history.interrupted.as_ref().map(|run| InterruptedCard {
+            name: run.name.clone(),
+            card: interrupted::card(&run.loaded, now, unit),
+        }),
+        quick_check,
+        tests,
+        sequences,
+    }
+}
+
+/// The row of `kind`: unavailable for `unavailable`, else with its last run on its own.
+pub(crate) fn test_row(
+    kind: Kind,
+    unavailable: Option<&Unavailable>,
+    last: Option<&LastRun>,
+    now: &ZonedDateTime,
+) -> TestRow {
+    let last = last.map(|last| test_view::LastRun {
+        verdict: &last.verdict,
+        started: timestamp(last.started_unix_ms),
+    });
+    TestRow {
+        kind,
+        title: kinds::title(kind),
+        subtitle: test_view::test_subtitle(kind, unavailable, last, now),
+        icon: if unavailable.is_some() {
+            UNAVAILABLE_ICON
+        } else {
+            test_icon(kind)
+        },
+        available: unavailable.is_none(),
+    }
+}
+
+#[cfg(test)]
+mod tests;

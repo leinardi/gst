@@ -22,7 +22,7 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{gio, glib};
 
-use crate::{application::Application, config};
+use crate::{application::Application, config, widgets::TestView};
 
 /// The views, by the names of their pages, in the order of the switcher and of Alt+1 to Alt+4.
 pub(crate) const VIEWS: [&str; 4] = ["test", "sensors", "hardware", "history"];
@@ -46,7 +46,14 @@ mod imp {
         pub view_title: TemplateChild<adw::WindowTitle>,
         #[template_child]
         pub primary_menu: TemplateChild<gio::Menu>,
+        #[template_child]
+        pub toast_overlay: TemplateChild<adw::ToastOverlay>,
+        #[template_child]
+        pub test_view: TemplateChild<TestView>,
         pub settings: OnceCell<gio::Settings>,
+        /// The last toast shown, for the demo's check.
+        #[cfg(test)]
+        pub last_toast: std::cell::RefCell<Option<adw::Toast>>,
     }
 
     #[glib::object_subclass]
@@ -101,9 +108,13 @@ mod imp {
             // The conditions of the warnings are read again while a start is reachable: the Test
             // view, or a page pushed over it.
             let window = obj.downgrade();
-            self.stack.connect_visible_child_name_notify(move |_| {
+            self.stack.connect_visible_child_name_notify(move |stack| {
                 if let Some(window) = window.upgrade() {
                     window.update_conditions();
+                    // The history may have changed while another view was shown.
+                    if stack.visible_child_name().as_deref() == Some(super::VIEWS[0]) {
+                        window.imp().test_view.refresh();
+                    }
                 }
             });
             let window = obj.downgrade();
@@ -152,6 +163,7 @@ glib::wrapper! {
 impl Window {
     pub fn new(app: &Application) -> Self {
         let window: Self = glib::Object::builder().property("application", app).build();
+        window.imp().test_view.bind(app);
         // The demo mode's review controls lead the primary menu. Here and not in constructed():
         // GtkWindow:application is set only after construction.
         if app.demo_controls().is_some() {
@@ -167,6 +179,26 @@ impl Window {
     #[cfg(test)]
     pub(crate) fn primary_menu(&self) -> gio::Menu {
         self.imp().primary_menu.get()
+    }
+
+    /// The Test view.
+    pub(crate) fn test_view(&self) -> TestView {
+        self.imp().test_view.get()
+    }
+
+    /// Shows a toast saying `text` over the window, as plain text: a sequence's name comes from a
+    /// file and is never read as markup.
+    pub(crate) fn toast(&self, text: &str) {
+        let toast = adw::Toast::builder().title(text).use_markup(false).build();
+        #[cfg(test)]
+        self.imp().last_toast.replace(Some(toast.clone()));
+        self.imp().toast_overlay.add_toast(toast);
+    }
+
+    /// The last toast shown, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn last_toast(&self) -> Option<adw::Toast> {
+        self.imp().last_toast.borrow().clone()
     }
 
     /// Reads the conditions of the warnings again every second while a start is reachable.

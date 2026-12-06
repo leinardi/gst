@@ -64,13 +64,6 @@ pub(crate) enum MachineSource {
 
 /// What the Test view reads once: the machine, the engines and the CPUs GST may use.
 #[derive(Clone, Debug)]
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "the Test view reads the facts from M4a's task 7 on"
-    )
-)]
 pub(crate) struct Facts {
     /// The hardware.
     pub(crate) snapshot: Snapshot,
@@ -126,13 +119,6 @@ impl MachineSource {
     }
 
     /// Reads the facts. It blocks on file I/O and runs the engines' probes.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the Test view reads the facts from M4a's task 7 on"
-        )
-    )]
     pub(crate) fn facts(&self) -> Facts {
         match self {
             Self::Live { root, libexec, .. } => Facts {

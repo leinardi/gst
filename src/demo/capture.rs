@@ -42,8 +42,8 @@ use self::{
     driver::{Action, Driver, Input, ShotPlan},
     manifest::{MANIFEST, ManifestError, Shot},
 };
-use super::Capture;
-use crate::{application::Application, window::Window};
+use super::{Capture, State};
+use crate::{application::Application, window::Window, words::test_view as words};
 
 /// How long a shot may take to become ready.
 const SHOT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -187,7 +187,41 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         "the window has the shot's style",
     )?;
     check(!window.dialog_open(), "no dialog is open")?;
-    check(window.shows_base(), "the Test view's main page is shown")
+    check(window.shows_base(), "the Test view's main page is shown")?;
+    let view = window.test_view();
+    let source = app
+        .conditions()
+        .and_then(crate::conditions::Conditions::source);
+    check(
+        source.is_some_and(|source| view.shows(&source)),
+        "the Test view shows what it read last of the shot's machine",
+    )?;
+    state_ready(shot.state, &view)
+}
+
+/// The conditions of `state` itself, on the Test view.
+fn state_ready(state: State, view: &crate::widgets::TestView) -> Readiness {
+    let first_start = view.quick_check_title() == words::quick_check_title(true);
+    match state {
+        State::FIRST_START => {
+            check(
+                first_start,
+                "the quick-check card has its first-start wording",
+            )?;
+            check(!view.shows_interrupted(), "no card for an interrupted run")
+        }
+        State::INTERRUPTED => {
+            check(!first_start, "the quick-check card has its usual wording")?;
+            check(
+                view.shows_interrupted(),
+                "the card for an interrupted run is shown",
+            )
+        }
+        _ => {
+            check(!first_start, "the quick-check card has its usual wording")?;
+            check(!view.shows_interrupted(), "no card for an interrupted run")
+        }
+    }
 }
 
 /// What the run waits for next.

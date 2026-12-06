@@ -17,9 +17,17 @@
 
 use std::time::Duration;
 
+use engine::{
+    record::Loaded,
+    state::{Interruption, Then, Verdict},
+};
 use jiff::{Timestamp, ZonedDateTime};
+use serde_json::Value;
 
-use crate::{i18n::gettext_f, words::format};
+use crate::{
+    i18n::gettext_f,
+    words::{format, format::TemperatureUnit, kinds},
+};
 
 /// The card's title.
 pub(crate) fn title() -> String {
@@ -224,6 +232,167 @@ pub(crate) fn voltage(millivolts: i64) -> String {
     )]
     let volts = millivolts as f64 / 1000.0;
     gettext_f("{value} V", &[("value", &format::decimal(volts, 3))])
+}
+
+/// The card of an interrupted run in words: its text and its pairs of label and value.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Card {
+    /// The text under the title.
+    pub(crate) text: String,
+    /// The pairs, in order; a value the record lacks leaves its pair out.
+    pub(crate) pairs: Vec<(String, String)>,
+}
+
+/// The card of the interrupted run `loaded`, its dates relative to `now` and its temperatures in
+/// `unit` (ui.md 926 to 960). The pairs are those the record holds: the test, when the log ended,
+/// where the run was, and the last package temperature, clock and core voltage of its checkpoint,
+/// named as the machine named the sensors in the record's snapshot.
+pub(crate) fn card(loaded: &Loaded, now: &ZonedDateTime, unit: TemperatureUnit) -> Card {
+    let info = &loaded.info;
+    let (interruption, found) = match loaded
+        .state
+        .outcome()
+        .map(|outcome| (&outcome.verdict, &outcome.then))
+    {
+        Some((Verdict::Interrupted(interruption), _)) => (Some(interruption), Found::Nothing),
+        Some((Verdict::Failed, Some(Then::Interrupted(interruption)))) => {
+            (Some(interruption), Found::AnError)
+        }
+        Some((Verdict::Failed, _)) => (None, Found::AnError),
+        _ => (None, Found::Nothing),
+    };
+    let started =
+        Timestamp::from_millisecond(i64::try_from(info.started_unix_ms).unwrap_or(i64::MAX))
+            .unwrap_or(Timestamp::UNIX_EPOCH);
+    let mut pairs = vec![(test_label(), test_value(&info.title, started, now))];
+    if let Some(after) = interruption
+        .map(|interruption| interruption.after)
+        .or(loaded.last_at)
+    {
+        pairs.push((log_ended_label(), log_ended_value(after)));
+    }
+    let place = interruption.and_then(|interruption| place(loaded, interruption));
+    if let Some(place) = &place {
+        pairs.push((running_label(), running_value(place)));
+    }
+    if let Some(checkpoint) = &loaded.last {
+        if let Some(temperature) = checkpoint.temperature {
+            #[expect(
+                clippy::cast_precision_loss,
+                reason = "a temperature in millidegrees is far inside f64's exact integers"
+            )]
+            let celsius = temperature as f64 / 1000.0;
+            let name = temperature_name(loaded).unwrap_or_else(package_temperature);
+            pairs.push((last_label(&name), format::temperature(celsius, unit)));
+        }
+        if let Some(khz) = checkpoint.clock_khz {
+            let name = match place.as_ref().map(|place| &place.within) {
+                Some(Within::Turn { core, .. }) => core_clock(*core),
+                _ => mean_clock(),
+            };
+            pairs.push((last_label(&name), clock(khz)));
+        }
+        if let Some(millivolts) = checkpoint.core_voltage {
+            let name = core_voltage_name(&info.snapshot).unwrap_or_else(core_voltage);
+            pairs.push((last_label(&name), voltage(millivolts)));
+        }
+    }
+    Card {
+        text: text(&info.title, found),
+        pairs,
+    }
+}
+
+/// Where the run was, from the record's setup and the place of its interruption.
+fn place(loaded: &Loaded, interruption: &Interruption) -> Option<Place> {
+    let steps = &loaded.info.setup.steps;
+    let step = interruption.place.step.unwrap_or(0);
+    let title = kinds::title(steps.get(step)?.kind);
+    let within = match &interruption.place.turn {
+        Some(turn) => Within::Turn {
+            core: turn.core.core,
+            cpus: turn.cpus.clone(),
+            // The record does not keep how many rounds the step was set to: a round after the
+            // first says there was more than one.
+            round: (turn.round > 0).then_some(turn.round + 1),
+            into_turn: turn.into_turn,
+        },
+        None => Within::Nothing,
+    };
+    Some(Place {
+        title,
+        step: (steps.len() > 1).then_some((step + 1, steps.len())),
+        within,
+    })
+}
+
+/// The name of the package temperature when no sensor names it.
+fn package_temperature() -> String {
+    gettextrs::gettext("package temperature")
+}
+
+/// The name of the core voltage when no sensor names it.
+fn core_voltage() -> String {
+    gettextrs::gettext("core voltage")
+}
+
+/// The value of a reading in a snapshot's JSON (`{"value": …}`).
+fn reading(value: &Value) -> Option<&Value> {
+    value.get("value")
+}
+
+/// Every hwmon channel of a snapshot's JSON.
+fn channels(snapshot: &Value) -> impl Iterator<Item = &Value> {
+    snapshot
+        .get("sensors")
+        .and_then(|sensors| sensors.get("devices"))
+        .and_then(reading)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|device| device.get("channels").and_then(reading)?.as_array())
+        .flatten()
+}
+
+/// A channel's label, or its file name ("temp1") when it has none.
+fn channel_name(channel: &Value) -> Option<String> {
+    channel
+        .get("label")
+        .and_then(reading)
+        .and_then(Value::as_str)
+        .map(str::to_owned)
+        .or_else(|| {
+            let id = channel.get("id")?;
+            id.get("channel")?.as_str().map(str::to_owned)
+        })
+}
+
+/// The name of the run's package temperature sensor: the first the record watched.
+fn temperature_name(loaded: &Loaded) -> Option<String> {
+    let watched = loaded.info.safety.temperatures.first()?;
+    channels(&loaded.info.snapshot)
+        .find(|channel| {
+            channel.get("id").is_some_and(|id| {
+                id.get("driver").and_then(Value::as_str) == Some(watched.driver.as_str())
+                    && id.get("device").and_then(Value::as_str) == Some(watched.device.as_str())
+                    && id.get("channel").and_then(Value::as_str) == Some(watched.channel.as_str())
+            })
+        })
+        .and_then(channel_name)
+}
+
+/// The name of the first voltage sensor labelled "Core", the one the checkpoint reads.
+fn core_voltage_name(snapshot: &Value) -> Option<String> {
+    channels(snapshot)
+        .filter(|channel| channel.get("kind").and_then(Value::as_str) == Some("voltage"))
+        .filter_map(|channel| {
+            channel
+                .get("label")
+                .and_then(reading)
+                .and_then(Value::as_str)
+        })
+        .find(|label| label.contains("Core"))
+        .map(str::to_owned)
 }
 
 #[cfg(test)]
