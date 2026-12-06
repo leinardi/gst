@@ -1053,11 +1053,11 @@ The longer description, shown on the setup page:
 
 The engine line on the setup page is "Run by {engine}." with these names (Main 921-923):
 
-- All Cores, Core by Core, Cooling: "Run by Mlucas 21.0.2 (development snapshot de5f779, with GST’s
+- All Cores, Core by Core, Cooling: "Run by Mlucas 21.0.2 (development snapshot 657c6e8, with GST’s
   patches)."
 - Processor Diagnostic: "Run by OpenDCDiag (snapshot f428e9a)."
 - Memory: "Run by GST memory engine 1.0.0."
-- Processor and Memory: "Run by Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches) and
+- Processor and Memory: "Run by Mlucas 21.0.2 (development snapshot 657c6e8, with GST’s patches) and
   GST memory engine 1.0.0."
 
 A test is unavailable in two cases (Main 926-930); in the prototype both apply to machine E only:
@@ -2195,12 +2195,12 @@ logical CPUs for any test but Core by Core in which not all are selected; the th
 pattern tests for Memory. A step that was skipped has its row like any other. The temperature stop
 is read from the current preferences, not from the run. The engine is "OpenDCDiag
 (snapshot f428e9a)" for Processor Diagnostic, "GST memory engine 1.0.0" for Memory, "Mlucas 21.0.2
-(development snapshot de5f779, with GST’s patches) and GST memory engine 1.0.0" for Processor and
-Memory, and "Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches)" for the others.
+(development snapshot 657c6e8, with GST’s patches) and GST memory engine 1.0.0" for Processor and
+Memory, and "Mlucas 21.0.2 (development snapshot 657c6e8, with GST’s patches)" for the others.
 Examples: the row "Memory" with "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests. Run by GST
 memory engine 1.0.0."; in a sequence the row "2 · Core by Core" with "2 rounds, 3 min per core, all
 sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2 (development
-snapshot de5f779, with GST’s patches)." (RunView 209-218; Main 1628-1629, 1673-1680, 1669-1672,
+snapshot 657c6e8, with GST’s patches)." (RunView 209-218; Main 1628-1629, 1673-1680, 1669-1672,
 921-923)
 
 **Hardware and Versions.** A group with the description "A snapshot taken when the run started." and
@@ -2209,7 +2209,7 @@ BL16G36C16U4B.M16FE1)", or "4.0 GiB · no module information"), "Board and firmw
 name, or the product's name where the firmware describes no board, then the firmware: "ASUSTeK
 COMPUTER INC. ROG CROSSHAIR VII HERO · American Megatrends Inc. · 4603 · 2021-09-14"), "System"
 ("Arch Linux, kernel 6.17.8-arch1-1") and "Versions" ("GST 1.0.0 · Mlucas 21.0.2 (development
-snapshot de5f779, with GST’s patches) · OpenDCDiag (snapshot f428e9a) · GST memory engine 1.0.0").
+snapshot 657c6e8, with GST’s patches) · OpenDCDiag (snapshot f428e9a) · GST memory engine 1.0.0").
 (Main 1630, 1664-1668)
 
 ### Cooling result card
@@ -3076,7 +3076,7 @@ An AdwPreferencesGroup titled "Machine" with these property rows:
   GPU".
 - "Drives": the names joined with ", ", "Micron 7450 PRO 1.92TB, Micron 7450 PRO 1.92TB".
 - "Versions": "GST {version} · {Mlucas version} · {OpenDCDiag version} · {memory engine version}";
-  in the prototype "GST 1.0.0 · Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches) ·
+  in the prototype "GST 1.0.0 · Mlucas 21.0.2 (development snapshot 657c6e8, with GST’s patches) ·
   OpenDCDiag (snapshot f428e9a) · GST memory engine 1.0.0".
 
 (Main 191-193, 921-922, 2036-2038)
@@ -3365,7 +3365,7 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   only the processor’s own protection".
 - "Hardware and Versions", description "A snapshot taken when the run started.": rows "Processor",
   "Memory", "Board and firmware", "System" ("<distribution>, kernel <version>") and "Versions" ("GST
-  1.0.0 · Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches) · OpenDCDiag (snapshot
+  1.0.0 · Mlucas 21.0.2 (development snapshot 657c6e8, with GST’s patches) · OpenDCDiag (snapshot
   f428e9a) · GST memory engine 1.0.0").
 - The "Temperature stop" row reads the current preference of the machine, not the one that applied
   during the run (Main 1629).
@@ -3620,7 +3620,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 4603, 2021-09-14
   Arch Linux, kernel 6.17.8-arch1-1
-  GST 1.0.0 · Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches) · OpenDCDiag (snapshot f428e9a) · GST memory engine 1.0.0
+  GST 1.0.0 · Mlucas 21.0.2 (development snapshot 657c6e8, with GST’s patches) · OpenDCDiag (snapshot f428e9a) · GST memory engine 1.0.0
 
 Sensors during the run (min / avg / max)
   Tctl                    51.9 °C / 72.0 °C / 73.8 °C
@@ -3817,7 +3817,7 @@ An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
   as copyable text"; "Tests keep running in the background, with a tray icon where the desktop has
   one".
 - Developers: "Roberto Leinardi", linked to "https://github.com/leinardi".
-- Acknowledgement section "Test Engines": "Mlucas 21.0.2, development snapshot de5f779, by Ernst W.
+- Acknowledgement section "Test Engines": "Mlucas 21.0.2, development snapshot 657c6e8, by Ernst W.
   Mayer, with changes by the GST project", linked to "https://github.com/primesearch/Mlucas";
   "OpenDCDiag, snapshot f428e9a, by Intel Corporation and contributors", linked to
   "https://github.com/opendcdiag/opendcdiag".

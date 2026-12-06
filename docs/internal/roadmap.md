@@ -1016,7 +1016,8 @@ are the things to watch.
 
 ## After `1.0.0`
 
-- The Mlucas patches 0002 to 0005 offered upstream.
+- The Mlucas patches 0001 to 0003 replaced by upstream features
+  ([issue 408](https://github.com/primesearch/Mlucas/issues/408)) and dropped from the module.
 - Benchmarks, to compare hardware.
 - Deleting several runs at once.
 - Matching unlabelled memory sensors to slots through the serial number in the SPD.

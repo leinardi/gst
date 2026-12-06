@@ -24,16 +24,14 @@
         {
             "type": "git",
             "url": "https://github.com/primesearch/Mlucas.git",
-            "commit": "de5f779ed7b22f7add04dc5a7a5e3f6f4d4d7ec7"
+            "commit": "657c6e8ee86ab85cc8fe922733593b45f8e0e446"
         },
         {
             "type": "patch",
             "paths": [
-                "../patches/mlucas/0001-threadpool-stop-the-program-when-a-wait-on-a-conditi.patch",
-                "../patches/mlucas/0002-Mlucas-exit-with-a-nonzero-status-when-a-self-test-f.patch",
-                "../patches/mlucas/0003-Mlucas-add-loop-to-repeat-the-self-tests-in-one-proc.patch",
-                "../patches/mlucas/0004-Mlucas-add-report-to-write-self-test-results-as-JSON.patch",
-                "../patches/mlucas/0005-Mlucas-shorten-the-radix-32-DWT-weights-chain-on-ARMv8.patch"
+                "../patches/mlucas/0001-Mlucas-exit-with-a-nonzero-status-when-a-self-test-f.patch",
+                "../patches/mlucas/0002-Mlucas-add-loop-to-repeat-the-self-tests-in-one-proc.patch",
+                "../patches/mlucas/0003-Mlucas-add-report-to-write-self-test-results-as-JSON.patch"
             ]
         }
     ]
