@@ -29,6 +29,7 @@ mod history_index;
 mod i18n;
 mod machine_source;
 mod paths;
+mod sequence_model;
 mod sequences;
 mod settings;
 mod setup_model;

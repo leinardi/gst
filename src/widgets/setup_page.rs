@@ -16,7 +16,7 @@
 //! `StressSetupPage`: the setup page of a test (ui.md 1132 to 1350), pushed over the main page.
 //! It shows a GTK-free [`Setup`] and writes every edit through it, so the page never holds an
 //! option the engine would refuse; after each edit it shows the model again, the estimate
-//! included, and emits "changed" (the sequence page of task 10 stores a step's test then). The
+//! included, and emits "changed" (the sequence page stores a step's test then). The
 //! group "Safety and Errors" reads and writes the application's preferences.
 
 use std::sync::LazyLock;
@@ -236,13 +236,6 @@ impl SetupPage {
     }
 
     /// Calls `callback` when an option changes.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the sequence page of M4a's task 10 stores a step's test"
-        )
-    )]
     pub(crate) fn connect_changed<F: Fn(&Self) + 'static>(
         &self,
         callback: F,

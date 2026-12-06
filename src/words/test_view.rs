@@ -155,6 +155,11 @@ pub(crate) fn not_saved() -> String {
     gettextrs::gettext("The sequence could not be saved.")
 }
 
+/// The toast after a sequence is deleted.
+pub(crate) fn deleted() -> String {
+    gettextrs::gettext("Sequence deleted")
+}
+
 /// The toast when a sequence could not be deleted.
 pub(crate) fn not_deleted() -> String {
     gettextrs::gettext("The sequence could not be deleted.")

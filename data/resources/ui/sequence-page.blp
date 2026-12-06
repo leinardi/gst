@@ -1,0 +1,187 @@
+using Gtk 4.0;
+using Adw 1;
+// The sequence page (ui.md 1436 to 1520): a built-in sequence shown read-only, or one of the
+// user's edited in place. The page fills its steps, the total line and the rows from the model.
+template $StressSequencePage: Adw.NavigationPage {
+  tag: "sequence";
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      [end]
+      Button start {
+        label: _("Start");
+        action-name: "sequence.start";
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: ScrolledWindow {
+      hscrollbar-policy: never;
+
+      child: Adw.Clamp {
+        maximum-size: 760;
+
+        child: Box {
+          orientation: vertical;
+          spacing: 24;
+          margin-top: 24;
+          margin-bottom: 24;
+          margin-start: 12;
+          margin-end: 12;
+
+          Box built_in_card {
+            spacing: 18;
+
+            styles [
+              "card",
+              "built-in-card",
+            ]
+
+            Image {
+              icon-name: "changes-prevent-symbolic";
+              pixel-size: 32;
+              valign: center;
+              accessible-role: presentation;
+            }
+
+            Box {
+              orientation: vertical;
+              spacing: 6;
+              hexpand: true;
+              valign: center;
+
+              Label {
+                label: _("Built-in Sequence");
+                xalign: 0;
+                wrap: true;
+
+                styles [
+                  "heading",
+                ]
+              }
+
+              Label {
+                label: _("It can’t be changed. Duplicate it to make one of your own.");
+                xalign: 0;
+                wrap: true;
+
+                styles [
+                  "dimmed",
+                ]
+              }
+            }
+
+            Button {
+              label: _("Duplicate");
+              valign: center;
+              action-name: "sequence.duplicate";
+
+              styles [
+                "pill",
+              ]
+            }
+          }
+
+          Adw.PreferencesGroup name_group {
+            Adw.EntryRow name {
+              title: _("Name");
+            }
+          }
+
+          Box {
+            orientation: vertical;
+            spacing: 12;
+            accessible-role: group;
+
+            accessibility {
+              label: _("Steps");
+            }
+
+            Box {
+              spacing: 12;
+
+              Label {
+                label: _("Steps");
+                hexpand: true;
+                xalign: 0;
+
+                styles [
+                  "heading",
+                ]
+              }
+
+              MenuButton add_step {
+                label: _("Add Step");
+
+                styles [
+                  "flat",
+                ]
+              }
+            }
+
+            ListBox steps {
+              selection-mode: none;
+
+              accessibility {
+                label: _("Steps");
+              }
+
+              styles [
+                "boxed-list",
+              ]
+            }
+
+            Label total {
+              xalign: 0;
+              wrap: true;
+
+              styles [
+                "dimmed",
+              ]
+            }
+          }
+
+          Adw.PreferencesGroup {
+            title: _("Sequence");
+
+            Adw.SpinRow repeat {
+              title: _("Repeat");
+              subtitle: _("Times through the whole sequence");
+
+              adjustment: Adjustment {
+                step-increment: 1;
+                page-increment: 5;
+              };
+            }
+
+            Adw.ComboRow on_failure {
+              title: _("When a Step Fails");
+
+              model: StringList {
+                strings [
+                  _("Stop the sequence"),
+                  _("Go on to the next step"),
+                ]
+              };
+            }
+          }
+
+          Adw.PreferencesGroup delete_group {
+            Adw.ButtonRow {
+              title: _("Delete Sequence");
+              action-name: "sequence.delete";
+
+              styles [
+                "destructive-action",
+              ]
+            }
+          }
+        };
+      };
+    };
+  };
+}

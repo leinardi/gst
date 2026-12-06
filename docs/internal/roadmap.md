@@ -837,6 +837,37 @@ The tasks of the plan of M4a, with their results:
    `make demo-check` sees two quick requests open the second page only and a request overtaken by
    Alt+2 open none. The pattern rows are updated in place, so a key press keeps its focus, and on
    D "Cores to Skip" names the package.
+10. **Sequences and their editor.** **Done** on 2026-12-06: `SequencePage`, an
+    `AdwNavigationPage` with its own template, over `Editor` in `src/sequence_model.rs`, next to
+    `setup_model.rs`. The page shows ui.md 1436 to 1520: a built-in sequence read-only under its
+    card, whose "Duplicate" saves the copy and opens its page, as "New Sequence" now does; for the
+    user's own the row "Name" (the title follows it, a name is saved at once, and rule 19 settles
+    it when the window pops the page or closes), the steps in a `GtkListBox` with drag and drop on
+    the whole row (dimmed while dragged, a line in the accent colour at the top or bottom edge
+    where it lands) and the step menu ("Options…", "Move Up", "Move Down", "Remove", each enabled
+    where it applies, the focus following the step), "Add Step" with the tests unavailable here
+    disabled, the total line, "Repeat" (1 to `Repeat::MAX`, new in the engine), "When a Step
+    Fails" and "Delete Sequence", whose alert returns to the main page with the toast "Sequence
+    deleted", as the row's "Delete" now does. "Options…" pushes the setup page in step mode;
+    its changes are stored in the step at once and saved through the queue of task 3, like every
+    edit, and a deleted sequence's page saves nothing more. `Setup::set_last` is gone: a step
+    changes place only on the sequence page, where `Sequence` gives a step that stops being the
+    last its end. "Start" logs until task 11. Settled in ui.md: the other names include the
+    built-in ones as shown, and a name holds at most 200 characters. Unit tests without a display:
+    the steps and the total on A, E's skipped Processor Diagnostic left out of the estimate, no
+    "Start" when no step runs, moves by the menu and by drops, adding and removing down to one
+    step, until stopped only last (appended after, moved first, stored into an earlier step), the
+    name settled against built-in and the user's names, the built-in sequence refusing every
+    edit, opening a page by its id, and an edited sequence saved with `file::save` and read back
+    equal with `file::load`. `make demo-check` opens state 4 on E, then on A edits a new
+    sequence through "Add Step", "Move Up" (the focus on the moved step's menu), a drop, "Remove"
+    and a step's options, renames it "Quick Check" and finds "Quick Check (2)" in its file and the
+    Test view once the page is left, sees "Overnight" read-only, and deletes the sequence from its
+    page, which stays deleted after the queue's delay. The capture adds state 4 on the five
+    machines: 104 shots, byte-identical in two runs; A reads "About 2 h 04 min in all, 2 times
+    through." as ui.md does, and E "About 38 min in all, 2 times through. One step is skipped on
+    this machine." Dragging with the mouse is the maintainer's hands-on check: the headless
+    compositor has no pointer, so the check drives the drop itself.
 
 ## M4b: the run
 

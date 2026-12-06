@@ -1444,7 +1444,9 @@ Content, in order:
    Test view follow it. When the page is left for anything but a step's options, the name is
    settled: an empty name goes back to the name the sequence had when the page was opened (or
    "Sequence" if there was none), and a name that another sequence already has gets " (2)"
-   appended, or " (3)" and so on until it is unique (Main 2081-2095).
+   appended, or " (3)" and so on until it is unique (Main 2081-2095). The other sequences are the
+   built-in ones, by the names they show, and the user's; closing the window leaves the page too.
+   A name holds at most 200 characters (settled in M4a).
 3. The section "Steps", with the accessible label "Steps": a heading "Steps" and, only for the
    user's own, a menu button "Add Step". Its menu lists the six test titles; a test that is
    unavailable on this machine is disabled. Choosing one appends a step with that test's default

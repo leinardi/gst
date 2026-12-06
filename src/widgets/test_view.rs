@@ -250,6 +250,68 @@ impl TestView {
         ));
     }
 
+    /// Opens the page of the sequence of the menu target `target`, once the facts of the machine
+    /// and the sequences are read off the main thread, under the same rules as [`Self::open_test`].
+    /// A sequence that is gone by then is not opened, and the view reads the sequences again.
+    pub(crate) fn open_sequence(&self, target: &str) {
+        let Some(id) = test_view_model::SequenceId::from_target(target) else {
+            return;
+        };
+        let (Some(source), Some(app)) = (self.source(), self.app()) else {
+            return;
+        };
+        let directory = app.paths().sequences.clone();
+        let ticket = self.imp().opening.ask();
+        let cache = Arc::clone(&self.imp().facts);
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = view)]
+            self,
+            async move {
+                let wanted = Arc::clone(&source);
+                let read = gio::spawn_blocking(move || {
+                    let facts = facts(&cache, &wanted);
+                    let stored = sequences::load_all(&directory);
+                    crate::sequence_model::Editor::open(&id, &stored, facts)
+                })
+                .await;
+                let Ok(editor) = read else {
+                    tracing::error!("Reading a sequence for its page panicked");
+                    return;
+                };
+                if !view.imp().opening.answer(ticket)
+                    || !view
+                        .source()
+                        .is_some_and(|current| Arc::ptr_eq(&current, &source))
+                {
+                    return;
+                }
+                let Some(editor) = editor else {
+                    tracing::warn!("The sequence to open is gone");
+                    view.refresh();
+                    return;
+                };
+                let Some(window) = view.root().and_downcast::<crate::window::Window>() else {
+                    return;
+                };
+                if window.shows_base() {
+                    window.push_page(&crate::widgets::SequencePage::new(editor));
+                }
+            }
+        ));
+    }
+
+    /// Reads the sequences again once the queue has written what it was sent.
+    pub(crate) fn refresh_after_writes(&self) {
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = view)]
+            self,
+            async move {
+                view.until_written().await;
+                view.refresh();
+            }
+        ));
+    }
+
     /// Reads the machine, the history and the sequences again, off the main thread, and shows
     /// them when they come: only the last load asked for is shown.
     pub(crate) fn refresh(&self) {

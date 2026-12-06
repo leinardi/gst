@@ -117,6 +117,15 @@ mod imp {
                     }
                 }
             });
+            // A sequence page left for anything but a step's options settles its name (rule 19).
+            let window = obj.downgrade();
+            self.navigation_view.connect_popped(move |_, page| {
+                if let Some(page) = page.downcast_ref::<crate::widgets::SequencePage>()
+                    && let Some(window) = window.upgrade()
+                {
+                    page.leave(&window);
+                }
+            });
             let window = obj.downgrade();
             self.navigation_view.connect_visible_page_notify(move |_| {
                 if let Some(window) = window.upgrade() {
@@ -142,6 +151,18 @@ mod imp {
 
     impl WindowImpl for Window {
         fn close_request(&self) -> glib::Propagation {
+            // Closing the window leaves a sequence page too: its name is settled (rule 19).
+            let obj = self.obj();
+            for page in self
+                .navigation_view
+                .navigation_stack()
+                .iter::<glib::Object>()
+                .flatten()
+            {
+                if let Some(page) = page.downcast_ref::<crate::widgets::SequencePage>() {
+                    page.leave(&obj);
+                }
+            }
             if let Err(err) = self.obj().save_window_state() {
                 tracing::warn!("Failed to save the window state: {err}");
             }
@@ -199,6 +220,32 @@ impl Window {
             .and_downcast::<crate::widgets::SetupPage>()
     }
 
+    /// Returns from the page on top to the one below, as its back button does.
+    #[cfg(test)]
+    pub(crate) fn pop_page(&self) {
+        self.imp().navigation_view.pop();
+    }
+
+    /// The sequence page on top, if one is.
+    pub(crate) fn sequence_page(&self) -> Option<crate::widgets::SequencePage> {
+        self.imp()
+            .navigation_view
+            .visible_page()
+            .and_downcast::<crate::widgets::SequencePage>()
+    }
+
+    /// Tells the pages of the sequence in `file` that it was deleted, so they save nothing more.
+    pub(crate) fn forget_sequence(&self, file: &std::path::Path) {
+        let pages = self.imp().navigation_view.navigation_stack();
+        for page in pages.iter::<glib::Object>().flatten() {
+            if let Some(page) = page.downcast_ref::<crate::widgets::SequencePage>()
+                && page.file().as_deref() == Some(file)
+            {
+                page.forget();
+            }
+        }
+    }
+
     /// Shows a toast saying `text` over the window, as plain text: a sequence's name comes from a
     /// file and is never read as markup.
     pub(crate) fn toast(&self, text: &str) {
@@ -238,6 +285,11 @@ impl Window {
         let imp = self.imp();
         imp.stack.visible_child_name().as_deref() == Some(VIEWS[0])
             && imp.navigation_view.navigation_stack().n_items() == 1
+    }
+
+    /// Whether the Test view is the view selected, whatever page is pushed over it.
+    pub(crate) fn shows_test_view(&self) -> bool {
+        self.imp().stack.visible_child_name().as_deref() == Some(VIEWS[0])
     }
 
     /// Shows the base of the demo's states: the Test view's main page.

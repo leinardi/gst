@@ -19,7 +19,7 @@
 use std::time::Duration;
 
 use engine::{
-    sequence::{BuiltIn, Sequence, SequenceEstimate},
+    sequence::{BuiltIn, MAX_NAME_CHARS, Sequence, SequenceEstimate},
     test::{Length, MemorySize, Options, Test},
 };
 
@@ -88,6 +88,26 @@ fn runs_nothing(sequence: &Sequence, estimate: &SequenceEstimate) -> bool {
 /// The fixed times a step's summary names in minutes: the Quick Check's 10 and the 15 of the row
 /// "Run".
 const NAMED_MINUTES: [u64; 2] = [10, 15];
+/// A name that another sequence already has, numbered (rule 19): "Overnight (2)", the name
+/// shortened so that the numbered one stays within [`MAX_NAME_CHARS`].
+pub(crate) fn numbered_name(name: &str, number: u32) -> String {
+    let numbered = |name: &str| {
+        gettext_f(
+            // Translators: a sequence's name made unique, as in "Overnight (2)".
+            "{name} ({n})",
+            &[("name", name), ("n", &number.to_string())],
+        )
+    };
+    let room = MAX_NAME_CHARS.saturating_sub(numbered("").chars().count());
+    let shortened: String = name.chars().take(room).collect();
+    numbered(shortened.trim_end())
+}
+
+/// The name a sequence gets when its name is left empty and it never had one (rule 19).
+pub(crate) fn fallback_name() -> String {
+    gettextrs::gettext("Sequence")
+}
+
 /// The fixed times a step's summary names in hours: the 1 and 8 of the row "Run".
 const NAMED_HOURS: [u64; 2] = [1, 8];
 
@@ -294,6 +314,16 @@ mod tests {
 
     fn estimate(total: Option<Duration>, skipped: usize) -> SequenceEstimate {
         SequenceEstimate { total, skipped }
+    }
+
+    #[test]
+    fn numbered_names_stay_within_the_longest_name() {
+        assert_eq!(numbered_name("Overnight", 2), "Overnight (2)");
+        assert_eq!(fallback_name(), "Sequence");
+        let long = "x".repeat(MAX_NAME_CHARS);
+        let numbered = numbered_name(&long, 12);
+        assert_eq!(numbered.chars().count(), MAX_NAME_CHARS);
+        assert!(numbered.ends_with("x (12)"));
     }
 
     #[test]

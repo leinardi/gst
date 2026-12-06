@@ -14,8 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The actions of the Test view, `test.*`: its cards' buttons, its rows and the sequence menu.
-//! The sequence page (task 10) and the start (task 11) are not there yet: their actions only say
-//! so in the log.
+//! The start (task 11) is not there yet: its actions only say so in the log.
 
 use adw::prelude::*;
 use engine::{
@@ -57,11 +56,10 @@ pub(super) fn install(klass: &mut <super::imp::TestView as ObjectSubclass>::Clas
     klass.install_action(
         "test.open-sequence",
         Some(glib::VariantTy::STRING),
-        |_, _, target| {
-            tracing::info!(
-                "The sequence page of {:?} arrives with M4a's task 10",
-                target.and_then(glib::Variant::str)
-            );
+        |view, _, target| {
+            if let Some(target) = target.and_then(glib::Variant::str) {
+                view.open_sequence(target);
+            }
         },
     );
     klass.install_action(
@@ -175,14 +173,17 @@ impl TestView {
         }
     }
 
-    /// "Duplicate": a copy as the user's own, named "{name} (Copy)", and its toast once the copy is
-    /// written (ui.md 1111 to 1113).
+    /// "Duplicate" of a sequence's row.
     fn duplicate_sequence(&self, target: &str) {
-        let Some(row) = self.sequence_row(target) else {
-            return;
-        };
-        let name = words::copy_name(&row.name);
-        let original = &row.sequence;
+        if let Some(row) = self.sequence_row(target) {
+            self.duplicate(&row.name, &row.sequence);
+        }
+    }
+
+    /// "Duplicate": a copy of `original`, shown as `name`, as the user's own, named
+    /// "{name} (Copy)"; once the copy is written, its page and its toast (ui.md 1114 to 1117).
+    pub(crate) fn duplicate(&self, name: &str, original: &Sequence) {
+        let name = words::copy_name(name);
         match Sequence::new(
             &name,
             original.steps().to_vec(),
@@ -204,8 +205,9 @@ impl TestView {
         }
     }
 
-    /// Saves `sequence` into a new file of the user's; once the queue has written it, shows it, and
-    /// `written` as a toast, or a toast saying it could not be saved.
+    /// Saves `sequence` into a new file of the user's; once the queue has written it, shows it,
+    /// opens its page (when the Test view is still shown) and shows `written` as a toast, or a
+    /// toast saying it could not be saved.
     fn save_new(&self, sequence: Sequence, written: Option<String>) {
         let Some(app) = self.app() else {
             return;
@@ -214,6 +216,7 @@ impl TestView {
             return;
         };
         let file = sequences::new_file(&app.paths().sequences);
+        let target = crate::test_view_model::SequenceId::File(file.clone()).to_target();
         queue.save(file.clone(), sequence);
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
@@ -226,7 +229,15 @@ impl TestView {
                 view.refresh();
                 if !saved {
                     view.toast(&words::not_saved());
-                } else if let Some(written) = written {
+                    return;
+                }
+                if let Some(window) = view.window()
+                    && window.shows_test_view()
+                {
+                    window.show_base();
+                    view.open_sequence(&target);
+                }
+                if let Some(written) = written {
                     view.toast(&written);
                 }
             }
@@ -234,7 +245,7 @@ impl TestView {
     }
 
     /// Waits until the queue of the sequences has written what it was sent.
-    async fn until_written(&self) {
+    pub(super) async fn until_written(&self) {
         loop {
             let busy = self
                 .app()
@@ -247,16 +258,21 @@ impl TestView {
         }
     }
 
-    /// "Delete": the alert "Delete a sequence", then the file removed (ui.md 343).
+    /// "Delete" of a sequence's row.
     fn delete_sequence(&self, target: &str) {
         let Some(row) = self.sequence_row(target) else {
             return;
         };
-        let crate::test_view_model::SequenceId::File(file) = row.id else {
-            return;
-        };
+        if let crate::test_view_model::SequenceId::File(file) = row.id {
+            self.confirm_delete(file, &row.name);
+        }
+    }
+
+    /// The alert "Delete a sequence" for the sequence `name` in `file`; after "Delete", the
+    /// file removed, the main page and the toast "Sequence deleted" (ui.md 1472 to 1476).
+    pub(crate) fn confirm_delete(&self, file: std::path::PathBuf, name: &str) {
         let alert = adw::AlertDialog::new(
-            Some(&words::delete_heading(&row.name)),
+            Some(&words::delete_heading(name)),
             Some(&words::delete_body()),
         );
         alert.add_responses(&[
@@ -280,8 +296,15 @@ impl TestView {
                 let Some(queue) = app.sequences() else {
                     return;
                 };
-                match queue.delete(file).recv().await {
-                    Ok(Ok(())) => view.refresh(),
+                match queue.delete(file.clone()).recv().await {
+                    Ok(Ok(())) => {
+                        view.refresh();
+                        if let Some(window) = view.window() {
+                            window.forget_sequence(&file);
+                            window.show_base();
+                        }
+                        view.toast(&words::deleted());
+                    }
                     Ok(Err(error)) => {
                         tracing::error!("The sequence could not be deleted: {error}");
                         view.toast(&words::not_deleted());

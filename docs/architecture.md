@@ -933,10 +933,22 @@ and this machine have,
 the choices of each combo row, the ranges of the spin rows and the estimate (`Plan::new`, then
 `estimate::estimate`). Every edit goes through `engine::test`: an option through
 `Test::with_options`, which keeps the length and the rounds or time a run until stopped keeps for
-rule 17; a length through `Test::with_length`; and a step that stops being the last through
-`Test::with_an_end`. The page writes the model into its rows and emits `changed` after each edit;
-the group "Safety and Errors" reads and writes the preferences. The Test view opens a page once the
-machine's facts are read off the main thread, and drops it when the machine changed meanwhile.
+rule 17; a length through `Test::with_length`; and a step that is not the last opens with an end,
+through `Test::with_an_end`. The page writes the model into its rows and emits `changed` after
+each edit; the group "Safety and Errors" reads and writes the preferences. The Test view opens a
+page once the machine's facts are read off the main thread, and drops it when the machine changed
+meanwhile.
+
+A sequence's page (`src/widgets/sequence_page.rs`) shows an `Editor` (`src/sequence_model.rs`):
+the sequence, its file (none for a built-in one, which is never changed), the names of the other
+sequences and the facts of the machine. It derives the steps' captions, the total line and which
+tests "Add Step" offers, and every edit goes through `engine::sequence`, whose `Sequence` gives a
+step that stops being the last an end (rule 17). After each edit the page saves the sequence
+through the queue of the sequences and shows the model again; a step's options open its setup page
+in step mode, whose `changed` stores the step. The window settles the name (rule 19) when it pops
+the page or closes, and a deleted sequence's page saves nothing more. The Test view opens a page
+once the facts and the sequences are read off the main thread, under the same ticket as a setup
+page.
 
 The CPU map is built in two layers. `src/cpu_map.rs` turns a snapshot's topology into packages,
 groups of cores, core boxes and cells without GTK, so the dialog for choosing logical CPUs or cores

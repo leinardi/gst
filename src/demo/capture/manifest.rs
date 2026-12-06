@@ -33,7 +33,8 @@ pub(crate) struct Entry {
 /// The manifest: each task of M4a adds the states it builds (docs/internal/roadmap.md). The Test
 /// view (task 7) shows the first start, the idle view with a history, and the start after an
 /// interrupted run, on each machine; the setup page (task 9) shows Core by Core on each machine
-/// and, on E only, the Processor Diagnostic it cannot run.
+/// and, on E only, the Processor Diagnostic it cannot run; the sequence page (task 10) shows
+/// "Undervolt Check" on each machine.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -45,6 +46,10 @@ pub(crate) const MANIFEST: &[Entry] = &[
     },
     Entry {
         state: State::CONFIGURING,
+        machines: &Machine::ALL,
+    },
+    Entry {
+        state: State::EDITING,
         machines: &Machine::ALL,
     },
     Entry {

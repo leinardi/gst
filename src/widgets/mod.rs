@@ -18,11 +18,13 @@
 mod cpu_chooser;
 mod interrupted_card;
 mod quick_check_card;
+mod sequence_page;
 mod setup_page;
 mod test_view;
 
 pub(crate) use cpu_chooser::CpuChooser;
 pub(crate) use interrupted_card::InterruptedCard;
 pub(crate) use quick_check_card::QuickCheckCard;
+pub(crate) use sequence_page::SequencePage;
 pub(crate) use setup_page::SetupPage;
 pub(crate) use test_view::TestView;

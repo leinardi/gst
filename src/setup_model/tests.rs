@@ -210,8 +210,12 @@ fn a_step_that_is_not_last_cannot_run_until_stopped() {
         .expect("until stopped");
     // A pattern edited while it runs until stopped.
     step.set_pattern(7, false).expect("Hold off");
-    // A step appended after it.
-    step.set_last(false);
+    // A step appended after it: the sequence gives it an end, and its page opens as not last.
+    let step = Setup::new(
+        step.test().clone(),
+        Mode::Step { last: false },
+        facts(Machine::Desktop),
+    );
     assert_eq!(
         step.test().length(),
         Length::Rounds(Rounds::new(8).expect("8"))

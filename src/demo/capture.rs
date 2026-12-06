@@ -188,6 +188,12 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
     )?;
     check(!window.dialog_open(), "no dialog is open")?;
     match shot.state.setup_kind() {
+        None if shot.state.shows_sequence() => check(
+            window
+                .sequence_page()
+                .is_some_and(|page| page.title() == "Undervolt Check" && !page.total().is_empty()),
+            "the page of Undervolt Check is shown",
+        )?,
         None => check(window.shows_base(), "the Test view's main page is shown")?,
         Some(kind) => {
             let page = window.setup_page();

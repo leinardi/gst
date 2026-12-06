@@ -187,6 +187,8 @@ impl State {
     pub(crate) const IDLE: Self = Self(2);
     /// "3 · Configuring a test": the setup page of Core by Core.
     pub(crate) const CONFIGURING: Self = Self(3);
+    /// "3 · Editing a sequence": the page of the user's "Undervolt Check".
+    pub(crate) const EDITING: Self = Self(4);
     /// "13 · Start after an interrupted run".
     pub(crate) const INTERRUPTED: Self = Self(14);
     /// "14 · A test unavailable here", always on machine E.
@@ -233,6 +235,11 @@ impl State {
             Self::UNAVAILABLE => Some(engine::test::Kind::ProcessorDiagnostic),
             _ => None,
         }
+    }
+
+    /// Whether the state shows the page of the user's "Undervolt Check" over the main page.
+    pub(crate) fn shows_sequence(self) -> bool {
+        self == Self::EDITING
     }
 
     /// The machine the state shows: `selected`, or the one the state always uses.

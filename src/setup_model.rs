@@ -422,25 +422,6 @@ impl Setup {
         Ok(())
     }
 
-    /// A step that becomes, or stops being, the last of its sequence: one that is no longer the
-    /// last and runs until stopped gets an end (rule 17).
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the sequence page of M4a's task 10 edits the steps"
-        )
-    )]
-    pub(crate) fn set_last(&mut self, last: bool) {
-        if let Mode::Step { .. } = self.mode {
-            self.mode = Mode::Step { last };
-            if !last {
-                self.test = self.test.with_an_end();
-                self.custom_time = matches!(self.test.length(), Length::Minutes(minutes) if fixed(minutes).is_none());
-            }
-        }
-    }
-
     /// Replaces the options, keeping the length.
     fn set_options(&mut self, options: Options) -> Result<(), OptionError> {
         self.test = self.test.with_options(options)?;

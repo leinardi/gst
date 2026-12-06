@@ -131,6 +131,7 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     the_test_view_dismisses_duplicates_and_deletes(&app, &window);
     the_cpu_chooser_follows_its_clicks_on_d(&app, &window);
     the_setup_page_follows_its_rows(&app, &window);
+    the_sequence_page_follows_its_edits(&app, &window);
     window.destroy();
 }
 
@@ -555,4 +556,188 @@ fn tall_shots_of_every_setup_page(app: &Application, window: &Window) {
         }
     }
     window.set_default_size(size.0, size.1);
+}
+
+/// Waits until the sequence page on top is the one named `name`.
+fn sequence_page(window: &Window, name: &str) -> crate::widgets::SequencePage {
+    until(Duration::from_secs(10), "the sequence page", || {
+        window
+            .sequence_page()
+            .is_some_and(|page| page.title() == name)
+    });
+    window.sequence_page().expect("the sequence page")
+}
+
+/// The titles of the steps of `page`.
+fn step_titles(page: &crate::widgets::SequencePage) -> Vec<String> {
+    page.step_texts()
+        .into_iter()
+        .map(|(title, _)| title)
+        .collect()
+}
+
+/// The sequence page (ui.md 1436 to 1520): state 4 shows "Undervolt Check" with its skipped step
+/// on E; on A a new sequence is edited through "Add Step", the step menu, a drop, a step's options
+/// and its name, which is settled when the page is left; a built-in sequence is read-only; and
+/// "Delete Sequence" returns to the main page.
+fn the_sequence_page_follows_its_edits(app: &Application, window: &Window) {
+    app.activate_action("demo-machine", Some(&"e".to_variant()));
+    app.activate_action("demo-state", Some(&4_u32.to_variant()));
+    until(Duration::from_secs(30), "Undervolt Check on E", || {
+        app.conditions()
+            .is_some_and(|conditions| conditions.demo_machine() == Some(Machine::Virtual))
+            && window
+                .sequence_page()
+                .is_some_and(|page| page.title() == "Undervolt Check")
+    });
+    let page = window.sequence_page().expect("the sequence page");
+    assert!(page.editable());
+    assert!(page.can_start());
+    assert!(
+        page.total()
+            .ends_with(" in all, 2 times through. One step is skipped on this machine."),
+        "{}",
+        page.total()
+    );
+    assert_eq!(
+        page.step_texts()[2],
+        (
+            "Processor Diagnostic".to_owned(),
+            "Not available on this machine: skipped".to_owned()
+        )
+    );
+    shoot(window, "sequence-e");
+    let file = a_new_sequence_is_edited(app, window);
+    a_built_in_sequence_is_read_only_and_a_page_deletes(window, &file);
+}
+
+/// On A, "New Sequence" opens its page, which edits the steps and settles the name when left.
+fn a_new_sequence_is_edited(app: &Application, window: &Window) -> std::path::PathBuf {
+    app.activate_action("demo-machine", Some(&"a".to_variant()));
+    app.activate_action("demo-state", Some(&2_u32.to_variant()));
+    let view = window.test_view();
+    until(Duration::from_secs(30), "the main page on A", || {
+        app.conditions()
+            .is_some_and(|conditions| conditions.demo_machine() == Some(Machine::Desktop))
+            && window.shows_base()
+            && settled(app, &view)
+    });
+    WidgetExt::activate_action(&view, "test.new-sequence", None).expect("New Sequence");
+    let page = sequence_page(window, "New Sequence");
+    let file = page.file().expect("the user's own");
+    assert_eq!(step_titles(&page), ["All Cores"]);
+    let add = |kind| {
+        let index = crate::test_view_model::kind_index(kind);
+        WidgetExt::activate_action(&page, &format!("add.kind-{index}"), None).expect("Add Step");
+    };
+    add(engine::test::Kind::Memory);
+    add(engine::test::Kind::Cooling);
+    assert_eq!(step_titles(&page), ["All Cores", "Memory", "Cooling"]);
+
+    // The keyboard's way: "Move Up" in the step's menu, the focus following the step.
+    assert!(page.step_action(1, "move-up"));
+    until(Duration::from_secs(5), "the step moved up", || {
+        step_titles(&page) == ["Memory", "All Cores", "Cooling"]
+    });
+    let menu = page.step_menu(0).expect("the menu of the first step");
+    assert!(
+        gtk::prelude::RootExt::focus(window).is_some_and(|focus| focus.is_ancestor(&menu)),
+        "the focus follows the step"
+    );
+    // A drop of the last step in front of the first.
+    page.drop_for_check(2, 0);
+    assert_eq!(step_titles(&page), ["Cooling", "Memory", "All Cores"]);
+    assert!(page.step_action(0, "remove"));
+    until(Duration::from_secs(5), "the step removed", || {
+        step_titles(&page) == ["Memory", "All Cores"]
+    });
+    shoot(window, "sequence-a-edited");
+
+    // A step's options: changes are stored at once, and the page is not left meanwhile.
+    let caption = page.step_texts()[1].1.clone();
+    assert!(page.step_action(1, "options"));
+    until(Duration::from_secs(5), "the step's setup page", || {
+        window.setup_page().and_then(|step| step.kind()) == Some(engine::test::Kind::AllCores)
+    });
+    let step = window.setup_page().expect("the step's page");
+    assert!(!step.shows_start(), "no Start in step mode");
+    let run = step.run_row();
+    let count = run.model().map_or(1, |model| model.n_items());
+    run.set_selected((run.selected() + 1) % count);
+    window.pop_page();
+    let page = sequence_page(window, "New Sequence");
+    assert_ne!(page.step_texts()[1].1, caption, "the step took its options");
+
+    // A name another sequence has is numbered when the page is left (rule 19).
+    page.name_row().set_text("Quick Check");
+    assert_eq!(page.title(), "Quick Check", "the title follows the name");
+    window.show_base();
+    until(
+        Duration::from_secs(10),
+        "the name settled and saved",
+        || {
+            if settled(app, &view)
+                && !view
+                    .sequence_targets()
+                    .iter()
+                    .any(|(name, _)| name == "Quick Check (2)")
+            {
+                view.refresh();
+            }
+            engine::sequence::file::load(&file).is_ok_and(|sequence| {
+                sequence.name() == "Quick Check (2)" && sequence.steps().len() == 2
+            }) && view
+                .sequence_targets()
+                .iter()
+                .any(|(name, _)| name == "Quick Check (2)")
+        },
+    );
+
+    file
+}
+
+/// A built-in sequence is read-only, and "Delete Sequence" removes the user's `file` and returns to
+/// the main page.
+fn a_built_in_sequence_is_read_only_and_a_page_deletes(window: &Window, file: &std::path::Path) {
+    let view = window.test_view();
+    // A built-in sequence is shown, never edited.
+    view.open_sequence("built-in:overnight");
+    let built_in = sequence_page(window, "Overnight");
+    assert!(!built_in.editable());
+    assert!(built_in.step_menu(0).is_none());
+    assert_eq!(built_in.step_texts().len(), 4);
+    shoot(window, "sequence-built-in");
+    window.show_base();
+
+    // "Delete Sequence" from the page.
+    let target = crate::test_view_model::SequenceId::File(file.to_path_buf()).to_target();
+    until(Duration::from_secs(5), "the main page", || {
+        window.shows_base()
+    });
+    view.open_sequence(&target);
+    let page = sequence_page(window, "Quick Check (2)");
+    WidgetExt::activate_action(&page, "sequence.delete", None).expect("Delete Sequence");
+    until(Duration::from_secs(5), "the alert", || {
+        window.visible_dialog().is_some()
+    });
+    let alert = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the alert \"Delete a sequence\"");
+    alert.emit_by_name::<()>("response", &[&"delete"]);
+    alert.close();
+    until(Duration::from_secs(10), "the sequence deleted", || {
+        window.shows_base()
+            && !file.exists()
+            && window
+                .last_toast()
+                .is_some_and(|toast| toast.title().as_deref() == Some("Sequence deleted"))
+    });
+    // Nothing writes the deleted sequence back, also after the queue's delay.
+    let context = glib::MainContext::default();
+    for _ in 0..80 {
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(!file.exists(), "the deleted sequence stays deleted");
 }

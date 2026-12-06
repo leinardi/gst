@@ -432,13 +432,7 @@ impl Application {
                                 .set_source(Arc::new(MachineSource::demo(root, machine, switches)));
                         }
                         demo.applied.set(Some((machine, state)));
-                        if let Some(kind) = state.setup_kind() {
-                            for window in app.windows() {
-                                if let Some(window) = window.downcast_ref::<Window>() {
-                                    window.test_view().open_test(kind);
-                                }
-                            }
-                        }
+                        app.open_state_page(state);
                         tracing::debug!("Demo: “{}” applied on {}", state.title(), machine.title());
                         demo.controls.emit_by_name::<()>("applied", &[]);
                     }
@@ -447,6 +441,29 @@ impl Application {
                 }
             }
         ));
+    }
+
+    /// Opens the page a demo state shows over the main page: a setup page, or the page of the
+    /// user's "Undervolt Check".
+    fn open_state_page(&self, state: crate::demo::State) {
+        let sequence = state.shows_sequence().then(|| {
+            crate::test_view_model::SequenceId::File(
+                self.paths()
+                    .sequences
+                    .join(crate::demo::seed::UNDERVOLT_CHECK_FILE),
+            )
+            .to_target()
+        });
+        for window in self.windows() {
+            if let Some(window) = window.downcast_ref::<Window>() {
+                if let Some(kind) = state.setup_kind() {
+                    window.test_view().open_test(kind);
+                }
+                if let Some(target) = &sequence {
+                    window.test_view().open_sequence(target);
+                }
+            }
+        }
     }
 
     /// The conditions of the warnings; `None` before `startup`.

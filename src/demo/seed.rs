@@ -242,6 +242,9 @@ pub(crate) fn undervolt_check() -> Option<Sequence> {
     .ok()
 }
 
+/// The file of "Undervolt Check" in the directory of the sequences.
+pub(crate) const UNDERVOLT_CHECK_FILE: &str = "undervolt-check.toml";
+
 /// Writes "Undervolt Check" into `sequences` unless a file of it is there.
 ///
 /// # Errors
@@ -249,7 +252,7 @@ pub(crate) fn undervolt_check() -> Option<Sequence> {
 /// When the directory or the file cannot be written.
 pub(crate) fn write_sequences(sequences: &Path) -> io::Result<PathBuf> {
     fs::create_dir_all(sequences)?;
-    let file = sequences.join("undervolt-check.toml");
+    let file = sequences.join(UNDERVOLT_CHECK_FILE);
     if !file.exists() {
         let sequence = undervolt_check()
             .ok_or_else(|| io::Error::other("the sequence Undervolt Check is not valid"))?;
