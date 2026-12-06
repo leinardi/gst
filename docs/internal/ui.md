@@ -1407,6 +1407,17 @@ legend, labelled "Legend", shows the two states of the mode with their shapes an
 machine with 24 cores or more (D) the cells shrink to the shape alone and the core headings are
 dropped; number and core stay in the tooltip (Main 1261-1264).
 
+Settled in M4a: what may be chosen follows the affinity of GST's process (`taskset`, a cpuset),
+since a test runs only there. A logical CPU outside it, or in "Cores to Skip" a core with none of
+its CPUs inside it, is shown but cannot be clicked. Its cell is hatched with the glyph
+"excluded", and its state word is "Outside the CPUs GST may use", as in "CPU 0 · Core 0, first
+thread · Outside the CPUs GST may use". The counts of the status text and of the subtitle ("All
+{n}", "{k} of {n}"), the reset buttons and the limits count only the CPUs and cores that can be
+chosen. A saved choice that would leave nothing to test here (a list of CPUs all outside the
+affinity, every core that could be tested skipped) opens as "All" or "None skipped". On D, whose
+cores are numbered 0 to 31 in each package, the same "Core {N}" appears once under each package
+heading.
+
 ### Sequence page
 
 The page is an AdwNavigationPage pushed over the main page; its title is the sequence's name. It
@@ -1790,7 +1801,9 @@ caption. (CpuMap 26-55; Main 1263-1283, 711-713, 764-767, 799, 831-832, 866)
   one CPU each).
 - C: "All cores" ("L3 4 MiB shared · L2 256 KiB per core"), 2 cores, CPUs 0 and 2, 1 and 3.
 - D: "Package 0" and "Package 1" (caption "4 core complexes"), each with four groups of 8 cores ("L3
-  32 MiB"): "Core complex 1" to "Core complex 4" in the first, "Core complex 5" to "Core complex 8"
+  32 MiB shared · L2 512 KiB per core", like A's; settled in M4a, where the prototype's shorter
+  caption follows no rule the other machines keep): "Core complex 1" to "Core complex 4" in the
+  first, "Core complex 5" to "Core complex 8"
   in the second; two CPUs per core (n and n + 64).
 - E: "Virtual processors" ("Cache layout not exposed"), 2 cores with one CPU each.
 
@@ -2903,8 +2916,9 @@ Anatomy of the map (custom element; a grid of cells, or a GtkGridView per group)
   complex 1" and "Core complex 2", each "L3 32 MiB shared · L2 512 KiB per core", 8 cores each. B:
   "Performance cores" with "L2 1.25 MiB per core" (6 cores), "Efficiency cluster 1" and "Efficiency
   cluster 2", each "L2 2 MiB shared" (4 cores each). C: "All cores" with "L3 4 MiB shared · L2 256
-  KiB per core". D: "Core complex 1" to "Core complex 8", each "L3 32 MiB", 8 cores each. E:
-  "Virtual processors" with "Cache layout not exposed".
+  KiB per core". D: "Core complex 1" to "Core complex 8", each "L3 32 MiB shared · L2 512 KiB per
+  core" (settled in M4a, as in the Run view), 8 cores each. E: "Virtual processors" with "Cache
+  layout not exposed".
 - Core: a box with a header line and one cell per logical CPU below it. The header has the bold name
   "Core {n}" (B numbers its cores 0, 4, 8, 12, 16, 20 and 24 to 31), a small badge "P" or "E" where
   cores have kinds, and here the preference rank as "★{rank}" in the accent colour where the system

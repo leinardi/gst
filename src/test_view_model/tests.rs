@@ -19,7 +19,6 @@ use engine::{
     inventory::{Engine, Inventory},
     state::Verdict,
 };
-use machine::{Snapshot, recording::Recording};
 
 use super::*;
 use crate::{demo::Machine, history_index::LastRun};
@@ -31,12 +30,8 @@ fn now() -> ZonedDateTime {
 }
 
 fn facts(machine: Machine) -> Facts {
-    let dir = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("machine/tests/testdata")
-        .join(machine.recording());
-    let recording = Recording::load(&dir).expect("the recording loads");
     Facts {
-        snapshot: Snapshot::read(&recording.into_root()),
+        snapshot: machine.snapshot(),
         inventory: Inventory::with(Path::new("/app/libexec"), Engine::ALL),
         mask: None,
     }

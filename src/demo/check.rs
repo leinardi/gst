@@ -28,7 +28,15 @@ use adw::prelude::*;
 use gtk::{gio, glib};
 
 use super::{Args, Machine, State, capture::manifest::Width};
-use crate::{application::Application, config, settings, widgets::TestView, window::Window};
+use crate::{
+    application::Application,
+    config,
+    cpu_choice::{Choice, Chooser},
+    cpu_map::Layout,
+    settings,
+    widgets::{CpuChooser, TestView},
+    window::Window,
+};
 
 /// Iterates the default context until `done`, failing after `within`.
 #[expect(
@@ -121,6 +129,7 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     );
 
     the_test_view_dismisses_duplicates_and_deletes(&app, &window);
+    the_cpu_chooser_follows_its_clicks_on_d(&app, &window);
     window.destroy();
 }
 
@@ -217,8 +226,209 @@ fn the_test_view_dismisses_duplicates_and_deletes(app: &Application, window: &Wi
         alert.heading().as_deref(),
         Some("Delete “Tom & Jerry <b> (Copy)”?")
     );
+    // A click on a response emits it and closes the alert.
     alert.emit_by_name::<()>("response", &[&"delete"]);
+    alert.close();
+    until(Duration::from_secs(5), "the alert closed", || {
+        window.visible_dialog().is_none()
+    });
     until(Duration::from_secs(10), "the copy deleted", || {
         target_of(copy).is_none() && !std::path::Path::new(&file).exists()
     });
+}
+
+/// Saves the window as `{name}.png` into `GST_CHECK_SHOTS`, when it names a directory: the
+/// shots of the hands-on check.
+fn shoot(window: &Window, name: &str) {
+    let Some(dir) = env::var_os("GST_CHECK_SHOTS") else {
+        return;
+    };
+    if !window.is_mapped() {
+        window.present();
+        until(Duration::from_secs(10), "the window mapped", || {
+            window.is_mapped()
+        });
+    }
+    // Let the window lay out and draw what changed.
+    let context = glib::MainContext::default();
+    for _ in 0..20 {
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    let path = std::path::Path::new(&dir).join(format!("{name}.png"));
+    super::capture::save_png(window, &path).expect("the shot is saved");
+}
+
+/// Opens the dialog for choosing logical CPUs or cores on the window, for `choice` on D.
+fn open_chooser(app: &Application, window: &Window, choice: Choice) -> CpuChooser {
+    let source = app
+        .conditions()
+        .and_then(crate::conditions::Conditions::source)
+        .expect("the machine shown");
+    let facts = source.facts();
+    let layout = Layout::new(&facts.snapshot);
+    let chooser = Chooser::new(&layout, facts.mask, choice);
+    let dialog = CpuChooser::new(layout, chooser);
+    if !window.is_mapped() {
+        window.present();
+        until(Duration::from_secs(10), "the window mapped", || {
+            window.is_mapped()
+        });
+    }
+    dialog.present(Some(window));
+    until(Duration::from_secs(5), "the dialog", || {
+        window.visible_dialog().is_some()
+    });
+    dialog
+}
+
+/// The dialog for choosing logical CPUs or cores on D, the small form (ui.md 1350 to 1410): a
+/// click switches a CPU or a whole core at once and says so, the reset undoes every choice, and
+/// "Done" closes it.
+fn the_cpu_chooser_follows_its_clicks_on_d(app: &Application, window: &Window) {
+    app.activate_action("demo-machine", Some(&"d".to_variant()));
+    app.activate_action("demo-state", Some(&2_u32.to_variant()));
+    until(Duration::from_secs(30), "machine D", || {
+        app.conditions()
+            .is_some_and(|conditions| conditions.demo_machine() == Some(Machine::Workstation))
+            && settled(app, &window.test_view())
+    });
+
+    // Closing a dialog then needs no frames of the headless compositor.
+    if let Some(settings) = gtk::Settings::default() {
+        settings.set_gtk_enable_animations(false);
+    }
+    let dialog = open_chooser(app, window, Choice::Cpus(engine::test::CpuChoice::All));
+    let changes = Rc::new(Cell::new(0_u32));
+    dialog.connect_changed({
+        let changes = Rc::clone(&changes);
+        move |_| changes.set(changes.get() + 1)
+    });
+    assert_eq!(dialog.title(), "Logical CPUs");
+    assert_eq!(
+        dialog.status(),
+        "Choose which logical CPUs take part. 128 of 128 selected."
+    );
+    let cell = dialog.cell(64).expect("the cell of CPU 64");
+    assert_eq!(
+        cell.tooltip_text().as_deref(),
+        Some("CPU 64 · Core 0, second thread · Selected")
+    );
+    assert!(cell.is_active(), "a selected CPU counts as pressed");
+    shoot(window, "cpus-all");
+    // The keyboard's way: the focused cell activated.
+    until(Duration::from_secs(5), "the cell shown", || {
+        cell.is_mapped()
+    });
+    cell.grab_focus();
+    assert!(cell.activate(), "the cell activates");
+    // A key press releases the button a moment later, as GtkButton's own activation does.
+    until(Duration::from_secs(5), "the keyboard's click", || {
+        !cell.is_active()
+    });
+    assert_eq!(
+        cell.tooltip_text().as_deref(),
+        Some("CPU 64 · Core 0, second thread · Not selected")
+    );
+    assert_eq!(
+        dialog.status(),
+        "Choose which logical CPUs take part. 127 of 128 selected."
+    );
+    assert_eq!(changes.get(), 1);
+    assert!(matches!(
+        dialog.choice(),
+        Some(Choice::Cpus(engine::test::CpuChoice::Only(_)))
+    ));
+    shoot(window, "cpus-one-off");
+    dialog.reset_button().emit_clicked();
+    assert_eq!(
+        dialog.choice(),
+        Some(Choice::Cpus(engine::test::CpuChoice::All))
+    );
+    assert_eq!(changes.get(), 2);
+    dialog.close();
+    until(Duration::from_secs(5), "the dialog closed", || {
+        window.visible_dialog().is_none()
+    });
+
+    skipping_a_core_skips_both_its_threads(app, window);
+    shots_of_the_usual_form(app, window);
+}
+
+/// "Cores to Skip" on D: a click on a cell skips its whole core.
+fn skipping_a_core_skips_both_its_threads(app: &Application, window: &Window) {
+    let dialog = open_chooser(app, window, Choice::Skip(std::collections::BTreeSet::new()));
+    assert_eq!(dialog.title(), "Cores to Skip");
+    assert_eq!(dialog.reset_button().label().as_deref(), Some("Skip None"));
+    // CPU 96 is the second thread of core 0 of package 1, whose first thread is CPU 32.
+    dialog.cell(96).expect("the cell of CPU 96").emit_clicked();
+    let first = dialog.cell(32).expect("the cell of CPU 32");
+    assert_eq!(
+        first.tooltip_text().as_deref(),
+        Some("CPU 32 · Core 0, first thread · Skipped")
+    );
+    assert!(
+        !first.is_active(),
+        "no cell counts as pressed when skipping"
+    );
+    assert_eq!(
+        dialog.status(),
+        "Click a core to skip it, or to test it again. 1 skipped."
+    );
+    assert_eq!(
+        dialog.choice(),
+        Some(Choice::Skip(std::collections::BTreeSet::from([
+            engine::test::CoreRef {
+                package: 1,
+                core: 0
+            }
+        ])))
+    );
+    shoot(window, "skip-one");
+    adw::StyleManager::default().set_color_scheme(adw::ColorScheme::ForceDark);
+    shoot(window, "skip-one-dark");
+    adw::StyleManager::default().set_color_scheme(adw::ColorScheme::Default);
+    dialog.close();
+    until(Duration::from_secs(5), "the dialog closed", || {
+        window.visible_dialog().is_none()
+    });
+}
+
+/// The dialog in the usual form on A, B and E, for the shots of the hands-on check.
+fn shots_of_the_usual_form(app: &Application, window: &Window) {
+    if env::var_os("GST_CHECK_SHOTS").is_some() {
+        for (letter, machine) in [
+            ("a", Machine::Desktop),
+            ("b", Machine::HybridLaptop),
+            ("e", Machine::Virtual),
+        ] {
+            app.activate_action("demo-machine", Some(&letter.to_variant()));
+            until(Duration::from_secs(30), "the machine", || {
+                app.conditions()
+                    .is_some_and(|conditions| conditions.demo_machine() == Some(machine))
+                    && settled(app, &window.test_view())
+            });
+            let dialog = open_chooser(app, window, Choice::Cpus(engine::test::CpuChoice::All));
+            if let Some(cell) = dialog.cell(1) {
+                cell.emit_clicked();
+            }
+            shoot(window, &format!("cpus-{letter}"));
+            dialog.close();
+            until(Duration::from_secs(5), "the dialog closed", || {
+                window.visible_dialog().is_none()
+            });
+            let dialog = open_chooser(app, window, Choice::Skip(std::collections::BTreeSet::new()));
+            if let Some(cell) = dialog.cell(1) {
+                cell.emit_clicked();
+            }
+            shoot(window, &format!("skip-{letter}"));
+            app.activate_action("demo-narrow", None);
+            shoot(window, &format!("skip-{letter}-narrow"));
+            app.activate_action("demo-narrow", None);
+            dialog.close();
+            until(Duration::from_secs(5), "the dialog closed", || {
+                window.visible_dialog().is_none()
+            });
+        }
+    }
 }

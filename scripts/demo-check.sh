@@ -76,7 +76,7 @@ done
 [[ -S $XDG_RUNTIME_DIR/$socket ]] || die "weston did not start"
 
 cd "$(dirname "$0")/.."
-WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GTK_A11Y=none \
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
 	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
 	GST_DEMO_DIR="$PWD/machine/tests/testdata" \

@@ -776,12 +776,34 @@ The tasks of the plan of M4a, with their results:
    window's breakpoint through the view's `narrow` property. Unit tests without a display: the
    words of the cards and rows, the row models (subtitle, last run, unavailable; E's Diagnostic and
    Cooling with their reasons), the card of the demo's interrupted run on A and E. `make
-   demo-check` dismisses the card for good, duplicates "Overnight" and deletes the copy through its
-   alert. The capture's manifest adds states 1, 2 and 13 on the five machines: 60 shots, two
+   demo-check` dismisses the card for good, duplicates a sequence whose name looks like markup
+   ("Tom & Jerry <b>", shown as text in its toast) and deletes the copy through its alert. The
+   capture's manifest adds states 1, 2 and 13 on the five machines: 60 shots, two
    Flatpak runs byte-identical; checked by hand against ui.md on A and E, wide and narrow. The
    estimates are `engine::estimate`'s in whole minutes (rule 3), not the prototype's examples:
    the Quick Check is about 13 min on A where ui.md says 12 min 11 s, and about 35 min on D, whose
    memory round covers 241 GiB, where ui.md says 16 min 31 s.
+8. **The dialog for choosing logical CPUs or cores.** **Done** on 2026-12-06: `CpuChooser`, an
+   `AdwDialog` with its own template, in the two modes of ui.md 1350 to 1410. The map is built
+   from `src/cpu_map.rs`, a layout without GTK that M4b's live map shares. Its cells are toggle
+   buttons with the shape, the number and the label of ui.md, grouped in core boxes, groups and
+   packages, in the small form from 24 cores, with the legend. A click takes effect at once,
+   updates the status, announces it and emits `changed`. What may be chosen comes from the
+   process's affinity mask (`src/cpu_choice.rs`), and the counts, the reset and the limits count
+   only that. Settled in ui.md: a CPU outside the mask reads "Outside the CPUs GST may use". A
+   saved choice that leaves nothing to test opens as "All" or "None skipped". D's caption follows
+   A's rule. The grouping on the five machines is tested: A's two core complexes, B's performance
+   cores and two efficiency clusters with "P" and "E" and their numbers 0, 4, 8 …, C's one group,
+   D's two packages of four core complexes in the small form, and E's "Virtual processors". The
+   selection is tested too: the last selectable CPU stays, the last core that can be tested
+   stays, a click skips both threads of a core, "Select All" and "Skip None". A walk of 400
+   scrambled clicks and resets plans All Cores, Processor Diagnostic and Core by Core, one thread
+   and both, after every click without `NoCpus`, on A, B and D and on A restricted to CPU 3.
+   `make demo-check` opens the real dialog on D: a key press and a click switch a CPU, the reset
+   brings every CPU back, a click skips core 0 of package 1, and "Done" closes it. Its shots
+   (`GST_CHECK_SHOTS`) were checked by hand on A, B, D and E, light and dark, wide and narrow. The
+   setup page of task 9 opens the dialog; until then its modules carry an `expect(dead_code)`.
+   Orca reading a cell on D is the maintainer's hands-on check.
 
 ## M4b: the run
 

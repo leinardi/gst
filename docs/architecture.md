@@ -926,6 +926,23 @@ record's snapshot names their sensors. The cards and the view each have their Bl
 the window's narrow breakpoint sets the view's `narrow` property, which stacks the cards and
 narrows the margins (ui.md, "Narrow window").
 
+The CPU map is built in two layers. `src/cpu_map.rs` turns a snapshot's topology into packages,
+groups of cores, core boxes and cells without GTK, so the dialog for choosing logical CPUs or cores
+and M4b's live map show the same structure. Cores come in the order of `cores_in_sequence`. On a
+processor with two kinds of cores the performance cores form one group and the efficiency cores one
+group per cache they share below the last level; otherwise the cores that share a last-level cache
+form a group, a "Core complex" when a package has several. A group's caption names, per level from
+2 up, a cache its cores share and no other core does, or one cache per core; a cache that reaches
+beyond the group, such as the last-level cache of a hybrid processor, is left out. From 24 cores
+the map takes its small form. `src/cpu_choice.rs` holds the choice the dialog edits, the
+"Logical CPUs" of a test or the "Cores to Skip" of Core by Core, and what each cell shows. What may
+be chosen comes from the process's affinity mask, as `Plan::new` plans it. A CPU outside the
+mask, or a core with none of its CPUs inside it, is shown but cannot be chosen. The counts, the
+reset and the limit that keeps one CPU or core to test count only those that can be chosen, so the
+dialog never leaves a choice that `Plan::new` refuses with `NoCpus`. The dialog
+(`src/widgets/cpu_chooser.rs`) shows the cells as toggle buttons and emits `changed` after each
+click.
+
 ### The sequence file
 
 `engine::sequence::file`, format 1. A file is read up to 64 KiB; a larger one, one that is not

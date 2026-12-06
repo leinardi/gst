@@ -397,7 +397,7 @@ const SHADOW: [(f32, f32, f32); 3] = [(0.15, 5.0, 14.0), (0.10, 2.0, 5.0), (0.05
 
 /// Renders `window` as it is now, with rounded corners and libadwaita's window shadow on a
 /// transparent margin, with the window's own renderer, and saves it to `path`.
-fn save_png(window: &Window, path: &Path) -> Result<(), String> {
+pub(super) fn save_png(window: &Window, path: &Path) -> Result<(), String> {
     #[expect(
         clippy::cast_precision_loss,
         reason = "a window is a few thousand pixels at most, exact in an f32"

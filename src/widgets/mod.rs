@@ -15,10 +15,23 @@
 
 //! The views and cards of the window, each a widget of its own with its own template.
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the setup page of M4a's task 9 opens the dialog")
+)]
+mod cpu_chooser;
 mod interrupted_card;
 mod quick_check_card;
 mod test_view;
 
+#[cfg_attr(
+    not(test),
+    expect(
+        unused_imports,
+        reason = "the setup page of M4a's task 9 opens the dialog"
+    )
+)]
+pub(crate) use cpu_chooser::CpuChooser;
 pub(crate) use interrupted_card::InterruptedCard;
 pub(crate) use quick_check_card::QuickCheckCard;
 pub(crate) use test_view::TestView;

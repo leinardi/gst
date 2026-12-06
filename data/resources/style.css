@@ -88,15 +88,25 @@
   color: var(--dimmed-fg-color);
 }
 
-/* Chosen: a CPU that is selected, or a core that will be tested. */
-.cpu-cell:checked {
+/* Chosen: a CPU that is selected, or a core that will be tested (.st-pass). */
+.cpu-cell.chosen {
   border-color: transparent;
   background-color: color-mix(in srgb, var(--success-bg-color) 20%, transparent);
   color: var(--success-color);
 }
 
+/* A skipped core: a dash on a hatched cell (.st-skip). */
+.cpu-cell.skipped {
+  border-color: transparent;
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--window-fg-color) 12%, transparent) 4px 5px
+  );
+}
+
 /* Outside the process's affinity: shown, never chosen. */
-.cpu-cell:disabled {
+.cpu-cell.unavailable {
   border-style: dotted;
   background-image: repeating-linear-gradient(
     135deg,
@@ -113,6 +123,22 @@
 
 .cpu-map.small .cpu-cell {
   min-height: 12px;
+  min-width: 8px;
   padding: 0;
   border-radius: 3px;
+}
+
+/* The badge of a core's kind, "P" or "E". */
+.cpu-kind {
+  font-size: 9px;
+  font-weight: bold;
+  padding: 0 3px;
+  border-radius: 3px;
+  background-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+}
+
+/* The legend under the map (.gs-legend). */
+.cpu-legend {
+  font-size: 12px;
+  color: var(--dimmed-fg-color);
 }

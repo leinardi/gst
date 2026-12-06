@@ -114,6 +114,16 @@ impl Machine {
         }
     }
 
+    /// Its snapshot, read from its recording in the source tree, for unit tests.
+    #[cfg(test)]
+    pub(crate) fn snapshot(self) -> machine::Snapshot {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("machine/tests/testdata")
+            .join(self.recording());
+        let recording = Recording::load(&dir).expect("the recording loads");
+        machine::Snapshot::read(&recording.into_root())
+    }
+
     /// Its item in the menu (ui.md, "The machines A to E").
     pub(crate) const fn title(self) -> &'static str {
         match self {

@@ -5,6 +5,7 @@
     <file compressed="true">style.css</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/test-view.ui">test-view.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/cpu-chooser.ui">cpu-chooser.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/interrupted-card.ui">interrupted-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/quick-check-card.ui">quick-check-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-combined-symbolic.svg</file>
