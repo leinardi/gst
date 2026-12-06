@@ -1,0 +1,438 @@
+{
+  "topology": {
+    "online": {
+      "value": "0-1"
+    },
+    "cpus": [
+      {
+        "id": 0,
+        "package": {
+          "value": 0
+        },
+        "core": {
+          "value": 0
+        },
+        "cluster": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "thread_siblings": {
+          "value": "0"
+        },
+        "highest_perf": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "max_freq_khz": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        }
+      },
+      {
+        "id": 1,
+        "package": {
+          "value": 0
+        },
+        "core": {
+          "value": 1
+        },
+        "cluster": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "thread_siblings": {
+          "value": "1"
+        },
+        "highest_perf": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "max_freq_khz": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        }
+      }
+    ],
+    "caches": {
+      "no_value": {
+        "reason": "no_such_file"
+      }
+    },
+    "kinds": {
+      "no_value": {
+        "reason": "no_such_file"
+      }
+    },
+    "preference": null
+  },
+  "features": {
+    "cpu": {
+      "value": {
+        "x86_64": {
+          "vendor": "AuthenticAMD",
+          "name": "QEMU Virtual CPU version 2.5+",
+          "family": 15,
+          "model": 107,
+          "stepping": 1,
+          "microcode": null,
+          "flags": [
+            "3dnowprefetch",
+            "apic",
+            "arat",
+            "clflush",
+            "cmov",
+            "cmp_legacy",
+            "cpuid",
+            "cx16",
+            "cx8",
+            "de",
+            "extd_apicid",
+            "fpu",
+            "fxsr",
+            "hypervisor",
+            "lahf_lm",
+            "lm",
+            "mca",
+            "mce",
+            "mmx",
+            "msr",
+            "mtrr",
+            "nopl",
+            "npt",
+            "nx",
+            "pae",
+            "pat",
+            "pge",
+            "pni",
+            "pse",
+            "pse36",
+            "rep_good",
+            "sep",
+            "sse",
+            "sse2",
+            "svm",
+            "syscall",
+            "tsc",
+            "tsc_known_freq",
+            "vme",
+            "vmmcall",
+            "x2apic"
+          ]
+        }
+      }
+    },
+    "vulnerabilities": {
+      "no_value": {
+        "reason": "no_such_file"
+      }
+    },
+    "mlucas": "sse2",
+    "diagnostic": {
+      "missing_flags": {
+        "missing": [
+          "avx2",
+          "bmi2",
+          "fma"
+        ]
+      }
+    }
+  },
+  "clocks": {
+    "cpus": {
+      "value": [
+        {
+          "id": 0,
+          "current": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "driver": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "governor": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "min_khz": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "max_khz": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "base_khz": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          }
+        },
+        {
+          "id": 1,
+          "current": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "driver": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "governor": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "min_khz": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "max_khz": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          },
+          "base_khz": {
+            "no_value": {
+              "reason": "no_such_file"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "load": {
+    "total": {
+      "value": {
+        "user": 4000,
+        "nice": 0,
+        "system": 1000,
+        "idle": 16000,
+        "iowait": 0,
+        "irq": 0,
+        "softirq": 0,
+        "steal": 0
+      }
+    },
+    "cpus": {
+      "value": {
+        "0": {
+          "value": {
+            "user": 2000,
+            "nice": 0,
+            "system": 500,
+            "idle": 8000,
+            "iowait": 0,
+            "irq": 0,
+            "softirq": 0,
+            "steal": 0
+          }
+        },
+        "1": {
+          "value": {
+            "user": 2000,
+            "nice": 0,
+            "system": 500,
+            "idle": 8000,
+            "iowait": 0,
+            "irq": 0,
+            "softirq": 0,
+            "steal": 0
+          }
+        }
+      }
+    }
+  },
+  "counters": {
+    "throttle": {
+      "value": {
+        "0": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "1": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        }
+      }
+    },
+    "interrupts": {
+      "machine_check": {
+        "no_value": {
+          "reason": "not_listed"
+        }
+      },
+      "thermal": {
+        "no_value": {
+          "reason": "not_listed"
+        }
+      },
+      "deferred_error": {
+        "no_value": {
+          "reason": "not_listed"
+        }
+      }
+    },
+    "edac": {
+      "no_value": {
+        "reason": "no_such_file"
+      }
+    },
+    "machine_check_banks": {
+      "no_value": {
+        "reason": "no_such_file"
+      }
+    }
+  },
+  "power": {
+    "supplies": {
+      "value": []
+    },
+    "zones": {
+      "value": []
+    }
+  },
+  "sensors": {
+    "devices": {
+      "value": []
+    }
+  },
+  "memory": {
+    "info": {
+      "value": {
+        "total_bytes": 4294967296,
+        "available_bytes": 3113850880,
+        "swap_total_bytes": 0,
+        "swap_free_bytes": 0
+      }
+    },
+    "pressure": {
+      "value": {
+        "some": {
+          "avg10_hundredths": 0,
+          "avg60_hundredths": 0,
+          "avg300_hundredths": 0,
+          "total_us": 0
+        },
+        "full": {
+          "avg10_hundredths": 0,
+          "avg60_hundredths": 0,
+          "avg300_hundredths": 0,
+          "total_us": 0
+        }
+      }
+    },
+    "slots": {
+      "value": []
+    },
+    "images": {
+      "value": []
+    }
+  },
+  "system": {
+    "dmi": {
+      "sys_vendor": {
+        "value": "QEMU"
+      },
+      "product_name": {
+        "value": "Standard PC (Q35 + ICH9, 2009)"
+      },
+      "product_version": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "product_family": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "board_vendor": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "board_name": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "board_version": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "bios_vendor": {
+        "value": "SeaBIOS"
+      },
+      "bios_version": {
+        "value": "1.16.3-debian-1.16.3-2"
+      },
+      "bios_date": {
+        "value": "04/01/2014"
+      },
+      "chassis_type": {
+        "value": "1"
+      },
+      "product_serial": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "board_serial": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "chassis_serial": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "product_uuid": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      }
+    },
+    "os": {
+      "value": {
+        "path": "/usr/lib/os-release",
+        "name": "Ubuntu",
+        "version": null,
+        "id": "ubuntu",
+        "version_id": "24.04",
+        "pretty_name": "Ubuntu 24.04.3 LTS"
+      }
+    },
+    "kernel": {
+      "value": "Linux version 6.17.0-demo (demo) #1 SMP PREEMPT_DYNAMIC"
+    },
+    "graphics": {
+      "no_value": {
+        "reason": "no_such_file"
+      }
+    },
+    "drives": {
+      "no_value": {
+        "reason": "no_such_file"
+      }
+    }
+  }
+}

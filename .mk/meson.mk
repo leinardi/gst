@@ -48,6 +48,10 @@ meson-test: meson-setup ## Run meson test (cargo test of gst, engine, machine, r
 meson-run: meson-compile ## Run the Devel build uninstalled with meson devenv (build-dir resources and schema)
 	$(MESON) devenv -C $(MESON_BUILD_DIR) ./src/gst
 
+.PHONY: demo-check
+demo-check: meson-compile ## Run the demo's check on the real window, on a private headless weston
+	scripts/demo-check.sh $(MESON_BUILD_DIR)
+
 .PHONY: meson-install
 meson-install: meson-compile ## Install the Devel build into its prefix (DESTDIR honoured)
 	$(MESON) install -C $(MESON_BUILD_DIR)

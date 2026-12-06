@@ -1,0 +1,162 @@
+{
+  "format": 1,
+  "kernel": "6.17.0-demo",
+  "flatpak": false,
+  "files": [
+    "/proc/cpuinfo",
+    "/proc/interrupts",
+    "/proc/meminfo",
+    "/proc/pressure/memory",
+    "/proc/stat",
+    "/proc/sys/kernel/osrelease",
+    "/proc/version",
+    "/run/udev/data/+dmi:id",
+    "/sys/devices/system/cpu/cpu0/topology/core_id",
+    "/sys/devices/system/cpu/cpu0/topology/physical_package_id",
+    "/sys/devices/system/cpu/cpu0/topology/thread_siblings_list",
+    "/sys/devices/system/cpu/cpu1/topology/core_id",
+    "/sys/devices/system/cpu/cpu1/topology/physical_package_id",
+    "/sys/devices/system/cpu/cpu1/topology/thread_siblings_list",
+    "/sys/devices/system/cpu/online",
+    "/sys/devices/system/cpu/possible",
+    "/sys/devices/virtual/dmi/id/bios_date",
+    "/sys/devices/virtual/dmi/id/bios_vendor",
+    "/sys/devices/virtual/dmi/id/bios_version",
+    "/sys/devices/virtual/dmi/id/chassis_type",
+    "/sys/devices/virtual/dmi/id/product_name",
+    "/sys/devices/virtual/dmi/id/sys_vendor",
+    "/usr/lib/os-release"
+  ],
+  "failed_reads": {
+    "/etc/os-release": {
+      "outcome": "absent"
+    },
+    "/sys/devices/cpu_atom/cpus": {
+      "outcome": "absent"
+    },
+    "/sys/devices/cpu_core/cpus": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/acpi_cppc/highest_perf": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/base_frequency": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_min_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/scaling_driver": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/thermal_throttle/core_throttle_count": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/topology/cluster_id": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/acpi_cppc/highest_perf": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/base_frequency": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_max_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_min_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/scaling_cur_freq": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/scaling_driver": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/cpufreq/scaling_governor": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/thermal_throttle/core_throttle_count": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu1/topology/cluster_id": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/board_name": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/board_serial": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/board_vendor": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/board_version": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/chassis_serial": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/product_family": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/product_serial": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/product_uuid": {
+      "outcome": "absent"
+    },
+    "/sys/devices/virtual/dmi/id/product_version": {
+      "outcome": "absent"
+    }
+  },
+  "listings": {
+    "/sys/class/hwmon": [],
+    "/sys/class/power_supply": [],
+    "/sys/class/powercap": []
+  },
+  "failed_listings": {
+    "/sys/bus/i2c/drivers/ee1004": {
+      "outcome": "absent"
+    },
+    "/sys/bus/i2c/drivers/spd5118": {
+      "outcome": "absent"
+    },
+    "/sys/class/block": {
+      "outcome": "absent"
+    },
+    "/sys/class/drm": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/cpu0/cache": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/cpu/vulnerabilities": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/edac/mc": {
+      "outcome": "absent"
+    },
+    "/sys/devices/system/machinecheck": {
+      "outcome": "absent"
+    }
+  },
+  "links": {
+    "/sys/class/dmi/id": "../../devices/virtual/dmi/id"
+  },
+  "failed_links": {},
+  "exists": {
+    "/.flatpak-info": false,
+    "/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_avg_freq": false,
+    "/sys/devices/system/cpu/cpu1/cpufreq/cpuinfo_avg_freq": false
+  }
+}

@@ -13,8 +13,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! Translations: `po/POTFILES.in` lists exactly the files with translatable strings, and the
-//! translatable Rust sources keep each string on one line.
+//! Translations: `po/POTFILES.in` lists exactly the files with translatable strings, the
+//! translatable Rust sources keep each string on one line, and xgettext, with the keywords of
+//! `po/meson.build`, extracts every string they pass to a gettext function.
 //!
 //! A file with translatable strings that is not listed is never extracted, so its strings are never
 //! translated; a listed file that does not exist breaks the `gst-pot` target. The `.pot` is
@@ -23,7 +24,10 @@
 //! up. The continuation rule covers every Rust source under `src/`, listed or not, so a file that
 //! gains its first translatable string is already clean.
 
+use std::collections::HashSet;
+use std::fs;
 use std::path::Path;
+use std::process::{Command, Stdio};
 use std::sync::LazyLock;
 
 use meta::repo;
@@ -205,4 +209,182 @@ fn only_an_unescaped_trailing_backslash_continues() {
     assert!(continues(r#"    "it may \"#));
     assert!(!continues(r#"    "C:\\"#));
     assert!(!continues(r#"    "no continuation","#));
+}
+
+/// The keywords `po/meson.build` adds to the `glib` preset, as xgettext arguments.
+fn meson_keywords() -> Vec<String> {
+    let keyword = regex(r"'(--keyword=[^']+)'");
+    keyword
+        .captures_iter(&repo::read("po/meson.build"))
+        .map(|captures| captures[1].to_owned())
+        .collect()
+}
+
+/// The keywords of Meson's `glib` preset that the Rust sources use.
+const GLIB_PRESET: [&str; 6] = [
+    "--from-code=UTF-8",
+    "--add-comments",
+    "--keyword=_",
+    "--keyword=N_",
+    "--keyword=C_:1c,2",
+    "--keyword=NC_:1c,2",
+];
+
+/// The catalogue xgettext extracts from `files` under `root` with `keywords`, the language chosen
+/// by extension as for the `gst-pot` target.
+fn extract(root: &Path, files: &[String], keywords: &[String]) -> String {
+    let output =
+        tempfile::tempdir().unwrap_or_else(|error| panic!("a temporary directory: {error}"));
+    let pot = output.path().join("messages.pot");
+    let status = Command::new("xgettext")
+        .args(GLIB_PRESET)
+        .args(keywords)
+        .arg("--directory")
+        .arg(root)
+        .arg("--output")
+        .arg(&pot)
+        .args(files)
+        .stderr(Stdio::null())
+        .status()
+        .unwrap_or_else(|error| panic!("xgettext does not run (it comes with gettext): {error}"));
+    assert!(status.success(), "xgettext failed: {status}");
+    fs::read_to_string(&pot).unwrap_or_default()
+}
+
+/// A string of a catalogue or a source, its escapes resolved.
+fn unescape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut chars = text.chars();
+    while let Some(character) = chars.next() {
+        if character == '\\' {
+            match chars.next() {
+                Some('n') => out.push('\n'),
+                Some('t') => out.push('\t'),
+                Some(other) => out.push(other),
+                None => {}
+            }
+        } else {
+            out.push(character);
+        }
+    }
+    out
+}
+
+/// Every context, message and plural of a catalogue.
+fn catalogue_strings(pot: &str) -> HashSet<String> {
+    let mut strings = HashSet::new();
+    let mut current: Option<String> = None;
+    for line in pot.lines() {
+        let quoted = ["msgctxt ", "msgid_plural ", "msgid "]
+            .iter()
+            .find_map(|keyword| line.strip_prefix(keyword));
+        if let Some(quoted) = quoted {
+            strings.extend(current.take());
+            current = Some(unescape(quoted.trim().trim_matches('"')));
+        } else if let (Some(text), true) = (current.as_mut(), line.starts_with('"')) {
+            text.push_str(&unescape(line.trim().trim_matches('"')));
+        } else {
+            strings.extend(current.take());
+        }
+    }
+    strings.extend(current);
+    strings.remove("");
+    strings
+}
+
+/// The string literals a Rust source passes to the gettext functions: the context and the message
+/// of `pgettext`, the singular and the plural of `ngettext` and `ngettext_f`, the message of the
+/// others. A call whose first argument is not a literal gives none, and a call in a comment is
+/// skipped.
+fn source_strings(content: &str) -> Vec<String> {
+    let call = regex(r"\b(gettext|gettext_f|pgettext|ngettext|ngettext_f)\(");
+    let literal = regex(r#"^(?:\s|//[^\n]*\n)*"((?:[^"\\]|\\.)*)"\s*,?"#);
+    let mut strings = Vec::new();
+    for found in call.captures_iter(content) {
+        let start = found.get(0).map_or(0, |whole| whole.start());
+        let line_start = content[..start]
+            .rfind('\n')
+            .map_or(0, |newline| newline + 1);
+        if content[line_start..start].contains("//") {
+            // A comment, which xgettext does not read.
+            continue;
+        }
+        let wanted = match &found[1] {
+            "gettext" | "gettext_f" => 1,
+            _ => 2,
+        };
+        let mut rest = &content[found.get(0).map_or(0, |whole| whole.end())..];
+        for _ in 0..wanted {
+            let Some(captures) = literal.captures(rest) else {
+                break;
+            };
+            strings.push(unescape(&captures[1]));
+            rest = &rest[captures.get(0).map_or(0, |whole| whole.end())..];
+        }
+    }
+    strings
+}
+
+/// The keywords of `po/meson.build` extract both forms of the placeholder functions, and without
+/// them xgettext would not.
+#[test]
+fn xgettext_extracts_the_placeholder_functions() {
+    let sample = tempfile::tempdir().expect("a temporary directory");
+    fs::write(
+        sample.path().join("sample.rs"),
+        "fn sample(count: u64) {\n    gettext_f(\"Sample {name}\", &[(\"name\", \"x\")]);\n    \
+         ngettext_f(\"{n} sample\", \"{n} samples\", count, &[]);\n}\n",
+    )
+    .expect("the sample is written");
+    let files = ["sample.rs".to_owned()];
+    let keywords = meson_keywords();
+    assert!(!keywords.is_empty(), "po/meson.build passes no keyword");
+    let strings = catalogue_strings(&extract(sample.path(), &files, &keywords));
+    for wanted in ["Sample {name}", "{n} sample", "{n} samples"] {
+        assert!(
+            strings.contains(wanted),
+            "{wanted:?} not extracted: {strings:?}"
+        );
+    }
+    let without = catalogue_strings(&extract(sample.path(), &files, &[]));
+    assert!(
+        !without.contains("{n} samples"),
+        "the sample extracts without the keywords; the check proves nothing"
+    );
+}
+
+/// Every string literal the listed Rust sources pass to a gettext function reaches the catalogue.
+#[test]
+fn every_rust_string_reaches_the_catalogue() {
+    let rust: Vec<String> = listed(&repo::read(POTFILES))
+        .into_iter()
+        .filter(|path| has_extension(path, "rs"))
+        .collect();
+    let catalogue = catalogue_strings(&extract(&repo::root(), &rust, &meson_keywords()));
+    let mut checked = 0;
+    let mut missing = Vec::new();
+    for path in &rust {
+        for string in source_strings(&repo::read(path)) {
+            checked += 1;
+            if !catalogue.contains(&string) {
+                missing.push(format!("{path}: {string:?}"));
+            }
+        }
+    }
+    assert!(
+        checked > 0,
+        "no translatable Rust string found; the check would pass on nothing"
+    );
+    assert!(missing.is_empty(), "not extracted:\n{}", missing.join("\n"));
+}
+
+#[test]
+fn source_strings_reads_literal_arguments_only() {
+    let source = "gettext_f(\n    // Translators: a note.\n    \"A {b}\",\n    &[]);\n\
+                  pgettext(\"ctx\", \"Mon\");\nngettext_f(\"{n} x\", \"{n} xs\", 2, &[]);\n\
+                  fn gettext_f(msgid: &str) {}\n/// gettext_f(\"In a doc\")\ngettext(\"say \\\"hi\\\"\")";
+    assert_eq!(
+        source_strings(source),
+        ["A {b}", "ctx", "Mon", "{n} x", "{n} xs", "say \"hi\""]
+    );
 }

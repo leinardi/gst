@@ -229,7 +229,8 @@ impl Watch {
 }
 
 /// A condition that may spoil a result (ui.md, "Warnings before a start"), in the order shown.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Warning {
     /// "Power Saver mode is on".
     PowerSaver,

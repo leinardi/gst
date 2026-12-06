@@ -1,0 +1,76 @@
+using Gtk 4.0;
+using Adw 1;
+// The dialog for choosing logical CPUs or cores (ui.md 1350 to 1410). Its title, status, map,
+// legend and reset button come from its mode; every click takes effect at once.
+template $StressCpuChooser: Adw.Dialog {
+  content-width: 680;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: ScrolledWindow {
+      hscrollbar-policy: never;
+      propagate-natural-height: true;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 12;
+        margin-top: 6;
+        margin-bottom: 12;
+        margin-start: 18;
+        margin-end: 18;
+
+        Label status {
+          xalign: 0;
+          wrap: true;
+        }
+
+        Box map {
+          orientation: vertical;
+          spacing: 12;
+
+          styles [
+            "cpu-map",
+          ]
+        }
+
+        Box legend {
+          spacing: 14;
+          accessible-role: group;
+
+          accessibility {
+            label: _("Legend");
+          }
+
+          styles [
+            "cpu-legend",
+          ]
+        }
+      };
+    };
+
+    [bottom]
+    Box {
+      spacing: 12;
+      halign: end;
+      margin-top: 12;
+      margin-bottom: 12;
+      margin-start: 18;
+      margin-end: 18;
+
+      Button reset {
+        clicked => $on_reset() swapped;
+      }
+
+      Button {
+        label: _("Done");
+        clicked => $on_done() swapped;
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+  };
+}

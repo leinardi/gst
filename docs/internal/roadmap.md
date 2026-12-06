@@ -655,10 +655,262 @@ them.
   start, the dialog for choosing logical CPUs or cores, sequences and their editor, and the card
   for an interrupted run, read from the run records of M3.
 
-**Done when** the states 1 to 4, 13 and 14 of section 13 of the brief can be shown in the demo mode
-on each of the five machines, wide and narrow, light and dark, and captured; and on the development
+**Done when** the states 1 to 4 and 13 of section 13 of the brief can be shown in the demo mode on
+each of the five machines, and state 14 on E, the one machine it shows on (ui.md 675 to 760), wide
+and narrow, light and dark, and captured; and on the development
 machine "Start" builds the request of `engine::session` that the harness would build for the same
 options, warnings included. Starting the run is M4b's.
+
+The tasks of the plan of M4a, with their results:
+
+1. **Words without GTK.** `src/i18n.rs` with `gettext_f` and `ngettext_f`, `src/time.rs` for
+   the wall time and the local zone, and `src/words/`. **Done** on 2026-12-05: the formats of
+   rules 1 to 3 (durations, estimates in whole minutes, relative dates, temperatures, sizes,
+   grouped numbers with the language's separators, "—"), lists of cores and logical CPUs,
+   ordinals, the six tests' titles, summaries, descriptions and engine lines, every
+   `Unavailable` by an exhaustive match, every `Warning`, the sequences' names, subtitles, step
+   summaries and total lines, and the card for an interrupted run. Unit tests compare every
+   English string with ui.md, line by line, and the dates in Europe/Berlin across midnight and
+   the change from summer time of 26 October 2025. The `words_without_gtk` meta-test fails on a
+   GTK path in a scratch copy of `src/words/`; the `translations` meta-test extracts a sample
+   with xgettext and the keywords of `po/meson.build` (both forms of `ngettext_f`), and checks
+   that every string literal the listed Rust sources pass to a gettext function reaches the
+   catalogue, with xgettext 0.23 (Rust read as C) and 1.0 (Rust) alike. Settled in ui.md: the
+   wording of `NoMlucasBuild`, that the busy warning names no programs (its samples carry
+   none), and what a sequence with no step available here says instead of an estimate. The
+   window uses none of it yet: the modules carry an `expect(dead_code)` until task 2.
+2. **The application shell.** **Done** on 2026-12-05: the window of ui.md 212 to 280 (a navigation
+   view whose root page "main" holds the header bar, a banner for M4b, the four views in an
+   `AdwViewStack` and the bottom bar), the switcher in the header bar when wide and the bar at the
+   bottom with the view's title in the header bar below 600 sp (one `AdwBreakpoint`), the primary
+   menu with "Quit" only (M6 adds the rest), Alt+1 to Alt+4, Ctrl+W and Ctrl+Q, none acting while
+   a dialog is open (rule 7); the Test view as a widget of its own in its 920 px clamp, the other
+   views as empty placeholders in 1180 px clamps; the default size of 1220 by 720 settled in
+   ui.md; `data/resources/style.css` with the quick-check tile, the round badge and the cells of
+   the CPU chooser in libadwaita's colours; the symbolic icons of the prototype, its state glyphs
+   turned from strokes into filled outlines, in the resource bundle; `src/paths.rs`; and the
+   keys of the Test view in the schema, typed in `src/settings.rs` and listed in architecture.md
+   ("The keys of the Test view"). The settings test compiles the real schema with `--strict` and
+   reads every default on the memory backend. A second launch presents the first window and
+   exits 0. The setup and sequence pages' 760 px clamp comes with those pages (tasks 9 and 10).
+3. **The machine and the facts behind the Test view.** **Done** on 2026-12-05:
+   `src/machine_source.rs` (an enum, live only until task 5: the facts once, the free memory and the
+   active-run lock at each refresh), `src/conditions.rs` (the conditions of the warnings, refreshed
+   every second while a Start is reachable, with tickets that drop a stale answer; the sampler
+   forwarded into an `async-channel` and stopped with the application; power saver from
+   `GPowerProfileMonitor`), `src/history_index.rs` and `src/sequences.rs` with its queue. `RunInfo`
+   gains an optional `origin`, set by the harness and written to `run.json`, format 1 unchanged; the
+   dismissed interrupted run is the GSettings key `dismissed-interrupted-run`. Unit tests: the
+   history scan on records made with `Recorder` (a one-step user sequence of All Cores is no All
+   Cores run, an interrupted Quick Check is the last Quick Check, an older record without origin
+   gives no caption but becomes the card, a broken record is skipped, a dismissal holds, a newer
+   completed run hides the card); the queue (the last of several edits written once, a write error
+   logged, a broken file untouched, edit then delete with the save held by a test hook, a delete
+   before the first save, a failed delete reported with the last edit kept, the stable files byte
+   for byte unchanged by Devel); the conditions (a read in flight when they go inactive dropped, the
+   forwarding thread ending with its sender, a lock taken by another process and `MemAvailable`
+   crossing the threshold both ways seen within the refresh period, nothing read while inactive).
+4. **The demo machines D and E.** **Done** on 2026-12-05: `machine::test_util::demo` builds the
+   workstation and the virtual machine as trees with what ui.md shows of them: on D 2 packages of
+   32 cores and 2 threads, four core complexes of 8 cores with 32 MiB of level 3 cache per package,
+   256 GiB with 241 free, `P1-DIMMA1` to `P2-DIMMH1` with A, C, E and G filled, a Tctl per package
+   and no limit, the power sensor "Processors", the board's nct6779, two `amd64_edac` controllers,
+   the microcode 0x0a0011d5, 106 flags and no core ranking; on E 2 CPUs with the 41 flags of ui.md
+   and no AVX, 4.0 GiB with 2.9 free, and no sensors, clocks, caches or module information. The
+   `built` test publishes them through the capture tool, validation included, to
+   `machine/tests/testdata/built/{workstation,virtual-machine}/` and fails when the committed copy
+   differs (`GST_BLESS=1` rewrites it); their replays give those values, and `Plan::new` refuses
+   the Processor Diagnostic ("This one has SSE2 only.") and Cooling ("Needs a processor temperature
+   sensor, and this machine has none.") on E and plans every test on D. The validation now knows a
+   microcode revision in `/proc/cpuinfo` and the snapshot as public: it refused D's, which is a real
+   EPYC 7543's, and would have refused a capture of one. Settled here: ui.md is followed where the
+   plan said "two cache groups per package" for D; the brief's machine has four.
+5. **The demo mode.** **Done** on 2026-12-05: `gst demo [--machine a|b|c|d|e] [--state <n>]`
+   (`src/demo/`), refused by a release build and without `GSETTINGS_BACKEND=memory`, runs the
+   window on the machine's recording with a fixed time, a temporary root and `NON_UNIQUE`; the
+   recordings are installed for the Devel profile only and the stable check refuses them. The
+   history of the review, the interrupted run of state 13 and "Undervolt Check" are written through
+   `Recorder` and `sequence::file::save`. The "Demo" section of the primary menu holds property
+   actions for the machine, the 19 states, the four switches, the narrow window and the style;
+   applying a state resets the base and seeds the machine's history off the main thread with a
+   ticket. Unit tests: the arguments (a release build refuses), the refusal without the memory
+   backend before anything is set, the fixed time and the session's own directories, every
+   recording loading, the seeded records of the five machines loading with `record::load` to the
+   verdicts and durations written and giving the Test view its card and its last Quick Check,
+   "Undervolt Check" written once, and each action changing what it names. Settled here: the demo's
+   menu speaks English only, as the harness does. `make demo-check` runs the real application and
+   window on a private headless weston: the "Demo" section leads the primary menu, two quick
+   machine choices end on the second with its history alone (the reseeding jobs run one at a
+   time, the superseded one touching nothing), state 1 empties the history, and the narrow window
+   and the style change the window and libadwaita. Switching from the menu by hand is still to do.
+6. **Capture of the demo.** **Done** on 2026-12-05: `gst demo --capture <dir>`
+   (`src/demo/capture/`) with GX52's pure driver, its readiness by named conditions and
+   `save_png` taken over; one manifest lists each state with the machines it applies to, and
+   checking it rejects a machine the state never shows on, a state of a later milestone and a
+   state listed twice. Every shot is wide (1220 × 856) or narrow (400 × 820), light or dark, named
+   `<state>-<machine>-<width>-<style>.png`, and its readiness checks the machine and the state it
+   names. `--list-shots` prints the names and `--never-ready` adds a shot that is never ready.
+   `make demo-capture` runs the installed Devel Flatpak on a private headless weston in a private
+   D-Bus session into `_demo/captures/` and fails unless every listed shot exists. Unit tests: the
+   driver's (a shot never ready fails with its condition, the run's deadline, an input out of
+   order), the manifest's (each state on its machines, four shots a machine in order, a machine
+   the state excludes and a later milestone rejected), the arguments. The manifest holds the shell
+   of the window, state 2, on the five machines: 20 shots; two runs gave byte-identical files, and
+   `--never-ready` made the script exit 1 naming the shot and its condition. The "Done when" of
+   M4a is corrected to state 14 on E only.
+7. **The Test view.** **Done** on 2026-12-06: the view in a 920 clamp with the card for an
+   interrupted run (`InterruptedCard`), the quick-check card (`QuickCheckCard`), each with its own
+   Blueprint template, and the groups "Tests" and "Sequences", built by one load off the main
+   thread under a ticket into a plain model (`src/test_view_model.rs`; the history's own scanner
+   of task 3 is folded into it). The card's pairs are those the record holds: the test, when the
+   log ended, where the run was, and the last package temperature, clock and core voltage, named
+   as the record's snapshot names their sensors; the demo's interrupted run now ends with a turn
+   (Core 5 on A) and a sample of the recording, so its checkpoint has values. "Dismiss" stores the
+   record; "Open Result" arrives with the result page in M6, and the pinned sensors of ui.md 944
+   with pinning in M6, as an optional field of the checkpoint that older records lack. The rows:
+   six tests with their summary and "Last run: …", or "Not available on this machine. {reason}"
+   with `action-unavailable`; the built-in and the user's sequences with their subtitles and the
+   sequence menu, whose "Duplicate" saves a copy and shows its toast and whose "Delete" goes
+   through its alert. Opening a test's setup page (task 9), a sequence's page (task 10) and every
+   Start (task 11) only log until those tasks. The narrow layout of ui.md 608 to 614 comes from the
+   window's breakpoint through the view's `narrow` property. Unit tests without a display: the
+   words of the cards and rows, the row models (subtitle, last run, unavailable; E's Diagnostic and
+   Cooling with their reasons), the card of the demo's interrupted run on A and E. `make
+   demo-check` dismisses the card for good, duplicates a sequence whose name looks like markup
+   ("Tom & Jerry <b>", shown as text in its toast) and deletes the copy through its alert. The
+   capture's manifest adds states 1, 2 and 13 on the five machines: 60 shots, two
+   Flatpak runs byte-identical; checked by hand against ui.md on A and E, wide and narrow. The
+   estimates are `engine::estimate`'s in whole minutes (rule 3), not the prototype's examples:
+   the Quick Check is about 13 min on A where ui.md says 12 min 11 s, and about 35 min on D, whose
+   memory round covers 241 GiB, where ui.md says 16 min 31 s.
+8. **The dialog for choosing logical CPUs or cores.** **Done** on 2026-12-06: `CpuChooser`, an
+   `AdwDialog` with its own template, in the two modes of ui.md 1350 to 1410. The map is built
+   from `src/cpu_map.rs`, a layout without GTK that M4b's live map shares. Its cells are toggle
+   buttons with the shape, the number and the label of ui.md, grouped in core boxes, groups and
+   packages, in the small form from 24 cores, with the legend. A click takes effect at once,
+   updates the status, announces it and emits `changed`. What may be chosen comes from the
+   process's affinity mask (`src/cpu_choice.rs`), and the counts, the reset and the limits count
+   only that. Settled in ui.md: a CPU outside the mask reads "Outside the CPUs GST may use". A
+   saved choice that leaves nothing to test opens as "All" or "None skipped". D's caption follows
+   A's rule. The grouping on the five machines is tested: A's two core complexes, B's performance
+   cores and two efficiency clusters with "P" and "E" and their numbers 0, 4, 8 …, C's one group,
+   D's two packages of four core complexes in the small form, and E's "Virtual processors". The
+   selection is tested too: the last selectable CPU stays, the last core that can be tested
+   stays, a click skips both threads of a core, "Select All" and "Skip None". A walk of 400
+   scrambled clicks and resets plans All Cores, Processor Diagnostic and Core by Core, one thread
+   and both, after every click without `NoCpus`, on A, B and D and on A restricted to CPU 3.
+   `make demo-check` opens the real dialog on D: a key press and a click switch a CPU, the reset
+   brings every CPU back, a click skips core 0 of package 1, and "Done" closes it. Its shots
+   (`GST_CHECK_SHOTS`) were checked by hand on A, B, D and E, light and dark, wide and narrow. The
+   setup page of task 9 opens the dialog; until then its modules carry an `expect(dead_code)`.
+   Orca reading a cell on D is the maintainer's hands-on check.
+9. **The setup page of a test.** **Done** on 2026-12-06: `SetupPage`, an `AdwNavigationPage` with
+   its own template, over a model without GTK, `Setup` in `src/setup_model.rs`, next to
+   `test_view_model.rs` rather than in a `src/model/` of its own. The page shows ui.md 1132 to
+   1350: the introduction with the engine line of the built engines, "Duration" (Cooling's form
+   with "Settled When" listing every temperature with a value), "Processor" (rule 15),
+   "Core by Core" (rules 13 and 14, "Preferred cores first" only where the system ranks the
+   cores), "Memory" (rules 11 and 12, the pattern tests with their order, the last one on staying
+   on) and "Safety and Errors" (the three forms of the temperature stop, the unit, the
+   preferences of task 2). An unavailable test shows only its status page, without "Start".
+   Every edit goes through `engine::test`; `Test::with_options` is new and keeps the length and
+   what rule 17 brings back. "Before You Start" and "Start" come with task 11, and step mode's
+   page with task 10. The dialog of task 8 opens from "Choose…", and a saved choice it replaces is
+   stored back. `Setup` is tested for every kind on the five machines: the groups and rows,
+   defaults and estimates equal to the engine's, the ranges, the Run row's choices, the
+   instruction sets, the order and its ranking, the memory rows, the pattern tests, the sensors
+   of "Settled When" (22, 21, 10, 4 and none), the three forms of the stop, and Memory set to 8
+   rounds, then Until stopped, then a pattern edited, then a step appended, giving back 8 rounds.
+   The values that come from the recordings differ from ui.md's samples, as the estimates of task
+   7 did: A's memory reads 26.1 GiB free of 60.7 GiB, not 34.2 of 64.0; B ranks its cores 64 to 61
+   and 37, not 70 to 66 and 41; and E's Processor and Memory takes 1 GiB at most, the headroom of
+   rule 12 being 1 GiB there. The memory engine's version is the application's, "0.0.0" until the
+   release sets one. The capture adds state 3 on the five machines and state 14 on E: 84 shots.
+   `make demo-check` opens Core by Core on A, changes "Run" and sees its estimate, and finds the
+   Processor Diagnostic unavailable on E. It now shows its window, because a key press reaches
+   only a realized widget, with `GSK_RENDERER=cairo` as the capture has, since Vulkan warned at
+   the window's end on the headless compositor. The rows were checked by hand on A, B and E in its
+   shots (`GST_CHECK_SHOTS`). The low findings of task 8's review are fixed here: a replaced
+   choice is reported, a list of every CPU reads "All", and the legend is a group. The engine's
+   option ranges are public now, and the spin rows take theirs from `Setup`, tested against
+   them. A setup page opens only for the last request, while the main page is still shown, and
+   `make demo-check` sees two quick requests open the second page only and a request overtaken by
+   Alt+2 open none. The pattern rows are updated in place, so a key press keeps its focus, and on
+   D "Cores to Skip" names the package.
+10. **Sequences and their editor.** **Done** on 2026-12-06: `SequencePage`, an
+    `AdwNavigationPage` with its own template, over `Editor` in `src/sequence_model.rs`, next to
+    `setup_model.rs`. The page shows ui.md 1436 to 1520: a built-in sequence read-only under its
+    card, whose "Duplicate" saves the copy and opens its page, as "New Sequence" now does; for the
+    user's own the row "Name" (the title follows it, a name is saved at once, and rule 19 settles
+    it when the window pops the page or closes), the steps in a `GtkListBox` with drag and drop on
+    the whole row (dimmed while dragged, a line in the accent colour at the top or bottom edge
+    where it lands) and the step menu ("Options…", "Move Up", "Move Down", "Remove", each enabled
+    where it applies, the focus following the step), "Add Step" with the tests unavailable here
+    disabled, the total line, "Repeat" (1 to `Repeat::MAX`, new in the engine), "When a Step
+    Fails" and "Delete Sequence", whose alert returns to the main page with the toast "Sequence
+    deleted", as the row's "Delete" now does. "Options…" pushes the setup page in step mode;
+    its changes are stored in the step at once and saved through the queue of task 3, like every
+    edit, and a deleted sequence's page saves nothing more. `Setup::set_last` is gone: a step
+    changes place only on the sequence page, where `Sequence` gives a step that stops being the
+    last its end. "Start" logs until task 11. Settled in ui.md: the other names include the
+    built-in ones as shown, and a name holds at most 200 characters. Unit tests without a display:
+    the steps and the total on A, E's skipped Processor Diagnostic left out of the estimate, no
+    "Start" when no step runs, moves by the menu and by drops, adding and removing down to one
+    step, until stopped only last (appended after, moved first, stored into an earlier step), the
+    name settled against built-in and the user's names, the built-in sequence refusing every
+    edit, opening a page by its id, and an edited sequence saved with `file::save` and read back
+    equal with `file::load`. `make demo-check` opens state 4 on E, then on A edits a new
+    sequence through "Add Step", "Move Up" (the focus on the moved step's menu), a drop, "Remove"
+    and a step's options, renames it "Quick Check" and finds "Quick Check (2)" in its file and the
+    Test view once the page is left, sees "Overnight" read-only, and deletes the sequence from its
+    page, which stays deleted after the queue's delay. The capture adds state 4 on the five
+    machines: 104 shots, byte-identical in two runs; A reads "About 2 h 04 min in all, 2 times
+    through." as ui.md does, and E "About 38 min in all, 2 times through. One step is skipped on
+    this machine." Dragging with the mouse is the maintainer's hands-on check: the headless
+    compositor has no pointer, so the check drives the drop itself.
+11. **Warnings and Start.** **Done** on 2026-12-06: `src/start.rs`, without GTK, prepares every
+    start for the window and the harness alike: `StartInput` (the test or the sequence, its
+    origin, the safety settings resolved against the machine, a span only the harness sets) and
+    `start::prepare`, which gives the request of `engine::session` and its warnings on the
+    conditions `MachineSource::gather` collects. The setup page shows "Before You Start" and starts
+    at once; the quick-check card, Ctrl+Return, a sequence's menu and its page open the alert
+    "Start with warnings" when a warning applies. The lock is read again when a start is prepared
+    and when "Start Anyway" is chosen, and a run that began meanwhile gives the toast "A test is
+    already running". "Start" logs the request at the debug level until M4b. The harness gains
+    `--dry-run`, `--demo` and `--condition`, `--built-in`, and a flag for every option of the
+    setup page it could not express (architecture.md, "The harness"); its existing flags keep their
+    form. The engine's request types serialise for the line. Unit tests: on the five demo machines,
+    with no condition, each alone and all four, and four sets of preferences (one with a limit of
+    93.3 °C, 200 °F stored to a tenth, which `--temperature-limit` now takes), the window's
+    `Prepared` equals the dry run's for each kind's defaults, a set of changed options per kind,
+    both built-in sequences and a user's sequence (1560 comparisons); the spans of `make
+    harness-check` give the requests they gave before; the new options are parsed and refused where
+    they do not apply, a length on Cooling included; and a start is refused as the session would
+    refuse it, though only its steps are planned, so the sequence page asks at each edit. `make
+    harness-check` runs three dry runs of the installed binary against `tests/prepared/`, which a
+    unit test checks against the window. `make demo-check` sees the
+    warnings of state 5 on A, a sequence of the Processor Diagnostic alone without "Start" on E,
+    and the unavailable Diagnostic's Start action disabled. Its second part
+    (`src/start_check.rs`) runs the real window on this machine, with every engine present as far
+    as the inventory looks: the requests of All Cores for 15 minutes and of the Quick Check equal
+    those of `--dry-run`, with neither a load nor a run warned of; with busy loops on half of the
+    logical CPUs both warn of the load; a run lock taken while the alert is open refuses "Start
+    Anyway" with the toast; and with the lock held both warn of the run and the alert opens with
+    "Start Anyway" disabled. The lock is taken by the check itself, as a run takes it, since the
+    host has no engines to run. The check found the setup page's "Start" action enabled for a test
+    that cannot run here, its button only hidden: the action is now disabled with it, as the
+    sequence page's is. The capture adds state 5 on the five machines, All Cores with Power Saver
+    on, B and C on battery and A, D and E loaded: 124 shots. Its first run drew three dark shots of
+    state 5 blank, because the page rebuilt its warning rows at every poll of the conditions; the
+    rows are now updated in place, so a poll that changes nothing redraws nothing, and two more
+    runs were byte-identical to each other and to the good run before. A start asked for while
+    another is prepared or waits in its alert is ignored (`make demo-check` presses Ctrl+Return
+    twice and sees one alert at most), and one prepared for a machine the view no longer shows is
+    dropped. The dry run lets the main context run while it samples, and reads the power profile
+    at the end. The low findings of task 10's review are fixed here too: "Add Step" stops at the
+    sequence's limit of steps, a new sequence's page opens only over the page it was asked from,
+    and a sequence's pages save nothing while its deletion is pending; should it fail, a page
+    saves what it held back meanwhile, such as a name settled when it was left.
 
 ## M4b: the run
 
@@ -693,8 +945,11 @@ application has to be taken before this milestone, since the name is in the meta
 ## M6: Sensors, Hardware, History, and the command line
 
 - Sensors: devices and values, statistics, renaming, hiding, pinning, sparklines, derived power.
+  Pinning adds the pinned sensors to the run record's checkpoint, as an optional field that older
+  records lack, so the card for an interrupted run shows their last values (ui.md 944).
 - Hardware: processor, memory with slots and SPD, machine, versions; copy as text.
-- History: the list, opening a past run, interrupted runs, deleting, retention.
+- History: the list, opening a past run, interrupted runs, deleting, retention. The result page
+  brings "Open Result" to the Test view's card for an interrupted run (ui.md 961).
 - Export as text and JSON. Preferences. The shortcuts and About dialogs.
 - The command line for users, in every build, handled before GTK starts as the harness is:
   `gst run` (a test or a sequence, with the options of the Test view, progress on the terminal,

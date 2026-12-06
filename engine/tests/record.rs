@@ -161,6 +161,7 @@ fn selected(kind: Kind, cpus: &[u32]) -> StepSetup {
 
 fn info(steps: Vec<StepSetup>, cpus: u32, limit: Option<Limit>) -> RunInfo {
     RunInfo {
+        origin: None,
         format: FORMAT,
         title: "All Cores".to_owned(),
         setup: Setup {
@@ -882,4 +883,34 @@ fn two_channels_of_one_identity_keep_their_own_columns() {
             "1,4000000,70000,55000",
         ]
     );
+}
+
+/// `origin` is kept in `run.json`, and a record written before it loads with none (format 1
+/// unchanged).
+#[test]
+fn the_origin_is_kept_and_an_older_record_has_none() {
+    let mut quick_check = info(vec![], 2, None);
+    quick_check.origin = Some(engine::record::Origin::BuiltIn(
+        engine::sequence::BuiltIn::QuickCheck,
+    ));
+    let json = serde_json::to_value(&quick_check).expect("serialisable");
+    assert_eq!(
+        json["origin"],
+        serde_json::json!({ "built_in": "quick_check" })
+    );
+    let back: RunInfo = serde_json::from_value(json).expect("loads");
+    assert_eq!(back.origin, quick_check.origin);
+
+    let mut test = info(vec![], 2, None);
+    test.origin = Some(engine::record::Origin::Test(engine::test::Kind::AllCores));
+    let json = serde_json::to_value(&test).expect("serialisable");
+    assert_eq!(json["origin"], serde_json::json!({ "test": "all_cores" }));
+
+    let older = serde_json::to_value(info(vec![], 2, None)).expect("serialisable");
+    assert!(
+        older.get("origin").is_none(),
+        "no origin is written as none"
+    );
+    let back: RunInfo = serde_json::from_value(older).expect("an older record loads");
+    assert_eq!(back.origin, None);
 }

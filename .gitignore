@@ -40,6 +40,9 @@ desktop.ini
 build/
 /builddir/
 
+# --- The demo's captures (make demo-capture) ---
+/_demo/
+
 # --- Flatpak ---
 .flatpak-builder/
 /_flatpak/
@@ -51,6 +54,8 @@ build/
 
 # --- gettext ---
 *.mo
+# The catalogue the gst-pot target writes into po/; generated from the sources, not kept.
+/po/gst.pot
 
 # --- Legacy Python application (until M8) ---
 *.egg-info/

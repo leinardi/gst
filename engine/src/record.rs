@@ -39,8 +39,10 @@ use rustix::{fs::FlockOperation, io::Errno};
 
 use crate::{
     safety::{Safety, package_temperature},
+    sequence::BuiltIn,
     state::{Counts, ERROR_CAP, Outcome, RunState, Setup, StepState},
     supervisor::{EventKind, FirstError, RunEvent},
+    test::Kind,
 };
 
 /// The version of every file of a record.
@@ -97,14 +99,20 @@ pub enum Profile {
     Development,
 }
 
+/// The name of the application's directory under an XDG home: `gst`, or `gst-devel` for a
+/// development build, so that the two builds keep their files apart.
+#[must_use]
+pub const fn app_dir_name(profile: Profile) -> &'static str {
+    match profile {
+        Profile::Default => "gst",
+        Profile::Development => "gst-devel",
+    }
+}
+
 /// `$XDG_DATA_HOME/gst/runs`, or `gst-devel` for a development build.
 #[must_use]
 pub fn runs_dir(data_home: &Path, profile: Profile) -> PathBuf {
-    let name = match profile {
-        Profile::Default => "gst",
-        Profile::Development => "gst-devel",
-    };
-    data_home.join(name).join("runs")
+    data_home.join(app_dir_name(profile)).join("runs")
 }
 
 /// `run.json`: what ran and on what, written once at the start.
@@ -126,6 +134,23 @@ pub struct RunInfo {
     pub versions: BTreeMap<String, String>,
     /// The hardware snapshot, as `machine` serialises it.
     pub snapshot: serde_json::Value,
+    /// Where the run came from; `None` in a record written before it was kept, which counts for no
+    /// "Last run" caption.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<Origin>,
+}
+
+/// Where a run came from: a test started on its own, a built-in sequence or one of the user's.
+/// It decides which "Last run" caption of the Test view the run counts for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Origin {
+    /// A test on its own, from its setup page.
+    Test(Kind),
+    /// A built-in sequence.
+    BuiltIn(BuiltIn),
+    /// One of the user's sequences.
+    Sequence,
 }
 
 /// The last values of a run, every [`CHECKPOINT`].

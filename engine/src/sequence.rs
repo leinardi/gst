@@ -66,13 +66,15 @@ pub struct Repeat(u8);
 impl Repeat {
     /// Once.
     pub const ONCE: Self = Self(1);
+    /// The most times through.
+    pub const MAX: Self = Self(50);
 
     /// # Errors
     ///
     /// [`SequenceError::Repeat`] outside 1 to 50.
     pub fn new(times: u64) -> Result<Self, SequenceError> {
         match u8::try_from(times) {
-            Ok(times @ 1..=50) => Ok(Self(times)),
+            Ok(times) if (Self::ONCE.0..=Self::MAX.0).contains(&times) => Ok(Self(times)),
             Ok(_) | Err(_) => Err(SequenceError::Repeat(times)),
         }
     }
@@ -98,7 +100,8 @@ pub enum OnFailure {
 }
 
 /// The built-in sequences (rule 10).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
 pub enum BuiltIn {
     /// "Quick Check".
     QuickCheck,

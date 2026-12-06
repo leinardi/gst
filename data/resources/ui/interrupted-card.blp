@@ -1,0 +1,72 @@
+using Gtk 4.0;
+using Adw 1;
+// The card "The Last Test Did Not Finish" (ui.md 926 to 968). Its text and pairs come from the
+// record; in a narrow window the badge goes above the body and each value under its label.
+template $StressInterruptedCard: Adw.Bin {
+  child: Box layout {
+    spacing: 18;
+
+    styles [
+      "card",
+      "interrupted-card",
+    ]
+
+    accessibility {
+      label: _("The Last Test Did Not Finish");
+    }
+
+    Image badge {
+      icon-name: "gst-state-interrupted-symbolic";
+      accessible-role: presentation;
+      pixel-size: 28;
+      halign: center;
+      valign: start;
+
+      styles [
+        "round-badge",
+        "interrupted",
+      ]
+    }
+
+    Box {
+      orientation: vertical;
+      spacing: 10;
+      hexpand: true;
+
+      Label title {
+        label: _("The Last Test Did Not Finish");
+        xalign: 0;
+        wrap: true;
+
+        styles [
+          "title-4",
+        ]
+      }
+
+      Label text {
+        xalign: 0;
+        wrap: true;
+      }
+
+      Box pairs {
+        orientation: vertical;
+        spacing: 6;
+      }
+
+      Box {
+        spacing: 8;
+        margin-top: 4;
+
+        Button {
+          label: _("Dismiss");
+          action-name: "test.dismiss-interrupted";
+
+          styles [
+            "pill",
+            "flat",
+          ]
+        }
+      }
+    }
+  };
+}

@@ -1,0 +1,253 @@
+using Gtk 4.0;
+using Adw 1;
+// The setup page of a test (ui.md 1132 to 1350): an introduction, then the groups the test and the
+// machine have, or only a status page when the test cannot run here. The page shows and hides its
+// groups and rows, fills its combo rows and gives its spin rows their ranges, from the model.
+template $StressSetupPage: Adw.NavigationPage {
+  tag: "setup";
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      [end]
+      Button start {
+        label: _("Start");
+        action-name: "setup.start";
+
+        styles [
+          "suggested-action",
+        ]
+      }
+    }
+
+    content: Stack stack {
+      StackPage {
+        name: "unavailable";
+
+        child: Adw.StatusPage unavailable {
+          icon-name: "action-unavailable-symbolic";
+          title: _("Not Available on This Machine");
+        };
+      }
+
+      StackPage {
+        name: "options";
+
+        child: ScrolledWindow {
+          hscrollbar-policy: never;
+
+          child: Adw.Clamp {
+            maximum-size: 760;
+
+            child: Box {
+              orientation: vertical;
+              spacing: 24;
+              margin-top: 24;
+              margin-bottom: 24;
+              margin-start: 12;
+              margin-end: 12;
+
+              Box {
+                spacing: 18;
+
+                Box {
+                  halign: center;
+                  valign: start;
+
+                  styles [
+                    "quick-tile",
+                  ]
+
+                  Image icon {
+                    accessible-role: presentation;
+                    pixel-size: 32;
+                    hexpand: true;
+                    halign: center;
+                    valign: center;
+                  }
+                }
+
+                Box {
+                  orientation: vertical;
+                  spacing: 6;
+                  hexpand: true;
+                  valign: center;
+
+                  Label description {
+                    xalign: 0;
+                    wrap: true;
+
+                    styles [
+                      "dim-label",
+                    ]
+                  }
+
+                  Label engine {
+                    xalign: 0;
+                    wrap: true;
+
+                    styles [
+                      "caption",
+                      "dim-label",
+                    ]
+                  }
+                }
+              }
+
+              Adw.PreferencesGroup before {
+                title: _("Before You Start");
+                description: _("These may spoil the result. The test still starts if you want it to.");
+                visible: false;
+              }
+
+              Adw.PreferencesGroup duration {
+                title: _("Duration");
+
+                Adw.ComboRow run {
+                  title: _("Run");
+                }
+
+                Adw.SpinRow rounds {
+                  title: _("Rounds");
+
+                  adjustment: Adjustment {};
+                }
+
+                Adw.SpinRow minutes {
+                  title: _("Minutes");
+
+                  adjustment: Adjustment {};
+                }
+              }
+
+              Adw.PreferencesGroup cooling {
+                title: _("Duration");
+                description: _("The test ends by itself when the temperatures have settled.");
+
+                Adw.SpinRow maximum {
+                  title: _("Maximum Time");
+                  subtitle: _("Minutes");
+
+                  adjustment: Adjustment {};
+                }
+
+                Adw.ComboRow settle {
+                  title: _("Settled When");
+                  subtitle: _("This temperature stops rising");
+                }
+              }
+
+              Adw.PreferencesGroup processor {
+                title: _("Processor");
+                description: _("The defaults suit most machines.");
+
+                Adw.ComboRow size {
+                  title: _("Computation Size");
+                  subtitle: _("Small sizes stay in the cache and make the most heat");
+                }
+
+                Adw.ComboRow instruction_set {
+                  title: _("Instruction Set");
+                }
+
+                Adw.ActionRow cpus {
+                  title: _("Logical CPUs");
+
+                  [suffix]
+                  Button {
+                    label: _("Choose…");
+                    valign: center;
+                    action-name: "setup.choose-cpus";
+                  }
+                }
+              }
+
+              Adw.PreferencesGroup core_by_core {
+                title: _("Core by Core");
+
+                Adw.SpinRow core_time {
+                  title: _("Time on Each Core");
+                  subtitle: _("Minutes");
+                  digits: 1;
+
+                  adjustment: Adjustment {};
+                }
+
+                Adw.ComboRow order {
+                  title: _("Order");
+                }
+
+                Adw.SwitchRow both_threads {
+                  title: _("Load Both Threads of a Core");
+                  subtitle: _("Off: one thread per core, so the core reaches its highest clock");
+                }
+
+                Adw.ActionRow skip {
+                  title: _("Cores to Skip");
+
+                  [suffix]
+                  Button {
+                    label: _("Choose…");
+                    valign: center;
+                    action-name: "setup.choose-skip";
+                  }
+                }
+              }
+
+              Adw.PreferencesGroup memory {
+                title: _("Memory");
+
+                Adw.SpinRow memory_size {
+                  title: _("Memory to Test, GiB");
+                  digits: 1;
+
+                  adjustment: Adjustment {};
+                }
+
+                Adw.SpinRow threads {
+                  title: _("Threads");
+
+                  adjustment: Adjustment {};
+                }
+
+                Adw.ExpanderRow patterns {
+                  title: _("Pattern Tests");
+                }
+              }
+
+              Adw.PreferencesGroup safety {
+                title: _("Safety and Errors");
+                description: _("The same settings as in Preferences.");
+
+                Adw.SwitchRow stop {}
+
+                Adw.SpinRow stop_at {
+                  adjustment: Adjustment {
+                    lower: 50;
+                    upper: 110;
+                    step-increment: 1;
+                  };
+                }
+
+                Adw.SwitchRow stop_on_battery {
+                  title: _("Stop When Switched to Battery");
+                }
+
+                Adw.ComboRow first_error {
+                  title: _("When an Error Is Found");
+
+                  model: StringList {
+                    strings [
+                      _("Continue, to find every failing core"),
+                      _("Stop at the first error"),
+                    ]
+                  };
+                }
+              }
+            };
+          };
+        };
+      }
+    };
+  };
+}

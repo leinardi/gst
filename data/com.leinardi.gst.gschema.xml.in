@@ -2,16 +2,59 @@
 <schemalist gettext-domain="@gettext-package@">
   <schema id="@app-id@" path="@app-path@">
     <key name="window-width" type="i">
-      <default>800</default>
+      <default>1220</default>
       <summary>Window width</summary>
     </key>
     <key name="window-height" type="i">
-      <default>600</default>
+      <default>720</default>
       <summary>Window height</summary>
     </key>
     <key name="is-maximized" type="b">
       <default>false</default>
       <summary>Window maximized state</summary>
+    </key>
+    <key name="temperature-unit" type="s">
+      <choices>
+        <choice value="celsius"/>
+        <choice value="fahrenheit"/>
+      </choices>
+      <default>"celsius"</default>
+      <summary>Temperature unit</summary>
+      <description>The unit every temperature is shown in.</description>
+    </key>
+    <key name="temperature-stop" type="s">
+      <choices>
+        <choice value="machine"/>
+        <choice value="on"/>
+        <choice value="off"/>
+      </choices>
+      <default>"machine"</default>
+      <summary>Stop at a temperature</summary>
+      <description>Whether a run stops when the processor gets too hot. "machine" until the user sets it: on where the processor reports a limit, off where it does not.</description>
+    </key>
+    <key name="temperature-limit" type="md">
+      <default>nothing</default>
+      <summary>Temperature limit</summary>
+      <description>The temperature a run stops at, in degrees Celsius to a tenth, from 50 to 110; nothing until the user sets one, and the processor's reported limit or 95 °C applies.</description>
+    </key>
+    <key name="stop-on-battery" type="b">
+      <default>true</default>
+      <summary>Stop when switched to battery</summary>
+      <description>Whether a run on a laptop stops when it switches to battery.</description>
+    </key>
+    <key name="when-error-found" type="s">
+      <choices>
+        <choice value="continue"/>
+        <choice value="stop"/>
+      </choices>
+      <default>"continue"</default>
+      <summary>When an error is found</summary>
+      <description>Whether a run continues to find every failing core, or stops at the first error.</description>
+    </key>
+    <key name="dismissed-interrupted-run" type="s">
+      <default>""</default>
+      <summary>Dismissed interrupted run</summary>
+      <description>The directory name of the interrupted run whose card the user dismissed; a later interrupted run shows its card again.</description>
     </key>
   </schema>
 </schemalist>

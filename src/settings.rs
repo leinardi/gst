@@ -1,0 +1,287 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The preferences the Test view reads and writes, typed over `GSettings` (architecture.md,
+//! "Persistence"). Preferences (M6) binds the same keys.
+
+use engine::supervisor::FirstError;
+use gtk::{gio, glib, prelude::*};
+
+use crate::words::format::TemperatureUnit;
+
+/// `temperature-unit`.
+pub(crate) const TEMPERATURE_UNIT: &str = "temperature-unit";
+/// `temperature-stop`.
+pub(crate) const TEMPERATURE_STOP: &str = "temperature-stop";
+/// `temperature-limit`.
+pub(crate) const TEMPERATURE_LIMIT: &str = "temperature-limit";
+/// `stop-on-battery`.
+pub(crate) const STOP_ON_BATTERY: &str = "stop-on-battery";
+/// `when-error-found`.
+pub(crate) const WHEN_ERROR_FOUND: &str = "when-error-found";
+/// `dismissed-interrupted-run`.
+pub(crate) const DISMISSED_INTERRUPTED_RUN: &str = "dismissed-interrupted-run";
+
+/// The lowest temperature limit the user can set, in degrees Celsius (ui.md 1348).
+pub(crate) const LIMIT_MIN: f64 = 50.0;
+/// The highest temperature limit the user can set, in degrees Celsius.
+pub(crate) const LIMIT_MAX: f64 = 110.0;
+
+/// The temperature stop as the user left it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum TemperatureStop {
+    /// Never set: on where the processor reports a limit, off where it does not (ui.md 1337 to
+    /// 1346), decided against the machine when a run starts.
+    Machine,
+    /// On.
+    On,
+    /// Off.
+    Off,
+}
+
+impl TemperatureStop {
+    /// Whether the stop is on, given the limit this processor reports, in millidegrees Celsius.
+    pub(crate) const fn enabled(self, reported_limit: Option<i64>) -> bool {
+        match self {
+            Self::Machine => reported_limit.is_some(),
+            Self::On => true,
+            Self::Off => false,
+        }
+    }
+}
+
+/// The unit temperatures are shown in.
+pub(crate) fn temperature_unit(settings: &gio::Settings) -> TemperatureUnit {
+    match settings.string(TEMPERATURE_UNIT).as_str() {
+        "fahrenheit" => TemperatureUnit::Fahrenheit,
+        _ => TemperatureUnit::Celsius,
+    }
+}
+
+/// Sets the unit temperatures are shown in.
+///
+/// # Errors
+///
+/// When the key is not writable (locked down by the administrator).
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Preferences, in M6, sets the unit; the window only reads it"
+    )
+)]
+pub(crate) fn set_temperature_unit(
+    settings: &gio::Settings,
+    unit: TemperatureUnit,
+) -> Result<(), glib::BoolError> {
+    let value = match unit {
+        TemperatureUnit::Celsius => "celsius",
+        TemperatureUnit::Fahrenheit => "fahrenheit",
+    };
+    settings.set_string(TEMPERATURE_UNIT, value)
+}
+
+/// The temperature stop.
+pub(crate) fn temperature_stop(settings: &gio::Settings) -> TemperatureStop {
+    match settings.string(TEMPERATURE_STOP).as_str() {
+        "on" => TemperatureStop::On,
+        "off" => TemperatureStop::Off,
+        _ => TemperatureStop::Machine,
+    }
+}
+
+/// Turns the temperature stop on or off; from then on the machine's default no longer applies.
+///
+/// # Errors
+///
+/// When the key is not writable.
+pub(crate) fn set_temperature_stop(
+    settings: &gio::Settings,
+    stop: TemperatureStop,
+) -> Result<(), glib::BoolError> {
+    let value = match stop {
+        TemperatureStop::Machine => "machine",
+        TemperatureStop::On => "on",
+        TemperatureStop::Off => "off",
+    };
+    settings.set_string(TEMPERATURE_STOP, value)
+}
+
+/// The user's temperature limit in degrees Celsius, if they set one; a stored value outside the
+/// range counts as none.
+pub(crate) fn temperature_limit(settings: &gio::Settings) -> Option<f64> {
+    settings
+        .value(TEMPERATURE_LIMIT)
+        .get::<Option<f64>>()
+        .flatten()
+        .filter(|limit| (LIMIT_MIN..=LIMIT_MAX).contains(limit))
+}
+
+/// Sets the user's temperature limit, in degrees Celsius, rounded to a tenth and kept in range.
+///
+/// # Errors
+///
+/// When the key is not writable.
+pub(crate) fn set_temperature_limit(
+    settings: &gio::Settings,
+    celsius: f64,
+) -> Result<(), glib::BoolError> {
+    let limit = ((celsius * 10.0).round() / 10.0).clamp(LIMIT_MIN, LIMIT_MAX);
+    settings.set_value(TEMPERATURE_LIMIT, &Some(limit).to_variant())
+}
+
+/// Whether a run on a laptop stops when it switches to battery.
+pub(crate) fn stop_on_battery(settings: &gio::Settings) -> bool {
+    settings.boolean(STOP_ON_BATTERY)
+}
+
+/// What a run does at its first error.
+pub(crate) fn first_error(settings: &gio::Settings) -> FirstError {
+    match settings.string(WHEN_ERROR_FOUND).as_str() {
+        "stop" => FirstError::Stop,
+        _ => FirstError::GoOn,
+    }
+}
+
+/// Sets what a run does at its first error.
+///
+/// # Errors
+///
+/// When the key is not writable.
+pub(crate) fn set_first_error(
+    settings: &gio::Settings,
+    first_error: FirstError,
+) -> Result<(), glib::BoolError> {
+    let value = match first_error {
+        FirstError::GoOn => "continue",
+        FirstError::Stop => "stop",
+    };
+    settings.set_string(WHEN_ERROR_FOUND, value)
+}
+
+/// The safety preferences of a start, the temperature stop as stored.
+pub(crate) fn preferences(settings: &gio::Settings) -> crate::start::Preferences {
+    crate::start::Preferences {
+        stop: temperature_stop(settings),
+        limit_celsius: temperature_limit(settings),
+        stop_on_battery: stop_on_battery(settings),
+        first_error: first_error(settings),
+    }
+}
+
+/// The directory name of the interrupted run whose card the user dismissed; empty for none.
+pub(crate) fn dismissed_interrupted_run(settings: &gio::Settings) -> glib::GString {
+    settings.string(DISMISSED_INTERRUPTED_RUN)
+}
+
+/// Remembers that the card of the interrupted run in `name` was dismissed (rule 46).
+///
+/// # Errors
+///
+/// When the key is not writable.
+pub(crate) fn dismiss_interrupted_run(
+    settings: &gio::Settings,
+    name: &str,
+) -> Result<(), glib::BoolError> {
+    settings.set_string(DISMISSED_INTERRUPTED_RUN, name)
+}
+
+#[cfg(test)]
+mod tests {
+    use std::{fs, process::Command};
+
+    use tempfile::TempDir;
+
+    use super::*;
+
+    /// The schema id the tests compile the real schema under.
+    const SCHEMA_ID: &str = "com.leinardi.gst.Test";
+
+    /// The application's real schema, compiled with `--strict` into a temporary directory, with
+    /// settings on a memory backend of their own: no test sees another's values or the user's.
+    fn test_settings() -> (TempDir, gio::Settings) {
+        let dir = TempDir::new().expect("a temporary directory can be created");
+        let source = include_str!("../data/com.leinardi.gst.gschema.xml.in")
+            .replace("@app-id@", SCHEMA_ID)
+            .replace("@app-path@", "/com/leinardi/gst/Test/")
+            .replace("@gettext-package@", "gst");
+        fs::write(dir.path().join(format!("{SCHEMA_ID}.gschema.xml")), source)
+            .expect("the schema can be written");
+        // meson setup requires it too, so it is there wherever the application builds.
+        let status = Command::new("glib-compile-schemas")
+            .arg("--strict")
+            .arg(dir.path())
+            .status()
+            .expect("glib-compile-schemas runs");
+        assert!(status.success(), "glib-compile-schemas failed: {status}");
+        let source = gio::SettingsSchemaSource::from_directory(dir.path(), None, false)
+            .expect("the compiled schema loads");
+        let schema = source
+            .lookup(SCHEMA_ID, false)
+            .expect("the compiled schema has the application's schema");
+        let backend = gio::memory_settings_backend_new();
+        let settings = gio::Settings::new_full(&schema, Some(&backend), None);
+        (dir, settings)
+    }
+
+    #[test]
+    fn the_defaults_of_the_test_view() {
+        // ui.md 646 to 673 and 1337 to 1353.
+        let (_dir, settings) = test_settings();
+        assert_eq!(temperature_unit(&settings), TemperatureUnit::Celsius);
+        assert_eq!(temperature_stop(&settings), TemperatureStop::Machine);
+        assert_eq!(temperature_limit(&settings), None);
+        assert!(stop_on_battery(&settings));
+        assert_eq!(first_error(&settings), FirstError::GoOn);
+        assert_eq!(dismissed_interrupted_run(&settings), "");
+        assert_eq!(settings.int("window-width"), 1220);
+        assert_eq!(settings.int("window-height"), 720);
+        assert!(!settings.boolean("is-maximized"));
+    }
+
+    #[test]
+    fn the_machine_default_follows_the_processor() {
+        assert!(TemperatureStop::Machine.enabled(Some(100_000)));
+        assert!(!TemperatureStop::Machine.enabled(None));
+        assert!(TemperatureStop::On.enabled(None));
+        assert!(!TemperatureStop::Off.enabled(Some(100_000)));
+    }
+
+    #[test]
+    fn values_round_trip() {
+        let (_dir, settings) = test_settings();
+        set_temperature_unit(&settings, TemperatureUnit::Fahrenheit).expect("writable");
+        assert_eq!(temperature_unit(&settings), TemperatureUnit::Fahrenheit);
+        set_temperature_stop(&settings, TemperatureStop::Off).expect("writable");
+        assert_eq!(temperature_stop(&settings), TemperatureStop::Off);
+        set_temperature_limit(&settings, 92.46).expect("writable");
+        assert_eq!(temperature_limit(&settings), Some(92.5));
+        set_temperature_limit(&settings, 140.0).expect("writable");
+        assert_eq!(temperature_limit(&settings), Some(LIMIT_MAX));
+        set_first_error(&settings, FirstError::Stop).expect("writable");
+        assert_eq!(first_error(&settings), FirstError::Stop);
+        dismiss_interrupted_run(&settings, "1764000000000").expect("writable");
+        assert_eq!(dismissed_interrupted_run(&settings), "1764000000000");
+    }
+
+    #[test]
+    fn a_limit_out_of_range_counts_as_none() {
+        let (_dir, settings) = test_settings();
+        settings
+            .set_value(TEMPERATURE_LIMIT, &Some(20.0_f64).to_variant())
+            .expect("writable");
+        assert_eq!(temperature_limit(&settings), None);
+    }
+}

@@ -230,6 +230,12 @@ that stays usable down to about 400 pixels. The content of a view is centred wit
 1180 pixels; the test chooser is limited to 920 pixels and the setup and sequence pages to 760
 pixels (an AdwClamp). (Main 2447, 2454; gst.css 33-35; brief 490-491)
 
+The application opens at 1220 by 720 pixels the first time and keeps its size and maximised state
+after that; its minimum is 360 by 294 (settled in M4a). The width is the prototype's, inside the
+brief's range; the height is the largest that fits the 1366 by 768 screens of the laptops at hand
+under GNOME's top bar, since the prototype's 856 does not. The narrow layout applies below 600 sp
+(rule 9), through one AdwBreakpoint on `max-width: 599sp`.
+
 ### Header bar of the main page
 
 The main page has an AdwHeaderBar with three parts. (Main 2391-2407)
@@ -951,10 +957,14 @@ is its title. (Main 35-48, 1830-1834, 2133-2137)
      Tctl" "73.5 °C", "Last Core 5 clock" "4.68 GHz", "Last CPU Core Voltage" "1.333 V", "Last
      Water In" "37.4 °C", "Last CPU VRM Temperature" "48.6 °C"; on C a pinned fan reads "Last fan1"
      "3,374 RPM". A pair is left out when the machine lacks the value: E, with no temperature sensor
-     and no readable clock, shows no such pair. (Main 1744-1755)
-5. Two pill buttons: "Open Result" removes the card and opens the result page of that run;
-   "Dismiss" (flat) removes the card. Starting any run removes the card too (Main 2255), and so
-   does "Clear History" (Main 2337).
+     and no readable clock, shows no such pair. (Main 1744-1755) In the application the record's
+     checkpoint holds the package temperature, the clock and the core voltage, named as the
+     record's snapshot names their sensors; the pinned sensors join it with pinning, in M6, as a
+     field that older records lack. A core is numbered as the kernel numbers it (`core_id`), so a
+     laptop whose cores are numbered 0, 4, 8 … shows "Core 20" (settled in M4a).
+5. Two pill buttons: "Open Result" removes the card and opens the result page of that run (in
+   the application from M6, with the result page); "Dismiss" (flat) removes the card. Starting
+   any run removes the card too (Main 2255), and so does "Clear History" (Main 2337).
 
 The durations in this card use the one duration format of the prototype, described under
 "Estimates and duration formats", for example "17 min 40 s into the run" or "30 min 30 s into the
@@ -1071,6 +1081,9 @@ The application has more cases than the prototype (`engine::plan::Unavailable`, 
   may be used by the application (its affinity, set by `taskset` or a cgroup): "None of the chosen
   logical CPUs is available to GST."; when less than 64 MiB is free beyond the headroom: "Too
   little memory is free to test."
+- When no build of Mlucas runs on the processor (none of the instruction sets of the builds
+  installed): "No build of Mlucas runs on this processor." (settled in M4a, the wording of
+  `engine::plan::Unavailable::NoMlucasBuild`).
 
 #### Group "Sequences"
 
@@ -1088,7 +1101,9 @@ it pushes the sequence page.
   this machine; the estimate leaves them out. Examples on A: "Built in · All Cores, Memory · about
   12 min 11 s"; "Built in · All Cores, Core by Core, Memory, Processor and Memory · about 3 h 44
   min"; "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min". On E
-  the last one reads "… repeated 2 times · about 38 min".
+  the last one reads "… repeated 2 times · about 38 min". When no step is available on this
+  machine, the subtitle ends in " · not available on this machine" instead of an estimate (settled
+  in M4a).
 - Icon: "gst-quick" for the Quick Check, "view-list-ordered" for every other sequence.
 - Suffix: a flat menu button, icon "view-more", tooltip "Sequence Menu". Its menu has two sections.
   First: "Start", disabled while a test runs; it starts the sequence through the start dialog
@@ -1158,7 +1173,7 @@ a test runs. It holds one AdwActionRow, not activatable, per condition that appl
 | --- | --- | --- | --- |
 | The power profile is Power Saver | "power-profile-power-saver" | "Power Saver mode is on" | "Clocks are held down, so the load is lighter than usual. Switch to Balanced or Performance in the system menu." |
 | The machine is a laptop and runs on battery | "battery-level-70" | "The laptop runs on battery" | "Laptops limit power on battery, so the result is not a fair one. Plug it in to test at full power." |
-| Other programs load the processor: over the last 10 s of samples they used more than a quarter of all logical CPUs | "utilities-terminal" | "Something else is using the processor" | "38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down." The share and the two program names are fixed sample values. |
+| Other programs load the processor: over the last 10 s of samples they used more than a quarter of all logical CPUs | "utilities-terminal" | "Something else is using the processor" | "38 % of the processor is busy with other programs (cc1plus, tracker-miner-fs-3). The test and they will slow each other down." The share and the two program names are fixed sample values; the application names no programs, since its load samples carry none (settled in M4a): "38 % of the processor is busy with other programs. The test and they will slow each other down." |
 | Little memory is free (the memory test's default size would be below a quarter of all memory), and the test is Memory or Processor and Memory, or a sequence (the Quick Check too) has a step of one of them that is available on this machine | "dialog-warning" | "Little memory is free" | "Only {free} of {total} is free, so the memory test can cover only a small part of the memory." Example on A: "Only 3.1 GiB of 64.0 GiB is free, …". The prototype always shows 3.1 GiB, or the machine's free memory when that is less ("Only 2.9 GiB of 4.0 GiB is free, …" on E). |
 | A test is already running | "media-playback-start" | "A test is already running" | "Only one test or sequence runs at a time. Stop it first." |
 
@@ -1216,7 +1231,11 @@ temperatures have settled." (Main 252-257, 1877-1880)
 - An AdwComboRow "Settled When" with the subtitle "This temperature stops rising". The first choice,
   the default, is "Automatic: the slowest sensor". Then comes one choice per temperature sensor that
   reports a value, as "{name of the sensor} · {title of its device}", the name being the user's own
-  name for the sensor, else the driver's label, else the input name. Examples on A: "Tctl ·
+  name for the sensor, else the driver's label, else the input name. Settled in M4a: the title of
+  the device follows its driver: "Processor" for the processor's drivers, "Motherboard" for the
+  board's (`nct…`, `it87`, `asus…`), "Memory modules" (`spd5118`, `jc42`, `ee1004`), "Drive"
+  (`nvme`), "Graphics card", "System" (`acpitz`), "Wireless", and the driver's own name for any
+  other. The user's own names come with M6. Examples on A: "Tctl ·
   Processor", "Water In · Motherboard", "temp1 · Memory modules". A offers 22 sensors, B 21, C 10, D
   4.
 
@@ -1277,7 +1296,10 @@ Title "Core by Core", no description. (Main 269-278, 1863-1868)
 - An AdwActionRow "Cores to Skip" with a button "Choose…" as suffix, which opens the picker dialog.
   Its subtitle is "None", or the numbers of the skipped cores in ascending order: "Core {N}" for
   one, otherwise "Cores " followed by the numbers joined by ", " with " and " before the last, for
-  example "Core 3", "Cores 3 and 5", "Cores 1, 3 and 5" (Main 1669-1672).
+  example "Core 3", "Cores 3 and 5", "Cores 1, 3 and 5" (Main 1669-1672). Settled in M4a: on a
+  machine with more than one package, whose cores are numbered in each (D), the subtitle goes by
+  package, "Package {n}: core {N}" or "Package {n}: cores {list}", joined by " · ", for example
+  "Package 0: cores 3 and 5 · Package 1: core 3".
 
 The order of the cores (Main 950-956). Skipped cores are left out first; every round then goes
 through the same list.
@@ -1392,6 +1414,17 @@ legend, labelled "Legend", shows the two states of the mode with their shapes an
 machine with 24 cores or more (D) the cells shrink to the shape alone and the core headings are
 dropped; number and core stay in the tooltip (Main 1261-1264).
 
+Settled in M4a: what may be chosen follows the affinity of GST's process (`taskset`, a cpuset),
+since a test runs only there. A logical CPU outside it, or in "Cores to Skip" a core with none of
+its CPUs inside it, is shown but cannot be clicked. Its cell is hatched with the glyph
+"excluded", and its state word is "Outside the CPUs GST may use", as in "CPU 0 · Core 0, first
+thread · Outside the CPUs GST may use". The counts of the status text and of the subtitle ("All
+{n}", "{k} of {n}"), the reset buttons and the limits count only the CPUs and cores that can be
+chosen. A saved choice that would leave nothing to test here (a list of CPUs all outside the
+affinity, every core that could be tested skipped) opens as "All" or "None skipped". On D, whose
+cores are numbered 0 to 31 in each package, the same "Core {N}" appears once under each package
+heading.
+
 ### Sequence page
 
 The page is an AdwNavigationPage pushed over the main page; its title is the sequence's name. It
@@ -1411,7 +1444,9 @@ Content, in order:
    Test view follow it. When the page is left for anything but a step's options, the name is
    settled: an empty name goes back to the name the sequence had when the page was opened (or
    "Sequence" if there was none), and a name that another sequence already has gets " (2)"
-   appended, or " (3)" and so on until it is unique (Main 2081-2095).
+   appended, or " (3)" and so on until it is unique (Main 2081-2095). The other sequences are the
+   built-in ones, by the names they show, and the user's; closing the window leaves the page too.
+   A name holds at most 200 characters (settled in M4a).
 3. The section "Steps", with the accessible label "Steps": a heading "Steps" and, only for the
    user's own, a menu button "Add Step". Its menu lists the six test titles; a test that is
    unavailable on this machine is disabled. Choosing one appends a step with that test's default
@@ -1433,6 +1468,8 @@ Content, in order:
    step is skipped on this machine." or " {n} steps are skipped on this machine.", counting the
    steps of the list once. Example for Undervolt Check on A: "About 2 h 04 min in all, 2 times
    through."; on E: "About 38 min in all, 2 times through. One step is skipped on this machine."
+   When no step is available on this machine, the caption is "No step of this sequence can run on
+   this machine." (settled in M4a).
 6. A group "Sequence":
    - an AdwSpinRow "Repeat" with the subtitle "Times through the whole sequence": from 1 to 50;
    - an AdwComboRow "When a Step Fails" with the choices "Stop the sequence" and "Go on to the next
@@ -1773,7 +1810,9 @@ caption. (CpuMap 26-55; Main 1263-1283, 711-713, 764-767, 799, 831-832, 866)
   one CPU each).
 - C: "All cores" ("L3 4 MiB shared · L2 256 KiB per core"), 2 cores, CPUs 0 and 2, 1 and 3.
 - D: "Package 0" and "Package 1" (caption "4 core complexes"), each with four groups of 8 cores ("L3
-  32 MiB"): "Core complex 1" to "Core complex 4" in the first, "Core complex 5" to "Core complex 8"
+  32 MiB shared · L2 512 KiB per core", like A's; settled in M4a, where the prototype's shorter
+  caption follows no rule the other machines keep): "Core complex 1" to "Core complex 4" in the
+  first, "Core complex 5" to "Core complex 8"
   in the second; two CPUs per core (n and n + 64).
 - E: "Virtual processors" ("Cache layout not exposed"), 2 cores with one CPU each.
 
@@ -2886,8 +2925,9 @@ Anatomy of the map (custom element; a grid of cells, or a GtkGridView per group)
   complex 1" and "Core complex 2", each "L3 32 MiB shared · L2 512 KiB per core", 8 cores each. B:
   "Performance cores" with "L2 1.25 MiB per core" (6 cores), "Efficiency cluster 1" and "Efficiency
   cluster 2", each "L2 2 MiB shared" (4 cores each). C: "All cores" with "L3 4 MiB shared · L2 256
-  KiB per core". D: "Core complex 1" to "Core complex 8", each "L3 32 MiB", 8 cores each. E:
-  "Virtual processors" with "Cache layout not exposed".
+  KiB per core". D: "Core complex 1" to "Core complex 8", each "L3 32 MiB shared · L2 512 KiB per
+  core" (settled in M4a, as in the Run view), 8 cores each. E: "Virtual processors" with "Cache
+  layout not exposed".
 - Core: a box with a header line and one cell per logical CPU below it. The header has the bold name
   "Core {n}" (B numbers its cores 0, 4, 8, 12, 16, 20 and 24 to 31), a small badge "P" or "E" where
   cores have kinds, and here the preference rank as "★{rank}" in the accent colour where the system

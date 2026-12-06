@@ -42,15 +42,26 @@ pub enum OptionError {
     /// No pattern test, or one named twice.
     #[error("the pattern tests must be one to eight different tests")]
     Patterns,
+    /// Options of another kind than the test's.
+    #[error("options of {given} for a test of {test}")]
+    OtherKind {
+        /// The test's kind.
+        test: Kind,
+        /// The kind of the options given.
+        given: Kind,
+    },
 }
 
 /// An inclusive range of a numeric option, with a step from its start.
-struct Range {
+pub struct Range {
     option: &'static str,
     words: &'static str,
-    low: u64,
-    high: u64,
-    step: u64,
+    /// The lowest value.
+    pub low: u64,
+    /// The highest value.
+    pub high: u64,
+    /// The step between two values, from the lowest.
+    pub step: u64,
 }
 
 impl Range {
@@ -125,7 +136,7 @@ impl fmt::Display for Kind {
 }
 
 /// A fixed time of a test, in whole minutes: 1 to 2880 (the row "Minutes").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct Minutes(u16);
 
 impl Minutes {
@@ -138,7 +149,8 @@ impl Minutes {
     /// 8 hours.
     pub const EIGHT_HOURS: Self = Self(480);
 
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the time",
         words: "1 to 2880 minutes",
         low: 1,
@@ -168,7 +180,7 @@ impl Minutes {
 }
 
 /// A number of rounds: 1 to 100 (the row "Rounds").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct Rounds(u8);
 
 impl Rounds {
@@ -179,7 +191,8 @@ impl Rounds {
     /// Four rounds, the default of Memory.
     pub const FOUR: Self = Self(4);
 
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the rounds",
         words: "1 to 100",
         low: 1,
@@ -203,7 +216,8 @@ impl Rounds {
 }
 
 /// How long a test runs (the row "Run").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Length {
     /// For a fixed time: the three fixed choices and "For a custom time" alike.
     Minutes(Minutes),
@@ -279,7 +293,8 @@ impl fmt::Display for InstructionSet {
 }
 
 /// The logical CPUs a test runs on (the row "Logical CPUs").
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum CpuChoice {
     /// All of them ("All {n}").
     #[default]
@@ -310,7 +325,7 @@ impl CpuChoice {
 }
 
 /// The group "Processor" of All Cores and of Processor and Memory.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Processor {
     /// "Computation Size".
     pub size: ComputationSize,
@@ -321,14 +336,15 @@ pub struct Processor {
 }
 
 /// "Time on Each Core": 0.5 to 30 minutes in steps of 0.5, kept in half minutes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct CoreTime(u8);
 
 impl CoreTime {
     /// The default, 3 minutes.
     pub const DEFAULT: Self = Self(6);
 
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the time on each core",
         words: "30 to 1800 seconds in steps of 30",
         low: 30,
@@ -407,7 +423,7 @@ pub struct CoreRef {
 }
 
 /// The group "Core by Core".
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct CoreByCoreOptions {
     /// "Time on Each Core".
     pub time_on_each_core: CoreTime,
@@ -421,11 +437,12 @@ pub struct CoreByCoreOptions {
 
 /// "Memory to Test": at least 1 GiB, in steps of 0.5 GiB, kept in half GiB. The upper end is the
 /// machine's (what is free less the headroom), so the plan caps it, not this value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct MemorySize(u32);
 
 impl MemorySize {
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the memory to test",
         words: "1 GiB to 1 PiB in steps of 0.5 GiB",
         low: 2,
@@ -456,11 +473,12 @@ impl MemorySize {
 
 /// "Threads" of the memory test, at most the 8192 CPUs a kernel can have; the plan caps it to the
 /// CPUs the process may use.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct Threads(u32);
 
 impl Threads {
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the threads",
         words: "1 to 8192",
         low: 1,
@@ -537,7 +555,7 @@ impl Pattern {
 }
 
 /// "Pattern Tests": one to eight different tests, in the order they run.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Patterns(Vec<Pattern>);
 
 impl Patterns {
@@ -572,7 +590,7 @@ impl Default for Patterns {
 }
 
 /// The group "Memory". `None` is the default: most of what is free, and one thread per core.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct MemoryOptions {
     /// "Memory to Test".
     pub size: Option<MemorySize>,
@@ -583,14 +601,15 @@ pub struct MemoryOptions {
 }
 
 /// "Maximum Time" of Cooling: 10 to 180 minutes in steps of 5.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
 pub struct CoolingMaximum(u8);
 
 impl CoolingMaximum {
     /// The default, 45 minutes.
     pub const DEFAULT: Self = Self(45);
 
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the maximum time",
         words: "10 to 180 minutes in steps of 5",
         low: 10,
@@ -626,7 +645,8 @@ impl Default for CoolingMaximum {
 }
 
 /// "Settled When".
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum SettleSensor {
     /// "Automatic: the slowest sensor".
     #[default]
@@ -636,7 +656,8 @@ pub enum SettleSensor {
 }
 
 /// The options of each kind.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Options {
     /// All Cores.
     AllCores(Processor),
@@ -718,7 +739,7 @@ impl Options {
 }
 
 /// A test: its kind, how long it runs and its options.
-#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Test {
     length: Length,
     /// While the test runs until stopped: the rounds (Core by Core, Memory) or the time (the
@@ -821,6 +842,26 @@ impl Test {
         Ok(test)
     }
 
+    /// The same test with other options of its kind: its length, and the rounds or time it keeps
+    /// while it runs until stopped, stay (rule 17).
+    ///
+    /// # Errors
+    ///
+    /// [`OptionError::OtherKind`] for options of another kind.
+    pub fn with_options(&self, options: Options) -> Result<Self, OptionError> {
+        if options.kind() != self.kind() {
+            return Err(OptionError::OtherKind {
+                test: self.kind(),
+                given: options.kind(),
+            });
+        }
+        Ok(Self {
+            length: self.length,
+            kept: self.kept,
+            options,
+        })
+    }
+
     /// The test with an end, for a step that can no longer run until stopped (rule 17): Core by
     /// Core and Memory to their kept rounds, else their default rounds; the others to their kept
     /// time, else 1 hour. A test that has an end is returned as it is.
@@ -881,6 +922,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn new_options_keep_the_length_and_what_rule_17_brings_back() {
+        let eight = Length::Rounds(Rounds::new(8).unwrap());
+        let stopped = Test::default_for(Kind::Memory)
+            .with_length(eight)
+            .unwrap()
+            .with_length(Length::UntilStopped)
+            .unwrap();
+        let Options::Memory(mut options) = stopped.options().clone() else {
+            unreachable!("the options of Memory");
+        };
+        options.patterns = Patterns::new(vec![Pattern::Hold, Pattern::OwnAddress]).unwrap();
+        let edited = stopped.with_options(Options::Memory(options)).unwrap();
+        assert_eq!(edited.length(), Length::UntilStopped);
+        assert_eq!(edited.kept(), Some(eight));
+        assert_eq!(edited.with_an_end().length(), eight);
+        assert_eq!(
+            edited.with_options(Options::default_for(Kind::AllCores)),
+            Err(OptionError::OtherKind {
+                test: Kind::Memory,
+                given: Kind::AllCores
+            })
+        );
     }
 
     #[test]

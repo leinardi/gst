@@ -18,7 +18,7 @@
 //! translated (docs/architecture.md, "The harness").
 
 use std::{
-    collections::BTreeMap,
+    collections::BTreeSet,
     io::{self, Write},
     path::{Path, PathBuf},
     str::FromStr,
@@ -34,35 +34,57 @@ use engine::{
     process,
     record::{self, Profile, SaveError, Status},
     safety::{self, TemperaturePreference},
-    sequence::{OnFailure, file as sequence_file},
+    sequence::{BuiltIn, Sequence, file as sequence_file},
     session::{self, Ended, Environment, Planned, Request},
     state::Verdict,
     supervisor::{Bounds, EventKind, FirstError, RunEvent},
-    test::{ComputationSize, CpuChoice, Kind, Length, MemorySize, Minutes, Options, Rounds, Test},
+    test::{
+        ComputationSize, CoolingMaximum, CoreOrder, CoreRef, CoreThreads, CoreTime, CpuChoice,
+        InstructionSet, Kind, Length, MemorySize, Minutes, Options, Pattern, Patterns, Rounds,
+        SettleSensor, Test, Threads,
+    },
     trial::{Outcome as TrialOutcome, Trial, TrialError},
 };
 use gtk::glib;
 use machine::{
-    Root, Snapshot, cpulist::CpuList, features::MlucasBuild, sampler::Source, time::SystemClock,
+    Root, Snapshot, cpulist::CpuList, features::MlucasBuild, sampler::Source, sensors::SensorId,
+    time::SystemClock,
 };
 
-use crate::config;
+use crate::{
+    conditions, config,
+    demo::{self, Machine, Switch, Switches, controls::switch_property},
+    machine_source::{Facts, MachineSource, Sampled},
+    start::{self, Prepared, SafetySettings, StartInput},
+};
 
 /// The first argument that selects the harness.
 pub const ARGUMENT: &str = "harness";
 
 const USAGE: &str = "usage: gst harness machine
        gst harness run <kind> [options]
-       gst harness run --sequence <file> [options]
+       gst harness run --sequence <file> | --built-in <quick-check|overnight> [options]
        gst harness replay <record directory>
        gst harness trial --build <sse2|avx2|avx512|asimd> --cpu <n> --fft <K> --dwell <seconds>
                          [--libexec <dir>] [--mislabel <outcome>]
 
 kinds: all-cores, core-by-core, processor-diagnostic, memory, cooling, processor-and-memory
-options: --seconds <n> | --minutes <n> | --rounds <n> (on processor-and-memory, the worker's),
-         --cpus <list>, --memory-gib <n>,
-         --stop-at-first-error, --temperature-limit <celsius> | --no-temperature-stop,
-         --stop-on-battery, --libexec <dir>, --runs <dir>
+options: --seconds <n> | --minutes <n> | --rounds <n> (on processor-and-memory, the worker's)
+           | --until-stopped,
+         --cpus <list>, --size <all|small|medium|large>,
+         --instruction-set <automatic|sse2|avx2|avx512>,
+         --time-on-each-core <seconds, a multiple of 30>, --skip-cores <package:core,...>,
+         --order <in-sequence|alternating|random|preferred-first>, --both-threads,
+         --memory-gib <GiB in steps of 0.5, as 2 or 2.5>, --threads <n>,
+         --patterns <name,...> (own-address, mirror-copy, random, jump, block-sequential,
+           moving-inversions, walking-bits, hold; in the order they run),
+         --settle-sensor <driver,device,channel>, --maximum-minutes <n>,
+         --stop-at-first-error, --temperature-limit <celsius, as 92 or 93.3>,
+         --no-temperature-stop, --stop-on-battery, --libexec <dir>, --runs <dir>
+dry run: --dry-run prints {\"prepared\": {request, warnings}} as one line and starts nothing; it
+         samples this machine's load for 10 s first, as the window does; --demo <a|b|c|d|e> with
+         --condition <power-saver|on-battery|busy|little-memory> (repeatable) runs it on a demo
+         machine with those conditions instead
 exit: 0 passed, 2 failed, 3 another verdict, 4 refused here, 5 record not saved, 1 any other error
 trial: prints the raw evidence and the supervisor's outcome; --mislabel, for the campaign's own
        test, prints that outcome instead; exit 0 when it ran, 4 when the build is missing";
@@ -130,7 +152,10 @@ enum What {
     #[default]
     Nothing,
     Test(Kind),
+    /// One of the user's sequences, in its file.
     Sequence(PathBuf),
+    /// A built-in sequence.
+    BuiltIn(BuiltIn),
 }
 
 /// The arguments of `run`.
@@ -140,12 +165,27 @@ struct RunArgs {
     seconds: Option<u64>,
     length: Option<Length>,
     cpus: Option<CpuList>,
-    memory_gib: Option<u64>,
+    memory: Option<MemorySize>,
+    size: Option<ComputationSize>,
+    instruction_set: Option<InstructionSet>,
+    time_on_each_core: Option<CoreTime>,
+    skip: Option<BTreeSet<CoreRef>>,
+    order: Option<CoreOrder>,
+    both_threads: bool,
+    threads: Option<Threads>,
+    patterns: Option<Patterns>,
+    settle: Option<SettleSensor>,
+    maximum: Option<CoolingMaximum>,
     first_error: FirstError,
     temperature: TemperaturePreference,
     stop_on_battery: bool,
     libexec: Option<PathBuf>,
     runs: Option<PathBuf>,
+    /// `--dry-run`: prints what would start, with its warnings, and starts nothing.
+    dry_run: bool,
+    /// `--demo`: the dry run on a demo machine, with the conditions of `--condition`.
+    demo: Option<Machine>,
+    conditions: Vec<Switch>,
 }
 
 /// A number of an option.
@@ -168,6 +208,111 @@ fn kind(name: &str) -> Option<Kind> {
     serde_json::from_value(serde_json::Value::String(name.replace('-', "_"))).ok()
 }
 
+/// A value of an option by its name in the engine's serialisation, dashes or underscores.
+macro_rules! named {
+    ($type:ty, $option:expr, $value:expr, $separator:literal) => {
+        $value
+            .and_then(|value| {
+                serde_json::from_value::<$type>(serde_json::Value::String(
+                    value.replace(['-', '_'], $separator),
+                ))
+                .ok()
+            })
+            .ok_or_else(|| format!("{} takes a name\n{USAGE}", $option))
+    };
+}
+
+/// An amount of memory in GiB with at most one decimal, a multiple of 0.5: `2`, `2.5`.
+/// A temperature limit in degrees Celsius with at most one decimal, as Preferences stores it
+/// (`92`, `93.3`), in thousandths of a degree.
+fn celsius_limit(option: &str, value: Option<&String>) -> Result<i64, String> {
+    let wrong = || {
+        format!(
+            "{option} takes {} to {} °C with at most one decimal, the range of Preferences\n{USAGE}",
+            STOP_AT.start(),
+            STOP_AT.end()
+        )
+    };
+    let value = value.ok_or_else(wrong)?;
+    let (whole, tenth) = value.split_once('.').unwrap_or((value, "0"));
+    let whole: i64 = whole.parse().map_err(|_| wrong())?;
+    let tenth: i64 = match tenth.as_bytes() {
+        [digit @ b'0'..=b'9'] => i64::from(digit - b'0'),
+        _ => return Err(wrong()),
+    };
+    let tenths = whole.saturating_mul(10).saturating_add(tenth);
+    if !(STOP_AT.start() * 10..=STOP_AT.end() * 10).contains(&tenths) {
+        return Err(wrong());
+    }
+    Ok(tenths * 100)
+}
+
+fn memory_gib(option: &str, value: Option<&String>) -> Result<MemorySize, String> {
+    let wrong = || format!("{option} takes GiB in steps of 0.5, as 2 or 2.5\n{USAGE}");
+    let value = value.ok_or_else(wrong)?;
+    let (whole, tenth) = value.split_once('.').unwrap_or((value, "0"));
+    let whole: u64 = whole.parse().map_err(|_| wrong())?;
+    let halves = match tenth {
+        "0" => 0,
+        "5" => 1,
+        _ => return Err(wrong()),
+    };
+    MemorySize::from_half_gib(whole.saturating_mul(2) + halves).map_err(|error| error.to_string())
+}
+
+/// Cores as `<package>:<core>` separated by commas: `0:3,1:3`.
+fn cores(option: &str, value: Option<&String>) -> Result<BTreeSet<CoreRef>, String> {
+    let wrong =
+        || format!("{option} takes cores as <package>:<core>, separated by commas\n{USAGE}");
+    value
+        .ok_or_else(wrong)?
+        .split(',')
+        .filter(|core| !core.is_empty())
+        .map(|core| {
+            let (package, core) = core.split_once(':').ok_or_else(wrong)?;
+            Ok(CoreRef {
+                package: package.parse().map_err(|_| wrong())?,
+                core: core.parse().map_err(|_| wrong())?,
+            })
+        })
+        .collect()
+}
+
+/// Pattern tests by name, in order, separated by commas.
+fn patterns(option: &str, value: Option<&String>) -> Result<Patterns, String> {
+    let names = value.ok_or_else(|| format!("{option} takes pattern tests\n{USAGE}"))?;
+    let patterns = names
+        .split(',')
+        .map(|name| named!(Pattern, option, Some(name), "-"))
+        .collect::<Result<Vec<_>, _>>()?;
+    Patterns::new(patterns).map_err(|error| error.to_string())
+}
+
+/// A temperature sensor as `<driver>,<device>,<channel>`.
+fn sensor(option: &str, value: Option<&String>) -> Result<SettleSensor, String> {
+    let wrong = || format!("{option} takes <driver>,<device>,<channel>\n{USAGE}");
+    let value = value.ok_or_else(wrong)?;
+    match value.splitn(3, ',').collect::<Vec<_>>()[..] {
+        [driver, device, channel] if !channel.is_empty() => Ok(SettleSensor::Sensor(SensorId {
+            driver: driver.to_owned(),
+            device: device.to_owned(),
+            channel: channel.to_owned(),
+        })),
+        _ => Err(wrong()),
+    }
+}
+
+/// A condition of `--condition` by its name: `power-saver`, `on-battery`, `busy`,
+/// `little-memory`.
+fn condition(value: Option<&String>) -> Result<Switch, String> {
+    Switch::ALL
+        .into_iter()
+        .find(|switch| value.is_some_and(|value| value == switch_property(*switch)))
+        .ok_or_else(|| {
+            format!("--condition takes power-saver, on-battery, busy or little-memory\n{USAGE}")
+        })
+}
+
 impl RunArgs {
     fn parse(args: &[String]) -> Result<Self, String> {
         let mut parsed = Self {
@@ -179,10 +324,15 @@ impl RunArgs {
         };
         let mut args = args.iter();
         while let Some(arg) = args.next() {
-            match arg.as_str() {
+            let option = arg.as_str();
+            match option {
                 "--sequence" => {
                     let file = args.next().ok_or_else(|| USAGE.to_owned())?;
                     parsed.set_what(What::Sequence(PathBuf::from(file)))?;
+                }
+                "--built-in" => {
+                    let built_in = named!(BuiltIn, option, args.next(), "_")?;
+                    parsed.set_what(What::BuiltIn(built_in))?;
                 }
                 "--seconds" => parsed.seconds = Some(number(arg, args.next())?),
                 "--minutes" => {
@@ -195,34 +345,78 @@ impl RunArgs {
                         .map_err(|error| error.to_string())?;
                     parsed.length = Some(Length::Rounds(rounds));
                 }
+                "--until-stopped" => parsed.length = Some(Length::UntilStopped),
                 "--cpus" => parsed.cpus = Some(number(arg, args.next())?),
-                "--memory-gib" => parsed.memory_gib = Some(number(arg, args.next())?),
-                "--stop-at-first-error" => parsed.first_error = FirstError::Stop,
-                "--temperature-limit" => {
-                    let celsius: i64 = number(arg, args.next())?;
-                    if !STOP_AT.contains(&celsius) {
-                        return Err(format!(
-                            "{arg} takes {} to {} °C, the range of Preferences",
-                            STOP_AT.start(),
-                            STOP_AT.end()
-                        ));
-                    }
-                    parsed.temperature.user_limit = Some(celsius * 1000);
-                }
-                "--no-temperature-stop" => parsed.temperature.enabled = false,
-                "--stop-on-battery" => parsed.stop_on_battery = true,
-                "--libexec" => parsed.libexec = Some(path(arg, args.next())?),
-                "--runs" => parsed.runs = Some(path(arg, args.next())?),
-                name => match kind(name) {
-                    Some(kind) => parsed.set_what(What::Test(kind))?,
-                    None => return Err(format!("unknown argument: {name}\n{USAGE}")),
-                },
+                "--memory-gib" => parsed.memory = Some(memory_gib(arg, args.next())?),
+                _ => parsed.parse_option(option, &mut args)?,
             }
         }
         if parsed.what == What::Nothing {
             return Err(USAGE.to_owned());
         }
+        if (parsed.demo.is_some() || !parsed.conditions.is_empty()) && !parsed.dry_run {
+            return Err(format!("--demo and --condition need --dry-run\n{USAGE}"));
+        }
         Ok(parsed)
+    }
+
+    /// The options of the setup page's groups, the safety and the dry run.
+    fn parse_option(
+        &mut self,
+        option: &str,
+        args: &mut std::slice::Iter<'_, String>,
+    ) -> Result<(), String> {
+        match option {
+            "--size" => self.size = Some(named!(ComputationSize, option, args.next(), "_")?),
+            "--instruction-set" => {
+                self.instruction_set = Some(named!(InstructionSet, option, args.next(), "_")?);
+            }
+            "--time-on-each-core" => {
+                self.time_on_each_core = Some(
+                    CoreTime::from_secs(number(option, args.next())?)
+                        .map_err(|error| error.to_string())?,
+                );
+            }
+            "--skip-cores" => self.skip = Some(cores(option, args.next())?),
+            "--order" => self.order = Some(named!(CoreOrder, option, args.next(), "_")?),
+            "--both-threads" => self.both_threads = true,
+            "--threads" => {
+                self.threads = Some(
+                    Threads::new(number(option, args.next())?)
+                        .map_err(|error| error.to_string())?,
+                );
+            }
+            "--patterns" => self.patterns = Some(patterns(option, args.next())?),
+            "--settle-sensor" => self.settle = Some(sensor(option, args.next())?),
+            "--maximum-minutes" => {
+                self.maximum = Some(
+                    CoolingMaximum::new(number(option, args.next())?)
+                        .map_err(|error| error.to_string())?,
+                );
+            }
+            "--stop-at-first-error" => self.first_error = FirstError::Stop,
+            "--temperature-limit" => {
+                self.temperature.user_limit = Some(celsius_limit(option, args.next())?);
+            }
+            "--no-temperature-stop" => self.temperature.enabled = false,
+            "--stop-on-battery" => self.stop_on_battery = true,
+            "--libexec" => self.libexec = Some(path(option, args.next())?),
+            "--runs" => self.runs = Some(path(option, args.next())?),
+            "--dry-run" => self.dry_run = true,
+            "--demo" => {
+                let letter = args.next().map_or("", String::as_str);
+                self.demo = Some(
+                    Machine::from_letter(letter)
+                        .ok_or_else(|| format!("--demo takes a, b, c, d or e\n{USAGE}"))?,
+                );
+            }
+            "--condition" => self.conditions.push(condition(args.next())?),
+            name => match kind(name) {
+                Some(kind) => self.set_what(What::Test(kind))?,
+                None => return Err(format!("unknown argument: {name}\n{USAGE}")),
+            },
+        }
+        Ok(())
     }
 
     fn set_what(&mut self, what: What) -> Result<(), String> {
@@ -237,22 +431,70 @@ impl RunArgs {
     fn test(&self, kind: Kind) -> Result<Test, String> {
         let default = Test::default_for(kind);
         let mut options = default.options().clone();
+        self.apply_processor(kind, &mut options)?;
+        self.apply_memory(kind, &mut options)?;
+        self.apply_core_by_core(kind, &mut options)?;
+        self.apply_cooling(kind, &mut options)?;
+        let test = default
+            .with_options(options)
+            .map_err(|error| error.to_string())?;
+        match (kind, self.length) {
+            // Its rounds are the worker's, a span of the run (`RunArgs::span`), and Cooling ends
+            // when its temperatures settle.
+            (Kind::ProcessorAndMemory, Some(Length::Rounds(_))) | (_, None) => Ok(test),
+            (Kind::Cooling, Some(_)) => Err(format!(
+                "--minutes, --rounds and --until-stopped do not apply to {kind}: {}",
+                "it ends when its temperatures settle, or at --maximum-minutes"
+            )),
+            // As the row "Run" changes it, so an end given up for "Until stopped" is kept.
+            (_, Some(length)) => test.with_length(length).map_err(|error| error.to_string()),
+        }
+    }
+
+    /// `--cpus`, `--size` and `--instruction-set`.
+    fn apply_processor(&self, kind: Kind, options: &mut Options) -> Result<(), String> {
+        let not_for = |option: &str| Err(format!("{option} does not apply to {kind}"));
         if let Some(cpus) = &self.cpus {
             let choice = CpuChoice::only(cpus.clone()).map_err(|error| error.to_string())?;
-            match &mut options {
+            match options {
                 Options::AllCores(processor) | Options::ProcessorAndMemory { processor, .. } => {
                     processor.cpus = choice;
                 }
                 Options::ProcessorDiagnostic { cpus } => *cpus = choice,
                 Options::CoreByCore { .. } | Options::Memory(_) | Options::Cooling { .. } => {
-                    return Err(format!("--cpus does not apply to {kind}"));
+                    return not_for("--cpus");
                 }
             }
         }
-        if let Some(gib) = self.memory_gib {
-            let size = MemorySize::from_half_gib(gib.saturating_mul(2))
-                .map_err(|error| error.to_string())?;
-            match &mut options {
+        if self.size.is_none() && self.instruction_set.is_none() {
+            return Ok(());
+        }
+        let (size, instruction_set) = match options {
+            Options::AllCores(processor) | Options::ProcessorAndMemory { processor, .. } => {
+                (&mut processor.size, &mut processor.instruction_set)
+            }
+            Options::CoreByCore {
+                size,
+                instruction_set,
+                ..
+            } => (size, instruction_set),
+            Options::ProcessorDiagnostic { .. } | Options::Memory(_) | Options::Cooling { .. } => {
+                return not_for("--size and --instruction-set");
+            }
+        };
+        if let Some(chosen) = self.size {
+            *size = chosen;
+        }
+        if let Some(chosen) = self.instruction_set {
+            *instruction_set = chosen;
+        }
+        Ok(())
+    }
+
+    /// `--memory-gib`, `--threads` and `--patterns`.
+    fn apply_memory(&self, kind: Kind, options: &mut Options) -> Result<(), String> {
+        if let Some(size) = self.memory {
+            match options {
                 Options::Memory(memory) => memory.size = Some(size),
                 Options::ProcessorAndMemory { size: memory, .. } => *memory = Some(size),
                 Options::AllCores(_)
@@ -263,12 +505,67 @@ impl RunArgs {
                 }
             }
         }
-        let length = match (kind, self.length) {
-            // Its rounds are the worker's, a span of the run (`RunArgs::span`).
-            (Kind::ProcessorAndMemory, Some(Length::Rounds(_))) | (_, None) => default.length(),
-            (_, Some(length)) => length,
+        if self.threads.is_none() && self.patterns.is_none() {
+            return Ok(());
+        }
+        let Options::Memory(memory) = options else {
+            return Err(format!("--threads and --patterns do not apply to {kind}"));
         };
-        Test::new(length, options).map_err(|error| error.to_string())
+        if self.threads.is_some() {
+            memory.threads = self.threads;
+        }
+        if let Some(patterns) = &self.patterns {
+            memory.patterns = patterns.clone();
+        }
+        Ok(())
+    }
+
+    /// `--time-on-each-core`, `--skip-cores`, `--order` and `--both-threads`.
+    fn apply_core_by_core(&self, kind: Kind, options: &mut Options) -> Result<(), String> {
+        let any = self.time_on_each_core.is_some()
+            || self.skip.is_some()
+            || self.order.is_some()
+            || self.both_threads;
+        if !any {
+            return Ok(());
+        }
+        let Options::CoreByCore { cores, .. } = options else {
+            return Err(format!(
+                "--time-on-each-core, --skip-cores, --order and --both-threads do not apply to {kind}"
+            ));
+        };
+        if let Some(time) = self.time_on_each_core {
+            cores.time_on_each_core = time;
+        }
+        if let Some(skip) = &self.skip {
+            cores.skip.clone_from(skip);
+        }
+        if let Some(order) = self.order {
+            cores.order = order;
+        }
+        if self.both_threads {
+            cores.threads = CoreThreads::Both;
+        }
+        Ok(())
+    }
+
+    /// `--settle-sensor` and `--maximum-minutes`.
+    fn apply_cooling(&self, kind: Kind, options: &mut Options) -> Result<(), String> {
+        if self.settle.is_none() && self.maximum.is_none() {
+            return Ok(());
+        }
+        let Options::Cooling { maximum, settle } = options else {
+            return Err(format!(
+                "--settle-sensor and --maximum-minutes do not apply to {kind}"
+            ));
+        };
+        if let Some(chosen) = self.maximum {
+            *maximum = chosen;
+        }
+        if let Some(chosen) = &self.settle {
+            settle.clone_from(chosen);
+        }
+        Ok(())
     }
 
     /// What every step runs for instead of its own length: `--seconds`, or `--rounds` on Processor
@@ -286,40 +583,103 @@ impl RunArgs {
         }
     }
 
-    /// The request: the test or the sequence's runs, with the safety options.
-    fn request(&self) -> Result<Request, String> {
-        let (title, tests, on_failure) = match &self.what {
-            What::Test(kind) => (kind.to_string(), vec![self.test(*kind)?], OnFailure::GoOn),
+    /// The start: the test or the sequence, with the safety options and the span.
+    fn input(&self) -> Result<StartInput, String> {
+        let safety = SafetySettings {
+            temperature: self.temperature,
+            stop_on_battery: self.stop_on_battery,
+            first_error: self.first_error,
+        };
+        let input = match &self.what {
+            What::Test(kind) => StartInput::test(self.test(*kind)?, safety),
             What::Sequence(path) => {
                 let sequence = sequence_file::load(path)
                     .map_err(|error| format!("{}: {error}", path.display()))?;
-                let tests = sequence.runs().cloned().collect();
-                (sequence.name().to_owned(), tests, sequence.on_failure())
+                StartInput::sequence(sequence, safety)
+            }
+            What::BuiltIn(BuiltIn::QuickCheck) => {
+                StartInput::sequence(Sequence::quick_check(), safety)
+            }
+            What::BuiltIn(BuiltIn::Overnight) => {
+                StartInput::sequence(Sequence::overnight(), safety)
             }
             What::Nothing => return Err(USAGE.to_owned()),
         };
-        Ok(Request {
-            title,
-            tests,
-            on_failure,
-            first_error: self.first_error,
-            temperature: self.temperature,
-            stop_on_battery: self.stop_on_battery,
-            span: self.span(),
-            started_unix_ms: u64::try_from(glib::real_time() / 1000).unwrap_or_default(),
-            versions: BTreeMap::from([("gst".to_owned(), config::VERSION.to_owned())]),
-        })
+        Ok(input.with_span(self.span()))
     }
+
+    /// The request, started now.
+    fn request(&self) -> Result<Request, String> {
+        Ok(self.input()?.request(now_unix_ms()))
+    }
+
+    /// The machine of the dry run: a demo machine with the conditions of `--condition`, or this
+    /// one with the engines of `--libexec`.
+    fn source(&self) -> Result<MachineSource, String> {
+        match self.demo {
+            Some(machine) => {
+                let root = demo::load(&demo::recordings_dir().join(machine.recording()))?;
+                let switches = Switches::default();
+                for switch in &self.conditions {
+                    switches.set(*switch, true);
+                }
+                Ok(MachineSource::demo(root, machine, Arc::new(switches)))
+            }
+            None => Ok(MachineSource::Live {
+                root: Root::live("/"),
+                libexec: self.libexec_dir(),
+                runtime: lock::runtime_dir(),
+            }),
+        }
+    }
+
+    /// `--libexec`, else `GST_LIBEXEC_DIR`, else where Meson installed the engines.
+    fn libexec_dir(&self) -> PathBuf {
+        self.libexec
+            .clone()
+            .unwrap_or_else(|| process::libexec_dir(Path::new(config::LIBEXECDIR)))
+    }
+}
+
+/// Now, in milliseconds since the Unix epoch.
+fn now_unix_ms() -> u64 {
+    u64::try_from(glib::real_time() / 1000).unwrap_or_default()
+}
+
+/// What the dry run of `args` prepares on `source`, whose facts are `facts`, with the conditions
+/// `sampled` there: the function behind `--dry-run`.
+fn dry_run_prepared(
+    args: &RunArgs,
+    source: &MachineSource,
+    facts: &Facts,
+    sampled: &Sampled,
+) -> Result<Prepared, String> {
+    let input = args.input()?;
+    let conditions = source.gather(source.poll(), sampled);
+    Ok(start::prepare(&input, facts, &conditions, now_unix_ms()))
+}
+
+/// `--dry-run`: prints the start that `args` asks for as one JSON line, after sampling this
+/// machine's load for the window's 10 s (none on a demo machine), and starts nothing.
+fn dry_run(args: &RunArgs) -> Result<u8, String> {
+    let source = args.source()?;
+    let sampled = if args.demo.is_some() {
+        Sampled::default()
+    } else {
+        conditions::sample_for_a_window(&source)
+    };
+    let prepared = dry_run_prepared(args, &source, &source.facts(), &sampled)?;
+    print_line(&prepared.json_line())?;
+    Ok(0)
 }
 
 /// Runs a test or a sequence, printing each event as a JSON line and the end as a last line.
 fn run_test(args: &RunArgs) -> Result<u8, String> {
+    if args.dry_run {
+        return dry_run(args);
+    }
     let request = args.request()?;
-    // --libexec, else GST_LIBEXEC_DIR, else where Meson installed them.
-    let libexec = args
-        .libexec
-        .clone()
-        .unwrap_or_else(|| process::libexec_dir(Path::new(config::LIBEXECDIR)));
+    let libexec = args.libexec_dir();
     let runtime = lock::runtime_dir().ok_or("XDG_RUNTIME_DIR is not set or not a directory")?;
     let runs = args
         .runs
@@ -679,6 +1039,412 @@ mod tests {
                 .request()
                 .is_err()
         );
+    }
+
+    /// The demo machine `machine` with `switches` on, replayed from the recordings of the source
+    /// tree.
+    fn demo_source(machine: Machine, switches: &[Switch]) -> MachineSource {
+        let recording = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("machine/tests/testdata")
+            .join(machine.recording());
+        let root = demo::load(&recording).expect("the recording loads");
+        let on = Switches::default();
+        for switch in switches {
+            on.set(*switch, true);
+        }
+        MachineSource::demo(root, machine, Arc::new(on))
+    }
+
+    /// What the window prepares for `what` with `preferences` on `source`: the safety resolved
+    /// against the machine, the conditions of the one gatherer.
+    fn window_prepared(
+        source: &MachineSource,
+        facts: &Facts,
+        what: start::Startable,
+        preferences: &start::Preferences,
+    ) -> Prepared {
+        let safety = preferences.resolve(facts);
+        let input = match what {
+            start::Startable::Test(test) => StartInput::test(test, safety),
+            start::Startable::Sequence(sequence) => StartInput::sequence(sequence, safety),
+        };
+        let conditions = source.gather(source.poll(), &Sampled::default());
+        start::prepare(&input, facts, &conditions, 0)
+    }
+
+    /// What `--dry-run` prepares for `args` on `source`, its start time cleared.
+    fn cli_prepared(args: &[String], source: &MachineSource, facts: &Facts) -> Prepared {
+        let parsed = RunArgs::parse(args).unwrap_or_else(|error| panic!("{args:?}: {error}"));
+        let mut prepared =
+            dry_run_prepared(&parsed, source, facts, &Sampled::default()).expect("prepared");
+        prepared.request.started_unix_ms = 0;
+        prepared
+    }
+
+    /// A limit in thousandths of a degree as `--temperature-limit` takes it.
+    fn celsius_arg(limit: i64) -> String {
+        format!("{}.{}", limit / 1000, limit % 1000 / 100)
+    }
+
+    /// The arguments of the safety settings `safety`.
+    fn safety_args(safety: SafetySettings) -> Vec<String> {
+        let mut args = Vec::new();
+        if !safety.temperature.enabled {
+            args.push("--no-temperature-stop".to_owned());
+        }
+        if let Some(limit) = safety.temperature.user_limit {
+            args.extend(["--temperature-limit".to_owned(), celsius_arg(limit)]);
+        }
+        if safety.stop_on_battery {
+            args.push("--stop-on-battery".to_owned());
+        }
+        if safety.first_error == FirstError::Stop {
+            args.push("--stop-at-first-error".to_owned());
+        }
+        args
+    }
+
+    /// The window's changed options of every kind on `facts`, each with the arguments that ask
+    /// the harness for the same.
+    fn changed_options(facts: &Arc<crate::machine_source::Facts>) -> Vec<(Test, Vec<String>)> {
+        use crate::setup_model::{Mode, Setup};
+        use crate::words::setup::RunChoice;
+        let page = |kind| Setup::new(Test::default_for(kind), Mode::Run, Arc::clone(facts));
+        let mut cases = Vec::new();
+        for kind in Kind::ALL {
+            let name = serde_json::to_value(kind).expect("a name");
+            let name = name.as_str().expect("a string").replace('_', "-");
+            cases.push((Test::default_for(kind), vec![name]));
+        }
+        let mut all_cores = page(Kind::AllCores);
+        all_cores.set_size(ComputationSize::Small).expect("small");
+        all_cores
+            .set_run(RunChoice::UntilStopped)
+            .expect("until stopped");
+        cases.push((
+            all_cores.test().clone(),
+            strings(&["all-cores", "--size", "small", "--until-stopped"]),
+        ));
+        let mut core_by_core = page(Kind::CoreByCore);
+        core_by_core.set_core_time(5).expect("2 min 30 s");
+        let mut cores = core_by_core.cores();
+        cores.skip.insert(CoreRef {
+            package: 0,
+            core: 1,
+        });
+        cores.order = CoreOrder::Alternating;
+        cores.threads = CoreThreads::Both;
+        core_by_core.set_cores(cores).expect("the cores");
+        cases.push((
+            core_by_core.test().clone(),
+            strings(&[
+                "core-by-core",
+                "--time-on-each-core",
+                "150",
+                "--skip-cores",
+                "0:1",
+                "--order",
+                "alternating",
+                "--both-threads",
+            ]),
+        ));
+        let mut memory = page(Kind::Memory);
+        memory.set_pattern(7, false).expect("Hold off");
+        memory.set_threads(2).expect("2 threads");
+        memory.set_memory_size(5).expect("2.5 GiB");
+        cases.push((
+            memory.test().clone(),
+            strings(&[
+                "memory",
+                "--patterns",
+                "own-address,mirror-copy,random,jump,block-sequential,moving-inversions,walking-bits",
+                "--threads",
+                "2",
+                "--memory-gib",
+                "2.5",
+            ]),
+        ));
+        let mut cooling = page(Kind::Cooling);
+        cooling.set_cooling_maximum(60).expect("60 minutes");
+        let mut cooling_args = strings(&["cooling", "--maximum-minutes", "60"]);
+        if let Some((id, _, _)) = cooling.settle_sensors().first() {
+            cooling
+                .set_settle(SettleSensor::Sensor(id.clone()))
+                .expect("a sensor");
+            cooling_args.extend([
+                "--settle-sensor".to_owned(),
+                format!("{},{},{}", id.driver, id.device, id.channel),
+            ]);
+        }
+        cases.push((cooling.test().clone(), cooling_args));
+        cases
+    }
+
+    #[test]
+    fn the_window_and_the_dry_run_prepare_the_same_start() {
+        let dir = tempfile::TempDir::new().expect("a temporary directory");
+        let sequence_file = dir.path().join("undervolt-check.toml");
+        let undervolt = demo::seed::undervolt_check().expect("a valid sequence");
+        sequence_file::save(&sequence_file, &undervolt).expect("saved");
+        let preferences = [
+            start::Preferences {
+                stop: crate::settings::TemperatureStop::Machine,
+                limit_celsius: None,
+                stop_on_battery: false,
+                first_error: FirstError::GoOn,
+            },
+            start::Preferences {
+                stop: crate::settings::TemperatureStop::On,
+                limit_celsius: Some(92.0),
+                stop_on_battery: true,
+                first_error: FirstError::Stop,
+            },
+            start::Preferences {
+                stop: crate::settings::TemperatureStop::Off,
+                limit_celsius: None,
+                stop_on_battery: false,
+                first_error: FirstError::GoOn,
+            },
+            // 200 °F, stored to a tenth.
+            start::Preferences {
+                stop: crate::settings::TemperatureStop::On,
+                limit_celsius: Some(93.3),
+                stop_on_battery: false,
+                first_error: FirstError::GoOn,
+            },
+        ];
+        let mut conditions: Vec<Vec<Switch>> = vec![Vec::new()];
+        conditions.extend(Switch::ALL.iter().map(|switch| vec![*switch]));
+        conditions.push(Switch::ALL.to_vec());
+        let mut compared = 0;
+        for machine in Machine::ALL {
+            let facts = Arc::new(demo_source(machine, &[]).facts());
+            let mut cases: Vec<(start::Startable, Vec<String>)> = changed_options(&facts)
+                .into_iter()
+                .map(|(test, args)| (start::Startable::Test(test), args))
+                .collect();
+            cases.push((
+                start::Startable::Sequence(Sequence::quick_check()),
+                strings(&["--built-in", "quick-check"]),
+            ));
+            cases.push((
+                start::Startable::Sequence(Sequence::overnight()),
+                strings(&["--built-in", "overnight"]),
+            ));
+            cases.push((
+                start::Startable::Sequence(undervolt.clone()),
+                vec!["--sequence".to_owned(), sequence_file.display().to_string()],
+            ));
+            for switches in &conditions {
+                let source = demo_source(machine, switches);
+                for preference in &preferences {
+                    let safety = preference.resolve(&facts);
+                    for (what, args) in &cases {
+                        let mut args = args.clone();
+                        args.extend(safety_args(safety));
+                        args.extend(strings(&["--dry-run", "--demo", machine.letter()]));
+                        for switch in switches {
+                            args.extend([
+                                "--condition".to_owned(),
+                                switch_property(*switch).to_owned(),
+                            ]);
+                        }
+                        assert_eq!(
+                            window_prepared(&source, &facts, what.clone(), preference),
+                            cli_prepared(&args, &source, &facts),
+                            "{machine:?} {switches:?} {args:?}"
+                        );
+                        compared += 1;
+                    }
+                }
+            }
+        }
+        assert_eq!(compared, 5 * 6 * 4 * 13);
+    }
+
+    /// The start's JSON line without what differs between two builds or two starts: the start
+    /// time and the versions.
+    fn comparable(prepared: &Prepared) -> serde_json::Value {
+        let mut line = prepared.json_line();
+        if let Some(request) = line
+            .get_mut("prepared")
+            .and_then(|prepared| prepared.get_mut("request"))
+            .and_then(serde_json::Value::as_object_mut)
+        {
+            request.remove("started_unix_ms");
+            request.remove("versions");
+        }
+        line
+    }
+
+    #[test]
+    fn the_window_gives_the_dry_runs_of_the_harness_check() {
+        // scripts/harness-check.sh runs these dry runs through the binary and compares them with
+        // the same files; GST_BLESS=1 writes them anew.
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/prepared");
+        let on = start::Preferences {
+            stop: crate::settings::TemperatureStop::On,
+            limit_celsius: None,
+            stop_on_battery: false,
+            first_error: FirstError::GoOn,
+        };
+        if std::env::var_os("GST_BLESS").is_some() {
+            let undervolt = demo::seed::undervolt_check().expect("a valid sequence");
+            sequence_file::save(&dir.join("undervolt-check.toml"), &undervolt).expect("saved");
+        }
+        let undervolt =
+            sequence_file::load(&dir.join("undervolt-check.toml")).expect("the sequence loads");
+        let cases = [
+            (
+                "core-by-core-a.json",
+                Machine::Desktop,
+                vec![Switch::Busy],
+                None,
+            ),
+            (
+                "quick-check-b.json",
+                Machine::HybridLaptop,
+                vec![Switch::OnBattery, Switch::LittleMemory],
+                Some(Sequence::quick_check()),
+            ),
+            (
+                "sequence-e.json",
+                Machine::Virtual,
+                vec![Switch::PowerSaver],
+                Some(undervolt),
+            ),
+        ];
+        for (name, machine, switches, sequence) in cases {
+            let source = demo_source(machine, &switches);
+            let facts = Arc::new(source.facts());
+            let what = sequence.map_or_else(
+                || {
+                    let (test, _) = changed_options(&facts)
+                        .into_iter()
+                        .find(|(test, args)| test.kind() == Kind::CoreByCore && args.len() > 1)
+                        .expect("the changed Core by Core");
+                    start::Startable::Test(test)
+                },
+                start::Startable::Sequence,
+            );
+            let line = comparable(&window_prepared(&source, &facts, what, &on));
+            let path = dir.join(name);
+            if std::env::var_os("GST_BLESS").is_some() {
+                let text = serde_json::to_string_pretty(&line).expect("serialised");
+                std::fs::write(&path, format!("{text}\n")).expect("written");
+            }
+            let fixture: serde_json::Value = serde_json::from_str(
+                &std::fs::read_to_string(&path).expect("the fixture is there"),
+            )
+            .expect("the fixture is JSON");
+            assert_eq!(line, fixture, "{name}");
+        }
+    }
+
+    #[test]
+    fn the_spans_of_the_harness_check_are_kept() {
+        // scripts/harness-check.sh: --seconds on every kind and on the sequence, and on Memory and
+        // Processor and Memory one round of 1 GiB.
+        let request = |args: &[&str]| {
+            RunArgs::parse(&strings(args))
+                .expect("parsed")
+                .request()
+                .expect("a request")
+        };
+        let all_cores = request(&["all-cores", "--seconds", "20"]);
+        assert_eq!(all_cores.span, Some(Span::Time(Duration::from_secs(20))));
+        assert_eq!(all_cores.tests, vec![Test::default_for(Kind::AllCores)]);
+        let memory = request(&["memory", "--rounds", "1", "--memory-gib", "1"]);
+        assert_eq!(memory.span, None);
+        assert_eq!(memory.tests[0].length(), Length::Rounds(Rounds::ONE));
+        let both = request(&["processor-and-memory", "--rounds", "1", "--memory-gib", "1"]);
+        assert_eq!(both.span, Some(Span::Rounds(1)));
+        assert_eq!(
+            both.tests[0].length(),
+            Test::default_for(Kind::ProcessorAndMemory).length()
+        );
+        let Options::ProcessorAndMemory { size, .. } = both.tests[0].options() else {
+            panic!("{:?}", both.tests[0].options());
+        };
+        assert_eq!(size.map(MemorySize::half_gib), Some(2));
+        assert_eq!(
+            both.origin,
+            engine::record::Origin::Test(Kind::ProcessorAndMemory)
+        );
+        let quick = request(&["--built-in", "quick-check", "--seconds", "5"]);
+        assert_eq!(quick.span, Some(Span::Time(Duration::from_secs(5))));
+        assert_eq!(
+            quick.origin,
+            engine::record::Origin::BuiltIn(BuiltIn::QuickCheck)
+        );
+        assert_eq!(quick.tests, Sequence::quick_check().steps().to_vec());
+    }
+
+    #[test]
+    fn a_start_is_refused_as_the_session_would_refuse_it() {
+        for machine in Machine::ALL {
+            let facts = demo_source(machine, &[]).facts();
+            let mut inputs: Vec<StartInput> = Kind::ALL
+                .into_iter()
+                .map(|kind| StartInput::test(Test::default_for(kind), SafetySettings::default()))
+                .collect();
+            inputs.extend(
+                [
+                    Sequence::quick_check(),
+                    Sequence::overnight(),
+                    demo::seed::undervolt_check().expect("a valid sequence"),
+                ]
+                .map(|sequence| StartInput::sequence(sequence, SafetySettings::default())),
+            );
+            for input in inputs {
+                let planned = engine::session::Planned::new(
+                    &input.request(0),
+                    &facts.snapshot,
+                    &facts.inventory,
+                    &start::mask(&facts),
+                );
+                assert_eq!(
+                    start::refused(&input, &facts),
+                    planned.refused().cloned(),
+                    "{machine:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_new_options_are_parsed_and_refused_where_they_do_not_apply() {
+        for wrong in [
+            &["memory", "--size", "small"][..],
+            &["all-cores", "--patterns", "hold"],
+            &["memory", "--patterns", "hold,hold"],
+            &["memory", "--memory-gib", "2.3"],
+            &["core-by-core", "--time-on-each-core", "45"],
+            &["core-by-core", "--skip-cores", "0-1"],
+            &["cooling", "--order", "random"],
+            &["all-cores", "--condition", "busy"],
+            &["all-cores", "--dry-run", "--demo", "z"],
+            &["--built-in", "nightly"],
+            &["cooling", "--until-stopped"],
+            &["cooling", "--minutes", "15"],
+            &["all-cores", "--temperature-limit", "93.35"],
+            &["all-cores", "--temperature-limit", "49.9"],
+            &["all-cores", "--temperature-limit", "110.1"],
+            &["all-cores", "--temperature-limit", "93."],
+        ] {
+            let parsed = RunArgs::parse(&strings(wrong)).and_then(|args| args.request());
+            assert!(parsed.is_err(), "{wrong:?}");
+        }
+        for (limit, millidegrees) in [("93.3", 93_300), ("50", 50_000), ("110.0", 110_000)] {
+            let request = RunArgs::parse(&strings(&["all-cores", "--temperature-limit", limit]))
+                .and_then(|args| args.request())
+                .expect("a limit");
+            assert_eq!(
+                request.temperature.user_limit,
+                Some(millidegrees),
+                "{limit}"
+            );
+        }
     }
 
     fn ended(verdict: Option<Verdict>, saved: Result<(), SaveError>) -> Ended {

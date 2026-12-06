@@ -1,0 +1,51 @@
+using Gtk 4.0;
+using Adw 1;
+// The Test view while no run is on display (ui.md 905 to 1114): the card for an interrupted run,
+// the quick-check card, and the groups "Tests" and "Sequences", whose rows the view builds.
+template $StressTestView: Adw.Bin {
+  child: ScrolledWindow {
+    hscrollbar-policy: never;
+
+    child: Adw.Clamp {
+      maximum-size: 920;
+
+      child: Box content {
+        orientation: vertical;
+        spacing: 24;
+        margin-top: 24;
+        margin-bottom: 40;
+        margin-start: 24;
+        margin-end: 24;
+
+        $StressInterruptedCard interrupted_card {
+          visible: false;
+        }
+
+        $StressQuickCheckCard quick_check_card {}
+
+        Adw.PreferencesGroup tests_group {
+          title: _("Tests");
+          description: _(
+            "Each test checks its own results: a wrong answer, a crash or a hang is an error, named by the core it ran on."
+          );
+        }
+
+        Adw.PreferencesGroup sequences_group {
+          title: _("Sequences");
+          description: _("Tests that run one after another, each with its own options.");
+
+          header-suffix: Button {
+            icon-name: "list-add-symbolic";
+            tooltip-text: _("New Sequence");
+            valign: center;
+            action-name: "test.new-sequence";
+
+            styles [
+              "flat",
+            ]
+          };
+        }
+      };
+    };
+  };
+}

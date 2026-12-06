@@ -19,7 +19,8 @@ root package `gst` in `src/` is the application; `engine/` runs the tests and tu
 engines report into verdicts; `machine/` reads the machine; `ramtest/` is the memory test worker
 `gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
-templates, a GResource bundle, a GSettings schema and gettext; so far it shows an empty window.
+templates, a GResource bundle, a GSettings schema and gettext; so far it shows the Test view, the
+other views empty.
 `engine` is being built in M3; its engine guard `gst-engine-guard` and `ramtest` are installed
 into `libexec`. The Flatpak
 manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules
@@ -52,11 +53,13 @@ make meson-compile # build the Devel app (com.leinardi.gst.Devel) with Meson
 make meson-test    # meson test: cargo test of gst, engine, machine, ramtest; desktop, metainfo, schema
 make meson-run     # meson devenv -C _build ./src/gst: run uninstalled
 make meson-install # meson install -C _build
+make demo-check    # the demo's actions on the real window, on a private headless weston
 
 make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (meson test: engine self-test)
 make flatpak-install  # the same, installed for the user: flatpak run com.leinardi.gst.Devel
 make flatpak-bundle   # _flatpak/com.leinardi.gst.Devel.flatpak
 make smoke-test    # flatpak-bundle, then launch it on a headless weston: window mapped, app.quit, exit 0
+make demo-capture  # flatpak-install, then every shot of the demo's manifest into _demo/captures
 make harness-check # flatpak-bundle, then every test kind and a sequence through gst harness, replayed
 make campaign-prove  # the campaign's comparison proved on the fake Mlucas through gst harness trial
 make campaign      # flatpak-bundle, campaign-prove, then spike 5's fault injection through the trial mode
@@ -71,7 +74,8 @@ at the versions the crate features require (GNOME 50: GTK 4.22, libadwaita 1.9),
 `blueprint-compiler` and the two validators `meson setup` refuses to run without
 (`desktop-file-validate`, `appstreamcli`); CONTRIBUTING.md has the install command. The Flatpak
 targets need `flatpak` with the `org.flatpak.Builder` Flatpak from Flathub; `cargo-sources` needs
-`uv` and `curl`; `smoke-test` needs `weston` and `dbus-run-session`.
+`uv` and `curl`; `smoke-test`, `demo-check` and `demo-capture` need `weston` and
+`dbus-run-session`.
 
 The Makefile pulls shared snippets from `leinardi/make-common@v1` into `.mk/` on first run. To
 refresh: `make mk-common-update`. Repo-local targets go in their own `.mk/<fragment>.mk`, listed in
@@ -154,6 +158,8 @@ Run before considering an edit done. `make check` applies to every row.
 | `build-aux/*.json`, `build-aux/modules/**`, `build-aux/patches/**` | `make flatpak-lint-manifest`, `make flatpak-build` (engine self-test, strict), `make smoke-test`, `make flatpak-build-stable` |
 | `tests/engine-selftest.sh`, `tests/meson.build` | `make flatpak-build` (it runs only there) |
 | `scripts/smoke-test.sh` | `make smoke-test` |
+| `scripts/demo-check.sh`, `src/demo/**`, `src/application.rs`, `src/window.rs` | `make demo-check` |
+| `scripts/demo-capture.sh`, `src/demo/capture/**`, a view or card the manifest shows | `make demo-capture`, twice: the shots byte-identical |
 | `scripts/harness-check.sh`, `scripts/private-flatpak.sh`, `src/harness.rs`, `engine/src/session.rs` | `make harness-check` |
 | `scripts/campaign/**`, `engine/src/trial.rs`, `engine/src/supervisor/evidence.rs` | `make campaign-prove`; `make campaign` when the trial or the judgement changes |
 | `scripts/check-flatpak-app.sh` | `make flatpak-build-stable` |

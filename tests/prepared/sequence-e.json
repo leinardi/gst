@@ -1,0 +1,105 @@
+{
+  "prepared": {
+    "request": {
+      "first_error": "go_on",
+      "on_failure": "stop",
+      "origin": "sequence",
+      "span": null,
+      "stop_on_battery": false,
+      "temperature": {
+        "enabled": true,
+        "user_limit": null
+      },
+      "tests": [
+        {
+          "kept": null,
+          "length": {
+            "rounds": 1
+          },
+          "options": {
+            "core_by_core": {
+              "cores": {
+                "order": "preferred_first",
+                "skip": [],
+                "threads": "one",
+                "time_on_each_core": 4
+              },
+              "instruction_set": "automatic",
+              "size": "all"
+            }
+          }
+        },
+        {
+          "kept": null,
+          "length": {
+            "minutes": 15
+          },
+          "options": {
+            "all_cores": {
+              "cpus": "all",
+              "instruction_set": "automatic",
+              "size": "small"
+            }
+          }
+        },
+        {
+          "kept": null,
+          "length": {
+            "minutes": 15
+          },
+          "options": {
+            "processor_diagnostic": {
+              "cpus": "all"
+            }
+          }
+        },
+        {
+          "kept": null,
+          "length": {
+            "rounds": 1
+          },
+          "options": {
+            "core_by_core": {
+              "cores": {
+                "order": "preferred_first",
+                "skip": [],
+                "threads": "one",
+                "time_on_each_core": 4
+              },
+              "instruction_set": "automatic",
+              "size": "all"
+            }
+          }
+        },
+        {
+          "kept": null,
+          "length": {
+            "minutes": 15
+          },
+          "options": {
+            "all_cores": {
+              "cpus": "all",
+              "instruction_set": "automatic",
+              "size": "small"
+            }
+          }
+        },
+        {
+          "kept": null,
+          "length": {
+            "minutes": 15
+          },
+          "options": {
+            "processor_diagnostic": {
+              "cpus": "all"
+            }
+          }
+        }
+      ],
+      "title": "Undervolt Check"
+    },
+    "warnings": [
+      "power_saver"
+    ]
+  }
+}

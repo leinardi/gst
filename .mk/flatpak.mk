@@ -90,6 +90,14 @@ flatpak-lint-repo: ## Lint the repository flatpak-build exported (a release gate
 smoke-test: flatpak-bundle ## Launch the Devel bundle on a headless weston, wait for the window, quit it (exit 0)
 	scripts/smoke-test.sh $(FLATPAK_BUNDLE)
 
+# The demo's capture with the installed Devel Flatpak (scripts/demo-capture.sh): every shot of the
+# manifest on a private headless weston, into _demo/captures/.
+DEMO_CAPTURE_DIR ?= _demo/captures
+
+.PHONY: demo-capture
+demo-capture: flatpak-install ## Capture the demo's shots with the installed Devel Flatpak into _demo/captures (needs weston)
+	scripts/demo-capture.sh $(DEMO_CAPTURE_DIR)
+
 # Every test kind through the harness of the bundle just built (scripts/harness-check.sh): a fresh
 # user installation, each kind for HARNESS_SECONDS, its record replayed to the same verdict.
 HARNESS_SECONDS ?= 20

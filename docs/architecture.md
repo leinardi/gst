@@ -124,6 +124,17 @@ that never returns costs its source's one thread. The sampler takes its time fro
 `machine::time::Clock` (`machine::clock` is the clock of the CPUs), so tests drive it with a fake
 one.
 
+The demo machines D and E of the interface brief, which no capture covers, are built under
+`test-util` (`machine::test_util::demo`) with what ui.md shows of them. D is a workstation: 2
+packages of 32 cores with 2 threads each, four core complexes of 8 cores and 32 MiB of level 3
+cache per package, 256 GiB of which 241 are free, the slots `P1-DIMMA1` to `P2-DIMMH1` with A, C, E
+and G of each processor filled, a Tctl per package without a reported limit, the power sensor
+"Processors", a Super I/O chip with three fans and two temperatures, two `amd64_edac` memory
+controllers, and no core ranking. E is a virtual machine: 2 logical CPUs without AVX, 4.0 GiB of
+which 2.9 are free, and no sensor, clock, cache or module information. The `built` test publishes
+each through the capture tool, validation included, and fails when the copy in
+`machine/tests/testdata/built/` differs; `GST_BLESS=1` rewrites it.
+
 `Statistics` is a plain value fed with samples: for every sensor the minimum, maximum and average
 since the last reset, and the last five minutes for a sparkline. It exists with or without a test.
 
@@ -571,6 +582,12 @@ on 32 CPUs stay a few megabytes.
 `engine::record` writes and reads it. The directory is `runs/<start in Unix milliseconds>`
 (`gst-devel` instead of `gst` for the development build), with `live.lock` beside the files.
 
+`run.json` (`RunInfo`) carries the run's `origin` when its caller gave one: `{"test": "<kind>"}`
+for a test started on its own, `{"built_in": "quick_check"}` or `"overnight"` for a built-in
+sequence, `"sequence"` for one of the user's. The field is optional and format 1 is unchanged: a
+record written before it loads with no origin, and none is inferred from its title or steps, so it
+gives the Test view no "Last run" caption but can still be its interrupted card.
+
 - **Who writes**: a `Recorder` belongs to whoever runs the test or the sequence (the harness, the
   application), since a sequence is several starts of the supervisor and one record. It takes each
   `RunEvent` without blocking and keeps the run's `RunState`; a writer thread owns the files and
@@ -816,6 +833,23 @@ The elements that are not stock widgets, from the design notes of the prototype:
 
 A verdict or a state is never told by colour alone: it is a word, a shape and a colour.
 
+Text that a run, an export or the command line could also say (durations, estimates, dates,
+temperatures and sizes, the tests' names and descriptions, why a test is unavailable, the warnings,
+the sequences' summaries, the card for an interrupted run) comes from `src/words/`, which uses no
+GTK, GLib or GIO path (the rule "Words without GTK" of the roadmap, checked by the
+`words_without_gtk` meta-test), so that the window, the text export and `gst run` say the same
+thing, translated once. It formats with `gettext_f` and `ngettext_f` of `src/i18n.rs`, whose
+placeholders are named (`"Only {free} of {total} is free, …"`) so that a translator can move them;
+`po/meson.build` gives xgettext their keywords. Strings that only the window says stay in the
+Blueprint templates. The interface never shows an engine type's `Display`, which is English for
+logs and the harness.
+
+The wall time and the local time zone, which only date things for people, are read through
+`src/time.rs` alone (clippy's `disallowed-methods` bans jiff's and the standard library's other
+readers), so that the demo mode can fix both before anything reads them; the time that measures a
+run is `machine::time::Clock`. The local zone may read `/etc/localtime`, so it is read off the
+main thread.
+
 The complete specification of every view is [internal/ui.md](internal/ui.md).
 
 ## Persistence
@@ -834,6 +868,119 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 - Nothing is imported from 0.7. Its `gst.db` held only settings and is neither read nor deleted.
 - Exports (text for a forum, JSON) are built from a run record and leave out serial numbers and the
   host name unless the user asks.
+
+### The keys of the Test view
+
+The setup page's group "Safety and Errors" and Preferences (M6) read and write the same keys:
+
+| Key | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `temperature-unit` | `s`: `celsius`, `fahrenheit` | `celsius` | The unit of every temperature shown |
+| `temperature-stop` | `s`: `machine`, `on`, `off` | `machine` | The temperature stop. `machine` means never set: on where the processor reports a limit, off where it does not (ui.md, "Group Safety and Errors"), decided against the machine when a run starts, so the per-machine default holds until the user changes it |
+| `temperature-limit` | `md` | nothing | The user's limit in degrees Celsius to a tenth, 50 to 110; nothing until set, and then the processor's reported limit (or 95 °C on the page) applies |
+| `stop-on-battery` | `b` | true | Stop a run on a laptop that switches to battery |
+| `when-error-found` | `s`: `continue`, `stop` | `continue` | Go on to find every failing core, or stop at the first error |
+| `dismissed-interrupted-run` | `s` | `""` | The directory name of the interrupted run whose card was dismissed, so that a later interrupted run shows its card again (rule 46) |
+
+`src/settings.rs` types them; a stored value it does not know reads as the default, and a limit out
+of range as none.
+
+The application's directories are resolved once, when it starts, into one value (`src/paths.rs`)
+that is passed down, and never read from the environment later: the sequences under
+`$XDG_CONFIG_HOME/gst/sequences/` (`gst-devel` for the Devel build), the runs under
+`record::runs_dir`, the runtime directory of the active-run lock, and the engines' directory
+(`GST_LIBEXEC_DIR` or the configured libexec).
+
+What the Test view reads comes off the main thread:
+
+- **The machine** (`src/machine_source.rs`): the snapshot, the engine inventory and the CPU mask
+  once; the free memory (`MemAvailable`) and the active-run lock again every second
+  (`src/conditions.rs`) while a Start is reachable (the Test view, or a page pushed over it, in a
+  mapped window), each answer carrying a ticket so that one from before a stop is dropped. The
+  sampler's load and power samples are forwarded from its `mpsc` receiver into an
+  `async-channel` by a thread of their own, the load averaged over 10 s; power saver comes from
+  `GPowerProfileMonitor`.
+- **The history** (`src/history_index.rs`): one scan of the runs directory gives the last
+  standalone run of each test and the last Quick Check, by origin, and the newest record when it
+  is interrupted and was not dismissed; a newer completed run means no card. A record that does
+  not load is skipped and logged once.
+- **The sequences** (`src/sequences.rs`): the built-ins and the user's files, sorted, a broken file
+  left out and logged. Saves and deletions go through one queue on a thread of its own, debounced by
+  500 ms per file and run in order: a deletion cancels the file's pending save once the file is gone
+  (a failed one keeps it), and a file that was never written counts as deleted. The application is
+  held while the queue has work, and the pending saves are written when it shuts down.
+
+The Test view (`src/widgets/test_view.rs`) asks for all three in one load off the main thread: the
+facts of the machine, read once a machine and kept, the history scan and the sequences, from which
+`src/test_view_model.rs` builds what the view shows as plain data, words included: the card for an
+interrupted run, the quick-check card, a row per test with its subtitle, last run or reason, and a
+row per sequence with its subtitle and estimate. Each load carries a ticket, and only the last one
+asked for is shown. It loads again when the machine changes (the conditions' `source-changed`),
+when the temperature unit changes, when the Test view is shown again, and after its own actions:
+"Dismiss" stores the record's name in `dismissed-interrupted-run`; "New Sequence" and "Duplicate"
+save a file of the user's through the queue and load once it is written; "Delete" asks first
+(ui.md, "Delete a sequence") and loads once the file is gone. The card's pairs are those the record
+holds: the test, when the log ended and where the run was, from the interruption the journal
+replays, and the package temperature, clock and core voltage of the last checkpoint, named as the
+record's snapshot names their sensors. The cards and the view each have their Blueprint template;
+the window's narrow breakpoint sets the view's `narrow` property, which stacks the cards and
+narrows the margins (ui.md, "Narrow window").
+
+A test's setup page (`src/widgets/setup_page.rs`) shows a `Setup` (`src/setup_model.rs`),
+which holds the test, the page's mode (a run, or a step of a sequence and whether it is the
+last) and the facts of the machine, and derives everything else: the groups and rows this test
+and this machine have,
+the choices of each combo row, the ranges of the spin rows and the estimate (`Plan::new`, then
+`estimate::estimate`). Every edit goes through `engine::test`: an option through
+`Test::with_options`, which keeps the length and the rounds or time a run until stopped keeps for
+rule 17; a length through `Test::with_length`; and a step that is not the last opens with an end,
+through `Test::with_an_end`. The page writes the model into its rows and emits `changed` after
+each edit; the group "Safety and Errors" reads and writes the preferences. The Test view opens a
+page once the machine's facts are read off the main thread, and drops it when the machine changed
+meanwhile.
+
+A sequence's page (`src/widgets/sequence_page.rs`) shows an `Editor` (`src/sequence_model.rs`):
+the sequence, its file (none for a built-in one, which is never changed), the names of the other
+sequences and the facts of the machine. It derives the steps' captions, the total line and which
+tests "Add Step" offers, and every edit goes through `engine::sequence`, whose `Sequence` gives a
+step that stops being the last an end (rule 17). After each edit the page saves the sequence
+through the queue of the sequences and shows the model again; a step's options open its setup page
+in step mode, whose `changed` stores the step. The window settles the name (rule 19) when it pops
+the page or closes, and a deleted sequence's page saves nothing more. The Test view opens a page
+once the facts and the sequences are read off the main thread, under the same ticket as a setup
+page.
+
+A start goes through `src/start.rs`, without GTK, which the window and the harness's dry run share:
+a `StartInput` holds the test or the sequence, its origin, the safety settings already resolved
+against the machine (`Preferences::resolve` turns a temperature stop never set into on or off by
+the processor's reported limit) and a span only the harness sets; `start::prepare` gives the
+`Prepared` request of `engine::session` with its warnings (`safety::warnings` on the conditions
+`MachineSource::gather` collects: the power profile, the power supplies and the load of the last
+10 s, the free memory and the active-run lock). The setup page's "Before You Start" follows the
+conditions and its "Start" starts at once; every other start (the quick-check card, Ctrl+Return, a
+sequence's menu and page) opens the alert "Start with warnings" when a warning applies. Each start
+reads the conditions again off the main thread, and "Start Anyway" reads the lock once more: a run
+that began meanwhile refuses the start with the toast "A test is already running". "Start" is an
+action, disabled with its button where the test cannot run here or while a run is live, and on a
+sequence's page where no step can run (`start::refused`). Until M4b runs it, a start logs its
+`Prepared` line at the debug level.
+
+The CPU map is built in two layers. `src/cpu_map.rs` turns a snapshot's topology into packages,
+groups of cores, core boxes and cells without GTK, so the dialog for choosing logical CPUs or cores
+and M4b's live map show the same structure. Cores come in the order of `cores_in_sequence`. On a
+processor with two kinds of cores the performance cores form one group and the efficiency cores one
+group per cache they share below the last level; otherwise the cores that share a last-level cache
+form a group, a "Core complex" when a package has several. A group's caption names, per level from
+2 up, a cache its cores share and no other core does, or one cache per core; a cache that reaches
+beyond the group, such as the last-level cache of a hybrid processor, is left out. From 24 cores
+the map takes its small form. `src/cpu_choice.rs` holds the choice the dialog edits, the
+"Logical CPUs" of a test or the "Cores to Skip" of Core by Core, and what each cell shows. What may
+be chosen comes from the process's affinity mask, as `Plan::new` plans it. A CPU outside the
+mask, or a core with none of its CPUs inside it, is shown but cannot be chosen. The counts, the
+reset and the limit that keeps one CPU or core to test count only those that can be chosen, so the
+dialog never leaves a choice that `Plan::new` refuses with `NoCpus`. The dialog
+(`src/widgets/cpu_chooser.rs`) shows the cells as toggle buttons and emits `changed` after each
+click.
 
 ### The sequence file
 
@@ -966,9 +1113,21 @@ that runs a test from the command line and prints its events.
   long instead of its own length; on Cooling it is the maximum time, and the test still ends when
   its temperatures settle, after which a line `{"cooling": {...}}` gives its cooling result.
   `--rounds` on Processor and Memory is the memory worker's rounds, which end the test. The other
-  options set the length (`--minutes`, `--rounds`), the CPUs, the memory size, "stop at the first
-  error", the temperature stop and the stop on battery. A test this
-  machine cannot run prints `{"refused": "<reason>"}`.
+  options set the length (`--minutes`, `--rounds`, `--until-stopped`), the CPUs, the memory
+  size, "stop at the first error", the temperature stop and the stop on battery, and the options
+  of the setup page: `--size` and `--instruction-set` by their names in the sequence file,
+  `--time-on-each-core <seconds>` (a multiple of 30), `--skip-cores <package>:<core>,...`,
+  `--order`, `--both-threads`, `--threads`, `--patterns <name>,...` in their order,
+  `--settle-sensor <driver>,<device>,<channel>` and `--maximum-minutes`; `--memory-gib` takes a
+  whole or half GiB (`8`, `8.5`). An option that does not apply to the kind is refused.
+  `--built-in quick-check|overnight` runs a built-in sequence with its built-in origin, and
+  `--sequence <file>` a user's sequence with that origin. A test this machine cannot run prints
+  `{"refused": "<reason>"}`.
+  With `--dry-run` nothing starts: after sampling the machine for 10 s, as the window has, it
+  prints the `Prepared` line of `start::prepare`, `{"prepared": {"request": ..., "warnings":
+  [...]}}`, the request the window would start for the same options. `--demo <a-e>` takes a demo
+  machine's recording instead, with no load sampled, and `--condition` (`power-saver`,
+  `on-battery`, `busy`, `little-memory`, repeatable) fixes its conditions.
 - `replay <directory>` loads a record and prints its status, the verdict of `result.json` and the
   verdict its journal replays to, with the steps and the counts.
 - `trial --build <b> --cpu <n> --fft <K> --dwell <s>` runs what one trial of the fault-injection
@@ -990,16 +1149,20 @@ that runs a test from the command line and prints its events.
 The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
 could not start), 4 refused here, 5 record not saved, because the save bound passed or a write
 failed (the verdict is printed all the same), 1 any other error. `--temperature-limit` takes the
-50 to 110 °C of Preferences.
+50 to 110 °C of Preferences with at most one decimal, as Preferences stores it (`93.3`).
 `scripts/harness-check.sh` (`make harness-check`, and a step of the Devel Flatpak job on a dispatch
 of the CI workflow) installs the bundle into a fresh user installation and runs every kind for 20 s
 (Memory, and Processor and Memory, for one round of 1 GiB instead: a round takes seconds alone on a
 desktop and minutes beside every Mlucas on a small runner, and only a completed round passes),
-then a sequence of two steps, and requires each to pass and its record to hold
-and replay to the verdict the run reported. A kind may be refused only where that is expected: the
-Processor Diagnostic on aarch64, or on x86-64 without AVX2, and Cooling without a processor
-temperature sensor. It installs the bundle with `scripts/private-flatpak.sh`, which runs a command
-against a bundle in a fresh user installation of its own, with a private session bus and HOME.
+then a sequence of two steps, and requires each to pass and its record to hold and replay to the
+verdict the run reported. A kind may be refused only where that is expected: the Processor
+Diagnostic on aarch64, or on x86-64 without AVX2, and Cooling without a processor temperature
+sensor. Three dry runs on demo machines (a Core by Core with changed options on A, the Quick Check
+on B, a user's sequence on E, each with fixed conditions) must then print the lines of
+`tests/prepared/`, the start time and the versions aside; a unit test checks the same files
+against the window's starts. It installs the bundle with `scripts/private-flatpak.sh`, which runs a
+command against a bundle in a fresh user installation of its own, with a private session bus and
+HOME.
 
 The fault-injection campaign (`scripts/campaign/`) runs the trials of spike 5 through the trial
 mode. `inject.py` is the spike's injector, copied, with `hang` and `disagree` as outcomes of their
@@ -1033,6 +1196,68 @@ bundle). On the 5950X on 2026-12-05 all 288 trials agreed, none disagreed and no
 No false alarm in the 24 control trials; every detection was a `failed` line with exit 1 on both
 paths; the spread from the spike's totals is that of random flips (the hang of spike 5 needs a
 pointer moved while the thread is in libc, which no flip of this campaign hit).
+
+### The demo mode
+
+`gst demo [--machine a|b|c|d|e] [--state <n>]` runs the real window on one of the five machines of
+the review (ui.md, "The machines A to E"), for building and checking the interface against them
+(`src/demo/`). Like the harness it is parsed before GTK and only a development build accepts it.
+It refuses to start unless `GSETTINGS_BACKEND=memory`, before it changes anything, so the user's
+settings are never touched:
+
+```bash
+GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --state 14
+```
+
+- **The machine** is its recording replayed (`Recording::load`, then `into_root`): the captures
+  of A, B and C and the built D and E, which Meson installs under `share/gst/demo/` for the Devel
+  profile only (`GST_DEMO_DIR` overrides it, and `meson devenv` reads the source tree); the stable
+  Flatpak carries none, which `scripts/check-flatpak-app.sh` checks. Every engine counts as
+  installed and every CPU as allowed. The conditions of the warnings are the review controls'
+  switches, the free memory the recording's unless "Little Free Memory" is on; no sampler runs.
+- **The time** is fixed before anything reads it (`time::set`): Tuesday 1 December 2026, 10:15 in
+  Europe/Berlin.
+- **The files** are in a temporary directory removed when the application ends, and the
+  application does not take the single instance's name (`NON_UNIQUE`), so a running Devel instance
+  is untouched.
+- **The seeded data** is written through `Recorder` from scripted events, never as JSON by hand:
+  the history of each machine (ui.md, "Seeded runs in the prototype"), the interrupted run of state
+  13, and the user's sequence "Undervolt Check".
+- **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
+  property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
+  machine, state, the four "Before the Start" switches, "Narrow Window" (400 × 820, the wide window
+  1220 × 856) and the style.
+  Choosing a state or a machine resets the base of ui.md (the Test view's main page, the switches
+  off, no card dismissed, the temperature stop at the machine's default) and writes the machine's
+  history again off the main thread, the last choice winning: the jobs run one at a time, and one
+  that is no longer the last stops before it touches the files. The states of M4a are 1 to 5, 14 and
+  15; the others log the milestone that shows them and change nothing. The menu is a development
+  tool and, like the harness, speaks English only.
+- **The check** `make demo-check` (`scripts/demo-check.sh`) runs the ignored test
+  `demo::check` on the real application and window, on a private headless weston in a private
+  D-Bus session that activates nothing: the "Demo" section leads the primary menu, a machine
+  chosen twice quickly ends on the second with its history alone, state 1 leaves no history, and
+  "Narrow Window" and the style change the window's width and libadwaita's colour scheme.
+- **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
+  screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
+  the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
+  E's only, as ui.md forces it), a state of a later milestone and a state listed twice. Each entry
+  makes four shots a machine, wide and narrow, light and dark, saved as
+  `<state>-<machine>-<width>-<style>.png`, the state's number in the review control's list on two
+  digits. A pure driver orders the run: set a shot up through the review controls' actions, poll
+  its readiness by named conditions, which always check the machine and the state the shot names
+  so that none can pass on another, wait two frames, and save the window through its own renderer
+  with the rounded corners and the shadow; a shot not ready in 20 s, or a run past its deadline,
+  fails naming the shot and the condition, and the process exits with 1. The animations are off
+  and the fonts pinned. `--list-shots` prints the file names, and `--never-ready` adds a last shot
+  that never becomes ready, the check of that failure. `make demo-capture`
+  (`scripts/demo-capture.sh`) runs the installed Devel Flatpak on a private headless weston, in a
+  private D-Bus session and an environment built from scratch, into `_demo/captures/` (not kept in
+  git), and fails unless every listed shot was saved. Each task of M4a adds the states it builds
+  to the manifest, with the readiness of each: the Test view (task 7) adds states 1, 2 and 13 on
+  every machine, each ready once the view shows what it read last of the shot's machine, with the
+  first-start wording for state 1 and the interrupted card for state 13 alone. The captures become
+  M5's screenshots.
 
 ## Decided during implementation
 

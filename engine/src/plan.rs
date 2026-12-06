@@ -310,7 +310,8 @@ pub enum Work {
 }
 
 /// How long a plan runs.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[serde(rename_all = "snake_case")]
 pub enum Span {
     /// A fixed time.
     Time(Duration),

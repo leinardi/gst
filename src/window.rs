@@ -16,12 +16,16 @@
 // Adapted from gtk-rs-skills/skills/gtk-rs-new-app/assets/template/src/window.rs at 16b5462ea6e4,
 // originally MIT-licensed, Copyright (c) 2026 Roberto Leinardi
 
-//! `StressWindow`: the main window, empty so far, which keeps its size in `GSettings`.
+//! `StressWindow`: the main window (ui.md, "The window as a whole"): a navigation view whose root
+//! page holds the four views, which keeps its size in `GSettings`.
 
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{gio, glib};
 
-use crate::{application::Application, config};
+use crate::{application::Application, config, widgets::TestView};
+
+/// The views, by the names of their pages, in the order of the switcher and of Alt+1 to Alt+4.
+pub(crate) const VIEWS: [&str; 4] = ["test", "sensors", "hardware", "history"];
 
 mod imp {
     use std::cell::OnceCell;
@@ -29,12 +33,27 @@ mod imp {
     use adw::subclass::prelude::*;
     use gtk::{gio, glib, prelude::*};
 
-    use crate::config;
+    use crate::{config, widgets::TestView};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/com/leinardi/gst/ui/window.ui")]
     pub struct Window {
+        #[template_child]
+        pub navigation_view: TemplateChild<adw::NavigationView>,
+        #[template_child]
+        pub stack: TemplateChild<adw::ViewStack>,
+        #[template_child]
+        pub view_title: TemplateChild<adw::WindowTitle>,
+        #[template_child]
+        pub primary_menu: TemplateChild<gio::Menu>,
+        #[template_child]
+        pub toast_overlay: TemplateChild<adw::ToastOverlay>,
+        #[template_child]
+        pub test_view: TemplateChild<TestView>,
         pub settings: OnceCell<gio::Settings>,
+        /// The last toast shown, for the demo's check.
+        #[cfg(test)]
+        pub last_toast: std::cell::RefCell<Option<adw::Toast>>,
     }
 
     #[glib::object_subclass]
@@ -44,7 +63,31 @@ mod imp {
         type ParentType = adw::ApplicationWindow;
 
         fn class_init(klass: &mut Self::Class) {
+            TestView::ensure_type();
             klass.bind_template();
+            klass.install_action(
+                "win.show-view",
+                Some(glib::VariantTy::STRING),
+                |window, _, view| {
+                    if let Some(view) = view.and_then(glib::Variant::str) {
+                        window.show_view(view);
+                    }
+                },
+            );
+            klass.install_action("win.start-quick-check", None, |window, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                if !window.dialog_open() {
+                    window
+                        .test_view()
+                        .start_sequence(engine::sequence::Sequence::quick_check());
+                }
+            });
+            klass.install_action("win.close", None, |window, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                if !window.dialog_open() {
+                    window.close();
+                }
+            });
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -60,19 +103,74 @@ mod imp {
                 obj.add_css_class("devel");
             }
             obj.load_window_state();
+            // The narrow header bar shows the selected view's title.
+            let view_title = self.view_title.get();
+            self.stack.connect_visible_child_notify(move |stack| {
+                let title = stack
+                    .visible_child()
+                    .and_then(|child| stack.page(&child).title());
+                view_title.set_title(title.as_deref().unwrap_or_default());
+            });
+            self.stack.set_visible_child_name(super::VIEWS[0]);
+            self.stack.notify("visible-child");
+            // The conditions of the warnings are read again while a start is reachable: the Test
+            // view, or a page pushed over it.
+            let window = obj.downgrade();
+            self.stack.connect_visible_child_name_notify(move |stack| {
+                if let Some(window) = window.upgrade() {
+                    window.update_conditions();
+                    // The history may have changed while another view was shown.
+                    if stack.visible_child_name().as_deref() == Some(super::VIEWS[0]) {
+                        window.imp().test_view.refresh();
+                    }
+                }
+            });
+            // A sequence page left for anything but a step's options settles its name (rule 19).
+            let window = obj.downgrade();
+            self.navigation_view.connect_popped(move |_, page| {
+                if let Some(page) = page.downcast_ref::<crate::widgets::SequencePage>()
+                    && let Some(window) = window.upgrade()
+                {
+                    page.leave(&window);
+                }
+            });
+            let window = obj.downgrade();
+            self.navigation_view.connect_visible_page_notify(move |_| {
+                if let Some(window) = window.upgrade() {
+                    window.update_conditions();
+                }
+            });
         }
     }
 
     impl WidgetImpl for Window {
         fn map(&self) {
             self.parent_map();
+            self.obj().update_conditions();
             // The launch smoke test waits for this line (RUST_LOG=gst=debug).
             tracing::debug!("window mapped");
+        }
+
+        fn unmap(&self) {
+            self.parent_unmap();
+            self.obj().update_conditions();
         }
     }
 
     impl WindowImpl for Window {
         fn close_request(&self) -> glib::Propagation {
+            // Closing the window leaves a sequence page too: its name is settled (rule 19).
+            let obj = self.obj();
+            for page in self
+                .navigation_view
+                .navigation_stack()
+                .iter::<glib::Object>()
+                .flatten()
+            {
+                if let Some(page) = page.downcast_ref::<crate::widgets::SequencePage>() {
+                    page.leave(&obj);
+                }
+            }
             if let Err(err) = self.obj().save_window_state() {
                 tracing::warn!("Failed to save the window state: {err}");
             }
@@ -93,7 +191,147 @@ glib::wrapper! {
 
 impl Window {
     pub fn new(app: &Application) -> Self {
-        glib::Object::builder().property("application", app).build()
+        let window: Self = glib::Object::builder().property("application", app).build();
+        window.imp().test_view.bind(app);
+        // The demo mode's review controls lead the primary menu. Here and not in constructed():
+        // GtkWindow:application is set only after construction.
+        if app.demo_controls().is_some() {
+            window
+                .imp()
+                .primary_menu
+                .prepend_section(Some("Demo"), &crate::demo::controls::Demo::menu());
+        }
+        window
+    }
+
+    /// The primary menu, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn primary_menu(&self) -> gio::Menu {
+        self.imp().primary_menu.get()
+    }
+
+    /// The Test view.
+    pub(crate) fn test_view(&self) -> TestView {
+        self.imp().test_view.get()
+    }
+
+    /// Pushes `page` over the main page.
+    pub(crate) fn push_page(&self, page: &impl IsA<adw::NavigationPage>) {
+        self.imp().navigation_view.push(page);
+    }
+
+    /// The setup page on top, if one is.
+    pub(crate) fn setup_page(&self) -> Option<crate::widgets::SetupPage> {
+        self.imp()
+            .navigation_view
+            .visible_page()
+            .and_downcast::<crate::widgets::SetupPage>()
+    }
+
+    /// Returns from the page on top to the one below, as its back button does.
+    #[cfg(test)]
+    pub(crate) fn pop_page(&self) {
+        self.imp().navigation_view.pop();
+    }
+
+    /// The sequence page on top, if one is.
+    pub(crate) fn sequence_page(&self) -> Option<crate::widgets::SequencePage> {
+        self.imp()
+            .navigation_view
+            .visible_page()
+            .and_downcast::<crate::widgets::SequencePage>()
+    }
+
+    /// The pages of the sequence in `file`.
+    fn sequence_pages(&self, file: &std::path::Path) -> Vec<crate::widgets::SequencePage> {
+        let pages = self.imp().navigation_view.navigation_stack();
+        pages
+            .iter::<glib::Object>()
+            .flatten()
+            .filter_map(|page| page.downcast::<crate::widgets::SequencePage>().ok())
+            .filter(|page| page.file().as_deref() == Some(file))
+            .collect()
+    }
+
+    /// Tells the pages of the sequence in `file` that it is being deleted, so they save nothing
+    /// more; they are returned, to be told should the deletion fail, also once left.
+    pub(crate) fn forget_sequence(
+        &self,
+        file: &std::path::Path,
+    ) -> Vec<crate::widgets::SequencePage> {
+        let pages = self.sequence_pages(file);
+        for page in &pages {
+            page.forget();
+        }
+        pages
+    }
+
+    /// The page on top.
+    pub(crate) fn visible_page(&self) -> Option<adw::NavigationPage> {
+        self.imp().navigation_view.visible_page()
+    }
+
+    /// Shows a toast saying `text` over the window, as plain text: a sequence's name comes from a
+    /// file and is never read as markup.
+    pub(crate) fn toast(&self, text: &str) {
+        let toast = adw::Toast::builder().title(text).use_markup(false).build();
+        #[cfg(test)]
+        self.imp().last_toast.replace(Some(toast.clone()));
+        self.imp().toast_overlay.add_toast(toast);
+    }
+
+    /// The last toast shown, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn last_toast(&self) -> Option<adw::Toast> {
+        self.imp().last_toast.borrow().clone()
+    }
+
+    /// Reads the conditions of the warnings again every second while a start is reachable.
+    fn update_conditions(&self) {
+        let imp = self.imp();
+        let reachable = imp.stack.visible_child_name().as_deref() == Some(VIEWS[0])
+            || imp.navigation_view.navigation_stack().n_items() > 1;
+        let conditions = self
+            .application()
+            .and_downcast::<Application>()
+            .and_then(|app| app.conditions().cloned());
+        if let Some(conditions) = conditions {
+            conditions.set_active(reachable && self.is_mapped());
+        }
+    }
+
+    /// Whether a dialog is open over the window: shortcuts do nothing then (rule 7).
+    pub(crate) fn dialog_open(&self) -> bool {
+        self.visible_dialog().is_some()
+    }
+
+    /// Whether the window shows the base of the demo's states: the Test view's main page.
+    pub(crate) fn shows_base(&self) -> bool {
+        let imp = self.imp();
+        imp.stack.visible_child_name().as_deref() == Some(VIEWS[0])
+            && imp.navigation_view.navigation_stack().n_items() == 1
+    }
+
+    /// Whether the Test view is the view selected, whatever page is pushed over it.
+    pub(crate) fn shows_test_view(&self) -> bool {
+        self.imp().stack.visible_child_name().as_deref() == Some(VIEWS[0])
+    }
+
+    /// Shows the base of the demo's states: the Test view's main page.
+    pub(crate) fn show_base(&self) {
+        let imp = self.imp();
+        imp.stack.set_visible_child_name(VIEWS[0]);
+        imp.navigation_view.pop_to_tag("main");
+    }
+
+    /// Selects the view named `view` and returns to the main page (Alt+1 to Alt+4).
+    fn show_view(&self, view: &str) {
+        if self.dialog_open() || !VIEWS.contains(&view) {
+            return;
+        }
+        let imp = self.imp();
+        imp.stack.set_visible_child_name(view);
+        imp.navigation_view.pop_to_tag("main");
     }
 
     fn settings(&self) -> &gio::Settings {

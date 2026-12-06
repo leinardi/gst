@@ -31,6 +31,7 @@
 //! | Any path component | A kernel block device name: an NVMe namespace (`nvme0n1p1`) or an MMC device (`mmcblk0p2`) |
 //! | The `model` attribute of an NVMe controller or a SCSI device below `/sys/devices/`, the `model` of a drive in the snapshot | A drive model |
 //! | The udev `MEMORY_DEVICE_<n>_PART_NUMBER` value, the SPD part-number bytes, a `part_number` field of the snapshot | A module part number |
+//! | The `microcode` lines of `/proc/cpuinfo`, the `microcode` field of the snapshot | A microcode revision, the same on every processor of a model that runs it (`0xa0011d5`) |
 //! | The binary fields of an SPD image of a known layout: its base configuration, its manufacturing fields (the part number among them), its XMP and EXPO structures but the XMP 3.0 profile names | Any: they are numbers, and the serial among them redaction replaced |
 
 use std::{fmt, ops::Range};
@@ -196,10 +197,11 @@ fn check_json(
 }
 
 /// Whether the snapshot field at `fields` (the names leading to it, readings left out) holds a
-/// public identifier: a module part number (`part_number`), a drive model (`drives`, `model`).
+/// public identifier: a module part number (`part_number`), a drive model (`drives`, `model`), a
+/// microcode revision (`microcode`).
 fn public_identifier_field(fields: &[String]) -> bool {
     match fields {
-        [.., last] if last == "part_number" => true,
+        [.., last] if last == "part_number" || last == "microcode" => true,
         [.., drives, model] => drives == "drives" && model == "model",
         _ => false,
     }
@@ -405,10 +407,31 @@ fn check_contents(
     if path.starts_with("/run/udev/data/") {
         mask_udev_part_numbers(&mut masked);
     }
+    if path == "/proc/cpuinfo" {
+        mask_microcode(&mut masked);
+    }
     if is_drive_model(path) {
         masked.fill(b' ');
     }
     push_shapes(path, &masked, findings);
+}
+
+/// Masks the value of every `microcode` line of `/proc/cpuinfo`.
+fn mask_microcode(contents: &mut [u8]) {
+    let mut start = 0;
+    while start < contents.len() {
+        let end = contents[start..]
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .map_or(contents.len(), |offset| start + offset);
+        let line = &contents[start..end];
+        if let Some(colon) = line.iter().position(|byte| *byte == b':')
+            && line[..colon].trim_ascii() == b"microcode"
+        {
+            contents[start + colon + 1..end].fill(b' ');
+        }
+        start = end + 1;
+    }
 }
 
 fn mask_udev_part_numbers(contents: &mut [u8]) {
@@ -646,6 +669,11 @@ mod tests {
             "module",
             "part_number"
         ])));
+        assert!(public_identifier_field(&fields(&[
+            "features",
+            "cpu",
+            "microcode"
+        ])));
         assert!(!public_identifier_field(&fields(&[
             "features", "cpu", "model"
         ])));
@@ -739,6 +767,21 @@ mod tests {
                     model name\t: AMD Ryzen 9 5950X 16-Core Processor\nintr 123456789012345678\n\
                     Linux version 7.0.0-44-generic (buildd@bos03-amd64-036)\n20XWCTO1WW\n";
         assert_eq!(kinds(text), []);
+    }
+
+    #[test]
+    fn a_microcode_revision_is_known_in_cpuinfo_alone() {
+        let text = b"processor\t: 0\nmicrocode\t: 0xa0011d5\nmodel name\t: AMD EPYC 7543\n";
+        let mut masked = text.to_vec();
+        mask_microcode(&mut masked);
+        assert_eq!(shapes(&masked), []);
+        assert_eq!(
+            shapes(b"serial: 0xa0011d5\n")
+                .into_iter()
+                .map(|(shape, _)| shape)
+                .collect::<Vec<_>>(),
+            [Shape::AlphanumericRun]
+        );
     }
 
     #[test]

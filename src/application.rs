@@ -18,19 +18,86 @@
 
 //! `StressApplication`: the single-instance application object and its actions.
 
-use adw::prelude::*;
-use gtk::{gio, glib};
+use adw::{prelude::*, subclass::prelude::*};
+use gtk::{
+    gio,
+    glib::{self, clone},
+};
 
-use crate::config;
+use std::{
+    cell::Cell,
+    sync::{
+        Arc, Mutex, PoisonError,
+        atomic::{AtomicU64, Ordering},
+    },
+};
+
+use crate::{
+    conditions::{Conditions, Tickets},
+    config,
+    demo::{
+        self, Capture, Machine, Milestone, State,
+        capture::{self, manifest::Width},
+        controls::Demo,
+        seed,
+    },
+    machine_source::MachineSource,
+    paths::Paths,
+    sequences::Queue,
+    settings, time,
+    window::{self, Window},
+};
+
+/// The demo mode, when the application runs in it.
+#[derive(Debug)]
+pub(crate) struct DemoMode {
+    /// What `demo::prepare` made: the temporary root lives as long as the application.
+    session: demo::Session,
+    /// The review controls.
+    controls: Demo,
+    /// The recording of the first machine, until `startup` takes it.
+    root: std::cell::RefCell<Option<machine::Root>>,
+    /// The tickets of the reseeding, so that only the last state chosen is applied.
+    tickets: Tickets,
+    /// The ticket of the last state chosen, read by the reseeding jobs: one that is no longer the
+    /// last stops before it touches the files.
+    latest: Arc<AtomicU64>,
+    /// Held by a reseeding job for as long as it writes, so that jobs run one at a time.
+    reseeding: Arc<Mutex<()>>,
+    /// The machine and the state applied last; `None` while one is being applied.
+    applied: Cell<Option<(Machine, State)>>,
+    /// The capture asked for, if any.
+    capture: Option<Capture>,
+    /// Whether the capture has started: it starts once, with the first window.
+    capture_started: Cell<bool>,
+    /// Whether the capture failed, so that the process exits with 1.
+    capture_failed: Cell<bool>,
+}
 
 mod imp {
-    use adw::subclass::prelude::*;
-    use gtk::{glib, prelude::*};
+    use std::{
+        cell::{OnceCell, RefCell},
+        sync::Arc,
+    };
 
-    use crate::{config, window::Window};
+    use adw::subclass::prelude::*;
+    use gtk::{gio, glib, prelude::*};
+
+    use crate::{conditions::Conditions, config, paths::Paths, sequences::Queue, window::Window};
 
     #[derive(Debug, Default)]
-    pub struct Application;
+    pub struct Application {
+        /// Where the application keeps its files, set once by [`super::Application::new`].
+        pub(super) paths: OnceCell<Paths>,
+        /// The conditions of the warnings, sampled for as long as the application runs.
+        pub(super) conditions: OnceCell<Conditions>,
+        /// The queue that saves and deletes the user's sequences.
+        pub(super) sequences: OnceCell<Queue>,
+        /// Held while the queue has work, so the application does not end before it is written.
+        pub(super) hold: RefCell<Option<gio::ApplicationHoldGuard>>,
+        /// The demo mode of Devel builds; set once by [`super::Application::demo`].
+        pub(super) demo: OnceCell<super::DemoMode>,
+    }
 
     #[glib::object_subclass]
     impl ObjectSubclass for Application {
@@ -47,7 +114,32 @@ mod imp {
             // Chain up first: it initializes GTK and libadwaita (styles, icons, shortcuts).
             self.parent_startup();
             gtk::Window::set_default_icon_name(config::APP_ID);
-            self.obj().setup_actions();
+            let app = self.obj();
+            app.setup_actions();
+            let source = Arc::new(app.first_machine());
+            let conditions = Conditions::new(source);
+            conditions.start();
+            self.conditions.set(conditions).ok();
+            match Queue::start() {
+                Ok(queue) => {
+                    self.sequences.set(queue).ok();
+                }
+                Err(error) => {
+                    tracing::error!("The queue of the sequences could not start: {error}");
+                }
+            }
+            app.setup_demo();
+            if app.capture().is_some() {
+                crate::demo::capture::pin_look();
+            }
+        }
+
+        fn shutdown(&self) {
+            if let Some(conditions) = self.conditions.get() {
+                // The forwarding thread ends with the sampler; nothing waits for it.
+                drop(conditions.stop());
+            }
+            self.parent_shutdown();
         }
 
         // Runs on every launch, including a second launch of the single instance: present the
@@ -59,6 +151,7 @@ mod imp {
                 .active_window()
                 .unwrap_or_else(|| Window::new(&app).upcast());
             window.present();
+            app.start_capture(&window);
         }
     }
 
@@ -73,18 +166,369 @@ glib::wrapper! {
 }
 
 impl Application {
-    pub fn new() -> Self {
-        glib::Object::builder()
+    /// The application, keeping its files in `paths`.
+    pub(crate) fn new(paths: Paths) -> Self {
+        let app: Self = glib::Object::builder()
             .property("application-id", config::APP_ID)
             // Without this, a .Devel app id would make libadwaita look for its resources under
             // the wrong path.
             .property("resource-base-path", config::RESOURCE_BASE_PATH)
-            .build()
+            .build();
+        if app.imp().paths.set(paths).is_err() {
+            tracing::error!("The application's paths were already set");
+        }
+        app
+    }
+
+    /// The application in the demo mode of `session`, its first machine replayed from `root`,
+    /// taking the shots of `capture` if one is asked for. It does not take the single instance's
+    /// name, so a running Devel instance is untouched.
+    pub(crate) fn demo(
+        session: demo::Session,
+        root: machine::Root,
+        capture: Option<Capture>,
+    ) -> Self {
+        let app: Self = glib::Object::builder()
+            .property("application-id", config::APP_ID)
+            .property("resource-base-path", config::RESOURCE_BASE_PATH)
+            .property("flags", gio::ApplicationFlags::NON_UNIQUE)
+            .build();
+        let imp = app.imp();
+        imp.paths.set(session.paths()).ok();
+        let controls = Demo::new(session.args(), session.switches());
+        imp.demo
+            .set(DemoMode {
+                session,
+                controls,
+                root: std::cell::RefCell::new(Some(root)),
+                tickets: Tickets::default(),
+                latest: Arc::default(),
+                reseeding: Arc::default(),
+                applied: Cell::new(None),
+                capture,
+                capture_started: Cell::new(false),
+                capture_failed: Cell::new(false),
+            })
+            .ok();
+        app
+    }
+
+    /// The review controls, in the demo mode.
+    pub(crate) fn demo_controls(&self) -> Option<&Demo> {
+        self.imp().demo.get().map(|demo| &demo.controls)
+    }
+
+    /// The machine and the state the demo applied last; `None` while one is being applied, and
+    /// outside the demo mode.
+    pub(crate) fn demo_applied(&self) -> Option<(Machine, State)> {
+        self.imp().demo.get().and_then(|demo| demo.applied.get())
+    }
+
+    /// The capture asked for, in the demo mode.
+    fn capture(&self) -> Option<&Capture> {
+        self.imp().demo.get().and_then(|demo| demo.capture.as_ref())
+    }
+
+    /// Starts the capture in `window`, once, if one is asked for.
+    fn start_capture(&self, window: &gtk::Window) {
+        let Some(demo) = self.imp().demo.get() else {
+            return;
+        };
+        let (Some(capture), Some(window)) = (&demo.capture, window.downcast_ref::<Window>()) else {
+            return;
+        };
+        if !demo.capture_started.replace(true) {
+            capture::start(self, window, capture);
+        }
+    }
+
+    /// Ends the capture with a failure: the application quits and the process exits with 1.
+    pub(crate) fn fail_capture(&self, message: &str) {
+        tracing::error!("Capture: {message}");
+        if let Some(demo) = self.imp().demo.get() {
+            demo.capture_failed.set(true);
+        }
+        self.quit();
+    }
+
+    /// The process's exit code after the application ran to `code`: a failure after a failed
+    /// capture.
+    pub(crate) fn exit_code(&self, code: glib::ExitCode) -> glib::ExitCode {
+        let failed = self
+            .imp()
+            .demo
+            .get()
+            .is_some_and(|demo| demo.capture_failed.get());
+        if failed {
+            glib::ExitCode::FAILURE
+        } else {
+            code
+        }
+    }
+
+    /// The machine the application starts on: this one, or the demo's first.
+    fn first_machine(&self) -> MachineSource {
+        if let Some(demo) = self.imp().demo.get()
+            && let Some(root) = demo.root.take()
+        {
+            let args = demo.session.args();
+            return MachineSource::demo(
+                root,
+                args.state.machine(args.machine),
+                demo.session.switches(),
+            );
+        }
+        MachineSource::live(self.paths())
+    }
+
+    /// Installs the review controls' actions and applies the first state.
+    fn setup_demo(&self) {
+        let Some(demo) = self.imp().demo.get() else {
+            return;
+        };
+        for action in demo.controls.actions() {
+            self.add_action(&action);
+        }
+        let controls = &demo.controls;
+        for property in ["machine", "state"] {
+            controls.connect_notify_local(
+                Some(property),
+                clone!(
+                    #[weak(rename_to = app)]
+                    self,
+                    move |_, _| app.apply_demo_state()
+                ),
+            );
+        }
+        for switch in demo::Switch::ALL {
+            controls.connect_notify_local(
+                Some(demo::controls::switch_property(switch)),
+                clone!(
+                    #[weak(rename_to = app)]
+                    self,
+                    move |_, _| {
+                        if let Some(conditions) = app.conditions() {
+                            conditions.switches_changed();
+                        }
+                    }
+                ),
+            );
+        }
+        controls.connect_notify_local(
+            Some("narrow"),
+            clone!(
+                #[weak(rename_to = app)]
+                self,
+                move |controls, _| {
+                    let width = if controls.narrow() {
+                        Width::Narrow
+                    } else {
+                        Width::Wide
+                    };
+                    let (width, height) = width.size();
+                    for window in app.windows() {
+                        window.unmaximize();
+                        window.set_default_size(width, height);
+                    }
+                }
+            ),
+        );
+        controls.connect_notify_local(Some("style"), |controls, _| {
+            adw::StyleManager::default().set_color_scheme(controls.style_value().color_scheme());
+        });
+        let sequences = self.paths().sequences.clone();
+        glib::spawn_future_local(async move {
+            match gio::spawn_blocking(move || seed::write_sequences(&sequences)).await {
+                Ok(Ok(_)) => {}
+                Ok(Err(error)) => {
+                    tracing::error!("Demo: the sequences could not be written: {error}");
+                }
+                Err(_) => tracing::error!("Demo: writing the sequences panicked"),
+            }
+        });
+        self.apply_demo_state();
+    }
+
+    /// Applies the state of the review controls on their machine (ui.md, "The states of the review
+    /// controls"): the base every state starts from, then its history, written off the main thread.
+    fn apply_demo_state(&self) {
+        let Some(demo) = self.imp().demo.get() else {
+            return;
+        };
+        let state = demo.controls.state_value();
+        demo.applied.set(None);
+        match state.milestone() {
+            Milestone::M4a => {}
+            Milestone::M4b | Milestone::M7 => {
+                let milestone = if state.milestone() == Milestone::M7 {
+                    "M7"
+                } else {
+                    "M4b"
+                };
+                tracing::info!(
+                    "Demo: the state “{}” arrives with {milestone}",
+                    state.title()
+                );
+                return;
+            }
+        }
+        let machine = state.machine(demo.controls.machine_value());
+        // The base: the Test view's main page, no warning condition, no card dismissed, the
+        // temperature stop at the machine's default.
+        demo.controls.clear_switches();
+        for switch in state.switches(machine) {
+            demo.controls.turn_on(switch);
+        }
+        let settings = gio::Settings::new(config::APP_ID);
+        settings.reset(settings::DISMISSED_INTERRUPTED_RUN);
+        settings.reset(settings::TEMPERATURE_STOP);
+        for window in self.windows() {
+            if let Some(window) = window.downcast_ref::<Window>() {
+                window.show_base();
+            }
+        }
+        let ticket = demo.tickets.issue();
+        demo.latest.store(ticket, Ordering::Release);
+        let latest = Arc::clone(&demo.latest);
+        let reseeding = Arc::clone(&demo.reseeding);
+        let recording = demo.session.recording(machine);
+        let runs = self.paths().runs.clone();
+        let now_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
+        let switches = demo.session.switches();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = app)]
+            self,
+            async move {
+                let seeded = gio::spawn_blocking(move || {
+                    // One job at a time, and only the last chosen: an older one never removes or
+                    // writes what a newer one wrote.
+                    let _writing = reseeding.lock().unwrap_or_else(PoisonError::into_inner);
+                    if latest.load(Ordering::Acquire) != ticket {
+                        return Ok(None);
+                    }
+                    let root = demo::load(&recording)?;
+                    let snapshot = machine::Snapshot::read(&root);
+                    let mut seeded = if state == State::FIRST_START {
+                        Vec::new()
+                    } else {
+                        seed::history(machine, now_ms)
+                    };
+                    if state == State::INTERRUPTED {
+                        seeded.insert(0, seed::interrupted(machine, now_ms));
+                    }
+                    seed::write_runs(&runs, &snapshot, &seeded)
+                        .map_err(|error| format!("the history could not be written: {error}"))?;
+                    Ok::<_, String>(Some(root))
+                })
+                .await;
+                let Some(demo) = app.imp().demo.get() else {
+                    return;
+                };
+                if !demo.tickets.accept(ticket) {
+                    return;
+                }
+                match seeded {
+                    Ok(Ok(None)) => {}
+                    Ok(Ok(Some(root))) => {
+                        if let Some(conditions) = app.conditions() {
+                            conditions
+                                .set_source(Arc::new(MachineSource::demo(root, machine, switches)));
+                        }
+                        demo.applied.set(Some((machine, state)));
+                        app.open_state_page(state);
+                        tracing::debug!("Demo: “{}” applied on {}", state.title(), machine.title());
+                        demo.controls.emit_by_name::<()>("applied", &[]);
+                    }
+                    Ok(Err(error)) => tracing::error!("Demo: {error}"),
+                    Err(_) => tracing::error!("Demo: applying the state panicked"),
+                }
+            }
+        ));
+    }
+
+    /// Opens the page a demo state shows over the main page: a setup page, or the page of the
+    /// user's "Undervolt Check".
+    fn open_state_page(&self, state: crate::demo::State) {
+        let sequence = state.shows_sequence().then(|| {
+            crate::test_view_model::SequenceId::File(
+                self.paths()
+                    .sequences
+                    .join(crate::demo::seed::UNDERVOLT_CHECK_FILE),
+            )
+            .to_target()
+        });
+        for window in self.windows() {
+            if let Some(window) = window.downcast_ref::<Window>() {
+                if let Some(kind) = state.setup_kind() {
+                    window.test_view().open_test(kind);
+                }
+                if let Some(target) = &sequence {
+                    window.test_view().open_sequence(target);
+                }
+            }
+        }
+    }
+
+    /// The conditions of the warnings; `None` before `startup`.
+    pub(crate) fn conditions(&self) -> Option<&Conditions> {
+        self.imp().conditions.get()
+    }
+
+    /// The queue of the sequences, holding the application up until it has written what was sent.
+    pub(crate) fn sequences(&self) -> Option<&Queue> {
+        let queue = self.imp().sequences.get()?;
+        self.hold_while_writing(queue);
+        Some(queue)
+    }
+
+    /// Holds the application until `queue` is idle, looking again every tenth of a second.
+    fn hold_while_writing(&self, queue: &Queue) {
+        let imp = self.imp();
+        if imp.hold.borrow().is_some() {
+            return;
+        }
+        imp.hold.replace(Some(self.hold()));
+        let queue = queue.clone();
+        glib::timeout_add_local(
+            std::time::Duration::from_millis(100),
+            clone!(
+                #[weak(rename_to = app)]
+                self,
+                #[upgrade_or]
+                glib::ControlFlow::Break,
+                move || {
+                    if queue.outstanding() > 0 {
+                        return glib::ControlFlow::Continue;
+                    }
+                    app.imp().hold.take();
+                    glib::ControlFlow::Break
+                }
+            ),
+        );
+    }
+
+    /// Where the application keeps its files.
+    pub(crate) fn paths(&self) -> &Paths {
+        // new() sets them; were they missing, the session's are the only ones there could be,
+        // and the error says that they were taken from the environment after all.
+        self.imp().paths.get_or_init(|| {
+            tracing::error!("The application has no paths; reading the session's");
+            Paths::resolve(crate::paths::profile())
+        })
     }
 
     fn setup_actions(&self) {
         let quit = gio::ActionEntry::builder("quit")
             .activate(|app: &Self, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                let dialog_open = app
+                    .windows()
+                    .iter()
+                    .filter_map(|window| window.downcast_ref::<Window>())
+                    .any(Window::dialog_open);
+                if dialog_open {
+                    return;
+                }
                 // Close the windows instead of calling quit(): quit() skips close-request, so
                 // windows could not save their state. The application exits by itself once its
                 // last window is gone.
@@ -96,12 +540,11 @@ impl Application {
         self.add_action_entries([quit]);
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
-        self.set_accels_for_action("window.close", &["<Control>w"]);
-    }
-}
-
-impl Default for Application {
-    fn default() -> Self {
-        Self::new()
+        self.set_accels_for_action("win.close", &["<Control>w"]);
+        self.set_accels_for_action("win.start-quick-check", &["<Control>Return"]);
+        for (index, view) in window::VIEWS.iter().enumerate() {
+            let accel = format!("<Alt>{}", index + 1);
+            self.set_accels_for_action(&format!("win.show-view::{view}"), &[accel.as_str()]);
+        }
     }
 }

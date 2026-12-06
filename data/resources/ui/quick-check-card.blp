@@ -1,0 +1,83 @@
+using Gtk 4.0;
+using Adw 1;
+// The quick-check card (ui.md 973 to 997). In a narrow window its parts stack in one column, the
+// text centred and the button as wide as the card.
+template $StressQuickCheckCard: Adw.Bin {
+  child: Box layout {
+    spacing: 18;
+
+    styles [
+      "card",
+      "quick-check-card",
+    ]
+
+    accessibility {
+      label: _("Quick check");
+    }
+
+    Box tile {
+      halign: center;
+      valign: center;
+
+      styles [
+        "quick-tile",
+      ]
+
+      Image {
+        icon-name: "gst-quick-symbolic";
+        accessible-role: presentation;
+        pixel-size: 32;
+        hexpand: true;
+        halign: center;
+        valign: center;
+      }
+    }
+
+    Box {
+      orientation: vertical;
+      spacing: 6;
+      hexpand: true;
+      valign: center;
+
+      Label title {
+        xalign: 0;
+        wrap: true;
+
+        styles [
+          "title-3",
+        ]
+      }
+
+      Label text {
+        xalign: 0;
+        wrap: true;
+
+        styles [
+          "dim-label",
+        ]
+      }
+
+      Label caption {
+        xalign: 0;
+        wrap: true;
+        visible: false;
+
+        styles [
+          "caption",
+          "dim-label",
+        ]
+      }
+    }
+
+    Button start {
+      label: _("Start Quick Check");
+      valign: center;
+      action-name: "test.start-quick-check";
+
+      styles [
+        "pill",
+        "suggested-action",
+      ]
+    }
+  };
+}
