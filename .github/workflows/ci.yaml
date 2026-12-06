@@ -103,6 +103,10 @@ jobs:
         with:
           save-if: ${{ github.event_name == 'pull_request' }}
 
+      # The translations meta-test extracts a sample with xgettext.
+      - name: Install gettext
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends gettext
+
       - name: Run the meta-tests
         run: cargo test --locked -p meta
 
