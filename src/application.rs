@@ -432,6 +432,13 @@ impl Application {
                                 .set_source(Arc::new(MachineSource::demo(root, machine, switches)));
                         }
                         demo.applied.set(Some((machine, state)));
+                        if let Some(kind) = state.setup_kind() {
+                            for window in app.windows() {
+                                if let Some(window) = window.downcast_ref::<Window>() {
+                                    window.test_view().open_test(kind);
+                                }
+                            }
+                        }
                         tracing::debug!("Demo: “{}” applied on {}", state.title(), machine.title());
                         demo.controls.emit_by_name::<()>("applied", &[]);
                     }

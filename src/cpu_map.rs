@@ -274,6 +274,7 @@ impl Layout {
 
     /// The box of the core that holds `cpu`.
     #[must_use]
+    #[cfg(test)]
     pub(crate) fn core_of(&self, cpu: u32) -> Option<&CoreBox> {
         self.cores()
             .find(|core| core.cells.iter().any(|cell| cell.cpu == cpu))
@@ -306,7 +307,7 @@ fn kind_of(topology: &Topology, cpu: u32) -> Option<CoreKind> {
             }
         }
         CoreKinds::ByClock { groups } => match groups.as_slice() {
-            [fast, slow] if fast.cpus.contains(cpu) => Some(CoreKind::Performance),
+            [fast, _] if fast.cpus.contains(cpu) => Some(CoreKind::Performance),
             [_, slow] if slow.cpus.contains(cpu) => Some(CoreKind::Efficiency),
             _ => None,
         },

@@ -804,6 +804,39 @@ The tasks of the plan of M4a, with their results:
    (`GST_CHECK_SHOTS`) were checked by hand on A, B, D and E, light and dark, wide and narrow. The
    setup page of task 9 opens the dialog; until then its modules carry an `expect(dead_code)`.
    Orca reading a cell on D is the maintainer's hands-on check.
+9. **The setup page of a test.** **Done** on 2026-12-06: `SetupPage`, an `AdwNavigationPage` with
+   its own template, over a model without GTK, `Setup` in `src/setup_model.rs`, next to
+   `test_view_model.rs` rather than in a `src/model/` of its own. The page shows ui.md 1132 to
+   1350: the introduction with the engine line of the built engines, "Duration" (Cooling's form
+   with "Settled When" listing every temperature with a value), "Processor" (rule 15),
+   "Core by Core" (rules 13 and 14, "Preferred cores first" only where the system ranks the
+   cores), "Memory" (rules 11 and 12, the pattern tests with their order, the last one on staying
+   on) and "Safety and Errors" (the three forms of the temperature stop, the unit, the
+   preferences of task 2). An unavailable test shows only its status page, without "Start".
+   Every edit goes through `engine::test`; `Test::with_options` is new and keeps the length and
+   what rule 17 brings back. "Before You Start" and "Start" come with task 11, and step mode's
+   page with task 10. The dialog of task 8 opens from "Choose…", and a saved choice it replaces is
+   stored back. `Setup` is tested for every kind on the five machines: the groups and rows,
+   defaults and estimates equal to the engine's, the ranges, the Run row's choices, the
+   instruction sets, the order and its ranking, the memory rows, the pattern tests, the sensors
+   of "Settled When" (22, 21, 10, 4 and none), the three forms of the stop, and Memory set to 8
+   rounds, then Until stopped, then a pattern edited, then a step appended, giving back 8 rounds.
+   The values that come from the recordings differ from ui.md's samples, as the estimates of task
+   7 did: A's memory reads 26.1 GiB free of 60.7 GiB, not 34.2 of 64.0; B ranks its cores 64 to 61
+   and 37, not 70 to 66 and 41; and E's Processor and Memory takes 1 GiB at most, the headroom of
+   rule 12 being 1 GiB there. The memory engine's version is the application's, "0.0.0" until the
+   release sets one. The capture adds state 3 on the five machines and state 14 on E: 84 shots.
+   `make demo-check` opens Core by Core on A, changes "Run" and sees its estimate, and finds the
+   Processor Diagnostic unavailable on E. It now shows its window, because a key press reaches
+   only a realized widget, with `GSK_RENDERER=cairo` as the capture has, since Vulkan warned at
+   the window's end on the headless compositor. The rows were checked by hand on A, B and E in its
+   shots (`GST_CHECK_SHOTS`). The low findings of task 8's review are fixed here: a replaced
+   choice is reported, a list of every CPU reads "All", and the legend is a group. The engine's
+   option ranges are public now, and the spin rows take theirs from `Setup`, tested against
+   them. A setup page opens only for the last request, while the main page is still shown, and
+   `make demo-check` sees two quick requests open the second page only and a request overtaken by
+   Alt+2 open none. The pattern rows are updated in place, so a key press keeps its focus, and on
+   D "Cores to Skip" names the package.
 
 ## M4b: the run
 

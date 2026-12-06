@@ -224,17 +224,22 @@ pub(crate) fn package_caption(package: &Package) -> String {
     )
 }
 
-/// The subtitle of the row "Logical CPUs": "All 32", or "12 of 32".
+/// The subtitle of the row "Logical CPUs": "All 32", or "12 of 32". A list that holds every CPU
+/// that may be chosen reads "All" too.
 pub(crate) fn cpus_subtitle(chooser: &Chooser) -> String {
-    let eligible = chooser.eligible().to_string();
-    match chooser.choice() {
-        Choice::Cpus(engine::test::CpuChoice::All) | Choice::Skip(_) => {
-            gettext_f("All {n}", &[("n", &eligible)])
-        }
-        Choice::Cpus(engine::test::CpuChoice::Only(_)) => gettext_f(
+    let eligible = chooser.eligible();
+    let selected = chooser.selected();
+    let all = matches!(
+        chooser.choice(),
+        Choice::Cpus(engine::test::CpuChoice::All) | Choice::Skip(_)
+    ) || selected == eligible;
+    if all {
+        gettext_f("All {n}", &[("n", &eligible.to_string())])
+    } else {
+        gettext_f(
             "{k} of {n}",
-            &[("k", &chooser.selected().to_string()), ("n", &eligible)],
-        ),
+            &[("k", &selected.to_string()), ("n", &eligible.to_string())],
+        )
     }
 }
 

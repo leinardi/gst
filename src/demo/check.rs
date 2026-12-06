@@ -130,6 +130,7 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
 
     the_test_view_dismisses_duplicates_and_deletes(&app, &window);
     the_cpu_chooser_follows_its_clicks_on_d(&app, &window);
+    the_setup_page_follows_its_rows(&app, &window);
     window.destroy();
 }
 
@@ -431,4 +432,127 @@ fn shots_of_the_usual_form(app: &Application, window: &Window) {
             });
         }
     }
+}
+
+/// The setup page (ui.md 1132 to 1350): state 3 opens Core by Core on A, a choice of "Run" takes
+/// effect at once with its estimate, and state 14 shows the Processor Diagnostic unavailable on E.
+fn the_setup_page_follows_its_rows(app: &Application, window: &Window) {
+    app.activate_action("demo-machine", Some(&"a".to_variant()));
+    app.activate_action("demo-state", Some(&3_u32.to_variant()));
+    until(
+        Duration::from_secs(30),
+        "the setup page of Core by Core",
+        || window.setup_page().and_then(|page| page.kind()) == Some(engine::test::Kind::CoreByCore),
+    );
+    let page = window.setup_page().expect("the setup page");
+    assert_eq!(page.title(), "Core by Core");
+    only_the_page_asked_for_last_opens(window);
+    assert!(page.shows_start());
+    let run = page.run_row();
+    assert_eq!(run.subtitle().as_deref(), Some("Takes about 48 min."));
+    let changes = Rc::new(Cell::new(0_u32));
+    page.connect_changed({
+        let changes = Rc::clone(&changes);
+        move |_| changes.set(changes.get() + 1)
+    });
+    // "For 1 hour".
+    run.set_selected(1);
+    assert_eq!(changes.get(), 1);
+    assert_eq!(
+        page.test().map(|test| test.length()),
+        Some(engine::test::Length::Minutes(engine::test::Minutes::HOUR))
+    );
+    assert_eq!(run.subtitle().as_deref(), Some("Takes about 1 h."));
+
+    app.activate_action("demo-state", Some(&15_u32.to_variant()));
+    until(
+        Duration::from_secs(30),
+        "the unavailable setup page on E",
+        || {
+            window.setup_page().is_some_and(|page| {
+                page.kind() == Some(engine::test::Kind::ProcessorDiagnostic)
+                    && page.shows_unavailable()
+            })
+        },
+    );
+    let page = window.setup_page().expect("the setup page");
+    assert!(
+        !page.shows_start(),
+        "no Start for a test that cannot run here"
+    );
+    shoot(window, "setup-unavailable-e");
+    app.activate_action("demo-state", Some(&2_u32.to_variant()));
+    until(Duration::from_secs(30), "the main page", || {
+        window.shows_base()
+    });
+    tall_shots_of_every_setup_page(app, window);
+}
+
+/// Two quick requests open one page, the second; a request whose facts arrive after another view
+/// was chosen opens none.
+fn only_the_page_asked_for_last_opens(window: &Window) {
+    let page = window.setup_page().expect("the setup page of state 3");
+    window.show_base();
+    let view = window.test_view();
+    view.open_test(engine::test::Kind::AllCores);
+    view.open_test(engine::test::Kind::Memory);
+    until(Duration::from_secs(10), "the second page", || {
+        window.setup_page().and_then(|page| page.kind()) == Some(engine::test::Kind::Memory)
+    });
+    // Long enough for the first request to answer too.
+    let context = glib::MainContext::default();
+    for _ in 0..50 {
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert_eq!(
+        window.setup_page().and_then(|page| page.kind()),
+        Some(engine::test::Kind::Memory),
+        "the first request opened nothing"
+    );
+    window.show_base();
+    view.open_test(engine::test::Kind::Cooling);
+    WidgetExt::activate_action(window, "win.show-view", Some(&"sensors".to_variant()))
+        .expect("Alt+2");
+    for _ in 0..50 {
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(window.setup_page().is_none(), "no page over another view");
+    WidgetExt::activate_action(window, "win.show-view", Some(&"test".to_variant())).expect("Alt+1");
+    window.push_page(&page);
+}
+
+/// Every setup page on A, B and E in a window tall enough for all its rows, for the hands-on
+/// check.
+fn tall_shots_of_every_setup_page(app: &Application, window: &Window) {
+    if env::var_os("GST_CHECK_SHOTS").is_none() {
+        return;
+    }
+    let size = window.default_size();
+    window.set_default_size(1000, 2300);
+    for (letter, machine) in [
+        ("a", Machine::Desktop),
+        ("b", Machine::HybridLaptop),
+        ("e", Machine::Virtual),
+    ] {
+        app.activate_action("demo-machine", Some(&letter.to_variant()));
+        until(Duration::from_secs(30), "the machine", || {
+            app.conditions()
+                .is_some_and(|conditions| conditions.demo_machine() == Some(machine))
+                && settled(app, &window.test_view())
+        });
+        for kind in engine::test::Kind::ALL {
+            window.test_view().open_test(kind);
+            until(Duration::from_secs(10), "the setup page", || {
+                window.setup_page().and_then(|page| page.kind()) == Some(kind)
+            });
+            shoot(window, &format!("setup-{letter}-{kind:?}"));
+            window.show_base();
+            until(Duration::from_secs(5), "the main page", || {
+                window.shows_base()
+            });
+        }
+    }
+    window.set_default_size(size.0, size.1);
 }

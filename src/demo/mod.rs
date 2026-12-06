@@ -185,6 +185,8 @@ impl State {
     pub(crate) const FIRST_START: Self = Self(1);
     /// "2 · Idle, with a history": the prototype opens on it.
     pub(crate) const IDLE: Self = Self(2);
+    /// "3 · Configuring a test": the setup page of Core by Core.
+    pub(crate) const CONFIGURING: Self = Self(3);
     /// "13 · Start after an interrupted run".
     pub(crate) const INTERRUPTED: Self = Self(14);
     /// "14 · A test unavailable here", always on machine E.
@@ -221,6 +223,15 @@ impl State {
             1..=5 | 14 | 15 => Milestone::M4a,
             16 | 17 => Milestone::M7,
             _ => Milestone::M4b,
+        }
+    }
+
+    /// The test whose setup page the state shows over the main page, if any.
+    pub(crate) const fn setup_kind(self) -> Option<engine::test::Kind> {
+        match self {
+            Self::CONFIGURING => Some(engine::test::Kind::CoreByCore),
+            Self::UNAVAILABLE => Some(engine::test::Kind::ProcessorDiagnostic),
+            _ => None,
         }
     }
 

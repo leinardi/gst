@@ -67,6 +67,8 @@ pub(crate) struct Chooser {
     /// The mask; `None` when it could not be read, and every CPU may be chosen.
     mask: Option<CpuMask>,
     choice: Choice,
+    /// Whether [`Chooser::new`] replaced the choice it was given.
+    replaced: bool,
 }
 
 impl Chooser {
@@ -83,13 +85,16 @@ impl Chooser {
             cores,
             mask,
             choice,
+            replaced: false,
         };
         match &chooser.choice {
             Choice::Cpus(_) if chooser.selected() == 0 => {
                 chooser.choice = Choice::Cpus(CpuChoice::All);
+                chooser.replaced = true;
             }
             Choice::Skip(_) if chooser.tested() == 0 => {
                 chooser.choice = Choice::Skip(BTreeSet::new());
+                chooser.replaced = true;
             }
             Choice::Cpus(_) | Choice::Skip(_) => {}
         }
@@ -100,6 +105,13 @@ impl Chooser {
     #[must_use]
     pub(crate) const fn choice(&self) -> &Choice {
         &self.choice
+    }
+
+    /// Whether the choice given left nothing to test here and was replaced: the row that opened
+    /// the dialog stores [`Chooser::choice`] then, so what it holds is what the dialog shows.
+    #[must_use]
+    pub(crate) const fn replaced(&self) -> bool {
+        self.replaced
     }
 
     /// Whether the process may run on `cpu`.

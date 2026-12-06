@@ -21,15 +21,7 @@
 mod application;
 mod conditions;
 mod config;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the setup page of M4a's task 9 opens the dialog")
-)]
 mod cpu_choice;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the setup page of M4a's task 9 opens the dialog")
-)]
 mod cpu_map;
 mod demo;
 mod harness;
@@ -38,11 +30,8 @@ mod i18n;
 mod machine_source;
 mod paths;
 mod sequences;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the setup page reads it from M4a's task 9 on")
-)]
 mod settings;
+mod setup_model;
 mod test_view_model;
 mod time;
 mod widgets;

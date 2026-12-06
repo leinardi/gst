@@ -42,15 +42,26 @@ pub enum OptionError {
     /// No pattern test, or one named twice.
     #[error("the pattern tests must be one to eight different tests")]
     Patterns,
+    /// Options of another kind than the test's.
+    #[error("options of {given} for a test of {test}")]
+    OtherKind {
+        /// The test's kind.
+        test: Kind,
+        /// The kind of the options given.
+        given: Kind,
+    },
 }
 
 /// An inclusive range of a numeric option, with a step from its start.
-struct Range {
+pub struct Range {
     option: &'static str,
     words: &'static str,
-    low: u64,
-    high: u64,
-    step: u64,
+    /// The lowest value.
+    pub low: u64,
+    /// The highest value.
+    pub high: u64,
+    /// The step between two values, from the lowest.
+    pub step: u64,
 }
 
 impl Range {
@@ -138,7 +149,8 @@ impl Minutes {
     /// 8 hours.
     pub const EIGHT_HOURS: Self = Self(480);
 
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the time",
         words: "1 to 2880 minutes",
         low: 1,
@@ -179,7 +191,8 @@ impl Rounds {
     /// Four rounds, the default of Memory.
     pub const FOUR: Self = Self(4);
 
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the rounds",
         words: "1 to 100",
         low: 1,
@@ -328,7 +341,8 @@ impl CoreTime {
     /// The default, 3 minutes.
     pub const DEFAULT: Self = Self(6);
 
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the time on each core",
         words: "30 to 1800 seconds in steps of 30",
         low: 30,
@@ -425,7 +439,8 @@ pub struct CoreByCoreOptions {
 pub struct MemorySize(u32);
 
 impl MemorySize {
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the memory to test",
         words: "1 GiB to 1 PiB in steps of 0.5 GiB",
         low: 2,
@@ -460,7 +475,8 @@ impl MemorySize {
 pub struct Threads(u32);
 
 impl Threads {
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the threads",
         words: "1 to 8192",
         low: 1,
@@ -590,7 +606,8 @@ impl CoolingMaximum {
     /// The default, 45 minutes.
     pub const DEFAULT: Self = Self(45);
 
-    const RANGE: Range = Range {
+    /// The values it takes, in the unit it is given in.
+    pub const RANGE: Range = Range {
         option: "the maximum time",
         words: "10 to 180 minutes in steps of 5",
         low: 10,
@@ -821,6 +838,26 @@ impl Test {
         Ok(test)
     }
 
+    /// The same test with other options of its kind: its length, and the rounds or time it keeps
+    /// while it runs until stopped, stay (rule 17).
+    ///
+    /// # Errors
+    ///
+    /// [`OptionError::OtherKind`] for options of another kind.
+    pub fn with_options(&self, options: Options) -> Result<Self, OptionError> {
+        if options.kind() != self.kind() {
+            return Err(OptionError::OtherKind {
+                test: self.kind(),
+                given: options.kind(),
+            });
+        }
+        Ok(Self {
+            length: self.length,
+            kept: self.kept,
+            options,
+        })
+    }
+
     /// The test with an end, for a step that can no longer run until stopped (rule 17): Core by
     /// Core and Memory to their kept rounds, else their default rounds; the others to their kept
     /// time, else 1 hour. A test that has an end is returned as it is.
@@ -881,6 +918,31 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn new_options_keep_the_length_and_what_rule_17_brings_back() {
+        let eight = Length::Rounds(Rounds::new(8).unwrap());
+        let stopped = Test::default_for(Kind::Memory)
+            .with_length(eight)
+            .unwrap()
+            .with_length(Length::UntilStopped)
+            .unwrap();
+        let Options::Memory(mut options) = stopped.options().clone() else {
+            unreachable!("the options of Memory");
+        };
+        options.patterns = Patterns::new(vec![Pattern::Hold, Pattern::OwnAddress]).unwrap();
+        let edited = stopped.with_options(Options::Memory(options)).unwrap();
+        assert_eq!(edited.length(), Length::UntilStopped);
+        assert_eq!(edited.kept(), Some(eight));
+        assert_eq!(edited.with_an_end().length(), eight);
+        assert_eq!(
+            edited.with_options(Options::default_for(Kind::AllCores)),
+            Err(OptionError::OtherKind {
+                test: Kind::Memory,
+                given: Kind::AllCores
+            })
+        );
     }
 
     #[test]

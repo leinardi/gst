@@ -97,6 +97,24 @@ pub(crate) struct EngineVersions {
     pub(crate) memory: String,
 }
 
+/// The Mlucas release the pinned development snapshot follows.
+const MLUCAS_VERSION: &str = "21.0.2";
+/// The Mlucas commit `build-aux/modules/mlucas.json` builds.
+const MLUCAS_COMMIT: &str = "de5f779ed7b22f7add04dc5a7a5e3f6f4d4d7ec7";
+/// The OpenDCDiag commit `build-aux/modules/opendcdiag.json` builds.
+const OPENDCDIAG_COMMIT: &str = "f428e9a0108f1b7b13595b02d7c180f655ab98f7";
+
+/// The versions of the engines this build of GST brings; the memory engine is GST's own, of
+/// `version`.
+pub(crate) fn built_versions(version: &str) -> EngineVersions {
+    EngineVersions {
+        mlucas: MLUCAS_VERSION.to_owned(),
+        mlucas_snapshot: MLUCAS_COMMIT[..7].to_owned(),
+        opendcdiag_snapshot: OPENDCDIAG_COMMIT[..7].to_owned(),
+        memory: version.to_owned(),
+    }
+}
+
 /// The engine line of the setup page: "Run by OpenDCDiag (snapshot f428e9a)." (ui.md 1044 to 1051).
 pub(crate) fn engine_line(kind: Kind, versions: &EngineVersions) -> String {
     let mlucas = || {
@@ -209,6 +227,26 @@ fn engine_name(engine: Engine) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_built_versions_are_the_commits_the_manifests_build() {
+        for (manifest, commit) in [
+            (
+                include_str!("../../build-aux/modules/mlucas.json"),
+                MLUCAS_COMMIT,
+            ),
+            (
+                include_str!("../../build-aux/modules/opendcdiag.json"),
+                OPENDCDIAG_COMMIT,
+            ),
+        ] {
+            assert!(
+                manifest.contains(&format!("\"commit\": \"{commit}\"")),
+                "{commit}"
+            );
+        }
+        assert_eq!(built_versions("1.0.0").mlucas_snapshot, "de5f779");
+    }
 
     fn versions() -> EngineVersions {
         EngineVersions {

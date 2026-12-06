@@ -5,9 +5,11 @@ data/com.leinardi.gst.metainfo.xml.in.in
 data/resources/ui/cpu-chooser.blp
 data/resources/ui/interrupted-card.blp
 data/resources/ui/quick-check-card.blp
+data/resources/ui/setup-page.blp
 data/resources/ui/test-view.blp
 data/resources/ui/window.blp
 src/i18n.rs
+src/widgets/setup_page.rs
 src/widgets/test_view.rs
 src/widgets/test_view/actions.rs
 src/words/cpu_map.rs
@@ -15,5 +17,6 @@ src/words/format.rs
 src/words/interrupted.rs
 src/words/kinds.rs
 src/words/sequences.rs
+src/words/setup.rs
 src/words/test_view.rs
 src/words/warnings.rs

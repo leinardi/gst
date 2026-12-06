@@ -75,6 +75,8 @@ mod imp {
         pub(crate) shown: RefCell<Option<(Model, Arc<MachineSource>)>>,
         /// The loads asked for: only the last one's answer is shown.
         pub(crate) loads: Loads,
+        /// The setup pages asked for: only the last is opened.
+        pub(crate) opening: Loads,
         /// The handler of the machine's changes, on the application's conditions.
         pub(crate) source_handler:
             RefCell<Option<(glib::WeakRef<Conditions>, glib::SignalHandlerId)>>,
@@ -197,6 +199,55 @@ impl TestView {
 
     pub(crate) fn app(&self) -> Option<Application> {
         self.imp().app.upgrade()
+    }
+
+    /// The machine shown.
+    fn source(&self) -> Option<Arc<MachineSource>> {
+        self.app().and_then(|app| {
+            app.conditions()
+                .and_then(crate::conditions::Conditions::source)
+        })
+    }
+
+    /// Opens the setup page of `kind` with its default options, once the facts of the machine
+    /// are read off the main thread. Only the page asked for last opens, and only while the
+    /// Test view's main page is still shown and the machine has not changed meanwhile.
+    pub(crate) fn open_test(&self, kind: engine::test::Kind) {
+        let Some(source) = self.source() else {
+            return;
+        };
+        let ticket = self.imp().opening.ask();
+        let cache = Arc::clone(&self.imp().facts);
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = view)]
+            self,
+            async move {
+                let wanted = Arc::clone(&source);
+                let Ok(facts) = gio::spawn_blocking(move || facts(&cache, &wanted)).await else {
+                    tracing::error!("Reading the machine for a setup page panicked");
+                    return;
+                };
+                if !view.imp().opening.answer(ticket)
+                    || !view
+                        .source()
+                        .is_some_and(|current| Arc::ptr_eq(&current, &source))
+                {
+                    return;
+                }
+                let Some(window) = view.root().and_downcast::<crate::window::Window>() else {
+                    return;
+                };
+                if !window.shows_base() {
+                    return;
+                }
+                let setup = crate::setup_model::Setup::new(
+                    engine::test::Test::default_for(kind),
+                    crate::setup_model::Mode::Run,
+                    facts,
+                );
+                window.push_page(&crate::widgets::SetupPage::new(setup));
+            }
+        ));
     }
 
     /// Reads the machine, the history and the sequences again, off the main thread, and shows

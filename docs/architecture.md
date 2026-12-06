@@ -926,6 +926,18 @@ record's snapshot names their sensors. The cards and the view each have their Bl
 the window's narrow breakpoint sets the view's `narrow` property, which stacks the cards and
 narrows the margins (ui.md, "Narrow window").
 
+A test's setup page (`src/widgets/setup_page.rs`) shows a `Setup` (`src/setup_model.rs`),
+which holds the test, the page's mode (a run, or a step of a sequence and whether it is the
+last) and the facts of the machine, and derives everything else: the groups and rows this test
+and this machine have,
+the choices of each combo row, the ranges of the spin rows and the estimate (`Plan::new`, then
+`estimate::estimate`). Every edit goes through `engine::test`: an option through
+`Test::with_options`, which keeps the length and the rounds or time a run until stopped keeps for
+rule 17; a length through `Test::with_length`; and a step that stops being the last through
+`Test::with_an_end`. The page writes the model into its rows and emits `changed` after each edit;
+the group "Safety and Errors" reads and writes the preferences. The Test view opens a page once the
+machine's facts are read off the main thread, and drops it when the machine changed meanwhile.
+
 The CPU map is built in two layers. `src/cpu_map.rs` turns a snapshot's topology into packages,
 groups of cores, core boxes and cells without GTK, so the dialog for choosing logical CPUs or cores
 and M4b's live map show the same structure. Cores come in the order of `cores_in_sequence`. On a

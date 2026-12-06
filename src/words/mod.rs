@@ -21,14 +21,11 @@
 //! The UI never shows an engine type's `Display`, which is English for logs and the harness: it
 //! shows these words.
 
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the setup page of M4a's task 9 opens the dialog")
-)]
 pub(crate) mod cpu_map;
 pub(crate) mod format;
 pub(crate) mod interrupted;
 pub(crate) mod kinds;
 pub(crate) mod sequences;
+pub(crate) mod setup;
 pub(crate) mod test_view;
 pub(crate) mod warnings;

@@ -187,7 +187,22 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         "the window has the shot's style",
     )?;
     check(!window.dialog_open(), "no dialog is open")?;
-    check(window.shows_base(), "the Test view's main page is shown")?;
+    match shot.state.setup_kind() {
+        None => check(window.shows_base(), "the Test view's main page is shown")?,
+        Some(kind) => {
+            let page = window.setup_page();
+            check(
+                page.as_ref().and_then(crate::widgets::SetupPage::kind) == Some(kind),
+                "the state's setup page is shown",
+            )?;
+            check(
+                page.is_some_and(|page| {
+                    page.shows_unavailable() == (shot.state == State::UNAVAILABLE)
+                }),
+                "the setup page shows the options, or that the test cannot run here",
+            )?;
+        }
+    }
     let view = window.test_view();
     let source = app
         .conditions()

@@ -14,8 +14,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The actions of the Test view, `test.*`: its cards' buttons, its rows and the sequence menu.
-//! The setup page (task 9), the sequence page (task 10) and the start (task 11) are not there
-//! yet: their actions only say so in the log.
+//! The sequence page (task 10) and the start (task 11) are not there yet: their actions only say
+//! so in the log.
 
 use adw::prelude::*;
 use engine::{
@@ -48,9 +48,10 @@ pub(super) fn install(klass: &mut <super::imp::TestView as ObjectSubclass>::Clas
     klass.install_action(
         "test.open-test",
         Some(glib::VariantTy::UINT32),
-        |_, _, target| {
-            let kind = target.and_then(glib::Variant::get::<u32>).and_then(kind_at);
-            tracing::info!("The setup page of {kind:?} arrives with M4a's task 9");
+        |view, _, target| {
+            if let Some(kind) = target.and_then(glib::Variant::get::<u32>).and_then(kind_at) {
+                view.open_test(kind);
+            }
         },
     );
     klass.install_action(

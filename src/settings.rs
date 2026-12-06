@@ -75,6 +75,13 @@ pub(crate) fn temperature_unit(settings: &gio::Settings) -> TemperatureUnit {
 /// # Errors
 ///
 /// When the key is not writable (locked down by the administrator).
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "Preferences, in M6, sets the unit; the window only reads it"
+    )
+)]
 pub(crate) fn set_temperature_unit(
     settings: &gio::Settings,
     unit: TemperatureUnit,

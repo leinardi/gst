@@ -1231,7 +1231,11 @@ temperatures have settled." (Main 252-257, 1877-1880)
 - An AdwComboRow "Settled When" with the subtitle "This temperature stops rising". The first choice,
   the default, is "Automatic: the slowest sensor". Then comes one choice per temperature sensor that
   reports a value, as "{name of the sensor} · {title of its device}", the name being the user's own
-  name for the sensor, else the driver's label, else the input name. Examples on A: "Tctl ·
+  name for the sensor, else the driver's label, else the input name. Settled in M4a: the title of
+  the device follows its driver: "Processor" for the processor's drivers, "Motherboard" for the
+  board's (`nct…`, `it87`, `asus…`), "Memory modules" (`spd5118`, `jc42`, `ee1004`), "Drive"
+  (`nvme`), "Graphics card", "System" (`acpitz`), "Wireless", and the driver's own name for any
+  other. The user's own names come with M6. Examples on A: "Tctl ·
   Processor", "Water In · Motherboard", "temp1 · Memory modules". A offers 22 sensors, B 21, C 10, D
   4.
 
@@ -1292,7 +1296,10 @@ Title "Core by Core", no description. (Main 269-278, 1863-1868)
 - An AdwActionRow "Cores to Skip" with a button "Choose…" as suffix, which opens the picker dialog.
   Its subtitle is "None", or the numbers of the skipped cores in ascending order: "Core {N}" for
   one, otherwise "Cores " followed by the numbers joined by ", " with " and " before the last, for
-  example "Core 3", "Cores 3 and 5", "Cores 1, 3 and 5" (Main 1669-1672).
+  example "Core 3", "Cores 3 and 5", "Cores 1, 3 and 5" (Main 1669-1672). Settled in M4a: on a
+  machine with more than one package, whose cores are numbered in each (D), the subtitle goes by
+  package, "Package {n}: core {N}" or "Package {n}: cores {list}", joined by " · ", for example
+  "Package 0: cores 3 and 5 · Package 1: core 3".
 
 The order of the cores (Main 950-956). Skipped cores are left out first; every round then goes
 through the same list.

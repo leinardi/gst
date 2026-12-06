@@ -186,6 +186,19 @@ impl Window {
         self.imp().test_view.get()
     }
 
+    /// Pushes `page` over the main page.
+    pub(crate) fn push_page(&self, page: &impl IsA<adw::NavigationPage>) {
+        self.imp().navigation_view.push(page);
+    }
+
+    /// The setup page on top, if one is.
+    pub(crate) fn setup_page(&self) -> Option<crate::widgets::SetupPage> {
+        self.imp()
+            .navigation_view
+            .visible_page()
+            .and_downcast::<crate::widgets::SetupPage>()
+    }
+
     /// Shows a toast saying `text` over the window, as plain text: a sequence's name comes from a
     /// file and is never read as markup.
     pub(crate) fn toast(&self, text: &str) {

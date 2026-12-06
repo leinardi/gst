@@ -46,7 +46,15 @@ pub(crate) enum TemperatureUnit {
 }
 
 impl TemperatureUnit {
-    /// `celsius` in this unit.
+    /// A temperature in this unit, in degrees Celsius.
+    pub(crate) fn to_celsius(self, value: f64) -> f64 {
+        match self {
+            Self::Celsius => value,
+            Self::Fahrenheit => (value - 32.0) * 5.0 / 9.0,
+        }
+    }
+
+    /// A temperature in degrees Celsius, in this unit.
     pub(crate) fn convert(self, celsius: f64) -> f64 {
         match self {
             Self::Celsius => celsius,
@@ -321,7 +329,7 @@ pub(crate) fn list(items: &[String]) -> String {
 }
 
 /// The numbers as a list of words.
-fn numbers(numbers: &[u32]) -> String {
+pub(crate) fn numbers(numbers: &[u32]) -> String {
     let items: Vec<String> = numbers.iter().map(ToString::to_string).collect();
     list(&items)
 }

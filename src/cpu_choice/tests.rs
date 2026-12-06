@@ -80,6 +80,13 @@ fn select_all_brings_every_cpu_back() {
     assert_eq!(chooser.choice(), &Choice::Cpus(CpuChoice::All));
     assert!(!chooser.reset(), "nothing left to reset");
     assert_eq!(words::reset(chooser.choice()), "Select All");
+    // A saved list of every CPU reads as "All".
+    let every = self::chooser(
+        Machine::OlderLaptop,
+        None,
+        Choice::Cpus(CpuChoice::Only("0-3".parse().expect("a list"))),
+    );
+    assert_eq!(words::cpus_subtitle(&every), "All 4");
     assert_eq!(words::title(chooser.choice()), "Logical CPUs");
 }
 
@@ -143,6 +150,13 @@ fn a_cpu_outside_the_mask_is_shown_but_never_chosen() {
         Choice::Cpus(CpuChoice::Only("0-1".parse().expect("a list"))),
     );
     assert_eq!(chooser.choice(), &Choice::Cpus(CpuChoice::All));
+    assert!(chooser.replaced(), "the row stores the choice shown");
+    let chooser = self::chooser(
+        Machine::Desktop,
+        Some(only_cpu_3()),
+        Choice::Cpus(CpuChoice::All),
+    );
+    assert!(!chooser.replaced());
 }
 
 #[test]
