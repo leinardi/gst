@@ -175,7 +175,7 @@ State as of 2026-12-06.
 | Mlucas | [issue 408](https://github.com/primesearch/Mlucas/issues/408) | Our patches 0001 to 0003: exit status, `-loop`, `-report`, and how a failure is counted | Open, ours; the feature pull requests follow the answer |
 | Mlucas | [pull request 389](https://github.com/primesearch/Mlucas/pull/389) | Fix for the assertion `Input a[j] noninteger` with some residue shifts | Open since 2026-11-01, not ours; [our comment](https://github.com/primesearch/Mlucas/pull/389#issuecomment-7354954809) confirms the fix and asks what is missing |
 | OpenDCDiag | [issue 514](https://github.com/opendcdiag/opendcdiag/issues/514) | Abort with "buffer overflow detected" | Closed by 1348 |
-| OpenDCDiag | [pull request 1348](https://github.com/opendcdiag/opendcdiag/pull/1348) | The fix for 514: plain prototypes for the `__libc_*` allocators | Merged as `ea0d679`; the pinned commit `f428e9a` predates it |
+| OpenDCDiag | [pull request 1348](https://github.com/opendcdiag/opendcdiag/pull/1348) | The fix for 514: plain prototypes for the `__libc_*` allocators | Merged as `ea0d679`, in the pinned commit `bb5eb89` |
 
 What changes for us when they are merged and the pinned commit is moved past them:
 
@@ -187,8 +187,10 @@ What changes for us when they are merged and the pinned commit is moved past the
 - Pull request 389: the assertion is gone. Keep `-shift 0` with `-loop` all the same, because
   the fatal round-off at 16K with some shifts is a limit of the self-test and not part of
   that fix.
-- Pull request 1348: move the OpenDCDiag pin past `ea0d679` and try the module without
-  `cflags-override`, so that it builds with Flatpak's flags like any other module.
+- Pull request 1348: done, the OpenDCDiag module pins `bb5eb89` and builds with Flatpak's flags,
+  without `cflags-override` (2026-12-06). It now gets the SDK's `-O2` rather than the `-O3` of
+  its release build type, and both the SDK and OpenDCDiag define `_FORTIFY_SOURCE`, a redefinition
+  the compiler warns about and which no longer matters.
 
 Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a network error on
 32-bit), which may be what holds it back.
