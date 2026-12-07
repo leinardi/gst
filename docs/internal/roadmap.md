@@ -585,9 +585,10 @@ maintainer's choice.
    Cooling, refused for want of a temperature sensor, and the Processor Diagnostic on aarch64,
    refused with "This one is not an x86 processor". Found on the way: on aarch64 Mlucas halted
    with `ERR_ROUNDOFF` on every radix set with the leading radix 128 or 1024 from 128K up, so
-   Medium and Large failed on a healthy machine; `mlucas-asimd` now gets one passing radix set
-   per process there (`-radset`, measured on the runner,
-   [architecture.md](../architecture.md#engine-drivers)). And a memory worker whose time ended
+   Medium and Large failed on a healthy machine; `mlucas-asimd` got one passing radix set per
+   process there (`-radset`, measured on the runner) until 2026-12-07, when the fix of Mlucas
+   issue 407 (patch 0004) gave it every radix set back, shown by `make radix-sweep`
+   ([architecture.md](../architecture.md#engine-drivers)). And a memory worker whose time ended
    before its first round (`complete` with 0 rounds) was judged a worker end; it is "Nothing
    verified" now, the rule of task 6. `engine/tests/session.rs` covers a sequence with a skipped
    step replaying to its verdict, a stop ending the sequence, and a refusal before any record.
