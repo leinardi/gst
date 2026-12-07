@@ -158,7 +158,7 @@ the review settled beyond the brief:
 
 Bugs found by the spikes, by upstream CI and in reviews, reported to the engine projects, and the
 features GST patches in.
-State as of 2026-12-06.
+State as of 2026-12-07.
 
 | Project | Item | About | State |
 | --- | --- | --- | --- |
@@ -167,12 +167,15 @@ State as of 2026-12-06.
 | Mlucas | [issue 400](https://github.com/primesearch/Mlucas/issues/400) | On ARMv8 the radix-32 carry ignores the request for its most accurate mode | Closed by 401 |
 | Mlucas | [pull request 401](https://github.com/primesearch/Mlucas/pull/401) | The fix for 400, our former patch 0005 | Merged 2026-12-05, in the pinned commit |
 | Mlucas | [pull request 402](https://github.com/primesearch/Mlucas/pull/402) | The other `pthread` errors of the thread pool, asked for in the review of 399 | Open, ours |
-| Mlucas | [pull request 403](https://github.com/primesearch/Mlucas/pull/403) | The self-test passed a wrong Res64 when the two short residues matched | Open, ours |
+| Mlucas | [pull request 403](https://github.com/primesearch/Mlucas/pull/403) | The self-test passed a wrong Res64 when the two short residues matched | Open, ours; the same change is item 3 of [pull request 216](https://github.com/primesearch/Mlucas/pull/216) |
 | Mlucas | [pull request 404](https://github.com/primesearch/Mlucas/pull/404) | An index check in the ARMv8 radix-32 carry, asked for in the review of 401 | Open, ours |
-| Mlucas | [issue 405](https://github.com/primesearch/Mlucas/issues/405) | 8K radix set 16,16,16 halts with `ERR_CARRY` in every AVX-512 CI job | Open, ours, not reproduced without AVX-512 |
-| Mlucas | [issue 406](https://github.com/primesearch/Mlucas/issues/406) | Wrong residues with clang 14 and 18 AVX-512 builds, leading radices 144, 176, 208 | Open, ours |
-| Mlucas | [issue 407](https://github.com/primesearch/Mlucas/issues/407) | ARMv8 radix sets with leading radix 128, 192, 320, 960 or 1024 halt near pmax | Open, ours |
-| Mlucas | [issue 408](https://github.com/primesearch/Mlucas/issues/408) | Our patches 0001 to 0003: exit status, `-loop`, `-report`, and how a failure is counted | Open, ours; the feature pull requests follow the answer |
+| Mlucas | [issue 405](https://github.com/primesearch/Mlucas/issues/405) | 8K radix set 16,16,16 halts with `ERR_CARRY` in every AVX-512 CI job | Closed, ours: a duplicate, fixed by the open pull requests 211 and 214 |
+| Mlucas | [issue 406](https://github.com/primesearch/Mlucas/issues/406) | Wrong residues with clang 14 and 18 AVX-512 builds, leading radices 144, 176, 208 | Closed, ours: a duplicate of the open pull request 240 |
+| Mlucas | [issue 407](https://github.com/primesearch/Mlucas/issues/407) | ARMv8 radix sets with leading radix 128, 192, 320, 960 or 1024 halt: two asm macros read `v29` without loading it, which GCC's vectoriser reuses | Open, ours |
+| Mlucas | [pull request 409](https://github.com/primesearch/Mlucas/pull/409) | The fix for 407, our patch 0004 | Open, ours |
+| Mlucas | [issue 410](https://github.com/primesearch/Mlucas/issues/410) | ARMv8 radix sets with leading radix 40 (and 60) lose accuracy near pmax: the DWT-weights chain is never, or too rarely, re-seeded | Open, ours |
+| Mlucas | [pull request 411](https://github.com/primesearch/Mlucas/pull/411) | The fix for 410, our patch 0005 | Open, ours |
+| Mlucas | [issue 408](https://github.com/primesearch/Mlucas/issues/408) | Our patches 0001 to 0003: exit status, `-loop`, `-report`, and how a failure is counted | Open, ours; the exit status is [pull request 216](https://github.com/primesearch/Mlucas/pull/216)'s, `-report` and `-loop` follow the answer |
 | Mlucas | [pull request 389](https://github.com/primesearch/Mlucas/pull/389) | Fix for the assertion `Input a[j] noninteger` with some residue shifts | Open since 2026-11-01, not ours; [our comment](https://github.com/primesearch/Mlucas/pull/389#issuecomment-7354954809) confirms the fix and asks what is missing |
 | OpenDCDiag | [issue 514](https://github.com/opendcdiag/opendcdiag/issues/514) | Abort with "buffer overflow detected" | Closed by 1348 |
 | OpenDCDiag | [pull request 1348](https://github.com/opendcdiag/opendcdiag/pull/1348) | The fix for 514: plain prototypes for the `__libc_*` allocators | Merged as `ea0d679`, in the pinned commit `bb5eb89` |
@@ -184,6 +187,8 @@ What changes for us when they are merged and the pinned commit is moved past the
 - Issue 408: each of the patches 0001 to 0003 is dropped only when its replacement is in the pinned
   commit and `make campaign` gives the same verdicts with the real engine. The upstream report
   format may differ from ours, so the Mlucas driver may change with the pin.
+- Pull requests 409 and 411: drop the patches 0004 and 0005. Before then, GST carries them, so
+  `mlucas-asimd` is built without the two ARMv8 bugs (2026-12-07).
 - Pull request 389: the assertion is gone. Keep `-shift 0` with `-loop` all the same, because
   the fatal round-off at 16K with some shifts is a limit of the self-test and not part of
   that fix.
@@ -201,20 +206,26 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
   available. The engine layer should stay pluggable.
 - Which memory test finds real errors first: no failing memory was available.
 - The upstream reports above: check their state whenever a pinned commit is moved.
-- The ARM build of Mlucas outside the 64K self-test. M0 found (2026-12-03) that the self-test
-  failed on every ARMv8 machine tried, GitHub's arm64 runners and qemu-aarch64 alike: the radix-32
-  carry ignored the request for its most accurate mode near the largest exponent of an FFT length.
-  Pull request 401 (our former patch 0005) fixes it, and the self-test then has the roundoff of
-  x86. Still open: the small self-tests (`-s s`, 100 iterations, 256K to 1920K, measured before
-  that fix) fail or warn on 16 of 127 radix sets on ARM and on none on x86, with the leading radices
-  20, 32, 40, 60, 128, 192, 320, 960 and 1024. All of them run at the largest exponent of their FFT
-  length, where ARMv8 lacks the accurate carry, so the FFT lengths, exponents and radix sets the
-  stress test uses on ARM have to allow for it. M3 measured the lengths GST runs (2026-12-05, with
-  that fix, every radix set of 8K to 2048K on GitHub's arm64 runner): the sets with the leading
-  radix 128 or 1024 halt at a roundoff of 0.5 from 128K up, and GST gives `mlucas-asimd` only the
-  others there ([architecture.md](../../architecture.md#engine-drivers)). Left open: a fix in Mlucas
-  itself, which would give ARM every radix set back
-  ([issue 407](https://github.com/primesearch/Mlucas/issues/407)).
+- The ARM build of Mlucas outside the 64K self-test. M0 found (2026-12-03) that the self-test failed
+  on every ARMv8 machine tried, GitHub's arm64 runners and qemu-aarch64 alike: the radix-32 carry
+  ignored the request for its most accurate mode near the largest exponent of an FFT length. Pull
+  request 401 (our former patch 0005) fixes it, and the self-test then has the roundoff of x86.
+  Still open: the small self-tests (`-s s`, 100 iterations, 256K to 1920K, measured before that fix)
+  fail or warn on 16 of 127 radix sets on ARM and on none on x86, with the leading radices 20, 32,
+  40, 60, 128, 192, 320, 960 and 1024. All of them run at the largest exponent of their FFT length,
+  where ARMv8 lacks the accurate carry, so the FFT lengths, exponents and radix sets the stress test
+  uses on ARM have to allow for it. M3 measured the lengths GST runs (2026-12-05, with that fix,
+  every radix set of 8K to 2048K on GitHub's arm64 runner): the sets with the leading radix 128 or
+  1024 halt at a roundoff of 0.5 from 128K up, and GST gives `mlucas-asimd` only the others there
+  ([architecture.md](../../architecture.md#engine-drivers)). Left open: a fix in Mlucas itself,
+  which would give ARM every radix set back
+  ([issue 407](https://github.com/primesearch/Mlucas/issues/407)). Found on 2026-12-07: the halts
+  with the leading radices 128, 192, 320, 960 and 1024 come from two ARMv8 asm macros that read
+  `v29` without loading it, so they depend on the compiler (GCC halts, clang passes); the losses
+  with the leading radices 40 and 60 come from a weights chain re-seeded too rarely
+  ([issue 410](https://github.com/primesearch/Mlucas/issues/410)). GST carries both fixes as the
+  patches 0004 and 0005; giving ARM every radix set back needs a new measurement on the arm64 runner
+  first.
   The AVX-512 binary at run time stays untested: no machine has it. Upstream CI shows the 8K radix
   set 16,16,16 halting at iteration 1 on every AVX-512 runner
   ([issue 405](https://github.com/primesearch/Mlucas/issues/405)); no radix set is excluded unless
