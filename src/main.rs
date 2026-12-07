@@ -29,6 +29,13 @@ mod history_index;
 mod i18n;
 mod machine_source;
 mod paths;
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the run view reads it from M4b's task 5 on")
+)]
+mod run;
+#[cfg(test)]
+mod run_check;
 mod sequence_model;
 mod sequences;
 mod settings;

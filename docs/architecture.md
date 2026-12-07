@@ -854,6 +854,40 @@ index.
 - **At most one update a second** reaches the widgets from samples; errors and changes of phase
   arrive at once.
 
+### The run's bridge
+
+`StressRun` (`src/run/`), owned by `StressApplication`, is the one place a run lives. A start
+takes a new run number, plans the request and builds the `Environment` off the main thread (the
+machine's facts, the engines in the profile's `libexec`, the runs and runtime directories,
+`Bounds::DEFAULT`, `SystemClock`), and moves them to a thread "gst-run" that calls
+`session::run`. The session's callback hands every event, samples too, to a reducer thread
+"gst-run-reduce" over an unbounded `std::sync::mpsc` channel, so the session never waits on the
+window. The reducer applies them to a `RunState` of its own and keeps what results need: each
+sensor's series and the mean clock's, reduced to the lowest and highest value of time buckets
+(one second wide, doubled whenever there are more than 1,200) so peaks survive; the lowest, average
+and highest of each; each CPU's latest clock and load; the cooling analysis of a last Cooling step
+(`LastStepCooling`); and the elapsed time, which advances with the run's clock between events
+while the run goes on. It sends the main loop, over one `async-channel`, every event that is not a
+sample at once and a snapshot of the reduced data at most once a second of real time. When the
+session returns it sends the final snapshot, made after every event and sample before it, with
+what the session returned. Every message carries the run number; the main side drops one of an
+earlier run.
+
+A `Runner` is the session or a script of events on its own clock (the demo's runs and the tests),
+behind the same messages; a start in the demo never builds a session, since its machines are
+recordings and the engines would run on the host. `StressRun`'s lifecycle is apart from the run's
+phase: idle, starting, live, ending (the run is over or stopping and the session has not returned:
+it stops engines, saves the record, releases the lock) and ended once the session returned, whatever
+it returned; a refused start goes back to idle. The application holds itself from starting until
+ended, and a start is refused at once while the run is busy, not from the next lock poll (rule 20).
+How each end is told is in ui.md, "When a run cannot start, or its record is not saved".
+
+Until M7 brings its dialog: `app.quit` (Ctrl+Q, the menu) during a run stops it with
+`StopRequest::Quit`, hides the windows and quits once the session has returned; closing the window
+(Ctrl+W, the close button) stops it with `StopRequest::WindowClosed`, hides the window and closes it
+once the session has returned. So a quit is never logged as a closed window, and the process ends
+only after the record is saved (or its save failed, which is logged) and the lock released.
+
 ## Interface
 
 Blueprint files compiled to composite templates, one per window, page, dialog and custom widget. The

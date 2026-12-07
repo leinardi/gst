@@ -15,8 +15,8 @@
 //! The starts of the Test view (ui.md, "Warnings before a start", rule 20): a setup page's
 //! "Start" at once, every other start through the alert "Start with warnings" when a warning
 //! applies. Each reads the machine's facts, the free memory and the lock again off the main thread;
-//! a run that began meanwhile refuses the start with a toast. Starting a run is M4b's: here the
-//! start logs what it would run.
+//! a run that began meanwhile, or the application's own run, refuses the start with a toast. A start
+//! that goes ahead is the application's run ([`crate::run::StressRun`]).
 
 use adw::prelude::*;
 use engine::{
@@ -63,6 +63,11 @@ impl TestView {
         let (Some(source), Some(app)) = (self.source(), self.app()) else {
             return;
         };
+        // The application's own run refuses a start at once (rule 20).
+        if app.stress_run().busy() {
+            self.toast(&words::already_running());
+            return;
+        }
         if self.imp().starting.replace(true) {
             return;
         }
@@ -112,7 +117,7 @@ impl TestView {
                 if prepared.already_running() {
                     view.toast(&words::already_running());
                 } else {
-                    started(&prepared);
+                    view.started(&prepared);
                 }
             }
         ));
@@ -178,17 +183,35 @@ impl TestView {
                     .await
                     .unwrap_or(true);
                 view.imp().starting.set(false);
-                if running {
+                let own = view.app().is_some_and(|app| app.stress_run().busy());
+                if running || own {
                     view.toast(&words::already_running());
                 } else {
-                    started(&prepared);
+                    view.started(&prepared);
                 }
             }
         ));
     }
 }
 
-/// A start that goes ahead: M4b runs it; until then the request is logged.
-fn started(prepared: &Prepared) {
-    tracing::debug!("Start: {}", prepared.json_line());
+impl TestView {
+    /// A start that goes ahead: the application's run starts it, or refuses it with the toast
+    /// when it began meanwhile.
+    fn started(&self, prepared: &Prepared) {
+        tracing::debug!("Start: {}", prepared.json_line());
+        let (Some(source), Some(app)) = (self.source(), self.app()) else {
+            return;
+        };
+        // The demo's machines are recordings: a start there never runs the engines of this host.
+        // Its scripted runs come with M4b's task 4; until then the request is only logged.
+        if app.demo_controls().is_some() {
+            return;
+        }
+        if !app
+            .stress_run()
+            .start(prepared.request.clone(), source, app.paths().clone())
+        {
+            self.toast(&words::already_running());
+        }
+    }
 }

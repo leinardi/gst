@@ -413,6 +413,12 @@ pub(crate) fn not_saved(reason: &str) -> String {
     )
 }
 
+/// The reason of a record not saved because the run was not over, which is a bug: shown as a
+/// record that could not be saved.
+pub(crate) fn not_over() -> String {
+    gettextrs::gettext("the run was not over")
+}
+
 /// The toast when another run holds the lock while its engines are still ending.
 pub(crate) fn still_ending() -> String {
     gettextrs::gettext("The previous test is still ending")
@@ -439,6 +445,17 @@ pub(crate) fn start_failed_body(step: Option<(usize, usize, &str)>, reason: &str
             ],
         ),
     }
+}
+
+/// The body of that alert when the run's thread ended without returning, a bug: the log says
+/// more.
+pub(crate) fn run_lost() -> String {
+    gettextrs::gettext("The test ended unexpectedly. The log has the details.")
+}
+
+/// The reason a run cannot start without a runtime directory, where its lock lives.
+pub(crate) fn no_runtime_dir() -> String {
+    gettextrs::gettext("The runtime directory (XDG_RUNTIME_DIR) is not set.")
 }
 
 /// The response that closes that alert.

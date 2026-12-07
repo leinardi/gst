@@ -43,9 +43,17 @@ if [[ ${DEMO_CHECK_INNER:-0} != 1 ]]; then
 	binary=$(cargo test --locked -p gst --no-run 2>&1 |
 		sed -n 's/.*Executable unittests src\/main.rs (\(.*\))$/\1/p')
 	[[ -x $binary ]] || die "the test binary of gst was not built"
+	# The fake engines and the engine guard, for the run with a real session.
+	cargo build --locked -p engine --features test-util --bins
+	target=$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')
 	work=$(mktemp -d)
 	trap 'rm -rf "$work"' EXIT
 	mkdir -m 700 "$work/runtime"
+	mkdir "$work/libexec"
+	cp "$target/debug/gst-engine-guard" "$work/libexec/"
+	for program in mlucas-sse2 mlucas-avx2 mlucas-avx512 mlucas-asimd opendcdiag gst-ramtest; do
+		ln -s "$target/debug/fake-engine" "$work/libexec/$program"
+	done
 	cat >"$work/session.conf" <<EOF
 <!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN"
  "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
@@ -61,6 +69,7 @@ if [[ ${DEMO_CHECK_INNER:-0} != 1 ]]; then
 </busconfig>
 EOF
 	XDG_RUNTIME_DIR=$work/runtime DEMO_CHECK_INNER=1 DEMO_CHECK_BINARY=$PWD/$binary \
+		DEMO_CHECK_LIBEXEC=$work/libexec \
 		dbus-run-session --config-file="$work/session.conf" -- "$0" "$build"
 	exit
 fi
@@ -92,3 +101,13 @@ WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 \
 	start_check::the_window_and_the_dry_run_agree_on_this_machine
 echo "demo-check: the window's starts prepare what the harness's dry run prepares, warnings included"
+
+# A real session with the fake engines: start, stop, the record replayed; a window closed and a quit
+# during a run, each ending only once the session returned, the lock free.
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
+	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+	GST_TEST_LIBEXEC="$DEMO_CHECK_LIBEXEC" GST_FAKE_SCRIPT=run \
+	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 \
+	run_check::a_real_session_starts_stops_and_ends_only_after_it_returned
+echo "demo-check: a real session starts, stops, replays its verdict and ends after it returned"

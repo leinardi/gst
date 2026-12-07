@@ -481,6 +481,16 @@ fn the_setup_page_follows_its_rows(app: &Application, window: &Window) {
         ]
     );
     assert!(page.can_start(), "the warnings do not stop a start");
+    // A start in the demo never runs this host's engines: no session starts.
+    WidgetExt::activate_action(&page, "setup.start", None).expect("Start");
+    let view = window.test_view();
+    let prepared = std::cell::RefCell::new(None);
+    until(Duration::from_secs(20), "the start prepared", || {
+        prepared.replace(view.take_prepared());
+        prepared.borrow().is_some()
+    });
+    assert_eq!(app.stress_run().number(), 0, "a demo start ran a session");
+    assert!(!app.stress_run().busy());
 
     app.activate_action("demo-state", Some(&15_u32.to_variant()));
     until(

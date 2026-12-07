@@ -22,7 +22,9 @@
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{gio, glib};
 
-use crate::{application::Application, config, widgets::TestView};
+use crate::{
+    application::Application, config, widgets::TestView, words::run::verdict as verdict_words,
+};
 
 /// The views, by the names of their pages, in the order of the switcher and of Alt+1 to Alt+4.
 pub(crate) const VIEWS: [&str; 4] = ["test", "sensors", "hardware", "history"];
@@ -51,6 +53,8 @@ mod imp {
         #[template_child]
         pub test_view: TemplateChild<TestView>,
         pub settings: OnceCell<gio::Settings>,
+        /// The window was closed during a run: it is hidden until the session has returned.
+        pub closing: std::cell::Cell<bool>,
         /// The last toast shown, for the demo's check.
         #[cfg(test)]
         pub last_toast: std::cell::RefCell<Option<adw::Toast>>,
@@ -159,8 +163,21 @@ mod imp {
 
     impl WindowImpl for Window {
         fn close_request(&self) -> glib::Propagation {
-            // Closing the window leaves a sequence page too: its name is settled (rule 19).
             let obj = self.obj();
+            // Until M7's dialog: closing the window during a run stops it, logged as a closed
+            // window; the window hides at once and closes once the session has returned.
+            let app = obj
+                .application()
+                .and_downcast::<crate::application::Application>();
+            if let Some(app) = app.filter(|app| app.stress_run().busy()) {
+                self.closing.set(true);
+                app.stress_run()
+                    .stop(engine::session::StopRequest::WindowClosed);
+                obj.set_visible(false);
+                return glib::Propagation::Stop;
+            }
+            self.closing.set(false);
+            // Closing the window leaves a sequence page too: its name is settled (rule 19).
             for page in self
                 .navigation_view
                 .navigation_stack()
@@ -278,6 +295,21 @@ impl Window {
         #[cfg(test)]
         self.imp().last_toast.replace(Some(toast.clone()));
         self.imp().toast_overlay.add_toast(toast);
+    }
+
+    /// Whether the window was closed during a run and waits for its end to close.
+    pub(crate) fn closing(&self) -> bool {
+        self.imp().closing.get()
+    }
+
+    /// The alert "The test could not be started" with `body` (ui.md, "When a run cannot start, or
+    /// its record is not saved").
+    pub(crate) fn alert_start_failed(&self, body: &str) {
+        let alert = adw::AlertDialog::new(Some(&verdict_words::start_failed_heading()), Some(body));
+        alert.add_response("close", &verdict_words::start_failed_close());
+        alert.set_default_response(Some("close"));
+        alert.set_close_response("close");
+        alert.present(Some(self));
     }
 
     /// The last toast shown, for the demo's check.
