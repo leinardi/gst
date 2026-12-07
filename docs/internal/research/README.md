@@ -216,16 +216,18 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
   where ARMv8 lacks the accurate carry, so the FFT lengths, exponents and radix sets the stress test
   uses on ARM have to allow for it. M3 measured the lengths GST runs (2026-12-05, with that fix,
   every radix set of 8K to 2048K on GitHub's arm64 runner): the sets with the leading radix 128 or
-  1024 halt at a roundoff of 0.5 from 128K up, and GST gives `mlucas-asimd` only the others there
-  ([architecture.md](../../architecture.md#engine-drivers)). Left open: a fix in Mlucas itself,
-  which would give ARM every radix set back
-  ([issue 407](https://github.com/primesearch/Mlucas/issues/407)). Found on 2026-12-07: the halts
+  1024 halt at a roundoff of 0.5 from 128K up, and GST gave `mlucas-asimd` only the others there
+  until its patch 0004 for [issue 407](https://github.com/primesearch/Mlucas/issues/407). Found on
+  2026-12-07: the halts
   with the leading radices 128, 192, 320, 960 and 1024 come from two ARMv8 asm macros that read
   `v29` without loading it, so they depend on the compiler (GCC halts, clang passes); the losses
   with the leading radices 40 and 60 come from a weights chain re-seeded too rarely
   ([issue 410](https://github.com/primesearch/Mlucas/issues/410)). GST carries both fixes as the
-  patches 0004 and 0005; giving ARM every radix set back needs a new measurement on the arm64 runner
-  first.
+  patches 0004 and 0005, and `mlucas-asimd` gets every radix set back (2026-12-07): with them every
+  set of 8K to 2048K passes on the arm64 runner, without 0004 the old halts return
+  ([architecture.md](../../architecture.md#engine-drivers)). Still open: the sweep covers only
+  the lengths GST runs, at `-shift 0`; the small self-tests (`-s s`) were not measured again with
+  the patches.
   The AVX-512 binary at run time stays untested: no machine has it. Upstream CI shows the 8K radix
   set 16,16,16 halting at iteration 1 on every AVX-512 runner
   ([issue 405](https://github.com/primesearch/Mlucas/issues/405)); no radix set is excluded unless

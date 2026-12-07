@@ -218,7 +218,7 @@ common events: progress, error, ended.
 
 | Driver | Process | Reports through | An error is |
 | --- | --- | --- | --- |
-| Mlucas | One per logical CPU under test: `mlucas-<build> -fft <length> -iters <1000, or 100 above 512K> -cpu N -shift 0 -loop 0 -report <fifo>` (on aarch64 at 128K and above, `-radset <radices>` after `-fft`), in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
+| Mlucas | One per logical CPU under test: `mlucas-<build> -fft <length> -iters <1000, or 100 above 512K> -cpu N -shift 0 -loop 0 -report <fifo>` in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
 | OpenDCDiag | One, with `--cpuset` and `--retest-on-failure=0` | Its YAML log on a pipe | a test with `result: fail`, with the logical CPU and, for wrong data, expected and actual values |
 | Memory | `gst-ramtest`, one process | JSON lines on its standard output | an `error` event: address (both addresses for a copy test), expected, actual, bits, second read, test, thread |
 
@@ -226,13 +226,16 @@ common events: progress, error, ended.
   for diagnosis and attached to a crash or a hang; its start-up text is on standard output and never
   parsed.
 - `-shift 0` is always passed with `-loop`. Other shifts fail on a healthy CPU.
-- On ARMv8 every radix set whose leading radix is 128 or 1024 halts by itself with `ERR_ROUNDOFF`
-  (a roundoff of 0.5) at the self-test's exponent, the largest of its length: 2 of the 5 sets at
-  128K, 1 of 7 at 256K, 1 of 9 at 512K, 3 of 12 at 1024K, 3 of 10 at 2048K, and none from 8K to
-  64K (every radix set of every length, `mlucas-asimd` in the Devel Flatpak on GitHub's arm64
-  runner, 2026-12-05). There a process is given one radix set that passes (`-radset`, the table
-  `ARMV8_RADIX_SETS` of `engine::plan`), a different one for each CPU and each slice so that a run
-  covers them; elsewhere Mlucas tries every set of the length.
+- Mlucas tries every radix set of the length, on every architecture. Until 2026-12-07 a process on
+  ARMv8 was given one radix set (`-radset`) from 128K up, because the sets with the leading radix
+  128 or 1024 halted with `ERR_ROUNDOFF` on a healthy machine: 2 of the 5 sets at 128K, 1 of 7 at
+  256K, 1 of 9 at 512K, 3 of 12 at 1024K and 3 of 10 at 2048K. That was a bug of Mlucas
+  ([issue 407](https://github.com/primesearch/Mlucas/issues/407)), fixed by the patch 0004 of the
+  Mlucas module. `make radix-sweep` (`scripts/radix-sweep.sh`, also a step of CI on a dispatch)
+  runs every radix set of every length GST uses in the bundled build, with and without `-loop`,
+  and checks that the Medium and Large plans verify work at each of their lengths. On GitHub's
+  runners every set passed on x86-64 and aarch64 (CI run 47881906013); without the patch the same
+  sets halted on aarch64 as before (CI run 47888923571).
 - A round-off rejection (`"status":"roundoff"`) is not an error.
 - The cooling test and the processor half of Processor and Memory are Mlucas plans: every logical
   CPU, small sizes for heat, large sizes next to the memory test.

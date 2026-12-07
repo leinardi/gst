@@ -11,6 +11,11 @@ on:
     branches:
       - rust-rewrite
   workflow_dispatch:
+    inputs:
+      radix-sweep:
+        description: Also run every Mlucas radix set of every FFT length GST uses (scripts/radix-sweep.sh)
+        type: boolean
+        default: false
 
 concurrency:
   group: "${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}"
@@ -157,7 +162,8 @@ jobs:
           - arch: aarch64
             runner: ubuntu-26.04-arm
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    # The radix sweep adds up to an hour on the arm64 runner.
+    timeout-minutes: ${{ inputs.radix-sweep && 150 || 75 }}
     permissions:
       contents: read
     container:
@@ -186,6 +192,19 @@ jobs:
       - name: Run every test kind through the harness
         if: github.event_name == 'workflow_dispatch'
         run: scripts/harness-check.sh gst-devel-${{ matrix.arch }}.flatpak
+
+      # Every radix set of every FFT length on the bundle's Mlucas build, then All Cores at sizes
+      # Medium and Large for two rotations each (scripts/radix-sweep.sh): asked for on a dispatch.
+      - name: Sweep the Mlucas radix sets
+        if: github.event_name == 'workflow_dispatch' && inputs.radix-sweep
+        run: scripts/radix-sweep.sh gst-devel-${{ matrix.arch }}.flatpak ${{ matrix.arch == 'aarch64' && 'asimd' || 'avx2' }} radix-sweep-${{ matrix.arch }} --coverage
+
+      - name: Upload the radix sweep
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.radix-sweep
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: radix-sweep-${{ matrix.arch }}
+          path: radix-sweep-${{ matrix.arch }}
 
       - name: Lint the Flatpak manifests
         run: make flatpak-lint-manifest FLATPAK_BUILDER_LINT=flatpak-builder-lint
