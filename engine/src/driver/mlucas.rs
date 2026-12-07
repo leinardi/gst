@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The report lines of Mlucas, written by patch 0004 (`-report <file>`): one JSON object per line,
+//! The report lines of Mlucas, written by patch 0003 (`-report <file>`): one JSON object per line,
 //! of type `radix_set`, `fft_length` or `done`.
 
 use std::fmt;

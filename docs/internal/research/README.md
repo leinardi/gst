@@ -54,7 +54,11 @@ one directory per spike with its own README. Their raw results are outside the r
   [Upstream reports](#upstream-reports). New features wait for the first release: the Mlucas
   patches for the exit status, `-loop` and `-report` stay in our manifest until the
   application is released and they have proved themselves there; a public application that
-  depends on them makes the request easier to justify. (2026-12-02)
+  depends on them makes the request easier to justify. (2026-12-02) Reversed on 2026-12-06: with
+  the first two fixes merged and a maintainer asking for follow-ups, the three features are
+  proposed now, in [issue 408](https://github.com/primesearch/Mlucas/issues/408), which asks
+  first how a failure is counted and how upstream CI should treat the exit status. The patches
+  stay until their replacements are in the pinned commit.
 
 - **The reboot follows GX52's**, see [02-gx52-reference.md](02-gx52-reference.md): the same
   application ID, `com.leinardi.gst`; versions `0.99.x` on the Flathub beta branch, then
@@ -146,31 +150,47 @@ the review settled beyond the brief:
 - **The memory tests are called** Own address, Mirror copy, Random data, Jumps, Block
   sequential, Moving inversions, Walking bits and Hold.
 - **The engines are named** in the versions row and credited in the About dialog: Mlucas as a
-  snapshot (`v21.0.2-598-gde5f779`) with our changes, OpenDCDiag by its commit, since it has
+  snapshot (`v21.0.2-602-g657c6e8`) with our changes, OpenDCDiag by its commit, since it has
   no version number.
 - Not in the first version: deleting several runs at once.
 
 ## Upstream reports
 
-Bugs found by the spikes and reported to the engine projects. State as of 2026-12-02; nothing
-has been answered or reviewed yet.
+Bugs found by the spikes, by upstream CI and in reviews, reported to the engine projects, and the
+features GST patches in.
+State as of 2026-12-06.
 
 | Project | Item | About | State |
 | --- | --- | --- | --- |
-| Mlucas | [issue 398](https://github.com/primesearch/Mlucas/issues/398) | A failed `pthread_cond_wait` makes Mlucas hang | Open, ours |
-| Mlucas | [pull request 399](https://github.com/primesearch/Mlucas/pull/399) | The fix for 398: the change of our patch 0001 | Open, ours, awaiting review |
+| Mlucas | [issue 398](https://github.com/primesearch/Mlucas/issues/398) | A failed `pthread_cond_wait` makes Mlucas hang | Closed by 399 |
+| Mlucas | [pull request 399](https://github.com/primesearch/Mlucas/pull/399) | The fix for 398, our former patch 0001 | Merged 2026-12-05, in the pinned commit |
+| Mlucas | [issue 400](https://github.com/primesearch/Mlucas/issues/400) | On ARMv8 the radix-32 carry ignores the request for its most accurate mode | Closed by 401 |
+| Mlucas | [pull request 401](https://github.com/primesearch/Mlucas/pull/401) | The fix for 400, our former patch 0005 | Merged 2026-12-05, in the pinned commit |
+| Mlucas | [pull request 402](https://github.com/primesearch/Mlucas/pull/402) | The other `pthread` errors of the thread pool, asked for in the review of 399 | Open, ours |
+| Mlucas | [pull request 403](https://github.com/primesearch/Mlucas/pull/403) | The self-test passed a wrong Res64 when the two short residues matched | Open, ours |
+| Mlucas | [pull request 404](https://github.com/primesearch/Mlucas/pull/404) | An index check in the ARMv8 radix-32 carry, asked for in the review of 401 | Open, ours |
+| Mlucas | [issue 405](https://github.com/primesearch/Mlucas/issues/405) | 8K radix set 16,16,16 halts with `ERR_CARRY` in every AVX-512 CI job | Open, ours, not reproduced without AVX-512 |
+| Mlucas | [issue 406](https://github.com/primesearch/Mlucas/issues/406) | Wrong residues with clang 14 and 18 AVX-512 builds, leading radices 144, 176, 208 | Open, ours |
+| Mlucas | [issue 407](https://github.com/primesearch/Mlucas/issues/407) | ARMv8 radix sets with leading radix 128, 192, 320, 960 or 1024 halt near pmax | Open, ours |
+| Mlucas | [issue 408](https://github.com/primesearch/Mlucas/issues/408) | Our patches 0001 to 0003: exit status, `-loop`, `-report`, and how a failure is counted | Open, ours; the feature pull requests follow the answer |
 | Mlucas | [pull request 389](https://github.com/primesearch/Mlucas/pull/389) | Fix for the assertion `Input a[j] noninteger` with some residue shifts | Open since 2026-11-01, not ours; [our comment](https://github.com/primesearch/Mlucas/pull/389#issuecomment-7354954809) confirms the fix and asks what is missing |
-| OpenDCDiag | [issue 514](https://github.com/opendcdiag/opendcdiag/issues/514) | Abort with "buffer overflow detected" | Open since 2024, not ours; [our comment](https://github.com/opendcdiag/opendcdiag/issues/514#issuecomment-7354352263) gives the cause, `_FORTIFY_SOURCE=3` |
-| OpenDCDiag | [pull request 1348](https://github.com/opendcdiag/opendcdiag/pull/1348) | The fix for 514: plain prototypes for the `__libc_*` allocators | Open, ours, awaiting review |
+| OpenDCDiag | [issue 514](https://github.com/opendcdiag/opendcdiag/issues/514) | Abort with "buffer overflow detected" | Closed by 1348 |
+| OpenDCDiag | [pull request 1348](https://github.com/opendcdiag/opendcdiag/pull/1348) | The fix for 514: plain prototypes for the `__libc_*` allocators | Merged as `ea0d679`, in the pinned commit `bb5eb89` |
 
 What changes for us when they are merged and the pinned commit is moved past them:
 
-- Pull request 399: drop patch 0001 from the Mlucas module.
+- Pull requests 399 and 401: done, the Mlucas module pins `657c6e8` and the two patches are gone
+  (2026-12-06).
+- Issue 408: each of the patches 0001 to 0003 is dropped only when its replacement is in the pinned
+  commit and `make campaign` gives the same verdicts with the real engine. The upstream report
+  format may differ from ours, so the Mlucas driver may change with the pin.
 - Pull request 389: the assertion is gone. Keep `-shift 0` with `-loop` all the same, because
   the fatal round-off at 16K with some shifts is a limit of the self-test and not part of
   that fix.
-- Pull request 1348: try the OpenDCDiag module without `cflags-override`, so that it builds
-  with Flatpak's flags like any other module.
+- Pull request 1348: done, the OpenDCDiag module pins `bb5eb89` and builds with Flatpak's flags,
+  without `cflags-override` (2026-12-06). It now gets the SDK's `-O2` rather than the `-O3` of
+  its release build type, and both the SDK and OpenDCDiag define `_FORTIFY_SOURCE`, a redefinition
+  the compiler warns about and which no longer matters.
 
 Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a network error on
 32-bit), which may be what holds it back.
@@ -180,23 +200,25 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 - How sensitive Mlucas is on a marginal CPU compared with Prime95: no failing core was
   available. The engine layer should stay pluggable.
 - Which memory test finds real errors first: no failing memory was available.
-- To send upstream after the first release: the Mlucas patches 0002 to 0005 (exit status,
-  `-loop`, `-report`, the radix-32 weights chain on ARMv8).
 - The upstream reports above: check their state whenever a pinned commit is moved.
 - The ARM build of Mlucas outside the 64K self-test. M0 found (2026-12-03) that the self-test
   failed on every ARMv8 machine tried, GitHub's arm64 runners and qemu-aarch64 alike: the radix-32
   carry ignored the request for its most accurate mode near the largest exponent of an FFT length.
-  Patch 0005 fixes it, and the self-test then has the roundoff of x86. Still open: the small
-  self-tests (`-s s`, 100 iterations, 256K to 1920K, measured before patch 0005) fail or warn on
-  16 of 127 radix sets on ARM and on none on x86, with the leading radices 20, 32, 40, 60, 128, 192,
-  320, 960 and 1024. All of them run at the largest exponent of their FFT length, where ARMv8 lacks
-  the accurate carry, so the FFT lengths, exponents and radix sets the stress test uses on ARM have
-  to allow for it. M3 measured the lengths GST runs (2026-12-05, after patch 0005, every radix set
-  of 8K to 2048K on GitHub's arm64 runner): the sets with the leading radix 128 or 1024 halt at a
-  roundoff of 0.5 from 128K up, and GST gives `mlucas-asimd` only the others there
-  ([architecture.md](../../architecture.md#engine-drivers)). Left open: a fix in Mlucas itself,
-  which would give ARM every radix set back.
-  The AVX-512 binary at run time stays untested: no machine has it.
+  Pull request 401 (our former patch 0005) fixes it, and the self-test then has the roundoff of
+  x86. Still open: the small self-tests (`-s s`, 100 iterations, 256K to 1920K, measured before
+  that fix) fail or warn on 16 of 127 radix sets on ARM and on none on x86, with the leading radices
+  20, 32, 40, 60, 128, 192, 320, 960 and 1024. All of them run at the largest exponent of their FFT
+  length, where ARMv8 lacks the accurate carry, so the FFT lengths, exponents and radix sets the
+  stress test uses on ARM have to allow for it. M3 measured the lengths GST runs (2026-12-05, with
+  that fix, every radix set of 8K to 2048K on GitHub's arm64 runner): the sets with the leading
+  radix 128 or 1024 halt at a roundoff of 0.5 from 128K up, and GST gives `mlucas-asimd` only the
+  others there ([architecture.md](../../architecture.md#engine-drivers)). Left open: a fix in Mlucas
+  itself, which would give ARM every radix set back
+  ([issue 407](https://github.com/primesearch/Mlucas/issues/407)).
+  The AVX-512 binary at run time stays untested: no machine has it. Upstream CI shows the 8K radix
+  set 16,16,16 halting at iteration 1 on every AVX-512 runner
+  ([issue 405](https://github.com/primesearch/Mlucas/issues/405)); no radix set is excluded unless
+  `mlucas-avx512` reproduces it with GST's arguments.
 - Recognising the temperature limit on AMD, where the kernel exposes neither the limit nor a
   throttle counter.
 - Distributions outside the Debian family, DDR5 with SPD, AVX-512, ARM.
