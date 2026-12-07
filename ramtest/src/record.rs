@@ -71,14 +71,15 @@ impl ErrorRecord {
     }
 }
 
-/// Where one worker thread is: its test, its round and how many verification sweeps it has
-/// completed, for the `progress` line.
+/// Where one worker thread is: its test, its round, how many verification sweeps and rounds it
+/// has completed, for the `progress` line.
 #[derive(Debug, Default)]
 pub struct ThreadState {
     /// The index in [`crate::patterns::TESTS`] of the running test, plus one; 0 before the first.
     test: AtomicUsize,
     round: AtomicU64,
     sweeps: AtomicU64,
+    completed: AtomicU64,
 }
 
 impl ThreadState {
@@ -105,7 +106,25 @@ impl ThreadState {
     pub fn sweeps(&self) -> u64 {
         self.sweeps.load(Ordering::Acquire)
     }
+
+    /// Counts the thread's rounds completed so far: released after the words of those rounds
+    /// were counted, so a reader that reads this first and the words after never sees fewer words
+    /// than the rounds moved.
+    pub fn complete_rounds(&self, rounds: u64) {
+        self.completed.store(rounds, Ordering::Release);
+    }
+
+    /// The rounds the thread has completed.
+    #[must_use]
+    pub fn completed_rounds(&self) -> u64 {
+        self.completed.load(Ordering::Acquire)
+    }
 }
+
+/// Called in every `progress` report between reading the threads' completed rounds and the
+/// bytes moved (tests that let a round end there).
+#[cfg(any(test, feature = "test-util"))]
+pub type ReportHook = dyn Fn() + Send + Sync;
 
 /// A checkpoint hook for tests that drive a whole run: called with the thread and the words
 /// about to be verified.
@@ -125,6 +144,8 @@ pub struct Shared {
     records: Mutex<Vec<ErrorRecord>>,
     #[cfg(any(test, feature = "test-util"))]
     hook: Option<Box<RunHook>>,
+    #[cfg(any(test, feature = "test-util"))]
+    report_hook: Option<Box<ReportHook>>,
     /// Errors beyond this many are counted but neither written nor kept.
     detail_limit: u64,
     clock: Box<dyn Clock>,
@@ -157,6 +178,8 @@ impl Shared {
             records: Mutex::new(Vec::new()),
             #[cfg(any(test, feature = "test-util"))]
             hook: None,
+            #[cfg(any(test, feature = "test-util"))]
+            report_hook: None,
             detail_limit,
             clock,
             output,
@@ -169,6 +192,31 @@ impl Shared {
     pub fn with_hook(mut self, hook: Box<RunHook>) -> Self {
         self.hook = Some(hook);
         self
+    }
+
+    /// Sets the checkpoint hook and the report hook, those given (tests).
+    #[cfg(any(test, feature = "test-util"))]
+    #[must_use]
+    pub fn with_hooks(
+        mut self,
+        hook: Option<Box<RunHook>>,
+        report: Option<Box<ReportHook>>,
+    ) -> Self {
+        if hook.is_some() {
+            self.hook = hook;
+        }
+        if report.is_some() {
+            self.report_hook = report;
+        }
+        self
+    }
+
+    /// Runs the report hook, if a test set one.
+    pub fn between_report_reads(&self) {
+        #[cfg(any(test, feature = "test-util"))]
+        if let Some(hook) = &self.report_hook {
+            hook();
+        }
     }
 
     /// Asks every thread to leave at its next check.

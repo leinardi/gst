@@ -2143,7 +2143,7 @@ starting a run and opening a result return it to the eight newest. (RunView 188-
 | "Core {n} finished its turn[ in round {r}]: no errors" | check, success |
 | "Core {n} finished its turn[ in round {r}]: error found" | cross, error |
 | "Took {size} of memory; {x} GiB of it could be locked in place" | information mark |
-| "Memory round {r}[ of {R}] finished" | check, success |
+| "Memory round {r}[ of {R}] finished"; "Memory rounds {a} to {b} finished" when one report of the worker covers several (a small size) | check, success |
 | "Step {i} finished: {test title}" (sequences) | check |
 | "Step {i} skipped: {test title} is not available on this machine" (sequences) | dash |
 | the short text of an error | cross, error |

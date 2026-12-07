@@ -24,7 +24,7 @@ use machine::sampler::Sample;
 
 use crate::cooling::Settled;
 use crate::driver::ramtest::MemoryError;
-use crate::test::CoreRef;
+use crate::test::{CoreRef, Pattern};
 
 /// One thing that happened in a run.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -95,7 +95,8 @@ pub enum EventKind {
         /// Bytes of them locked in place.
         locked_bytes: u64,
     },
-    /// The memory worker's progress.
+    /// The memory worker's progress. The fields after `errors` came later: a record written
+    /// before them loads with none.
     MemoryProgress {
         /// Bytes moved so far.
         bytes: u64,
@@ -103,6 +104,33 @@ pub enum EventKind {
         rate: u64,
         /// Wrong words so far.
         errors: u64,
+        /// The pattern test of the slowest thread; none before the first.
+        #[serde(default)]
+        test: Option<Pattern>,
+        /// The round the slowest thread is in, from 0: never a finished round (a thread can end
+        /// its only round still reporting round 0), which [`EventKind::MemoryRound`] says.
+        #[serde(default)]
+        round: Option<u64>,
+        /// System swap in use, in KiB.
+        #[serde(default)]
+        swap_used_kib: Option<u64>,
+        /// System swap, in KiB.
+        #[serde(default)]
+        swap_total_kib: Option<u64>,
+        /// The stall rate of the system over the last second, in percent.
+        #[serde(default)]
+        pressure: Option<f64>,
+        /// Memory available (`MemAvailable`), in KiB.
+        #[serde(default)]
+        available_kib: Option<u64>,
+    },
+    /// The memory worker's rounds from `first` to `last` (from 1) are finished: every thread
+    /// completed them. One event per report, whatever the number of rounds it covers.
+    MemoryRound {
+        /// The first, from 1.
+        first: u64,
+        /// The last.
+        last: u64,
     },
     /// An error.
     Error(RunError),
@@ -132,6 +160,21 @@ pub enum EventKind {
     /// The record ends here without an end: the machine froze or restarted. Never emitted by a
     /// live run; the record's loader adds it at the time of the record's last line.
     Interrupted,
+    /// The self-tests each CPU completed in the step that ends: never emitted by the supervisor.
+    /// The recorder writes it before the step's `Finished`, from the `Verified` reports it does
+    /// not journal, so that a record replays the counts the live state had.
+    SelfTests(Vec<CpuSelfTests>),
+}
+
+/// The self-tests one CPU completed in a step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CpuSelfTests {
+    /// The CPU.
+    pub cpu: u32,
+    /// How many.
+    pub count: u64,
+    /// The time into the run of the last one.
+    pub last: Duration,
 }
 
 /// What an engine works on.

@@ -330,7 +330,7 @@ fn replay_equals_the_live_state() {
         record::load(&directory).must().status,
         Status::Live
     ));
-    let outcome = recorder.finish(record::SAVE_BOUND).must();
+    let outcome = recorder.finish(record::SAVE_BOUND).saved.must();
     assert_eq!(Some(&outcome), live.outcome());
     let loaded = record::load(&directory).must();
     let Status::Ended(result) = &loaded.status else {
@@ -409,6 +409,7 @@ fn eight_hours_on_32_cpus_stay_a_few_megabytes() {
     assert_eq!(
         recorder
             .finish(record::SAVE_BOUND)
+            .saved
             .map(|outcome| outcome.verdict),
         Ok(Verdict::Passed)
     );
@@ -504,7 +505,7 @@ fn cut_record(bench: &Bench) -> (PathBuf, Vec<u8>, usize) {
         });
     }
     let directory = recorder.directory().to_path_buf();
-    recorder.finish(record::SAVE_BOUND).must();
+    recorder.finish(record::SAVE_BOUND).saved.must();
     let journal = fs::read(directory.join(JOURNAL)).must();
     let text = String::from_utf8(journal.clone()).must();
     let error_line = text.find("\"error\":").must();
@@ -576,7 +577,10 @@ fn a_locked_record_loads_as_live_and_an_ended_one_with_its_verdict() {
     let directory = recorder.directory().to_path_buf();
     assert_eq!(record::load(&directory).must().status, Status::Live);
     // The run is not over: nothing to save, and the lock goes.
-    assert_eq!(recorder.finish(record::SAVE_BOUND), Err(SaveError::NotOver));
+    assert_eq!(
+        recorder.finish(record::SAVE_BOUND).saved,
+        Err(SaveError::NotOver)
+    );
     // A process another test starts at that moment holds a copy of the lock between its fork and
     // its exec, which closes it: on a loaded machine that takes a moment.
     let mut loaded = record::load(&directory).must();
@@ -651,7 +655,10 @@ fn a_stuck_writer_holds_up_neither_a_safety_stop_nor_the_end() {
     let directory = recorder.directory().to_path_buf();
     let before = clock.now();
     let bound = Duration::from_millis(500);
-    assert_eq!(recorder.finish(bound), Err(SaveError::NotWithin(bound)));
+    assert_eq!(
+        recorder.finish(bound).saved,
+        Err(SaveError::NotWithin(bound))
+    );
     let took = clock.now().saturating_sub(before);
     assert!(
         took < bound + Duration::from_millis(500),
@@ -755,7 +762,11 @@ fn a_writer_released_late_publishes_the_verdict_already_reported() {
     let reported = recorder.state().outcome().cloned().must();
     let directory = recorder.directory().to_path_buf();
     let bound = Duration::from_millis(300);
-    assert_eq!(recorder.finish(bound), Err(SaveError::NotWithin(bound)));
+    let finished = recorder.finish(bound);
+    assert_eq!(finished.saved, Err(SaveError::NotWithin(bound)));
+    // The writer still holds the result: it has not exited.
+    thread::sleep(Duration::from_millis(100));
+    assert!(!finished.writer.is_done());
     let files = |names: &[&str]| -> Vec<(u64, std::time::SystemTime)> {
         names
             .iter()
@@ -781,6 +792,39 @@ fn a_writer_released_late_publishes_the_verdict_already_reported() {
     assert_eq!(result.outcome, reported);
     assert_eq!(result.outcome.verdict, Verdict::Failed);
     assert_eq!(files(&others), before);
+    finished.writer.wait();
+}
+
+#[test]
+fn the_writer_is_done_at_once_after_a_normal_save() {
+    let bench = Bench::new();
+    let info = info(vec![selected(Kind::AllCores, &[0])], 1, None);
+    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    for (second, kind) in [
+        EventKind::Started,
+        EventKind::Ended {
+            unit: Unit::Cpu(0),
+            result: supervisor::UnitResult::Passed,
+        },
+        EventKind::Finished,
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        recorder.record(&RunEvent {
+            generation: 1,
+            at: Duration::from_secs(u64::try_from(second).must()),
+            kind,
+        });
+    }
+    let finished = recorder.finish(record::SAVE_BOUND);
+    assert!(finished.saved.is_ok(), "{:?}", finished.saved);
+    let clock = SystemClock::new();
+    finished.writer.wait();
+    assert!(
+        clock.now() < Duration::from_millis(500),
+        "the writer lingered"
+    );
 }
 
 #[test]
@@ -819,6 +863,7 @@ fn a_slow_writer_that_recovers_keeps_the_errors_and_the_end() {
     assert_eq!(
         recorder
             .finish(Duration::from_secs(30))
+            .saved
             .map(|outcome| outcome.verdict),
         Ok(Verdict::Failed)
     );
@@ -874,7 +919,7 @@ fn two_channels_of_one_identity_keep_their_own_columns() {
         });
     }
     let directory = recorder.directory().to_path_buf();
-    recorder.finish(record::SAVE_BOUND).must();
+    recorder.finish(record::SAVE_BOUND).saved.must();
     let samples = fs::read_to_string(directory.join(SAMPLES)).must();
     assert_eq!(
         samples.lines().collect::<Vec<_>>(),

@@ -36,6 +36,7 @@ use super::Bounds;
 use super::event::{ErrorDetail, ErrorKind, EventKind, RunError, Unit};
 use super::evidence::Evidence;
 use super::judge::{self, Asked, DiagnosticLog, Judgement, WorkerLog};
+use super::rounds::Rounds;
 
 /// The most a stream gives per turn: a flooding engine cannot hold the loop.
 const BUDGET: usize = 64 << 10;
@@ -107,6 +108,10 @@ pub struct Proc {
     failed: bool,
     diagnostic: DiagnosticLog,
     worker: WorkerLog,
+    /// The memory worker's rounds logged so far.
+    rounds: Rounds,
+    /// The memory worker's tests of a round, in order, from its `started` line.
+    tests: Vec<Pattern>,
     /// Where its raw evidence goes, in the trial mode.
     evidence: Option<Sender<Evidence>>,
 }
@@ -170,6 +175,8 @@ impl Proc {
             failed: false,
             diagnostic: DiagnosticLog::default(),
             worker: WorkerLog::default(),
+            rounds: Rounds::default(),
+            tests: Vec::new(),
             evidence: None,
         })
     }
@@ -292,13 +299,19 @@ impl Proc {
         let guarded = Launch::new(guard, lock, directory, &memory.program)
             .args(arguments)
             .spawn()?;
-        Self::new(
+        let limit = match span {
+            Span::Rounds(rounds) => Some(u64::from(*rounds)),
+            Span::Time(_) | Span::Settle { .. } | Span::UntilStopped => None,
+        };
+        let mut proc = Self::new(
             role,
             guarded,
             None,
             Parse::Memory(Reader::new(ramtest::Parser)),
             now,
-        )
+        )?;
+        proc.rounds = Rounds::new(limit);
+        Ok(proc)
     }
 
     pub const fn role(&self) -> Role {
@@ -547,46 +560,93 @@ impl Proc {
                 opendcdiag::Event::Exit(exit) => self.diagnostic.exit = Some(exit),
                 opendcdiag::Event::TestStarted { .. } | opendcdiag::Event::Result { .. } => {}
             },
-            Parsed::Memory(event) => match *event {
-                ramtest::Event::Progress {
+            Parsed::Memory(event) => self.take_memory(*event, events),
+        }
+    }
+
+    /// One valid event of the memory worker.
+    fn take_memory(&mut self, event: ramtest::Event, events: &mut Vec<EventKind>) {
+        match event {
+            ramtest::Event::Progress {
+                bytes,
+                rate,
+                errors,
+                system_swap_kib,
+                system_swap_total_kib,
+                pressure,
+                available_kib,
+                threads,
+                ..
+            } => {
+                self.verified += 1;
+                let position = |test: Option<Pattern>| {
+                    test.and_then(|test| self.tests.iter().position(|known| *known == test))
+                };
+                let slowest = threads
+                    .iter()
+                    .min_by_key(|thread| (thread.rounds, thread.round, position(thread.test)));
+                events.push(EventKind::MemoryProgress {
                     bytes,
                     rate,
                     errors,
-                    ..
-                } => {
-                    self.verified += 1;
-                    events.push(EventKind::MemoryProgress {
-                        bytes,
-                        rate,
-                        errors,
+                    test: slowest.and_then(|thread| thread.test),
+                    round: slowest.map(|thread| thread.round),
+                    swap_used_kib: system_swap_kib,
+                    swap_total_kib: system_swap_total_kib,
+                    pressure,
+                    available_kib,
+                });
+                let counts: Vec<Option<u64>> = threads.iter().map(|thread| thread.rounds).collect();
+                if let Some(finished) = self.rounds.progress(&counts, bytes) {
+                    events.push(EventKind::MemoryRound {
+                        first: finished.first,
+                        last: finished.last,
                     });
                 }
-                ramtest::Event::Error(memory_error) => {
-                    self.worker.failed = true;
-                    events.push(error(
-                        ErrorKind::Memory,
-                        ErrorDetail::Memory(Box::new(memory_error)),
-                    ));
+            }
+            ramtest::Event::Error(memory_error) => {
+                self.worker.failed = true;
+                events.push(EventKind::Error(RunError {
+                    kind: ErrorKind::Memory,
+                    unit: self.unit(),
+                    detail: ErrorDetail::Memory(Box::new(memory_error)),
+                    output: None,
+                    temperature: None,
+                    clock_khz: None,
+                }));
+            }
+            ramtest::Event::Done(done) => {
+                if let Some(finished) = self.rounds.done(done.rounds, done.bytes) {
+                    events.push(EventKind::MemoryRound {
+                        first: finished.first,
+                        last: finished.last,
+                    });
                 }
-                ramtest::Event::Done(done) => self.worker.done = Some(done),
-                ramtest::Event::Preparing {
-                    bytes,
-                    target_bytes,
-                    ..
-                } => events.push(EventKind::MemoryPreparing {
-                    bytes,
-                    target_bytes,
-                }),
-                ramtest::Event::Started {
+                self.worker.done = Some(done);
+            }
+            ramtest::Event::Preparing {
+                bytes,
+                target_bytes,
+                ..
+            } => events.push(EventKind::MemoryPreparing {
+                bytes,
+                target_bytes,
+            }),
+            ramtest::Event::Started {
+                bytes,
+                locked_bytes,
+                threads,
+                tests,
+                ..
+            } => {
+                self.rounds.started(bytes, threads);
+                self.tests = tests;
+                events.push(EventKind::MemoryTaken {
                     bytes,
                     locked_bytes,
-                    ..
-                } => events.push(EventKind::MemoryTaken {
-                    bytes,
-                    locked_bytes,
-                }),
-                ramtest::Event::Notice { .. } => {}
-            },
+                });
+            }
+            ramtest::Event::Notice { .. } => {}
         }
     }
 

@@ -423,6 +423,8 @@ impl Analysis {
             | EventKind::MemoryPreparing { .. }
             | EventKind::MemoryTaken { .. }
             | EventKind::MemoryProgress { .. }
+            | EventKind::MemoryRound { .. }
+            | EventKind::SelfTests(_)
             | EventKind::Error(_)
             | EventKind::Ended { .. }
             | EventKind::SwitchedToBattery

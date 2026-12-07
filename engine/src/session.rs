@@ -25,7 +25,7 @@ use std::{
     process,
     sync::{
         Arc,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU8, Ordering},
         mpsc::RecvTimeoutError,
     },
     time::Duration,
@@ -34,14 +34,16 @@ use std::{
 use machine::{
     Snapshot,
     sampler::{Sampler, Source},
+    sensors::SensorId,
     time::Clock,
 };
 
 use crate::{
+    cooling::{Analysis, CoolingResult},
     inventory::{CpuMask, Inventory},
     lock::{self, AcquireError, ActiveRun},
     plan::{self, Plan, Span, Unavailable},
-    record::{self, Origin, Recorder, RunInfo, SaveError},
+    record::{self, Origin, Recorder, RunInfo, SaveError, WriterDone},
     safety::{self, Safety, TemperaturePreference},
     sequence::OnFailure,
     state::{Layout, Outcome, Setup, StepSetup},
@@ -214,8 +216,9 @@ pub struct Environment {
     pub bounds: Bounds,
     /// The run's clock: every event's time.
     pub clock: Arc<dyn Clock>,
-    /// The sampler's sources, made anew for each step.
-    pub sources: Box<dyn Fn() -> Vec<Source>>,
+    /// The sampler's sources, made anew for each step. `Send`, so that an environment built on
+    /// one thread can be moved to the thread that runs the session.
+    pub sources: Box<dyn Fn() -> Vec<Source> + Send>,
 }
 
 /// How a run ended.
@@ -227,6 +230,10 @@ pub struct Ended {
     pub outcome: Option<Outcome>,
     /// Whether the record was saved within the save bound, with its verdict.
     pub saved: Result<Outcome, SaveError>,
+    /// Resolves when the record's writer thread has exited: after a save that passed its bound
+    /// the writer may still publish `result.json`, so a caller that reuses or deletes the
+    /// record's directory waits for it.
+    pub writer: WriterDone,
 }
 
 /// Why a run could not start or go on.
@@ -246,8 +253,90 @@ pub enum StartError {
     Start(io::Error),
 }
 
+/// How a stop was asked for from outside the run: by the user, by closing the window, by quitting
+/// GST. The safety stops and "stop at the first error" are the supervisor's own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum StopRequest {
+    /// "Stop" in the window, or a signal to the harness: "Stop requested by you".
+    User,
+    /// The window was closed during the run: "Stopped: the window was closed".
+    WindowClosed,
+    /// GST was quit during the run: "Stopped: GST was quit".
+    Quit,
+}
+
+impl StopRequest {
+    const fn code(self) -> u8 {
+        match self {
+            Self::User => 1,
+            Self::WindowClosed => 2,
+            Self::Quit => 3,
+        }
+    }
+
+    const fn from_code(code: u8) -> Option<Self> {
+        match code {
+            1 => Some(Self::User),
+            2 => Some(Self::WindowClosed),
+            3 => Some(Self::Quit),
+            _ => None,
+        }
+    }
+}
+
+impl From<StopRequest> for StopReason {
+    fn from(request: StopRequest) -> Self {
+        match request {
+            StopRequest::User => Self::User,
+            StopRequest::WindowClosed => Self::WindowClosed,
+            StopRequest::Quit => Self::Quit,
+        }
+    }
+}
+
+/// A run's stop: no request yet, or one [`StopRequest`]. The first request wins and is the one
+/// the run logs; a later one changes nothing. Shared between the run's thread and whoever stops
+/// it (the window, a signal handler).
+#[derive(Debug, Default)]
+pub struct Stop {
+    requested: AtomicU8,
+    /// Set by SIGINT or SIGTERM when [`stop_on_signals`] installed the handlers: read as a
+    /// [`StopRequest::User`] unless another request came first. A flag of its own, because a
+    /// signal handler can only store, never compare.
+    signalled: Arc<AtomicBool>,
+}
+
+impl Stop {
+    /// A stop with no request.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Asks the run to stop for `request`; whether this was the first request (only the first
+    /// is kept).
+    pub fn request(&self, request: StopRequest) -> bool {
+        self.requested
+            .compare_exchange(0, request.code(), Ordering::AcqRel, Ordering::Acquire)
+            .is_ok()
+    }
+
+    /// The request, once there is one.
+    #[must_use]
+    pub fn requested(&self) -> Option<StopRequest> {
+        if let Some(request) = StopRequest::from_code(self.requested.load(Ordering::Acquire)) {
+            return Some(request);
+        }
+        if self.signalled.load(Ordering::Acquire) {
+            self.request(StopRequest::User);
+            return StopRequest::from_code(self.requested.load(Ordering::Acquire));
+        }
+        None
+    }
+}
+
 /// Runs `planned` step after step until its state has no next step, handing every event to
-/// `on_event` once it is recorded; `stop`, once set, stops the run as the user would. The
+/// `on_event` once it is recorded; once `stop` has a request, the run stops for that reason. The
 /// active-run lock is taken before the record is made and held until the record has ended, across
 /// every step, so that no other run starts between two steps of a sequence. The record is ended
 /// within [`record::SAVE_BOUND`] whatever happens to it.
@@ -260,7 +349,7 @@ pub enum StartError {
 pub fn run(
     planned: &Planned,
     environment: &Environment,
-    stop: &AtomicBool,
+    stop: &Stop,
     mut on_event: impl FnMut(&RunEvent),
 ) -> Result<Ended, StartError> {
     if let Some(reason) = planned.refused() {
@@ -275,8 +364,14 @@ pub fn run(
             break;
         };
         generation += 1;
-        if stop.load(Ordering::Acquire) {
-            stopped_before(generation, environment, &mut recorder, &mut on_event);
+        if let Some(request) = stop.requested() {
+            stopped_before(
+                generation,
+                request.into(),
+                environment,
+                &mut recorder,
+                &mut on_event,
+            );
             continue;
         }
         let started = lock.share().map_err(StartError::Start).and_then(|share| {
@@ -298,12 +393,13 @@ pub fn run(
     }
     let directory = recorder.directory().to_path_buf();
     let outcome = recorder.state().outcome().cloned();
-    let saved = recorder.finish(record::SAVE_BOUND);
+    let finished = recorder.finish(record::SAVE_BOUND);
     drop(lock);
     Ok(Ended {
         directory,
         outcome,
-        saved,
+        saved: finished.saved,
+        writer: finished.writer,
     })
 }
 
@@ -312,13 +408,14 @@ pub fn run(
 /// would had the stop come a moment later, and its record is saved with that verdict.
 fn stopped_before(
     generation: u64,
+    reason: StopReason,
     environment: &Environment,
     recorder: &mut Recorder,
     on_event: &mut impl FnMut(&RunEvent),
 ) {
     for kind in [
         EventKind::Started,
-        EventKind::Stopping(StopReason::User),
+        EventKind::Stopping(reason),
         EventKind::Finished,
     ] {
         let event = RunEvent {
@@ -338,7 +435,7 @@ fn run_step(
     info: &RunInfo,
     (generation, lock): (u64, ActiveRun),
     environment: &Environment,
-    stop: &AtomicBool,
+    stop: &Stop,
     recorder: &mut Recorder,
     on_event: &mut impl FnMut(&RunEvent),
 ) -> Result<(), StartError> {
@@ -378,9 +475,9 @@ fn run_step(
     };
     let mut asked = false;
     loop {
-        if !asked && stop.load(Ordering::Acquire) {
+        if !asked && let Some(request) = stop.requested() {
             asked = true;
-            let _over = handle.send(Command::Stop(StopReason::User));
+            let _over = handle.send(Command::Stop(request.into()));
         }
         match handle.events().recv_timeout(POLL) {
             Ok(event) => {
@@ -413,17 +510,63 @@ fn remove(directory: &std::path::Path) {
     }
 }
 
-/// A flag set by SIGINT and SIGTERM, for a run started from a terminal: the run stops as the user
-/// would stop it, its record ends, and the process exits. The guards run in process groups of
-/// their own, so a Ctrl+C reaches the run only.
+/// A stop that SIGINT and SIGTERM request, for a run started from a terminal: the run stops as
+/// the user would stop it ([`StopRequest::User`]), its record ends, and the process exits. The
+/// guards run in process groups of their own, so a Ctrl+C reaches the run only.
 ///
 /// # Errors
 ///
 /// A handler could not be installed.
-pub fn stop_on_signals() -> io::Result<Arc<AtomicBool>> {
-    let flag = Arc::new(AtomicBool::new(false));
+pub fn stop_on_signals() -> io::Result<Stop> {
+    let stop = Stop::new();
     for signal in [signal_hook::consts::SIGINT, signal_hook::consts::SIGTERM] {
-        signal_hook::flag::register(signal, Arc::clone(&flag))?;
+        signal_hook::flag::register(signal, Arc::clone(&stop.signalled))?;
     }
-    Ok(flag)
+    Ok(stop)
+}
+
+/// The cooling analysis of a run whose last step is a Cooling test that can run here (the
+/// harness and the window feed it the run's events): it takes only the events of that step, so a
+/// sequence that ends with Cooling gives the same result as a Cooling test on its own.
+#[derive(Debug)]
+pub struct LastStepCooling {
+    generation: u64,
+    analysis: Analysis,
+}
+
+impl LastStepCooling {
+    /// The analysis of `planned`'s last step, when it is a Cooling test that can run here, on a
+    /// processor whose reported temperature limit is `temperature_limit`
+    /// ([`safety::reported_limit`] of the machine's sensors).
+    #[must_use]
+    pub fn of(planned: &Planned, temperature_limit: Option<i64>) -> Option<Self> {
+        let Some(Ok(plan)) = planned.plans.last() else {
+            return None;
+        };
+        let Span::Settle { maximum, .. } = plan.span else {
+            return None;
+        };
+        // Each step that can run is one start of the supervisor, in order: the last one is the
+        // start numbered by their count.
+        let generation = u64::try_from(planned.plans.iter().filter(|plan| plan.is_ok()).count())
+            .unwrap_or(u64::MAX);
+        let processor: Vec<SensorId> = planned.info.safety.temperatures.clone();
+        Some(Self {
+            generation,
+            analysis: Analysis::new(processor, temperature_limit, maximum),
+        })
+    }
+
+    /// Takes one event of the run; those of other steps are ignored.
+    pub fn observe(&mut self, event: &RunEvent) {
+        if event.generation == self.generation {
+            self.analysis.observe(event);
+        }
+    }
+
+    /// The result, once the step has ended; none for a step stopped or aborted, or not reached.
+    #[must_use]
+    pub fn result(&self) -> Option<CoolingResult> {
+        self.analysis.result()
+    }
 }

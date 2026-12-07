@@ -467,8 +467,29 @@ so that the journal, which keeps no samples, replays to the same state.
   sample counts none), and the first sample without a rise, or the end of the run, reports it as
   `Throttled`, logged as "the CPU throttled for 14 s".
 - **The event log** keeps its newest 400 lines (`LOG_CAP`, the most ui.md shows); "Ended: …" is
-  always the last. The memory worker's rounds are not logged yet: the supervisor does not report
-  them.
+  always the last.
+- **Memory rounds**: the supervisor logs `MemoryRound { first, last }` when the lowest completed
+  count over the worker's threads (`progress`, `threads[].rounds`) passes the last round logged,
+  one event per report however many rounds it covers, and at `done` the rounds up to
+  `done.rounds` not logged yet, never beyond. A finished round is never inferred from the round a
+  thread is in: a thread can end its only round still reporting round 0. The counts are untrusted:
+  a report whose counts are above the plan's rounds, above what the bytes it reports allow (a
+  thread's round moves its part, `bytes / threads` of the `started` line, at least once, so the
+  sum of the counts times the part is at most the bytes moved; at `done`, every thread's part
+  `done.rounds` times), for threads the `started` line did not announce, or going down, is
+  counted as malformed (logged once) and its counts ignored; a `done.rounds` lower than a round
+  already logged leaves the log as it is (published events are never retracted) and is logged as a
+  warning. Rounds feed the event log and the memory card only; the verdict stays on the pass rule
+  of "The worker's protocol".
+  `MemoryProgress` carries the slowest thread's pattern test and the round it is in, system swap
+  in use and its size, the pressure and the available memory, all optional in the journal so a
+  record written before them loads (format 1 unchanged); the `Layout` of a Memory step adds its
+  rounds and its pattern tests the same way.
+- **Self-tests** (rule 27): `RunState::self_tests` counts, per CPU and per step, the verified
+  reports of Mlucas on that CPU and of OpenDCDiag on each of its CPUs, with the time of the last;
+  the memory worker's seconds are no self-tests. The journal keeps no verified report, so the
+  recorder writes each step's counts as one `SelfTests` line before its `Finished`, and a record
+  replays to the counts the live state had (a step cut by a freeze has none).
 - **Nothing verified**: a step that reached its scheduled end with an engine that proved nothing
   (every diagnostic test skipped, a Mlucas that verified no radix set) is Aborted, with the reason
   `NothingVerified`; never a pass. Without a stop a step passes only when every unit the supervisor
@@ -541,8 +562,10 @@ Anything else holds the clock below its highest at a temperature below the limit
 power takes no part: most machines have no power sensor without root ([spike
 3](internal/research/spikes/05-cpu-heat.md), finding 6). `Analysis` follows the events of a run and
 gives the result of a Cooling test that ended as scheduled, settled or at its maximum; a run stopped
-or aborted has none (ui.md, "Cooling result card"). The harness prints it for a run of one Cooling
-test; the card, also after a sequence whose last step is Cooling, is M4b's.
+or aborted has none (ui.md, "Cooling result card"). `session::LastStepCooling` feeds it the events
+of a run's last step when that step is a Cooling test that can run here (the generation of the last
+start of the supervisor), so a sequence that ends with Cooling gives the same result as a Cooling
+test on its own; the harness prints it, and the window shows it on its card.
 
 | Number | Value | Source |
 | --- | --- | --- |
@@ -602,8 +625,9 @@ gives the Test view no "Last run" caption but can still be its interrupted card.
   they are dropped and counted; starts, stops, aborts, ends and the verdict are never dropped, so
   a writer that recovers still writes the run's end and its errors before `result.json`.
 - **What the journal keeps**: one `Line` per line, an event or a checkpoint, each with `format` 1
-  in the files around it. No sample (they go to `samples.csv`), no verified report, and of the
-  memory worker's progress only the latest, at each checkpoint and before the run's end. Errors,
+  in the files around it. No sample (they go to `samples.csv`), no verified report (each step's
+  self-tests per CPU are one `SelfTests` line before its `Finished`), and of the memory worker's
+  progress only the latest, at each checkpoint and before the run's end. Errors,
   stops, aborts and ends are synced (`fdatasync`) as they are written, so an error survives a
   reset once its line is written: the window is the time the writer takes to reach it, a few
   milliseconds unless it is behind. A checkpoint every 10 s (`CHECKPOINT`), synced too, carries
@@ -622,7 +646,9 @@ gives the Test view no "Last run" caption but can still be its interrupted card.
   descriptor of the recorder's, never the writer's. Past the bound it reports "The record was not
   saved within 5 s" with the verdict, which the caller shows, and the writer is left to finish: it
   may publish `result.json` later, and then that file holds the verdict already reported, the
-  terminal lines are written before it and nothing after it. `result.json` goes to a temporary
+  terminal lines are written before it and nothing after it. `finish` returns, beside the outcome,
+  a `WriterDone` that resolves when the writer thread has exited: at once after a save within the
+  bound, and after the late publication otherwise. `result.json` goes to a temporary
   file, synced, renamed, and the directory synced.
 - **Loading** (`record::load`): a record whose `live.lock` is held is live. Otherwise
   `result.json`, when present and parseable, is authoritative; else the valid prefix of the
@@ -644,11 +670,17 @@ holds the lock until the record has ended, across every step, so no other run st
 steps of a sequence (each start of the supervisor gets a share of it, `ActiveRun::share`, a
 duplicate of the locked descriptor). While the run's state has a next step it makes the step's
 directory below `$XDG_RUNTIME_DIR/gst`, starts a sampler and the supervisor (each step a
-generation), records each event and hands it on, and ends at `Finished`. A flag (set by SIGINT or
-SIGTERM in the harness) stops the run as the user would, which also ends a sequence; set before a
-step starts, the step is recorded as started and stopped at once with no engine started, so the run
-still ends Stopped and is saved. The record is ended within the save bound whatever happens. A step
-that cannot start after the first leaves the record without a verdict, so it loads as interrupted.
+generation), records each event and hands it on, and ends at `Finished`. A `session::Stop` stops
+the run, which also ends a sequence: it holds no request or one `StopRequest`, "Stop" (`User`, also
+SIGINT or SIGTERM in the harness through `stop_on_signals`), the window closed (`WindowClosed`) or
+GST quit (`Quit`); the first request wins and is the stop the run logs. Requested before a step
+starts, the step is recorded as started and stopped at once for that reason with no engine
+started, so the run still ends Stopped and is saved. The record is ended within the save bound
+whatever happens, and `Ended::writer` (a `WriterDone`) resolves once the record's writer thread
+has exited, which a caller that reuses or deletes the directory waits for. A step that cannot
+start after the first leaves the record without a verdict, so it loads as interrupted. The
+`Environment` is `Send` (its sampler sources are made by a `Send` closure), so the application
+builds it off its main thread and moves it to the thread that runs the session.
 
 ## The memory worker
 
@@ -737,13 +769,17 @@ in `engine`.
 | --- | --- | --- |
 | `preparing` | Once a second while the baseline is taken and the memory is filled, and at once when the fill pauses, changes why or resumes | `phase` (`baseline`, `fill`), `bytes` made resident, `target_bytes`, `locked_bytes`, `paused` (`null`, `pressure`, `available`, `telemetry`) |
 | `started` | Once, when the fill and the locking are done and the tests begin | `bytes`, `threads`, `tests`, `seed`, `mapping` and `thread_ranges` (`start`, `end`), `locked_bytes`, `lock_limit_bytes` (`null` when unlimited), `huge_pages_advised`, `oom_score_adj`, `pressure` (`available`, `unavailable`), `baseline_stall_percent`, `baseline_swap_kib` (`null` when unreadable), `baseline_swap_in_kib_per_sec` |
-| `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `system_swap_kib`, `swap_in_kib` (read back from swap since the test began), `pressure` (the stall rate over the last second, in percent), `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round` and `sweeps` |
+| `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `system_swap_kib`, `system_swap_total_kib`, `swap_in_kib` (read back from swap since the test began), `pressure` (the stall rate over the last second, in percent), `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round`, `sweeps` and `rounds` (completed) |
 | `error` | A wrong word, for the first `--error-details` (200) | `test`, `thread`, `round`, `address`, `source` (the word a copy test copied, else `null`), `expected`, `actual`, `difference`, `reread` and `reread_kind` (`same`, `correct`, `other`) |
 | `notice` | A warning that is not an error | `kind` (`unknown-command`, `pressure-unavailable`), `detail` (at most 80 characters) |
 | `done` | Last, once | `reason`, `huge_pages_kib` (read before the mapping is dropped), `errors` (all of them), `detailed_errors`, `bit_histogram` (`[bit, count]` for every bit ever wrong), `rounds` completed by every thread, `bytes`, `notices` |
 
 `sweeps` counts the completed verification sweeps over all of a thread's words (the two halves of
-the copy test count as one); the fault injector waits on it.
+the copy test count as one); the fault injector waits on it. `rounds` counts the thread's
+completed rounds; a report reads every thread's count first and the bytes moved after them, so a
+round that ends while the report is collected can only make `bytes` larger than the counts need,
+never smaller. `rounds` and `system_swap_total_kib` extend version 1: the parser reads a line
+without them, with none.
 
 Commands are lines on standard input, read by one thread: `stop`. The end of standard input is a
 stop too: the application is gone. Any other line is a `notice`, counted in `done`; lines are read

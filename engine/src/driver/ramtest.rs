@@ -116,6 +116,10 @@ pub struct ThreadProgress {
     pub round: u64,
     /// Verification sweeps completed.
     pub sweeps: u64,
+    /// Rounds completed: an optional field of version 1, none from a worker that does not write
+    /// it.
+    #[serde(default)]
+    pub rounds: Option<u64>,
 }
 
 /// A wrong word. It is written back (in the run record) as the worker writes it, words in
@@ -215,6 +219,12 @@ pub enum Event {
         errors: u64,
         /// The worker's own swap, in KiB.
         swap_kib: Option<u64>,
+        /// System swap in use, in KiB.
+        #[serde(default)]
+        system_swap_kib: Option<u64>,
+        /// System swap, in KiB: an optional field of version 1.
+        #[serde(default)]
+        system_swap_total_kib: Option<u64>,
         /// The stall rate, in percent.
         #[serde(deserialize_with = "percent")]
         pressure: Option<f64>,

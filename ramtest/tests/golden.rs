@@ -121,6 +121,7 @@ fn session() -> Vec<u8> {
         errors: 0,
         swap_kib: sample.own_swap_kib,
         system_swap_kib: sample.system_swap_kib(),
+        system_swap_total_kib: sample.swap_total_kib,
         swap_in_kib: Some(1024),
         pressure: Some(0.25),
         available_kib: sample.mem_available_kib,
@@ -128,13 +129,15 @@ fn session() -> Vec<u8> {
         threads: vec![
             ThreadProgress {
                 test: Some("mirror-copy"),
-                round: 0,
+                round: 1,
                 sweeps: 2,
+                rounds: 1,
             },
             ThreadProgress {
                 test: Some("own-address"),
                 round: 0,
                 sweeps: 1,
+                rounds: 0,
             },
         ],
     });

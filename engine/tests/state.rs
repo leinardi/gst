@@ -31,7 +31,7 @@ use engine::supervisor::{
     Abort, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
     UnitResult,
 };
-use engine::test::{CoreRef, Kind};
+use engine::test::{CoreRef, Kind, Pattern};
 use proptest::prelude::*;
 
 /// Events at whole seconds, in the order given.
@@ -534,7 +534,11 @@ fn a_memory_error_fails_the_run_at_once() {
         setup(
             vec![StepSetup {
                 kind: Kind::Memory,
-                layout: Some(Layout::Memory { threads: 1 }),
+                layout: Some(Layout::Memory {
+                    threads: 1,
+                    rounds: None,
+                    patterns: Vec::new(),
+                }),
             }],
             OnFailure::Stop,
         )
@@ -643,7 +647,11 @@ fn an_error_keeps_its_moment_and_throttling_is_an_event() {
 fn memory_prepares_then_runs_on_its_threads() {
     let steps = vec![StepSetup {
         kind: Kind::Memory,
-        layout: Some(Layout::Memory { threads: 2 }),
+        layout: Some(Layout::Memory {
+            threads: 2,
+            rounds: None,
+            patterns: Vec::new(),
+        }),
     }];
     let mut feed = Feed::new(setup(steps, OnFailure::Stop));
     feed.at(EventKind::Started).at(EventKind::MemoryPreparing {
@@ -668,13 +676,101 @@ fn memory_prepares_then_runs_on_its_threads() {
         ]
     );
     feed.then(EventKind::MemoryProgress {
-        bytes: 1,
-        rate: 1,
+        bytes: 1 << 33,
+        rate: 1 << 30,
         errors: 3,
+        test: Some(Pattern::MirrorCopy),
+        round: Some(1),
+        swap_used_kib: Some(2048),
+        swap_total_kib: Some(16 << 20),
+        pressure: Some(2.5),
+        available_kib: Some(8 << 20),
     })
-    .then(EventKind::Finished);
+    .then(EventKind::MemoryRound { first: 1, last: 1 });
+    let memory = feed.state.memory().unwrap();
+    assert_eq!(memory.test, Some(Pattern::MirrorCopy));
+    assert_eq!((memory.round, memory.rounds_finished), (Some(1), 1));
+    assert_eq!(
+        (memory.swap_used_kib, memory.swap_total_kib),
+        (Some(2048), Some(16 << 20))
+    );
+    assert_eq!(
+        (memory.pressure, memory.available_kib),
+        (Some(2.5), Some(8 << 20))
+    );
+    assert!(last_log(&feed.state).contains(&LogKind::MemoryRound { first: 1, last: 1 }));
+    // Memory seconds are no self-tests.
+    feed.then(EventKind::Verified { unit: Unit::Memory });
+    assert_eq!(feed.state.self_tests(0), None);
+    feed.then(EventKind::Finished);
     assert_eq!(feed.state.counts().memory, 3);
     assert_eq!(outcome(&feed.state).0, Verdict::Failed);
+}
+
+#[test]
+fn a_journal_line_of_memory_progress_written_before_its_detail_loads() {
+    let line = r#"{"memory_progress":{"bytes":8,"rate":4,"errors":0}}"#;
+    let kind: EventKind = serde_json::from_str(line).unwrap();
+    assert_eq!(
+        kind,
+        EventKind::MemoryProgress {
+            bytes: 8,
+            rate: 4,
+            errors: 0,
+            test: None,
+            round: None,
+            swap_used_kib: None,
+            swap_total_kib: None,
+            pressure: None,
+            available_kib: None,
+        }
+    );
+    let layout: Layout = serde_json::from_str(r#"{"memory":{"threads":2}}"#).unwrap();
+    assert_eq!(
+        layout,
+        Layout::Memory {
+            threads: 2,
+            rounds: None,
+            patterns: Vec::new()
+        }
+    );
+}
+
+#[test]
+fn self_tests_are_counted_per_cpu_and_per_step() {
+    let mut feed = Feed::new(setup(
+        vec![
+            selected(Kind::AllCores, &[0, 1]),
+            selected(Kind::ProcessorDiagnostic, &[0, 1, 2]),
+        ],
+        OnFailure::GoOn,
+    ));
+    feed.at(EventKind::Started)
+        .then(EventKind::Verified { unit: Unit::Cpu(0) })
+        .then(EventKind::Verified { unit: Unit::Cpu(0) })
+        .then(EventKind::Verified { unit: Unit::Cpu(1) });
+    let zero = feed.state.self_tests(0).unwrap();
+    assert_eq!(zero.count, 2);
+    assert_eq!(feed.state.self_tests(1).unwrap().count, 1);
+    assert!(feed.state.self_tests(1).unwrap().last > zero.last);
+    assert_eq!(feed.state.self_tests(2), None);
+    feed.then(EventKind::Ended {
+        unit: Unit::Cpu(0),
+        result: UnitResult::Passed,
+    })
+    .then(EventKind::Ended {
+        unit: Unit::Cpu(1),
+        result: UnitResult::Passed,
+    })
+    .then(EventKind::Finished)
+    .then(EventKind::Started)
+    .then(EventKind::Verified {
+        unit: Unit::Diagnostic,
+    });
+    // A new step counts afresh; a diagnostic test counts on each of its CPUs.
+    for cpu in [0, 1, 2] {
+        assert_eq!(feed.state.self_tests(cpu).unwrap().count, 1, "CPU {cpu}");
+    }
 }
 
 #[test]

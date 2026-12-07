@@ -20,7 +20,7 @@
 
 use std::io::{self, BufRead, BufReader, Read};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::thread;
 use std::time::Duration;
 
@@ -131,6 +131,8 @@ pub struct Environment {
     commands: Box<dyn Read + Send>,
     #[cfg(any(test, feature = "test-util"))]
     hook: Option<Box<crate::record::RunHook>>,
+    #[cfg(any(test, feature = "test-util"))]
+    report_hook: Option<Box<crate::record::ReportHook>>,
 }
 
 impl std::fmt::Debug for Environment {
@@ -159,6 +161,8 @@ impl Environment {
             commands,
             #[cfg(any(test, feature = "test-util"))]
             hook: None,
+            #[cfg(any(test, feature = "test-util"))]
+            report_hook: None,
         }
     }
 
@@ -167,6 +171,15 @@ impl Environment {
     #[must_use]
     pub fn with_hook(mut self, hook: Box<crate::record::RunHook>) -> Self {
         self.hook = Some(hook);
+        self
+    }
+
+    /// Calls `hook` in every `progress` report between reading the threads' completed rounds
+    /// and the bytes moved, for tests that let a round end there.
+    #[cfg(any(test, feature = "test-util"))]
+    #[must_use]
+    pub fn with_report_hook(mut self, hook: Box<crate::record::ReportHook>) -> Self {
+        self.report_hook = Some(hook);
         self
     }
 }
@@ -185,6 +198,8 @@ pub fn run(options: &Options, environment: Environment) -> Result<Status, StartE
         commands,
         #[cfg(any(test, feature = "test-util"))]
         hook,
+        #[cfg(any(test, feature = "test-util"))]
+        report_hook,
     } = environment;
     let threads = options.threads.get();
 
@@ -205,10 +220,7 @@ pub fn run(options: &Options, environment: Environment) -> Result<Status, StartE
 
     let shared = Shared::new(threads, options.error_details, clock, output);
     #[cfg(any(test, feature = "test-util"))]
-    let shared = match hook {
-        Some(hook) => shared.with_hook(hook),
-        None => shared,
-    };
+    let shared = shared.with_hooks(hook, report_hook);
     let shared = Arc::new(shared);
     {
         let shared = Arc::clone(&shared);
@@ -611,16 +623,13 @@ impl Watch<'_> {
         baseline: &Baseline,
     ) -> (Reason, u64) {
         let shared = self.shared;
-        let rounds: Vec<AtomicU64> = (0..options.threads.get())
-            .map(|_| AtomicU64::new(0))
-            .collect();
         let finished = AtomicUsize::new(0);
         let reason = thread::scope(|scope| {
             let parts = region.as_mut_slice().chunks_exact_mut(words_per_thread);
             for (thread, part) in parts.enumerate() {
-                let (finished, rounds) = (&finished, &rounds[thread]);
+                let finished = &finished;
                 scope.spawn(move || {
-                    worker(part, thread, options, shared, rounds);
+                    worker(part, thread, options, shared);
                     finished.fetch_add(1, Ordering::Release);
                 });
             }
@@ -628,9 +637,10 @@ impl Watch<'_> {
             shared.request_stop();
             reason
         });
-        let rounds = rounds
+        let rounds = shared
+            .threads()
             .iter()
-            .map(|done| done.load(Ordering::Acquire))
+            .map(crate::record::ThreadState::completed_rounds)
             .min()
             .unwrap_or(0);
         (reason, rounds)
@@ -684,6 +694,23 @@ impl Watch<'_> {
                 }
                 latest = sample;
             }
+            // Each thread's completed rounds first, the bytes after: a round that ends between
+            // the two reads only makes the bytes larger than the rounds need, never smaller.
+            let threads: Vec<ThreadProgress> = self
+                .shared
+                .threads()
+                .iter()
+                .map(|state| ThreadProgress {
+                    rounds: state.completed_rounds(),
+                    test: state
+                        .test()
+                        .and_then(|index| TESTS.get(index))
+                        .map(|test| test.name),
+                    round: state.round(),
+                    sweeps: state.sweeps(),
+                })
+                .collect();
+            self.shared.between_report_reads();
             let now = (clock.now(), self.shared.bytes_done());
             let rate = rate(now.1 - last.1, now.0.saturating_sub(last.0));
             last = now;
@@ -701,6 +728,7 @@ impl Watch<'_> {
                     .zip(swap_in_from)
                     .map(|(now, from)| now.saturating_sub(from)),
                 system_swap_kib: latest.system_swap_kib(),
+                system_swap_total_kib: latest.swap_total_kib,
                 pressure: if self.with_pressure {
                     window.rate()
                 } else {
@@ -708,19 +736,7 @@ impl Watch<'_> {
                 },
                 available_kib: latest.mem_available_kib,
                 huge_pages_kib,
-                threads: self
-                    .shared
-                    .threads()
-                    .iter()
-                    .map(|state| ThreadProgress {
-                        test: state
-                            .test()
-                            .and_then(|index| TESTS.get(index))
-                            .map(|test| test.name),
-                        round: state.round(),
-                        sweeps: state.sweeps(),
-                    })
-                    .collect(),
+                threads,
             });
             if self.shared.errors() >= options.max_errors {
                 return Reason::ErrorsLimit;
@@ -821,8 +837,8 @@ fn read_commands(commands: Box<dyn Read + Send>, shared: &Shared) {
 }
 
 /// Runs the tests over one thread's part, round after round, until the rounds are done or the run
-/// stops; counts the completed rounds in `rounds`.
-fn worker(part: &mut [u64], thread: usize, options: &Options, shared: &Shared, rounds: &AtomicU64) {
+/// stops; counts the completed rounds in the thread's state.
+fn worker(part: &mut [u64], thread: usize, options: &Options, shared: &Shared) {
     let Some(state) = shared.threads().get(thread) else {
         return;
     };
@@ -841,7 +857,7 @@ fn worker(part: &mut [u64], thread: usize, options: &Options, shared: &Shared, r
                 return;
             }
         }
-        rounds.store(round + 1, Ordering::Release);
+        state.complete_rounds(round + 1);
     }
 }
 

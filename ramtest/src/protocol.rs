@@ -158,6 +158,8 @@ pub struct ThreadProgress {
     pub round: u64,
     /// Verification sweeps over all of the thread's words completed so far.
     pub sweeps: u64,
+    /// Rounds the thread has completed. Read before `bytes`, so `bytes` always covers them.
+    pub rounds: u64,
 }
 
 /// One event of the run.
@@ -226,6 +228,8 @@ pub enum Event {
         swap_kib: Option<u64>,
         /// System swap in use (`SwapTotal - SwapFree`), in KiB; `null` when unreadable.
         system_swap_kib: Option<u64>,
+        /// System swap (`SwapTotal`), in KiB; `null` when unreadable.
+        system_swap_total_kib: Option<u64>,
         /// Memory read back from swap since the test began, in KiB; `null` when unreadable.
         swap_in_kib: Option<u64>,
         /// The stall rate of the system over the last second of the test, in percent; `null`
@@ -235,7 +239,7 @@ pub enum Event {
         available_kib: Option<u64>,
         /// The worker's memory in transparent huge pages, in KiB; `null` when unreadable.
         huge_pages_kib: Option<u64>,
-        /// Each thread's test, round and sweeps, by thread.
+        /// Each thread's test, round, sweeps and completed rounds, by thread.
         threads: Vec<ThreadProgress>,
     },
     /// One wrong word, for the first errors up to the detail limit.

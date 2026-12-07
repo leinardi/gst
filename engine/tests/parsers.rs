@@ -289,6 +289,41 @@ fn the_worker_golden_file() {
     assert_eq!(error.address, 0x7f00_1fff_f000);
     assert_eq!(error.source, Some(0x7f00_0000_1000));
     assert_eq!(error.difference, 1);
+    let ramtest::Event::Progress {
+        swap_kib,
+        system_swap_kib,
+        system_swap_total_kib,
+        pressure,
+        available_kib,
+        threads,
+        ..
+    } = &events[3]
+    else {
+        panic!("{events:?}");
+    };
+    assert_eq!(*swap_kib, Some(0));
+    assert_eq!(
+        (*system_swap_kib, *system_swap_total_kib),
+        (Some(2048), Some(8 << 20))
+    );
+    assert_eq!((*pressure, *available_kib), (Some(0.25), Some(12 << 20)));
+    let threads: Vec<_> = threads
+        .iter()
+        .map(|thread| (thread.test, thread.round, thread.rounds))
+        .collect();
+    assert_eq!(
+        threads,
+        [
+            (Some(engine::test::Pattern::MirrorCopy), 1, Some(1)),
+            (Some(engine::test::Pattern::OwnAddress), 0, Some(0)),
+        ]
+    );
+    // A line of a worker that does not write the completed rounds still parses.
+    let older = r#"{"event":"progress","seconds":1.0,"bytes":1,"rate":1,"errors":0,"swap_kib":0,"pressure":null,"available_kib":1,"threads":[{"test":null,"round":0,"sweeps":0}],"version":1}"#;
+    let Some(ramtest::Event::Progress { threads, .. }) = ramtest::parse_line(older) else {
+        panic!("an older progress line");
+    };
+    assert_eq!(threads[0].rounds, None);
     let ramtest::Event::Done(done) = &events[6] else {
         panic!("{events:?}");
     };
