@@ -42,6 +42,7 @@ build/
 
 # --- The demo's captures (make demo-capture) ---
 /_demo/
+/_radix-sweep/
 
 # --- Flatpak ---
 .flatpak-builder/

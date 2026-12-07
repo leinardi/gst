@@ -106,6 +106,17 @@ HARNESS_SECONDS ?= 20
 harness-check: flatpak-bundle ## Run every test kind through the Devel bundle's harness and replay each record
 	scripts/harness-check.sh $(FLATPAK_BUNDLE) $(HARNESS_SECONDS)
 
+# Every radix set of every FFT length GST runs, on the bundle's Mlucas build (scripts/radix-sweep.sh):
+# a sweep and a two-pass loop per length; RADIX_SWEEP_OPTIONS=--coverage adds All Cores at sizes
+# Medium and Large for two rotations each. The logs and the summary go to RADIX_SWEEP_DIR.
+RADIX_SWEEP_BUILD ?= $(if $(filter aarch64,$(shell uname -m)),asimd,avx2)
+RADIX_SWEEP_DIR ?= _radix-sweep
+RADIX_SWEEP_OPTIONS ?=
+
+.PHONY: radix-sweep
+radix-sweep: flatpak-bundle ## Run every Mlucas radix set of every FFT length GST uses on the Devel bundle
+	scripts/radix-sweep.sh $(FLATPAK_BUNDLE) $(RADIX_SWEEP_BUILD) $(RADIX_SWEEP_DIR) $(RADIX_SWEEP_OPTIONS)
+
 # The fault-injection campaign of spike 5 through the supervisor (scripts/campaign/): first the
 # comparison proved on the fake engine built from this tree, then the trials on the bundle just
 # built, each judged by the supervisor and by the reference classifier, which must agree.
