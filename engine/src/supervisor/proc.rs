@@ -54,9 +54,6 @@ pub enum Role {
         index: usize,
         /// The length.
         length: FftLength,
-        /// The radix set it must run (`-radset`), where the build has radix sets that halt by
-        /// themselves (`plan::radix_set`); none: Mlucas tries every one.
-        radices: Option<&'static [u32]>,
         /// How long it runs before the rotation.
         slice: Duration,
         /// Its watchdog.
@@ -186,22 +183,11 @@ impl Proc {
         role: Role,
         now: Duration,
     ) -> io::Result<Self> {
-        let Role::Mlucas {
-            cpu,
-            length,
-            radices,
-            ..
-        } = role
-        else {
+        let Role::Mlucas { cpu, length, .. } = role else {
             return Err(io::Error::from(IoErrorKind::InvalidInput));
         };
         let report = Report::create(directory.join("report"))?;
         let mut arguments: Vec<OsString> = vec!["-fft".into(), length.kilo.to_string().into()];
-        // After -fft, which Mlucas needs first.
-        if let Some(radices) = radices {
-            let list: Vec<String> = radices.iter().map(u32::to_string).collect();
-            arguments.extend(["-radset".into(), list.join(",").into()]);
-        }
         arguments.extend([
             "-iters".into(),
             length.iterations.to_string().into(),
