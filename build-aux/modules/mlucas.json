@@ -24,16 +24,14 @@
         {
             "type": "git",
             "url": "https://github.com/primesearch/Mlucas.git",
-            "commit": "657c6e8ee86ab85cc8fe922733593b45f8e0e446"
+            "commit": "9a4faa9f8b7ece08cf1f1858d16aa9f51a444e7a"
         },
         {
             "type": "patch",
             "paths": [
                 "../patches/mlucas/0001-Mlucas-exit-with-a-nonzero-status-when-a-self-test-f.patch",
                 "../patches/mlucas/0002-Mlucas-add-loop-to-repeat-the-self-tests-in-one-proc.patch",
-                "../patches/mlucas/0003-Mlucas-add-report-to-write-self-test-results-as-JSON.patch",
-                "../patches/mlucas/0004-sse2_macro_gcc64-load-isrt2-in-the-ARMv8-radix-8-twi.patch",
-                "../patches/mlucas/0005-radix40-radix60-re-seed-the-ARMv8-DWT-weights-chain-.patch"
+                "../patches/mlucas/0003-Mlucas-add-report-to-write-self-test-results-as-JSON.patch"
             ]
         }
     ]
