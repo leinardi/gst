@@ -19,6 +19,17 @@ src/words/cpu_map.rs
 src/words/format.rs
 src/words/interrupted.rs
 src/words/kinds.rs
+src/words/run/cards.rs
+src/words/run/cooling.rs
+src/words/run/errors.rs
+src/words/run/events.rs
+src/words/run/graph.rs
+src/words/run/header.rs
+src/words/run/map.rs
+src/words/run/mod.rs
+src/words/run/result.rs
+src/words/run/steps.rs
+src/words/run/verdict.rs
 src/words/sequences.rs
 src/words/setup.rs
 src/words/test_view.rs

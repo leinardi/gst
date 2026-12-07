@@ -25,6 +25,7 @@ pub(crate) mod cpu_map;
 pub(crate) mod format;
 pub(crate) mod interrupted;
 pub(crate) mod kinds;
+pub(crate) mod run;
 pub(crate) mod sequences;
 pub(crate) mod setup;
 pub(crate) mod test_view;

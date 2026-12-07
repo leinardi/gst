@@ -494,7 +494,8 @@ so that the journal, which keeps no samples, replays to the same state.
   (every diagnostic test skipped, a Mlucas that verified no radix set) is Aborted, with the reason
   `NothingVerified`; never a pass. Without a stop a step passes only when every unit the supervisor
   ended passed, so a CPU one of whose processes verified nothing does not pass the run. Decided with
-  the user on 2026-12-04; ui.md gains its short reason and sentence in M4b.
+  the user on 2026-12-04; its short reason and sentence are in ui.md ("Safety stops"), as are those
+  of the supervisor's other aborts.
 
 ### Safety stops and warnings
 
