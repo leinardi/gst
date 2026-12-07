@@ -89,7 +89,7 @@ pub(crate) fn description(kind: Kind) -> String {
 pub(crate) struct EngineVersions {
     /// Mlucas's release: "21.0.2".
     pub(crate) mlucas: String,
-    /// The Mlucas commit built: "657c6e8".
+    /// The Mlucas commit built: "9a4faa9".
     pub(crate) mlucas_snapshot: String,
     /// The OpenDCDiag commit built: "bb5eb89".
     pub(crate) opendcdiag_snapshot: String,
@@ -100,7 +100,7 @@ pub(crate) struct EngineVersions {
 /// The Mlucas release the pinned development snapshot follows.
 const MLUCAS_VERSION: &str = "21.0.2";
 /// The Mlucas commit `build-aux/modules/mlucas.json` builds.
-const MLUCAS_COMMIT: &str = "657c6e8ee86ab85cc8fe922733593b45f8e0e446";
+const MLUCAS_COMMIT: &str = "9a4faa9f8b7ece08cf1f1858d16aa9f51a444e7a";
 /// The OpenDCDiag commit `build-aux/modules/opendcdiag.json` builds.
 const OPENDCDIAG_COMMIT: &str = "bb5eb891a95c370bf669bf59d56873c9cb958ee9";
 
@@ -245,13 +245,13 @@ mod tests {
                 "{commit}"
             );
         }
-        assert_eq!(built_versions("1.0.0").mlucas_snapshot, "657c6e8");
+        assert_eq!(built_versions("1.0.0").mlucas_snapshot, "9a4faa9");
     }
 
     fn versions() -> EngineVersions {
         EngineVersions {
             mlucas: "21.0.2".to_owned(),
-            mlucas_snapshot: "657c6e8".to_owned(),
+            mlucas_snapshot: "9a4faa9".to_owned(),
             opendcdiag_snapshot: "bb5eb89".to_owned(),
             memory: "1.0.0".to_owned(),
         }
@@ -311,14 +311,14 @@ mod tests {
     #[test]
     fn engine_lines() {
         // ui.md 1044 to 1051.
-        let mlucas = "Run by Mlucas 21.0.2 (development snapshot 657c6e8, with GST’s patches).";
+        let mlucas = "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches).";
         let expected = [
             mlucas,
             mlucas,
             "Run by OpenDCDiag (snapshot bb5eb89).",
             "Run by GST memory engine 1.0.0.",
             mlucas,
-            "Run by Mlucas 21.0.2 (development snapshot 657c6e8, with GST’s patches) and GST memory engine 1.0.0.",
+            "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) and GST memory engine 1.0.0.",
         ];
         for (kind, want) in Kind::ALL.into_iter().zip(expected) {
             assert_eq!(engine_line(kind, &versions()), want, "{kind:?}");
