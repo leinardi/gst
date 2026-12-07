@@ -187,8 +187,9 @@ impl Proc {
             return Err(io::Error::from(IoErrorKind::InvalidInput));
         };
         let report = Report::create(directory.join("report"))?;
-        let mut arguments: Vec<OsString> = vec!["-fft".into(), length.kilo.to_string().into()];
-        arguments.extend([
+        let arguments: Vec<OsString> = vec![
+            "-fft".into(),
+            length.kilo.to_string().into(),
             "-iters".into(),
             length.iterations.to_string().into(),
             "-cpu".into(),
@@ -199,7 +200,7 @@ impl Proc {
             "0".into(),
             "-report".into(),
             report.path().as_os_str().to_owned(),
-        ]);
+        ];
         let guarded = Launch::new(guard, lock, directory, program)
             .args(arguments)
             .spawn()?;
