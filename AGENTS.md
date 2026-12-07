@@ -61,6 +61,7 @@ make flatpak-bundle   # _flatpak/com.leinardi.gst.Devel.flatpak
 make smoke-test    # flatpak-bundle, then launch it on a headless weston: window mapped, app.quit, exit 0
 make demo-capture  # flatpak-install, then every shot of the demo's manifest into _demo/captures
 make harness-check # flatpak-bundle, then every test kind and a sequence through gst harness, replayed
+make radix-sweep   # flatpak-bundle, then every Mlucas radix set of every FFT length GST uses
 make campaign-prove  # the campaign's comparison proved on the fake Mlucas through gst harness trial
 make campaign      # flatpak-bundle, campaign-prove, then spike 5's fault injection through the trial mode
 make flatpak-build-stable  # the stable manifest offline from a clean state, then its binaries and licences
@@ -161,6 +162,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `scripts/demo-check.sh`, `src/demo/**`, `src/application.rs`, `src/window.rs` | `make demo-check` |
 | `scripts/demo-capture.sh`, `src/demo/capture/**`, a view or card the manifest shows | `make demo-capture`, twice: the shots byte-identical |
 | `scripts/harness-check.sh`, `scripts/private-flatpak.sh`, `src/harness.rs`, `engine/src/session.rs` | `make harness-check` |
+| `scripts/radix-sweep.sh`, a Mlucas patch, the FFT lengths of `engine/src/plan.rs` | `make radix-sweep RADIX_SWEEP_OPTIONS=--coverage`, and a CI dispatch with `radix-sweep` for aarch64 |
 | `scripts/campaign/**`, `engine/src/trial.rs`, `engine/src/supervisor/evidence.rs` | `make campaign-prove`; `make campaign` when the trial or the judgement changes |
 | `scripts/check-flatpak-app.sh` | `make flatpak-build-stable` |
 | `.mk/meson.mk`, `.mk/verify.mk`, `.mk/flatpak.mk` | `make help`, and the targets the edit touched |

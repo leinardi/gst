@@ -65,6 +65,9 @@ for option in "$@"; do
 	*) die "unknown option $option" ;;
 	esac
 done
+if $coverage && $expect_407; then
+	die "--expect-407 checks a bundle without the fix and stops after the sweep: it takes no --coverage"
+fi
 [[ -f $bundle ]] || die "$bundle does not exist"
 case $build in
 sse2 | avx2 | avx512 | asimd) ;;
@@ -115,10 +118,13 @@ for kilo in "${LENGTHS[@]}"; do
 
 	sweep=$output/sweep-$kilo.jsonl
 	loop=$output/loop-$kilo.jsonl
-	ids=$(jq -c 'select(.type == "radix_set") | .radix_set' "$sweep" | sort -n | tr '\n' ' ')
-	failed=$(jq -c 'select(.type == "radix_set" and .status == "failed") | "\(.radices | map(tostring) | join(","))=\(.error)"' "$sweep" "$loop" | sort -u | tr -d '"' | tr '\n' ' ')
-	counts=$(jq -r 'select(.type == "radix_set") | .status' "$sweep" | sort | uniq -c | awk '{printf "%s %s, ", $1, $2}')
-	largest=$(jq -s '[.[] | select(.type == "radix_set" and .max_err != null) | .max_err] | max // "none"' "$sweep")
+	# A report cut short by the timeout, or one that is not JSON, makes the length incomplete rather
+	# than ending the script.
+	unreadable=false
+	ids=$(jq -c 'select(.type == "radix_set") | .radix_set' "$sweep" | sort -n | tr '\n' ' ') || unreadable=true
+	failed=$(jq -c 'select(.type == "radix_set" and .status == "failed") | "\(.radices | map(tostring) | join(","))=\(.error)"' "$sweep" "$loop" | sort -u | tr -d '"' | tr '\n' ' ') || unreadable=true
+	counts=$(jq -r 'select(.type == "radix_set") | .status' "$sweep" | sort | uniq -c | awk '{printf "%s %s, ", $1, $2}') || unreadable=true
+	largest=$(jq -s '[.[] | select(.type == "radix_set" and .max_err != null) | .max_err] | max // "none"' "$sweep") || unreadable=true
 	sweep_status=$(cat "$data/sweep-$kilo/status")
 	loop_status=$(cat "$data/loop-$kilo/status")
 	verdict=clean
@@ -126,6 +132,9 @@ for kilo in "${LENGTHS[@]}"; do
 	if [[ -n $failed ]]; then
 		verdict=failing
 		reason="failed: $failed"
+	elif $unreadable; then
+		verdict=incomplete
+		reason="a report is not JSON lines"
 	elif [[ -z $ids || $sweep_status != 0 || $loop_status != 0 ]]; then
 		verdict=incomplete
 		reason="sweep exit $sweep_status, loop exit $loop_status"
@@ -182,8 +191,8 @@ if $coverage; then
 				else . end)
 			| .slices | group_by(.kilo)[]
 			| "\(.[0].kilo)K: \(length) slices, verified radix sets per slice \(map(.verified) | min) to \(map(.verified) | max), \(map(.verified) | add) in all"
-		' "$log" | tee -a "$summary"
-		for kilo in $(case $size in medium) echo 128 256 ;; large) echo 512 1024 2048 ;; esac); do
+		' "$log" | tee -a "$summary" || echo "radix-sweep: the harness output of size $size is not JSON lines" | tee -a "$summary" >&2
+		for kilo in $(case $size in medium) echo 64 128 256 ;; large) echo 512 1024 2048 ;; esac); do
 			if ! jq -rs --argjson kilo "$kilo" '
 				reduce (.[] | select(.kind | type == "object")) as $event ({current: {}, total: 0};
 					if $event.kind | has("engine_started") then
