@@ -1,0 +1,89 @@
+using Gtk 4.0;
+using Adw 1;
+// The CPU map card (ui.md 1794 to 1909): its heading, caption and value switch, the map of the
+// machine the view builds once a machine, the legend of the states shown and the Memory test's
+// note. The switch's choices are added by the view: "Clock" only where the machine tells clocks.
+template $StressCpuMap: Adw.Bin {
+  child: Box card {
+    orientation: vertical;
+    spacing: 12;
+
+    styles [
+      "card",
+      "map-card",
+    ]
+
+    Box header {
+      spacing: 12;
+
+      Box {
+        orientation: vertical;
+        spacing: 2;
+        hexpand: true;
+
+        Label heading {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "heading",
+          ]
+        }
+
+        Label caption {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+      }
+
+      Adw.ToggleGroup switch {
+        can-shrink: true;
+        valign: center;
+
+        accessibility {
+          label: _("Value shown for each logical CPU");
+        }
+      }
+    }
+
+    Box map {
+      orientation: vertical;
+      spacing: 8;
+
+      styles [
+        "cpu-map",
+        "run-map",
+      ]
+    }
+
+    Adw.WrapBox legend {
+      child-spacing: 14;
+      line-spacing: 6;
+      visible: false;
+
+      styles [
+        "cpu-legend",
+      ]
+
+      accessibility {
+        label: _("Legend");
+      }
+    }
+
+    Label note {
+      xalign: 0;
+      wrap: true;
+      visible: false;
+
+      styles [
+        "caption",
+        "dim-label",
+      ]
+    }
+  };
+}

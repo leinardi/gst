@@ -48,7 +48,9 @@ use machine::time::SystemClock;
 
 pub(crate) use end::End;
 pub(crate) use outline::{Outline, StepOutline};
-pub(crate) use reduce::Snapshot;
+#[cfg(test)]
+pub(crate) use reduce::CpuLatest;
+pub(crate) use reduce::{Line, Snapshot};
 pub(crate) use runner::{Play, Returned, Runner};
 
 use crate::{machine_source::MachineSource, paths::Paths, start, words::run::verdict};
@@ -229,6 +231,11 @@ impl StressRun {
     /// The latest reduced data.
     pub(crate) fn snapshot(&self) -> Snapshot {
         self.imp().snapshot.borrow().clone()
+    }
+
+    /// Reads the latest reduced data without copying it.
+    pub(crate) fn with_snapshot<T>(&self, read: impl FnOnce(&Snapshot) -> T) -> T {
+        read(&self.imp().snapshot.borrow())
     }
 
     /// Reads what the window tells about the current run.
@@ -579,7 +586,7 @@ fn session_runner(
         .clone()
         .ok_or_else(|| verdict::start_failed_body(None, &verdict::no_runtime_dir()))?;
     let sources = Arc::clone(source);
-    let outline = Box::new(Outline::new(request, &planned));
+    let outline = Box::new(Outline::new(request, &planned, &facts.snapshot));
     Ok(Runner::Session {
         planned: Box::new(planned),
         environment: Environment {

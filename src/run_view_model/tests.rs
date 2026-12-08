@@ -67,11 +67,13 @@ fn outline(steps: &[(&str, Option<Duration>)]) -> Outline {
                 expected: *expected,
                 until_stopped: expected.is_none(),
                 cooling_maximum: None,
+                ranks: None,
             })
             .collect(),
         sequence: steps.len() > 1,
         started_unix_ms: STARTED,
         request: None,
+        map: None,
     }
 }
 

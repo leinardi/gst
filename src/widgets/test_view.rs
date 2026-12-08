@@ -108,6 +108,8 @@ mod imp {
             RefCell<Option<(super::run::VerdictKey, crate::run_view_model::VerdictCard)>>,
         /// The local time zone, read off the main thread once, which dates the verdict.
         pub(crate) zone: RefCell<Option<jiff::tz::TimeZone>>,
+        /// The value the CPU map's switch shows, kept from one run to the next.
+        pub(crate) map_value: Cell<crate::words::run::map::Value>,
         /// The last start prepared, for the checks.
         #[cfg(test)]
         pub(crate) last_prepared: RefCell<Option<crate::start::Prepared>>,

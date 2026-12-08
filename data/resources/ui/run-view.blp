@@ -1,7 +1,7 @@
 using Gtk 4.0;
 using Adw 1;
-// The run view (ui.md 1562 to 1793): live, the run header card; done, the verdict card; then the
-// steps strip of a run of more than one step. The view fills them from the run's state; in a
+// The run view (ui.md 1562 to 1909): live, the run header card; done, the verdict card; then the
+// steps strip of a run of more than one step, and the CPU map card. The view fills them from the run's state; in a
 // narrow window the header's parts and the verdict's badge go above each other.
 template $StressRunView: Adw.Bin {
   child: Box {
@@ -252,6 +252,22 @@ template $StressRunView: Adw.Bin {
 
       accessibility {
         label: _("Steps of the sequence");
+      }
+    }
+
+    // The two columns: the CPU map on the left; the right one, narrower, waits for the package
+    // card and the pinned sensors (ui.md 1579 to 1581). In a narrow window they stack.
+    Box columns {
+      spacing: 18;
+
+      Box left_column {
+        orientation: vertical;
+        spacing: 18;
+        hexpand: true;
+
+        $StressCpuMap map {
+          visible: false;
+        }
       }
     }
   };

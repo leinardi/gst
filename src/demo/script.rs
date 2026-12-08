@@ -241,7 +241,7 @@ impl Scenario {
         machine: Option<Machine>,
     ) -> Self {
         let planned = Planned::new(request, snapshot, &inventory(), &mask(snapshot));
-        let outline = crate::run::Outline::new(request, &planned);
+        let outline = crate::run::Outline::new(request, &planned, snapshot);
         let mut schedule = Vec::new();
         let mut units = BTreeMap::new();
         let mut start = Duration::ZERO;

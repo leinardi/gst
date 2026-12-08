@@ -2,6 +2,7 @@
 # (output: '.' can race the gresource step).
 blueprint_files = [
     'ui/cpu-chooser.blp',
+    'ui/cpu-map.blp',
     'ui/interrupted-card.blp',
     'ui/quick-check-card.blp',
     'ui/run-view.blp',

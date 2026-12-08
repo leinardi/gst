@@ -143,6 +143,81 @@
   color: var(--dimmed-fg-color);
 }
 
+/* The CPU map of a run (.gs-map, gst.css 180 to 194, 304): the states of its cells, and the core
+ * boxes in equal columns, smaller in a narrow window and in the small form. */
+.run-map .cpu-core {
+  min-width: 76px;
+}
+
+.run-map.narrow .cpu-core {
+  min-width: 64px;
+}
+
+.run-map.small .cpu-core {
+  min-width: 18px;
+}
+
+.run-map.small .cpu-core.two-threads {
+  min-width: 22px;
+}
+
+.run-map .cpu-cell {
+  min-height: 22px;
+}
+
+.run-map.small .cpu-cell {
+  min-height: 12px;
+}
+
+.run-map .cpu-core-name {
+  font-weight: bold;
+  color: var(--window-fg-color);
+}
+
+.cpu-cell.waiting,
+.cpu-cell.idle {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+}
+
+.cpu-cell.running {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--accent-bg-color) 22%, transparent);
+  color: var(--accent-color);
+}
+
+.cpu-cell.passed {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--success-bg-color) 20%, transparent);
+  color: var(--success-color);
+}
+
+.cpu-cell.failed {
+  border-color: transparent;
+  background-color: var(--error-bg-color);
+  color: var(--error-fg-color);
+}
+
+.cpu-cell.excluded {
+  border-color: transparent;
+  opacity: 0.55;
+}
+
+.cpu-cell.plain {
+  border: 1px solid var(--border-color);
+  color: var(--window-fg-color);
+}
+
+.cpu-cell.running label,
+.cpu-cell.passed label,
+.cpu-cell.plain label {
+  color: var(--window-fg-color);
+}
+
+.map-card {
+  padding: 18px;
+}
+
 /* The sequence page: the card of a built-in sequence, and the number of a step in a circle
  * (.gs-step-num). */
 .built-in-card {

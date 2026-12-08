@@ -17,7 +17,7 @@
 //! "Done" the view shows the run view instead of the chooser, filled from the application's run
 //! whenever it changes.
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use adw::{prelude::*, subclass::prelude::*};
 use engine::state::Phase;
@@ -30,8 +30,12 @@ use super::TestView;
 use crate::{
     application::Application,
     run::{End, Lifecycle, StressRun},
-    run_view_model, settings, time,
-    words::format::TemperatureUnit,
+    run_view_model::{self, map},
+    settings, time,
+    words::{
+        format::TemperatureUnit,
+        run::map::{self as map_words, Value},
+    },
 };
 
 /// What a verdict card was made for: the run's number, the temperature unit and the day.
@@ -59,6 +63,11 @@ impl TestView {
         self.imp()
             .run_handlers
             .replace(Some((run.downgrade(), vec![changed, lifecycle, ended])));
+        self.imp().run_view.map().connect_chosen(clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_, value| view.choose_map_value(value)
+        ));
         // The local time zone may read a file: read off the main thread, once.
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
@@ -119,6 +128,7 @@ impl TestView {
         });
         imp.run_view.set_header(header.as_ref());
         imp.run_view.set_steps(&pills);
+        self.update_map(run);
         if done {
             self.update_verdict(run);
         } else {
@@ -168,6 +178,62 @@ impl TestView {
             .set_verdict(card.as_ref().map(|card| (card, saved.as_deref())));
     }
 
+    /// Shows the CPU map of `run`, on the machine it runs on; a run that no request made has none.
+    fn update_map(&self, run: &StressRun) {
+        let imp = self.imp();
+        let unit = imp
+            .settings
+            .get()
+            .map(settings::temperature_unit)
+            .unwrap_or_default();
+        let chosen = imp.map_value.get();
+        let map = run.with_outline(|outline| {
+            let frame = outline.map.as_ref()?;
+            run.with_state(|state| {
+                let state = state?;
+                let ranks = state
+                    .step()
+                    .and_then(|step| outline.steps.get(step))
+                    .and_then(|step| step.ranks.as_ref());
+                let view = run.with_snapshot(|snapshot| {
+                    map::map_view(
+                        frame,
+                        &map::MapInput {
+                            state,
+                            snapshot,
+                            ranks,
+                            chosen,
+                            unit,
+                        },
+                    )
+                });
+                Some((Arc::clone(frame), view))
+            })
+        });
+        imp.run_view
+            .set_map(map.as_ref().map(|(frame, view)| (frame, view)));
+    }
+
+    /// The user chose `value` in the CPU map's switch: "Temperature" only on a processor with a
+    /// temperature per core; elsewhere the switch goes back, with a toast.
+    fn choose_map_value(&self, value: Value) {
+        let Some(app) = self.app() else {
+            return;
+        };
+        let per_core = app.stress_run().with_outline(|outline| {
+            outline
+                .map
+                .as_ref()
+                .is_some_and(|frame| frame.has_core_temperatures())
+        });
+        if value == Value::Temperature && !per_core {
+            self.toast(&map_words::no_temperature_per_core());
+        } else {
+            self.imp().map_value.set(value);
+        }
+        self.update_map(app.stress_run());
+    }
+
     /// "Done": the run leaves the view, the chooser comes back; the result stays in the history.
     pub(crate) fn dismiss_run(&self) {
         if let Some(app) = self.app() {
@@ -193,16 +259,19 @@ impl TestView {
     }
 
     /// Whether the run view shows the run completely: its header while it lives, its verdict once
-    /// it is done (the capture's readiness).
+    /// it is done, its CPU map (the capture's readiness).
     pub(crate) fn shows_run_completely(&self) -> bool {
         let Some(app) = self.app() else {
             return false;
         };
-        let done = app
-            .stress_run()
-            .with_state(|state| state.is_some_and(|state| state.phase() == Phase::Done));
+        let run = app.stress_run();
+        let done = run.with_state(|state| state.is_some_and(|state| state.phase() == Phase::Done));
+        let mapped = run.with_outline(|outline| outline.map.is_some());
         let (header, verdict) = self.imp().run_view.shown();
-        self.shows_run() && header != done && verdict == done
+        self.shows_run()
+            && header != done
+            && verdict == done
+            && self.imp().run_view.map().shown() == mapped
     }
 
     /// Shows the page named `name`, the chooser or the run, unless it is shown: a page shown again

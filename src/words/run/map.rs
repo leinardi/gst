@@ -206,6 +206,9 @@ pub(crate) struct CellTip {
     pub(crate) state: CpuState,
     /// Its clock in kHz, whenever the machine has clock information (live, or at the end).
     pub(crate) clock_khz: Option<u64>,
+    /// Its core's temperature in millidegrees, and the unit, in the small form with
+    /// "Temperature" shown: the form has no core headers.
+    pub(crate) temperature: Option<(i64, format::TemperatureUnit)>,
     /// Its load in percent, when "Load" is chosen.
     pub(crate) load: Option<u32>,
     /// Its self-tests in this step, for a CPU that ran them (never in the Memory test).
@@ -233,6 +236,9 @@ pub(crate) fn cell_tooltip(tip: &CellTip) -> String {
     parts.extend(state(tip.state));
     if let Some(khz) = tip.clock_khz {
         parts.push(gettext_f("{value} GHz", &[("value", &ghz(khz))]));
+    }
+    if let Some((millidegrees, unit)) = tip.temperature {
+        parts.push(super::temperature(millidegrees, unit));
     }
     if let Some(load) = tip.load {
         parts.push(gettext_f("load {load}", &[("load", &self::load(load))]));
@@ -372,6 +378,7 @@ mod tests {
             thread: Some(Thread::First),
             state: CpuState::Running,
             clock_khz: Some(2_810_000),
+            temperature: None,
             load: None,
             self_tests: Some(56),
             last: Some(Duration::from_secs(1)),
@@ -401,6 +408,14 @@ mod tests {
         assert_eq!(
             cell_tooltip(&memory),
             "CPU 0 · Core 0, first thread · Running · 4.31 GHz"
+        );
+        let small = CellTip {
+            temperature: Some((45_200, format::TemperatureUnit::Celsius)),
+            ..memory
+        };
+        assert_eq!(
+            cell_tooltip(&small),
+            "CPU 0 · Core 0, first thread · Running · 4.31 GHz · 45.2 °C"
         );
         let idle = CellTip {
             state: CpuState::Idle,

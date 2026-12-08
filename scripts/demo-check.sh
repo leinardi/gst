@@ -103,6 +103,16 @@ WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	demo::check::the_scripted_runs_play_take_injections_stop_and_switch
 echo "demo-check: the scripted runs play, take injections, stop, switch and freeze"
 
+# The CPU map on D: its switch, a cell's tooltip, and how long an update and a map of 512 CPUs take
+# until the frame is painted (printed; architecture.md records the measurements).
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
+	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+	GST_DEMO_DIR="$PWD/machine/tests/testdata" \
+	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 --nocapture \
+	demo::check::the_cpu_map_follows_the_run_and_draws_in_time
+echo "demo-check: the CPU map follows its switch and the run, and draws in time"
+
 # The window's starts against the harness's dry run, on this machine: a process of their own.
 WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \

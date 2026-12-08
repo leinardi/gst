@@ -20,6 +20,7 @@
 use std::{
     cell::Cell,
     env,
+    io::Write,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -819,6 +820,165 @@ fn records(app: &Application) -> Vec<(std::path::PathBuf, engine::record::Loaded
             (directory, loaded)
         })
         .collect()
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_cpu_map_follows_the_run_and_draws_in_time() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Workstation,
+        state: State::new(7).expect("state 6"),
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Workstation)).expect("D loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    let run = app.stress_run().clone();
+    let view = window.test_view();
+    let map = view.run_view().map();
+    until(Duration::from_secs(30), "the map of state 6 on D", || {
+        at(&app, Machine::Workstation, 7)
+            && run.lifecycle() == Lifecycle::Live
+            && view.shows_run_completely()
+            && window.is_mapped()
+    });
+    // D has clocks and no temperature per core: four choices, "Temperature" refused with a toast.
+    let switch = map.switch();
+    assert_eq!(switch.n_toggles(), 4);
+    assert_eq!(switch.active_name().as_deref(), Some("clock"));
+    switch.set_active_name(Some("temperature"));
+    assert_eq!(switch.active_name().as_deref(), Some("clock"));
+    let toast = window.last_toast().and_then(|toast| toast.title());
+    assert_eq!(
+        toast.as_deref(),
+        Some("No temperature per core on this processor")
+    );
+    // A cell tells its CPU, core, thread and state; the small form shows only its shape.
+    let cell = map.cell(64).expect("CPU 64");
+    let tooltip = cell.tooltip_text().unwrap_or_default();
+    assert!(
+        tooltip.starts_with("CPU 64 · Core 0, second thread · Running"),
+        "{tooltip}"
+    );
+    shoot(&window, "map-d-running");
+
+    // How long the map takes: an update of every cell on D, then a map of 512 CPUs built and
+    // updated, each until the frame after it is painted.
+    measure(&window, "every cell of D (128 CPUs) updated", &|| {
+        switch.set_active_name(Some("load"));
+    });
+    measure(&window, "every cell of D (128 CPUs) updated again", &|| {
+        switch.set_active_name(Some("clock"));
+    });
+    // The run stops first: its updates would put D's map back between the measurements.
+    run.stop(StopRequest::User);
+    until(Duration::from_secs(30), "the run's verdict", || {
+        run.lifecycle() == Lifecycle::Ended && view.shows_run_completely()
+    });
+    let frame = std::sync::Arc::new(crate::run_view_model::map::MapFrame::synthetic(2, 128));
+    let (clock, load) = (
+        all_cores_view(&frame, crate::words::run::map::Value::Clock),
+        all_cores_view(&frame, crate::words::run::map::Value::Load),
+    );
+    measure(&window, "a map of 512 CPUs built", &|| {
+        map.set_map(Some((&frame, &clock)));
+    });
+    measure(&window, "every cell of 512 CPUs updated", &|| {
+        map.set_map(Some((&frame, &load)));
+    });
+    shoot(&window, "map-512");
+    window.destroy();
+}
+
+/// Prints how long `change` takes, and how long the window's next frame works from its layout
+/// to its paint: the change and that frame are what one update costs, the wait for the frame
+/// left out.
+fn measure(window: &Window, what: &str, change: &dyn Fn()) {
+    let laid_out = Rc::new(Cell::new(None));
+    let painted = Rc::new(Cell::new(None));
+    let clock = window.frame_clock().expect("the window's frame clock");
+    let layout = clock.connect_layout({
+        let laid_out = laid_out.clone();
+        move |_| {
+            if laid_out.get().is_none() {
+                laid_out.set(Some(glib::monotonic_time()));
+            }
+        }
+    });
+    let paint = clock.connect_after_paint({
+        let (laid_out, painted) = (laid_out.clone(), painted.clone());
+        move |_| {
+            if laid_out.get().is_some() && painted.get().is_none() {
+                painted.set(Some(glib::monotonic_time()));
+            }
+        }
+    });
+    let started = glib::monotonic_time();
+    change();
+    let changed = glib::monotonic_time();
+    window.queue_draw();
+    until(Duration::from_secs(10), "the frame painted", || {
+        painted.get().is_some()
+    });
+    clock.disconnect(layout);
+    clock.disconnect(paint);
+    let span = |from: i64, to: i64| Duration::from_micros(u64::try_from(to - from).unwrap_or(0));
+    let (laid_out, painted) = (
+        laid_out.get().unwrap_or(changed),
+        painted.get().unwrap_or(changed),
+    );
+    let line = format!(
+        "demo-check: {what}: {:.1?} to change, {:.1?} for its frame from layout to paint",
+        span(started, changed),
+        span(laid_out, painted)
+    );
+    // The measurements go to the output of scripts/demo-check.sh.
+    let _ = writeln!(std::io::stderr(), "{line}");
+}
+
+/// The map of `frame` in an All Cores run that has just started, showing `chosen`.
+fn all_cores_view(
+    frame: &crate::run_view_model::map::MapFrame,
+    chosen: crate::words::run::map::Value,
+) -> crate::run_view_model::map::MapView {
+    let cpus: Vec<u32> = frame.layout.cells().map(|(_, cell)| cell.cpu).collect();
+    let cores = frame
+        .layout
+        .cells()
+        .map(|(core, cell)| (cell.cpu, core.core))
+        .collect();
+    let mut state = engine::state::RunState::new(engine::state::Setup {
+        steps: vec![engine::state::StepSetup {
+            kind: engine::test::Kind::AllCores,
+            layout: Some(engine::state::Layout::Selected {
+                cpus: cpus.iter().copied().collect(),
+            }),
+        }],
+        on_failure: engine::sequence::OnFailure::GoOn,
+        cpus,
+        cores,
+    });
+    state.apply(&engine::supervisor::RunEvent {
+        generation: 1,
+        at: Duration::ZERO,
+        kind: engine::supervisor::EventKind::Started,
+    });
+    crate::run_view_model::map::map_view(
+        frame,
+        &crate::run_view_model::map::MapInput {
+            state: &state,
+            snapshot: &crate::run::Snapshot::default(),
+            ranks: None,
+            chosen,
+            unit: crate::words::format::TemperatureUnit::Celsius,
+        },
+    )
 }
 
 /// The history of `machine` and the run that plays, every record whole, the one of the run alone

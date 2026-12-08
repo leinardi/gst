@@ -1904,7 +1904,10 @@ while it prepares or when done; with no entry there is no legend. In the Memory 
 #### Small variant
 
 From 24 cores up (D) the map is drawn small: core headers (name, kind, rank, temperature) are
-hidden and each cell shows only its state shape; number and value are in the tooltip. The core boxes
+hidden and each cell shows only its state shape; number and value are in the tooltip. With
+"Temperature" shown, a processor with a temperature per core names its core's temperature in each
+cell's tooltip, also its accessible label, after the clock: "CPU 0 · Core 0, first thread · Running
+· 4.31 GHz · 45.2 °C" (settled in M4b: the small form has no header to show it). The core boxes
 fill their group in a grid of equal columns: at least 76 px wide normally, 64 px in a narrow window,
 and in the small variant 22 px for cores with two threads or 18 px for cores with one. (Main
 1261-1265, 1275; gst.css 189-194)

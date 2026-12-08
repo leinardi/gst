@@ -21,7 +21,11 @@ use adw::{prelude::*, subclass::prelude::*};
 use gtk::glib;
 
 use crate::{
-    run_view_model::{Action, Header, StepPill, VerdictCard},
+    run_view_model::{
+        Action, Header, StepPill, VerdictCard,
+        map::{MapFrame, MapView},
+    },
+    widgets::CpuMap,
     words::run::{Glyph, Tone},
 };
 
@@ -78,6 +82,10 @@ mod imp {
         pub saved: TemplateChild<gtk::Label>,
         #[template_child]
         pub steps: TemplateChild<adw::WrapBox>,
+        #[template_child]
+        pub columns: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub map: TemplateChild<crate::widgets::CpuMap>,
         /// The header shown, if any.
         pub(crate) header: RefCell<Option<Header>>,
         /// The verdict shown, if any, and the line of a record not saved.
@@ -95,6 +103,7 @@ mod imp {
         type ParentType = adw::Bin;
 
         fn class_init(klass: &mut Self::Class) {
+            <crate::widgets::CpuMap as gtk::prelude::StaticTypeExt>::ensure_type();
             klass.bind_template();
         }
 
@@ -241,12 +250,24 @@ impl RunView {
             gtk::Orientation::Horizontal
         };
         imp.header_card.set_orientation(orientation);
+        imp.columns.set_orientation(orientation);
+        imp.map.set_narrow(narrow);
         imp.verdict_card.set_orientation(orientation);
         imp.badge.set_halign(if narrow {
             gtk::Align::Start
         } else {
             gtk::Align::Center
         });
+    }
+
+    /// Shows the CPU map card's `view` on the map of `frame`; none hides the card.
+    pub(crate) fn set_map(&self, map: Option<(&std::sync::Arc<MapFrame>, &MapView)>) {
+        self.imp().map.set_map(map);
+    }
+
+    /// The CPU map card.
+    pub(crate) fn map(&self) -> CpuMap {
+        self.imp().map.get()
     }
 
     /// Whether the header card and the verdict card are shown.

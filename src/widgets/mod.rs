@@ -16,6 +16,7 @@
 //! The views and cards of the window, each a widget of its own with its own template.
 
 mod cpu_chooser;
+mod cpu_map;
 mod interrupted_card;
 mod quick_check_card;
 mod run_view;
@@ -24,6 +25,7 @@ mod setup_page;
 mod test_view;
 
 pub(crate) use cpu_chooser::CpuChooser;
+pub(crate) use cpu_map::CpuMap;
 pub(crate) use interrupted_card::InterruptedCard;
 pub(crate) use quick_check_card::QuickCheckCard;
 pub(crate) use run_view::RunView;

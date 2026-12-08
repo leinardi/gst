@@ -17,7 +17,7 @@
 //! card"): each step's title, summary and expected time, from the request and its plans, kept with
 //! the run so the header, the verdict and the steps strip read it without the engines.
 
-use std::time::Duration;
+use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use engine::{
     estimate,
@@ -25,10 +25,13 @@ use engine::{
     record::Origin,
     session::{Planned, Request},
     state::Setup,
-    test::Kind,
+    test::{CoreOrder, CoreRef, Kind},
 };
 
-use crate::words::{kinds, sequences};
+use crate::{
+    run_view_model::map::MapFrame,
+    words::{kinds, sequences},
+};
 
 /// One step of a run as the window tells it.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -45,6 +48,9 @@ pub(crate) struct StepOutline {
     pub(crate) until_stopped: bool,
     /// The most a Cooling test runs.
     pub(crate) cooling_maximum: Option<Duration>,
+    /// Each core's rank, in Core by Core with "Preferred cores first" where the system ranks the
+    /// cores: the core boxes show it (ui.md 1815 to 1818).
+    pub(crate) ranks: Option<BTreeMap<CoreRef, u32>>,
 }
 
 /// A run as the window tells it.
@@ -58,11 +64,13 @@ pub(crate) struct Outline {
     pub(crate) started_unix_ms: u64,
     /// What it ran, for "Run Again"; none for a run that no request made.
     pub(crate) request: Option<Request>,
+    /// The machine the CPU map is drawn on; none for a run that no request made.
+    pub(crate) map: Option<Arc<MapFrame>>,
 }
 
 impl Outline {
-    /// The outline of `request`, planned as `planned`.
-    pub(crate) fn new(request: &Request, planned: &Planned) -> Self {
+    /// The outline of `request`, planned as `planned` on the machine `snapshot` describes.
+    pub(crate) fn new(request: &Request, planned: &Planned, snapshot: &machine::Snapshot) -> Self {
         let steps = request
             .tests
             .iter()
@@ -74,6 +82,7 @@ impl Outline {
             sequence: !matches!(request.origin, Origin::Test(_)),
             started_unix_ms: planned.info.started_unix_ms,
             request: Some(request.clone()),
+            map: Some(Arc::new(MapFrame::new(snapshot))),
         }
     }
 
@@ -89,6 +98,7 @@ impl Outline {
                 expected: None,
                 until_stopped: false,
                 cooling_maximum: None,
+                ranks: None,
             })
             .collect::<Vec<_>>();
         Self {
@@ -96,6 +106,7 @@ impl Outline {
             steps,
             started_unix_ms,
             request: None,
+            map: None,
         }
     }
 
@@ -129,6 +140,25 @@ fn step(test: &engine::test::Test, plan: &Result<Plan, Unavailable>) -> StepOutl
         cooling_maximum: plan.and_then(|plan| match plan.span {
             Span::Settle { maximum, .. } => Some(maximum),
             Span::Time(_) | Span::Rounds(_) | Span::UntilStopped => None,
+        }),
+        ranks: plan.and_then(|plan| match &plan.work {
+            Work::CoreByCore {
+                turns,
+                order: CoreOrder::PreferredFirst,
+                ranks: Some(ranks),
+                ..
+            } => Some(
+                turns
+                    .iter()
+                    .zip(ranks)
+                    .map(|(turn, rank)| (turn.core, *rank))
+                    .collect(),
+            ),
+            Work::CoreByCore { .. }
+            | Work::Mlucas { .. }
+            | Work::Diagnostic { .. }
+            | Work::Memory(_)
+            | Work::ProcessorAndMemory { .. } => None,
         }),
     }
 }

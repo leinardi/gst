@@ -1071,6 +1071,16 @@ dialog never leaves a choice that `Plan::new` refuses with `NoCpus`. The dialog
 (`src/widgets/cpu_chooser.rs`) shows the cells as toggle buttons and emits `changed` after each
 click.
 
+In a run the same structure is the live map (`src/widgets/cpu_map.rs`, `StressCpuMap`). Its
+machine, a `MapFrame` (`src/run_view_model/map.rs`: the layout, the sensor of each core's
+temperature where `coretemp` has one, and whether the machine tells clocks), is made once a run
+with its outline, off the main thread with the plan; `map_view` turns the run's state and the
+latest samples into each cell's state, value and tooltip, each core header's rank and
+temperature, the legend and the Memory test's note, without GTK. The widget builds a box per
+package, group, core and cell, like the chooser, only when the machine changes, and an update
+changes only the cells whose state, value or tooltip changed. The tooltip is also the cell's
+accessible label.
+
 ### The sequence file
 
 `engine::sequence::file`, format 1. A file is read up to 64 KiB; a larger one, one that is not
@@ -1382,4 +1392,22 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
 Left open on purpose, each settled by the first task that needs it:
 
 - Whether a cell of the CPU map is a widget of its own on machines with hundreds of CPUs, or the map
-  draws itself.
+  draws itself. Settled in M4b: a widget per cell. The criterion: one update of every cell, the
+  change and the frame that shows it, within one frame of the display (16.7 ms at 60 Hz), and no
+  visible stall when the map is built. `make demo-check` prints both: the time to change the
+  widgets, and the frame after it from its layout to its paint (the frame clock's `layout` to
+  `after-paint`), the wait for that frame left out. Measured with the debug build on the
+  development machine (Ryzen 9 5950X), in a window on its GNOME Wayland session, with the GL
+  renderer and the accessibility bus on:
+  - idle: every cell of D (128 CPUs) updated in 1.7 to 1.9 ms, its frame 0.8 to 4.7 ms; a made-up
+    machine of 512 CPUs (`MapFrame::synthetic`) built in 29.8 ms, its frame 5.3 ms, and every
+    cell updated in 1.6 ms, its frame 0.7 ms;
+  - under an All Cores run of `gst harness` on all 32 CPUs: D updated in 4.0 to 4.8 ms, its frame
+    1.5 to 8.8 ms (13.6 ms at most in all); the 512 CPUs built in 60.2 ms, its frame 10.1 ms, and
+    updated in 1.7 ms, its frame 1.1 ms.
+
+  An update fits a frame even under load. The build takes about four frames on 512 CPUs under load,
+  once a run and only for another machine, while the view turns to the run anyway; a drawn widget
+  would save that once and lose a real accessible object per cell. `make demo-check` repeats the
+  measurement on its headless weston (Cairo renderer, no accessibility) and prints it; those
+  numbers are not the criterion.

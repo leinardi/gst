@@ -58,7 +58,7 @@ fn safety(machine: Machine) -> crate::start::SafetySettings {
 fn the_quick_check_tells_its_steps_and_its_expected_time() {
     let input = StartInput::sequence(Sequence::quick_check(), safety(Machine::Desktop));
     let (request, planned) = planned(&input, Machine::Desktop);
-    let outline = Outline::new(&request, &planned);
+    let outline = Outline::new(&request, &planned, &Machine::Desktop.snapshot());
     assert!(outline.sequence);
     assert_eq!(outline.started_unix_ms, STARTED);
     let titles: Vec<_> = outline
@@ -81,10 +81,46 @@ fn a_run_until_stopped_has_no_expected_time() {
         .unwrap();
     let input = StartInput::test(test, safety(Machine::Virtual));
     let (request, planned) = planned(&input, Machine::Virtual);
-    let outline = Outline::new(&request, &planned);
+    let outline = Outline::new(&request, &planned, &Machine::Virtual.snapshot());
     assert!(!outline.sequence);
+    assert!(outline.map.as_ref().is_some_and(|map| !map.has_clock));
     assert!(outline.steps[0].until_stopped);
     assert_eq!(outline.expected(), None);
+}
+
+#[test]
+fn preferred_cores_first_ranks_the_cores_where_the_system_ranks_them() {
+    let ranked = |machine: Machine, order: engine::test::CoreOrder| {
+        let test = engine::test::Test::default_for(engine::test::Kind::CoreByCore);
+        let engine::test::Options::CoreByCore {
+            size,
+            instruction_set,
+            cores,
+        } = test.options().clone()
+        else {
+            unreachable!("the options of Core by Core");
+        };
+        let options = engine::test::Options::CoreByCore {
+            size,
+            instruction_set,
+            cores: engine::test::CoreByCoreOptions { order, ..cores },
+        };
+        let input = StartInput::test(test.with_options(options).unwrap(), safety(machine));
+        let (request, planned) = planned(&input, machine);
+        Outline::new(&request, &planned, &machine.snapshot()).steps[0]
+            .ranks
+            .clone()
+    };
+    let ranks = ranked(Machine::Desktop, engine::test::CoreOrder::PreferredFirst).unwrap();
+    assert_eq!(ranks.len(), 16);
+    assert_eq!(
+        ranked(Machine::Desktop, engine::test::CoreOrder::InSequence),
+        None
+    );
+    assert_eq!(
+        ranked(Machine::Virtual, engine::test::CoreOrder::PreferredFirst),
+        None
+    );
 }
 
 #[test]
