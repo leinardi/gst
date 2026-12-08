@@ -22,18 +22,18 @@ use std::fs;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
+use engine::cooling::Analysis;
 use engine::lock::ActiveRun;
 use engine::plan::{FftLength, Mlucas, Plan, Span, Unavailable, Work};
 use engine::record::{self, FORMAT, RunInfo, Status};
 use engine::safety::Safety;
 use engine::sequence::OnFailure;
-use engine::session::{self, Environment, Planned, StartError};
+use engine::session::{self, Environment, LastStepCooling, Planned, StartError, Stop, StopRequest};
 use engine::state::{Layout, Setup, StepSetup, StepState, Verdict};
-use engine::supervisor::{Bounds, EventKind, FirstError, RunEvent};
-use engine::test::Kind;
+use engine::supervisor::{Bounds, EventKind, FirstError, RunEvent, StopReason, Unit};
+use engine::test::{Kind, SettleSensor};
 use machine::features::MlucasBuild;
 use machine::sampler::Source;
 use machine::sensors::Sensors;
@@ -175,12 +175,9 @@ fn a_sequence_runs_its_steps_into_one_record_that_replays_to_its_verdict() {
         Ok(bench.plan("crash", two_seconds)),
     ]);
     let mut events: Vec<RunEvent> = Vec::new();
-    let ended = session::run(
-        &planned,
-        &bench.environment(),
-        &AtomicBool::new(false),
-        |event| events.push(event.clone()),
-    )
+    let ended = session::run(&planned, &bench.environment(), &Stop::new(), |event| {
+        events.push(event.clone());
+    })
     .must();
     let started: Vec<u64> = events
         .iter()
@@ -222,11 +219,11 @@ fn a_stop_ends_the_run_and_its_sequence() {
         Ok(bench.plan("run", Span::UntilStopped)),
         Ok(bench.plan("run", Span::UntilStopped)),
     ]);
-    let stop = AtomicBool::new(false);
+    let stop = Stop::new();
     let mut generations = Vec::new();
     let ended = session::run(&planned, &bench.environment(), &stop, |event| {
         if matches!(event.kind, EventKind::Verified { .. }) {
-            stop.store(true, Ordering::Release);
+            stop.request(StopRequest::User);
         }
         generations.push(event.generation);
     })
@@ -242,12 +239,7 @@ fn a_stop_ends_the_run_and_its_sequence() {
 fn nothing_to_run_is_refused_before_any_record() {
     let bench = Bench::new();
     let planned = planned(vec![Err(Unavailable::DiagnosticNotX86)]);
-    let result = session::run(
-        &planned,
-        &bench.environment(),
-        &AtomicBool::new(false),
-        |_| {},
-    );
+    let result = session::run(&planned, &bench.environment(), &Stop::new(), |_| {});
     assert!(matches!(
         result,
         Err(StartError::Refused(Unavailable::DiagnosticNotX86))
@@ -262,12 +254,7 @@ fn a_refused_lock_leaves_no_record() {
         bench.plan("run", Span::Time(Duration::from_secs(2)))
     )]);
     let other = ActiveRun::acquire(&bench.path("runtime")).must();
-    let result = session::run(
-        &planned,
-        &bench.environment(),
-        &AtomicBool::new(false),
-        |_| {},
-    );
+    let result = session::run(&planned, &bench.environment(), &Stop::new(), |_| {});
     assert!(matches!(result, Err(StartError::Lock(_))), "{result:?}");
     assert_eq!(fs::read_dir(bench.path("runs")).must().count(), 0);
     drop(other);
@@ -283,14 +270,14 @@ fn a_sequence_holds_the_lock_between_its_steps_and_a_stop_there_ends_it_stopped(
         Ok(bench.plan("run", two_seconds)),
     ]);
     let runtime = bench.path("runtime");
-    let stop = AtomicBool::new(false);
+    let stop = Stop::new();
     let mut refused = Vec::new();
     let ended = session::run(&planned, &bench.environment(), &stop, |event| {
         if event.kind == EventKind::Finished && event.generation == 1 {
             // The first step is over: no other run may start, and the stop comes before the
             // second step starts.
             refused.push(ActiveRun::acquire(&runtime).is_err());
-            stop.store(true, Ordering::Release);
+            stop.request(StopRequest::User);
         }
     })
     .must();
@@ -310,4 +297,128 @@ fn a_sequence_holds_the_lock_between_its_steps_and_a_stop_there_ends_it_stopped(
     );
     // The run is over: the lock is free.
     drop(ActiveRun::acquire(&runtime).must());
+}
+#[test]
+fn the_first_stop_request_wins() {
+    let stop = Stop::new();
+    assert_eq!(stop.requested(), None);
+    assert!(stop.request(StopRequest::Quit));
+    assert!(!stop.request(StopRequest::User));
+    assert!(!stop.request(StopRequest::WindowClosed));
+    assert_eq!(stop.requested(), Some(StopRequest::Quit));
+}
+
+/// The stop reasons a run of `planned` logged when `request` came at its first verified report,
+/// or, with `between`, when its first step finished.
+fn stopped_by(request: StopRequest, between: bool) -> (Vec<StopReason>, Verdict) {
+    let bench = Bench::new();
+    let planned = planned(vec![
+        Ok(bench.plan("run", Span::Time(Duration::from_secs(2)))),
+        Ok(bench.plan("run", Span::UntilStopped)),
+    ]);
+    let stop = Stop::new();
+    let mut reasons = Vec::new();
+    let ended = session::run(&planned, &bench.environment(), &stop, |event| {
+        let now = if between {
+            event.kind == EventKind::Finished && event.generation == 1
+        } else {
+            matches!(event.kind, EventKind::Verified { .. })
+        };
+        if now {
+            stop.request(request);
+            // A later request changes nothing.
+            stop.request(StopRequest::User);
+        }
+        if let EventKind::Stopping(reason) = event.kind {
+            reasons.push(reason);
+        }
+    })
+    .must();
+    let verdict = ended.outcome.must().verdict;
+    let loaded = record::load(&ended.directory).must();
+    assert_eq!(
+        loaded.state.outcome().map(|outcome| &outcome.verdict),
+        Some(&verdict)
+    );
+    (reasons, verdict)
+}
+
+#[test]
+fn a_closed_window_and_a_quit_log_their_own_stops() {
+    for between in [false, true] {
+        for (request, reason) in [
+            (StopRequest::WindowClosed, StopReason::WindowClosed),
+            (StopRequest::Quit, StopReason::Quit),
+            (StopRequest::User, StopReason::User),
+        ] {
+            let (reasons, verdict) = stopped_by(request, between);
+            assert_eq!(reasons, [reason], "{request:?}, between steps: {between}");
+            assert_eq!(verdict, Verdict::Stopped);
+        }
+    }
+}
+
+#[test]
+fn cooling_as_the_last_step_of_a_sequence_gives_its_result() {
+    let bench = Bench::new();
+    let two_seconds = Duration::from_secs(2);
+    let settle = Span::Settle {
+        maximum: two_seconds,
+        sensor: SettleSensor::Automatic,
+    };
+    let sequence = planned(vec![
+        Ok(bench.plan("run", Span::Time(two_seconds))),
+        Err(Unavailable::NoMlucasBuild),
+        Ok(bench.plan("run", settle)),
+    ]);
+    let mut cooling = LastStepCooling::of(&sequence, None).must();
+    let mut direct = Analysis::new(Vec::new(), None, two_seconds);
+    let ended = session::run(&sequence, &bench.environment(), &Stop::new(), |event| {
+        cooling.observe(event);
+        if event.generation == 2 {
+            direct.observe(event);
+        }
+    })
+    .must();
+    assert_eq!(ended.outcome.must().verdict, Verdict::Passed);
+    let result = cooling.result().must();
+    assert_eq!(Some(result), direct.result());
+    // A sequence whose last step is not Cooling has no cooling result.
+    let not_last = planned(vec![
+        Ok(bench.plan(
+            "run",
+            Span::Settle {
+                maximum: two_seconds,
+                sensor: SettleSensor::Automatic,
+            },
+        )),
+        Ok(bench.plan("run", Span::Time(two_seconds))),
+    ]);
+    assert!(LastStepCooling::of(&not_last, None).is_none());
+}
+#[test]
+fn the_self_tests_of_each_cpu_replay_from_the_record() {
+    let bench = Bench::new();
+    let two_seconds = Span::Time(Duration::from_secs(2));
+    let planned = planned(vec![
+        Ok(bench.plan("run", two_seconds.clone())),
+        Ok(bench.plan("run", two_seconds)),
+    ]);
+    let mut verified = BTreeMap::<u64, u64>::new();
+    let ended = session::run(&planned, &bench.environment(), &Stop::new(), |event| {
+        if event.kind == (EventKind::Verified { unit: Unit::Cpu(0) }) {
+            *verified.entry(event.generation).or_default() += 1;
+        }
+    })
+    .must();
+    assert_eq!(ended.outcome.must().verdict, Verdict::Passed);
+    let last = verified.get(&2).copied().must();
+    assert!(
+        last > 0 && verified.get(&1).copied().must() > 0,
+        "{verified:?}"
+    );
+    let loaded = record::load(&ended.directory).must();
+    // The step that ran last, counted on its own.
+    assert_eq!(loaded.state.self_tests(0).must().count, last);
+    assert_eq!(loaded.state.self_tests(1), None);
 }

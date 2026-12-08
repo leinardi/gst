@@ -15,16 +15,40 @@
 
 //! The views and cards of the window, each a widget of its own with its own template.
 
+mod bit_histogram;
+mod card_part;
+mod cooling_card;
 mod cpu_chooser;
+mod cpu_map;
+mod errors_section;
+mod events_section;
+pub(crate) mod graph;
+mod graph_card;
 mod interrupted_card;
+mod memory_card;
+mod package_card;
 mod quick_check_card;
+mod result_sections;
+mod run_view;
 mod sequence_page;
 mod setup_page;
+mod temperature_bar;
 mod test_view;
 
+pub(crate) use bit_histogram::BitHistogram;
+pub(crate) use cooling_card::CoolingCard;
 pub(crate) use cpu_chooser::CpuChooser;
+pub(crate) use cpu_map::CpuMap;
+pub(crate) use errors_section::ErrorsSection;
+pub(crate) use events_section::EventsSection;
+pub(crate) use graph_card::GraphCard;
 pub(crate) use interrupted_card::InterruptedCard;
+pub(crate) use memory_card::MemoryCard;
+pub(crate) use package_card::PackageCard;
 pub(crate) use quick_check_card::QuickCheckCard;
+pub(crate) use result_sections::ResultSections;
+pub(crate) use run_view::RunView;
 pub(crate) use sequence_page::SequencePage;
 pub(crate) use setup_page::SetupPage;
-pub(crate) use test_view::TestView;
+pub(crate) use temperature_bar::TemperatureBar;
+pub(crate) use test_view::{ScrollTo, TestView};

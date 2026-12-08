@@ -131,6 +131,16 @@ fn window_start(window: &Window) -> Value {
         prepared.replace(view.take_prepared());
         prepared.borrow().is_some()
     });
+    // The start goes ahead with engines that exit at once: wait for its end, and close the alert
+    // its failure opens, so the next start is not refused and finds no dialog open.
+    let app = window
+        .application()
+        .and_downcast::<Application>()
+        .expect("the application");
+    until(Duration::from_secs(30), "the run ended", || {
+        !app.stress_run().busy()
+    });
+    close_alert(window);
     prepared.into_inner().expect("a start").json_line()
 }
 

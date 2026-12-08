@@ -50,6 +50,9 @@ signal-hook = { version = "0.3.18", default-features = false }
 # The guard's test-only hooks and the fake engines, for the crate's own tests (dev-dependencies
 # below).
 test-util = []
+# The demo's freeze of the machine (Recorder::abandon): the demo of the application enables it, a
+# session never calls it.
+demo = []
 
 # The scripted stand-in for the engines: tests only, never installed (Meson builds no feature).
 [[bin]]
@@ -60,7 +63,7 @@ required-features = ["test-util"]
 # the parsers.
 [dev-dependencies]
 # The crate itself with test-util, so the guard its integration tests run has its hooks.
-engine = { path = ".", features = ["test-util"] }
+engine = { path = ".", features = ["test-util", "demo"] }
 machine = { path = "../machine", features = ["test-util"] }
 proptest = "1"
 tempfile = "3.27.0"

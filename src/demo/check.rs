@@ -20,6 +20,7 @@
 use std::{
     cell::Cell,
     env,
+    io::Write,
     rc::Rc,
     time::{Duration, Instant},
 };
@@ -27,12 +28,18 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use engine::{
+    session::StopRequest,
+    state::{Phase, Verdict},
+};
+
 use super::{Args, Machine, State, capture::manifest::Width};
 use crate::{
     application::Application,
     config,
     cpu_choice::{Choice, Chooser},
     cpu_map::Layout,
+    run::{End, Lifecycle},
     settings,
     widgets::{CpuChooser, TestView},
     window::Window,
@@ -481,6 +488,19 @@ fn the_setup_page_follows_its_rows(app: &Application, window: &Window) {
         ]
     );
     assert!(page.can_start(), "the warnings do not stop a start");
+    // A start in the demo never runs this host's engines: it plays a script of the test.
+    WidgetExt::activate_action(&page, "setup.start", None).expect("Start");
+    let view = window.test_view();
+    let prepared = std::cell::RefCell::new(None);
+    until(Duration::from_secs(20), "the start prepared", || {
+        prepared.replace(view.take_prepared());
+        prepared.borrow().is_some()
+    });
+    until(Duration::from_secs(20), "the scripted run", || {
+        app.stress_run().lifecycle() == crate::run::Lifecycle::Live
+    });
+    assert_eq!(app.stress_run().title(), "All Cores");
+    assert!(app.demo_playing().is_some(), "a demo start ran a session");
 
     app.activate_action("demo-state", Some(&15_u32.to_variant()));
     until(
@@ -776,4 +796,792 @@ fn a_built_in_sequence_is_read_only_and_a_page_deletes(window: &Window, file: &s
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(!file.exists(), "the deleted sequence stays deleted");
+}
+
+/// Iterates the default context for `time`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test's own wait, not the code's time"
+)]
+fn pass(time: Duration) {
+    let context = glib::MainContext::default();
+    let deadline = Instant::now() + time;
+    while Instant::now() < deadline {
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// The records in the demo's history, loaded: each must load.
+fn records(app: &Application) -> Vec<(std::path::PathBuf, engine::record::Loaded)> {
+    std::fs::read_dir(&app.paths().runs)
+        .expect("the runs")
+        .map(|entry| {
+            let directory = entry.expect("an entry").path();
+            let loaded = engine::record::load(&directory)
+                .unwrap_or_else(|error| panic!("{}: {error}", directory.display()));
+            (directory, loaded)
+        })
+        .collect()
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_cpu_map_follows_the_run_and_draws_in_time() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Workstation,
+        state: State::new(7).expect("state 6"),
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Workstation)).expect("D loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    let run = app.stress_run().clone();
+    let view = window.test_view();
+    let map = view.run_view().map();
+    until(Duration::from_secs(30), "the map of state 6 on D", || {
+        at(&app, Machine::Workstation, 7)
+            && run.lifecycle() == Lifecycle::Live
+            && view.shows_run_completely()
+            && window.is_mapped()
+    });
+    // D has clocks and no temperature per core: four choices, "Temperature" refused with a toast.
+    let switch = map.switch();
+    assert_eq!(switch.n_toggles(), 4);
+    assert_eq!(switch.active_name().as_deref(), Some("clock"));
+    switch.set_active_name(Some("temperature"));
+    assert_eq!(switch.active_name().as_deref(), Some("clock"));
+    let toast = window.last_toast().and_then(|toast| toast.title());
+    assert_eq!(
+        toast.as_deref(),
+        Some("No temperature per core on this processor")
+    );
+    // A cell tells its CPU, core, thread and state; the small form shows only its shape.
+    let cell = map.cell(64).expect("CPU 64");
+    let tooltip = cell.tooltip_text().unwrap_or_default();
+    assert!(
+        tooltip.starts_with("CPU 64 · Core 0, second thread · Running"),
+        "{tooltip}"
+    );
+    shoot(&window, "map-d-running");
+    // D's package card: no limit reported or set, its power meter; no memory card in All Cores.
+    let package = view
+        .run_view()
+        .package_card()
+        .card()
+        .expect("the package card");
+    assert_eq!(
+        package.sentence.as_deref(),
+        Some("This processor reports no limit, and none is set: only its own protection applies.")
+    );
+    assert_eq!(package.bar, None);
+    assert_eq!(package.power.line, "Processors · Power meter");
+    assert!(view.run_view().memory_card().card().is_none());
+
+    // How long the map takes: an update of every cell on D, then a map of 512 CPUs built and
+    // updated, each until the frame after it is painted.
+    measure(&window, "every cell of D (128 CPUs) updated", &|| {
+        switch.set_active_name(Some("load"));
+    });
+    measure(&window, "every cell of D (128 CPUs) updated again", &|| {
+        switch.set_active_name(Some("clock"));
+    });
+    // The run stops first: its updates would put D's map back between the measurements.
+    run.stop(StopRequest::User);
+    until(Duration::from_secs(30), "the run's verdict", || {
+        run.lifecycle() == Lifecycle::Ended && view.shows_run_completely()
+    });
+    let frame = std::sync::Arc::new(crate::run_view_model::map::MapFrame::synthetic(2, 128));
+    let (clock, load) = (
+        all_cores_view(&frame, crate::words::run::map::Value::Clock),
+        all_cores_view(&frame, crate::words::run::map::Value::Load),
+    );
+    measure(&window, "a map of 512 CPUs built", &|| {
+        map.set_map(Some((&frame, &clock)));
+    });
+    measure(&window, "every cell of 512 CPUs updated", &|| {
+        map.set_map(Some((&frame, &load)));
+    });
+    shoot(&window, "map-512");
+    window.destroy();
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_graph_follows_its_view_and_draws_in_time() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::new(7).expect("state 7, “6 · Running”"),
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    let run = app.stress_run().clone();
+    let view = window.test_view();
+    let card = view.run_view().graph_card();
+    let graph = card.graph().clone();
+    until(
+        Duration::from_secs(30),
+        "the graph of state 7, “6 · Running”, on A",
+        || {
+            at(&app, Machine::Desktop, 7)
+                && app.demo_run_at_moment()
+                && run.lifecycle() == Lifecycle::Live
+                && view.shows_run_completely()
+                && graph.input().is_some()
+                && window.is_mapped()
+        },
+    );
+    until(
+        Duration::from_secs(10),
+        "the run view scrolled to its graph",
+        || view.scroll_run_view(crate::widgets::ScrollTo::Graph),
+    );
+    // 28 min in: the whole run and the last 5 minutes, no strip, the run's turns, no mark.
+    let (names, back, caption) = card.bar();
+    assert_eq!(names, ["whole-run", "five-minutes"]);
+    assert!(!back);
+    assert_eq!(caption, "Point at the graph for the values at a moment.");
+    let bands = graph.input().as_ref().map_or(0, |input| input.bands.len());
+    assert!(bands >= 10, "a band for each turn so far: {bands}");
+    // 5 minutes: the strip, then a click on it moves the view back and brings "Back to Now".
+    card.choose_range("five-minutes");
+    let (_, back, caption) = card.bar();
+    assert!(!back);
+    assert!(
+        caption.starts_with("The strip above shows the whole run"),
+        "{caption}"
+    );
+    graph.click_strip(0.2);
+    assert!(graph.view().end.is_some(), "the view moved back");
+    assert!(card.bar().1, "Back to Now is shown");
+    graph.point_at(Some(0.5));
+    assert!(graph.reads_out());
+    shoot(&window, "graph-a-moved-back");
+    card.click_back_to_now();
+    assert_eq!(graph.view().end, None);
+    assert!(!card.bar().1, "Back to Now is gone");
+    graph.point_at(None);
+    // Once the run is done "Back to Now" never shows, and the strip and the readout still work.
+    run.stop(StopRequest::User);
+    until(Duration::from_secs(30), "the run's verdict", || {
+        run.lifecycle() == Lifecycle::Ended
+            && view.shows_run_completely()
+            && graph.input().as_ref().is_some_and(|input| !input.live)
+    });
+    graph.click_strip(0.3);
+    assert!(graph.view().end.is_some());
+    assert!(!card.bar().1, "no Back to Now on a finished run");
+    graph.point_at(Some(0.7));
+    assert!(graph.reads_out());
+    shoot(&window, "graph-a-done");
+    graph.point_at(None);
+    // Nothing changes: no frame is drawn.
+    pass(Duration::from_millis(500));
+    let paints = Rc::new(Cell::new(0_u32));
+    let clock = window.frame_clock().expect("the window's frame clock");
+    let counting = clock.connect_after_paint({
+        let paints = paints.clone();
+        move |_| paints.set(paints.get() + 1)
+    });
+    pass(Duration::from_secs(2));
+    clock.disconnect(counting);
+    assert_eq!(paints.get(), 0, "frames drawn while nothing changed");
+    measure_eight_hours(&window, &card, &graph);
+    window.destroy();
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_cooling_result_and_the_sections_of_a_finished_run() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::COOLING,
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    let run = app.stress_run().clone();
+    let view = window.test_view();
+    let run_view = view.run_view();
+    let (card, sections) = (run_view.cooling_card(), run_view.result_sections());
+    // The Cooling test on A settles, the run passes: its card and its sections under the verdict.
+    until(Duration::from_secs(60), "the Cooling result on A", || {
+        app.demo_applied() == Some((Machine::Desktop, State::COOLING))
+            && app.demo_run_at_moment()
+            && run.with_state(|state| state.is_some_and(|state| state.phase() == Phase::Done))
+            && view.shows_run_completely()
+            && window.is_mapped()
+    });
+    let shown = card.card().expect("the Cooling result shows its card");
+    assert_eq!(shown.limit, engine::cooling::Limit::Temperature);
+    assert_eq!(shown.tag, "This machine · inferred");
+    assert!(shown.inferred.is_some() && shown.not_settled.is_none());
+    assert!(sections.is_visible());
+    assert!(
+        sections.statistics_rows() >= 2,
+        "the package sensor and the mean clock at least"
+    );
+    // In a narrow window the limits stack and the table keeps "Sensor" and "Maximum".
+    run_view.set_narrow(true);
+    assert!(!sections.shows_all_columns());
+    run_view.set_narrow(false);
+    assert!(sections.shows_all_columns());
+    until(
+        Duration::from_secs(10),
+        "the run view scrolled to the cooling card",
+        || view.scroll_run_view(crate::widgets::ScrollTo::Cooling),
+    );
+    pass(Duration::from_millis(300));
+    shoot(&window, "cooling-a");
+    // "Done": the run leaves the view, and its card and sections with it.
+    view.dismiss_run();
+    assert!(!card.is_visible() && !sections.is_visible());
+    window.destroy();
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_errors_and_events_of_a_memory_run() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::new(6).expect("state 6, “5 · Preparing”"),
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    let run = app.stress_run().clone();
+    let view = window.test_view();
+    let run_view = view.run_view();
+    let (errors, events) = (run_view.errors_section(), run_view.events_section());
+    // The memory test of state 6 on A runs once its memory is taken: no error so far.
+    until(
+        Duration::from_secs(30),
+        "the memory test of state 6 on A",
+        || {
+            at(&app, Machine::Desktop, 6)
+                && run.lifecycle() == Lifecycle::Live
+                && run.with_state(|state| {
+                    state.is_some_and(|state| {
+                        state.memory().is_some_and(|memory| memory.test.is_some())
+                    })
+                })
+                && view.shows_run_completely()
+                && window.is_mapped()
+        },
+    );
+    assert!(errors.is_visible() && errors.expanders().is_empty());
+    // Eight wrong words, injected: one row for their pattern test and round, its histogram, and
+    // more lines than the eight newest.
+    for count in 1..=8 {
+        app.activate_action("demo-simulate", Some(&"memory-error".to_variant()));
+        until(Duration::from_secs(10), "the injected memory error", || {
+            run.errors() == count
+        });
+    }
+    until(Duration::from_secs(10), "the errors' row", || {
+        errors
+            .expanders()
+            .first()
+            .is_some_and(|row| row.title().starts_with("Memory: "))
+    });
+    let rows = errors.expanders();
+    assert!(
+        rows.iter().all(|row| !row.is_expanded()),
+        "the rows are closed at first"
+    );
+    let first = &rows[0];
+    first.set_expanded(true);
+    // The row opens before the view scrolls to it, so that the scroll's end takes it in.
+    pass(Duration::from_millis(500));
+    until(
+        Duration::from_secs(10),
+        "the run view scrolled to its end, the histogram in view",
+        || view.scroll_run_view(crate::widgets::ScrollTo::End),
+    );
+    until(
+        Duration::from_secs(10),
+        "the open memory error's histogram",
+        || errors.shows_histogram(0),
+    );
+    // Another word of the same pattern test and round: the open row is updated in place.
+    let open = first.clone();
+    app.activate_action("demo-simulate", Some(&"memory-error".to_variant()));
+    until(Duration::from_secs(10), "the row of nine words", || {
+        open.title().starts_with("Memory: 9 errors")
+    });
+    let rows = errors.expanders();
+    assert_eq!(rows.len(), 1);
+    assert!(
+        rows[0] == open && open.is_expanded(),
+        "the same row, still open"
+    );
+    the_events_show_the_newest_or_all(&run, &events);
+    pass(Duration::from_millis(300));
+    shoot(&window, "memory-error-a");
+    // All the lines shown, then a new run: its rows start closed and its events at the eight
+    // newest.
+    events.click_more();
+    run.stop(StopRequest::User);
+    until(Duration::from_secs(30), "the run's verdict", || {
+        run.lifecycle() == Lifecycle::Ended && view.shows_run_completely()
+    });
+    assert!(
+        open.is_expanded(),
+        "the row stays open while its run is shown"
+    );
+    let number = run.number();
+    view.run_again();
+    until(Duration::from_secs(30), "the new run", || {
+        run.number() > number && run.lifecycle() == Lifecycle::Live && view.shows_run_completely()
+    });
+    assert!(errors.expanders().is_empty(), "a new run has its own rows");
+    let (lines, button) = events.shown();
+    assert!(lines <= 8, "the eight newest lines at most: {lines}");
+    assert_ne!(button.as_deref(), Some("Show Fewer"));
+    window.destroy();
+}
+
+/// `events` of `run` show the eight newest lines and "Show All {n} Events", then all of them and
+/// "Show Fewer", then the eight newest again.
+fn the_events_show_the_newest_or_all(
+    run: &crate::run::StressRun,
+    events: &crate::widgets::EventsSection,
+) {
+    let (lines, button) = events.shown();
+    assert_eq!(lines, 8, "the eight newest lines");
+    let total = run.with_state(|state| state.map_or(0, |state| state.log().0.count()));
+    assert_eq!(button, Some(format!("Show All {total} Events")));
+    events.click_more();
+    assert_eq!(
+        events.shown(),
+        (
+            u32::try_from(total).unwrap_or(u32::MAX),
+            Some("Show Fewer".to_owned())
+        )
+    );
+    events.click_more();
+    assert_eq!(events.shown().0, 8);
+}
+
+/// How long an 8-hour run on A's 32 CPUs, with 4,800 phases, takes to draw in `card`, in each
+/// range and with the readout.
+fn measure_eight_hours(
+    window: &Window,
+    card: &crate::widgets::GraphCard,
+    graph: &crate::widgets::graph::Graph,
+) {
+    let mut long = graph.input().clone().expect("the graph's input");
+    long.length = Duration::from_hours(8);
+    long.samples += 1;
+    for (line, series) in &mut long.lines {
+        let base = series.whole().first().map_or(50_000, |bucket| bucket.max);
+        let mut eight = crate::run::Series::with_recent();
+        for second in 0..8 * 3600_u64 {
+            let wave = i64::try_from(second % 600).unwrap_or(0) * 10;
+            eight.push(Duration::from_secs(second), base + wave);
+        }
+        *series = eight;
+        let _ = line;
+    }
+    // A memory round every 6 s: 4,800 bands, as a long run of short rounds or turns has.
+    long.bands = std::sync::Arc::new(
+        (0..4800_u64)
+            .map(|round| crate::run::Band {
+                start: Duration::from_secs(round * 6),
+                end: Some(Duration::from_secs(round * 6 + 6)),
+                label: crate::run::BandLabel::Round(round + 1),
+            })
+            .collect(),
+    );
+    measure(window, "an 8-hour graph drawn, the whole run", &|| {
+        card.set_input(Some(long.clone()));
+    });
+    measure(window, "an 8-hour graph drawn, the last hour", &|| {
+        card.choose_range("last-hour");
+    });
+    measure(window, "an 8-hour graph drawn, the last 5 minutes", &|| {
+        card.choose_range("five-minutes");
+    });
+    measure(
+        window,
+        "an 8-hour graph drawn, the whole run again",
+        &|| {
+            card.choose_range("whole-run");
+        },
+    );
+    measure(window, "an 8-hour graph's readout moved", &|| {
+        graph.point_at(Some(0.4));
+    });
+    shoot(window, "graph-8-hours");
+}
+
+/// Prints how long `change` takes, and how long the window's next frame works from its layout
+/// to its paint: the change and that frame are what one update costs, the wait for the frame
+/// left out.
+fn measure(window: &Window, what: &str, change: &dyn Fn()) {
+    let laid_out = Rc::new(Cell::new(None));
+    let painted = Rc::new(Cell::new(None));
+    let clock = window.frame_clock().expect("the window's frame clock");
+    let layout = clock.connect_layout({
+        let laid_out = laid_out.clone();
+        move |_| {
+            if laid_out.get().is_none() {
+                laid_out.set(Some(glib::monotonic_time()));
+            }
+        }
+    });
+    // A frame that only draws, as the graph's readout, has no layout: it starts at its paint.
+    let painting = clock.connect_paint({
+        let laid_out = laid_out.clone();
+        move |_| {
+            if laid_out.get().is_none() {
+                laid_out.set(Some(glib::monotonic_time()));
+            }
+        }
+    });
+    let paint = clock.connect_after_paint({
+        let (laid_out, painted) = (laid_out.clone(), painted.clone());
+        move |_| {
+            if laid_out.get().is_some() && painted.get().is_none() {
+                painted.set(Some(glib::monotonic_time()));
+            }
+        }
+    });
+    let started = glib::monotonic_time();
+    change();
+    let changed = glib::monotonic_time();
+    window.queue_draw();
+    until(Duration::from_secs(10), "the frame painted", || {
+        painted.get().is_some()
+    });
+    clock.disconnect(layout);
+    clock.disconnect(painting);
+    clock.disconnect(paint);
+    let span = |from: i64, to: i64| Duration::from_micros(u64::try_from(to - from).unwrap_or(0));
+    let (laid_out, painted) = (
+        laid_out.get().unwrap_or(changed),
+        painted.get().unwrap_or(changed),
+    );
+    let line = format!(
+        "demo-check: {what}: {:.1?} to change, {:.1?} for its frame from layout to paint",
+        span(started, changed),
+        span(laid_out, painted)
+    );
+    // The measurements go to the output of scripts/demo-check.sh.
+    let _ = writeln!(std::io::stderr(), "{line}");
+}
+
+/// The map of `frame` in an All Cores run that has just started, showing `chosen`.
+fn all_cores_view(
+    frame: &crate::run_view_model::map::MapFrame,
+    chosen: crate::words::run::map::Value,
+) -> crate::run_view_model::map::MapView {
+    let cpus: Vec<u32> = frame.layout.cells().map(|(_, cell)| cell.cpu).collect();
+    let cores = frame
+        .layout
+        .cells()
+        .map(|(core, cell)| (cell.cpu, core.core))
+        .collect();
+    let mut state = engine::state::RunState::new(engine::state::Setup {
+        steps: vec![engine::state::StepSetup {
+            kind: engine::test::Kind::AllCores,
+            layout: Some(engine::state::Layout::Selected {
+                cpus: cpus.iter().copied().collect(),
+            }),
+        }],
+        on_failure: engine::sequence::OnFailure::GoOn,
+        cpus,
+        cores,
+    });
+    state.apply(&engine::supervisor::RunEvent {
+        generation: 1,
+        at: Duration::ZERO,
+        kind: engine::supervisor::EventKind::Started,
+    });
+    crate::run_view_model::map::map_view(
+        frame,
+        &crate::run_view_model::map::MapInput {
+            state: &state,
+            snapshot: &crate::run::Snapshot::default(),
+            ranks: None,
+            chosen,
+            unit: crate::words::format::TemperatureUnit::Celsius,
+        },
+    )
+}
+
+/// The history of `machine` and the run that plays, every record whole, the one of the run alone
+/// live.
+fn one_run_live(app: &Application, machine: Machine) {
+    let records = records(app);
+    let live = records
+        .iter()
+        .filter(|(_, loaded)| loaded.status == engine::record::Status::Live)
+        .count();
+    assert_eq!(live, 1, "one run live: {records:?}");
+    assert_eq!(
+        records.len(),
+        super::seed::history(machine, 1_796_116_500_000).len() + 1,
+        "{machine:?}'s history and the run"
+    );
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_scripted_runs_play_take_injections_stop_and_switch() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::new(7).expect("state 6"),
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+
+    a_run_plays_takes_an_injection_speeds_up_and_stops(&app, &window);
+    quick_switches_leave_one_run_and_whole_records(&app);
+    the_reseed_waits_for_a_slow_writer(&app);
+    a_freeze_shows_the_card_of_the_run(&app, &window);
+    window.destroy();
+}
+
+/// State 6 on A plays live, takes an injection, refuses another, runs faster and stops; its record replays the verdict.
+fn a_run_plays_takes_an_injection_speeds_up_and_stops(app: &Application, window: &Window) {
+    let run = app.stress_run().clone();
+    let at = |machine, number| at(app, machine, number);
+    // "6 · Running, no errors" on A goes on live from 28 min 15 s.
+    until(Duration::from_secs(30), "state 6 on A", || {
+        at(Machine::Desktop, 7)
+            && run.lifecycle() == Lifecycle::Live
+            && run.elapsed() >= 28 * 60 + 15
+    });
+    // The run view shows its header; another view shows the banner.
+    let view = window.test_view();
+    until(Duration::from_secs(10), "the run's header", || {
+        view.shows_run()
+            && view
+                .run_view()
+                .header()
+                .is_some_and(|header| header.pill.0 == "Running")
+    });
+    gtk::prelude::WidgetExt::activate_action(
+        window,
+        "win.show-view",
+        Some(&"sensors".to_variant()),
+    )
+    .expect("the action");
+    let banner = window.banner().expect("the banner");
+    assert!(
+        banner.starts_with("Core by Core is running, ") && banner.ends_with(", no errors so far"),
+        "{banner}"
+    );
+    assert!(!window.test_needs_attention());
+    // An injection, the Test page marked; one the run refuses.
+    app.activate_action("demo-simulate", Some(&"wrong-result".to_variant()));
+    until(Duration::from_secs(10), "the injected error", || {
+        run.errors() == 1 && window.test_needs_attention()
+    });
+    gtk::prelude::WidgetExt::activate_action(window, "win.show-view", Some(&"test".to_variant()))
+        .expect("the action");
+    assert!(window.banner().is_none() && !window.test_needs_attention());
+    // Ctrl+. opens "Stop the Test?"; "Keep Testing" keeps it running.
+    gtk::prelude::WidgetExt::activate_action(window, "win.stop-test", None).expect("the action");
+    until(Duration::from_secs(5), "the alert", || window.dialog_open());
+    window.close_dialog();
+    pass(Duration::from_millis(300));
+    assert_eq!(run.lifecycle(), Lifecycle::Live);
+    app.activate_action("demo-simulate", Some(&"memory-error".to_variant()));
+    let toast = window.last_toast().and_then(|toast| toast.title());
+    assert_eq!(
+        toast.as_deref(),
+        Some("Memory errors need a running memory test.")
+    );
+    // The speed: a minute a second.
+    let before = run.elapsed();
+    app.activate_action("demo-speed", Some(&60_u32.to_variant()));
+    until(Duration::from_secs(10), "the faster clock", || {
+        run.elapsed() >= before + 60
+    });
+    // The stop: failed, then stopped; the record replays it. An alert left open closes once the
+    // run can no longer be stopped.
+    gtk::prelude::WidgetExt::activate_action(window, "win.stop-test", None).expect("the action");
+    until(Duration::from_secs(5), "the alert", || window.dialog_open());
+    run.stop(StopRequest::User);
+    until(
+        Duration::from_secs(5),
+        "the alert closed by the stop",
+        || !window.dialog_open(),
+    );
+    until(Duration::from_secs(20), "the end", || {
+        run.lifecycle() == Lifecycle::Ended
+    });
+    let Some(End::Finished {
+        directory,
+        outcome: Some(outcome),
+        not_saved: None,
+    }) = run.end()
+    else {
+        panic!("{:?}", run.end());
+    };
+    assert_eq!(outcome.verdict, Verdict::Failed);
+    assert!(matches!(
+        outcome.then,
+        Some(engine::state::Then::Stopped { .. })
+    ));
+    let loaded = engine::record::load(&directory).expect("the record loads");
+    assert_eq!(loaded.state.outcome(), Some(outcome.as_ref()));
+    // The verdict card, then "Done" brings the chooser back.
+    until(Duration::from_secs(10), "the verdict card", || {
+        view.run_view()
+            .verdict()
+            .is_some_and(|card| card.title == "Failed")
+            && view.run_view().header().is_none()
+    });
+    view.activate_action("test.dismiss-run", None)
+        .expect("the action");
+    assert!(!view.shows_run());
+    app.activate_action("demo-speed", Some(&1_u32.to_variant()));
+}
+
+/// A, B, C, A within a second, during a run and during its stop and save: one run live, every record whole.
+fn quick_switches_leave_one_run_and_whole_records(app: &Application) {
+    let run = app.stress_run().clone();
+    let at = |machine, number| at(app, machine, number);
+    // A, B, C, A within a second during the play: A's run again, alone, every record whole.
+    app.activate_action("demo-state", Some(&8_u32.to_variant()));
+    until(Duration::from_secs(30), "state 7 on A", || {
+        at(Machine::Desktop, 8) && run.lifecycle() == Lifecycle::Live
+    });
+    for letter in ["b", "c", "a"] {
+        app.activate_action("demo-machine", Some(&letter.to_variant()));
+        pass(Duration::from_millis(150));
+    }
+    until(Duration::from_secs(30), "state 7 on A again", || {
+        at(Machine::Desktop, 8) && run.lifecycle() == Lifecycle::Live
+    });
+    one_run_live(app, Machine::Desktop);
+
+    // The same while a run stops and saves: "8 · Stopping" ends 8 s after its moment.
+    app.activate_action("demo-state", Some(&9_u32.to_variant()));
+    until(Duration::from_secs(30), "state 8 on A", || {
+        at(Machine::Desktop, 9) && run.lifecycle() == Lifecycle::Ending
+    });
+    app.activate_action("demo-speed", Some(&10_u32.to_variant()));
+    pass(Duration::from_millis(700));
+    for letter in ["b", "c", "a"] {
+        app.activate_action("demo-machine", Some(&letter.to_variant()));
+        pass(Duration::from_millis(150));
+    }
+    until(Duration::from_secs(30), "state 8 on A again", || {
+        at(Machine::Desktop, 9) && run.lifecycle() == Lifecycle::Ending
+    });
+    one_run_live(app, Machine::Desktop);
+    app.activate_action("demo-speed", Some(&1_u32.to_variant()));
+}
+
+/// A writer slower than the save bound, and quick switches after it: the reseed that applies waits
+/// for it whichever switch took it, and nothing of the old record comes back.
+fn the_reseed_waits_for_a_slow_writer(app: &Application) {
+    let run = app.stress_run().clone();
+    let at = |machine, number| at(app, machine, number);
+    // A writer slower than the save bound: the reseed waits for it, and nothing of the old
+    // record comes back.
+    super::player::SLOW_WRITER.store(true, std::sync::atomic::Ordering::Release);
+    app.activate_action("demo-state", Some(&10_u32.to_variant()));
+    until(Duration::from_secs(30), "state 9 on A", || {
+        at(Machine::Desktop, 10)
+    });
+    until(
+        Duration::from_secs(20),
+        "the end, not saved in time",
+        || run.lifecycle() == Lifecycle::Ended,
+    );
+    super::player::SLOW_WRITER.store(false, std::sync::atomic::Ordering::Release);
+    let Some(End::Finished {
+        directory,
+        not_saved: Some(_),
+        ..
+    }) = run.end()
+    else {
+        panic!("{:?}", run.end());
+    };
+    assert!(
+        !directory.join(engine::record::RESULT).exists(),
+        "the writer is still busy"
+    );
+    // Three choices in quick succession: the first takes the writer, the last reseeds.
+    for machine in ["c", "d", "b"] {
+        app.activate_action("demo-machine", Some(&machine.to_variant()));
+        pass(Duration::from_millis(150));
+    }
+    until(Duration::from_secs(30), "state 9 on B", || {
+        at(Machine::HybridLaptop, 10)
+    });
+    assert!(!directory.exists(), "the old record is gone");
+    pass(Duration::from_secs(3));
+    assert!(!directory.exists(), "nothing of the old record came back");
+    let names: Vec<_> = records(app)
+        .into_iter()
+        .map(|(directory, _)| directory)
+        .collect();
+    assert!(!names.contains(&directory));
+}
+
+/// The freeze: the run goes, and the chooser shows the card of the run that did not finish.
+fn a_freeze_shows_the_card_of_the_run(app: &Application, window: &Window) {
+    let run = app.stress_run().clone();
+    let at = |machine, number| at(app, machine, number);
+    // The freeze: the chooser's card for the run that did not finish.
+    app.activate_action("demo-state", Some(&7_u32.to_variant()));
+    until(Duration::from_secs(30), "state 6 on B", || {
+        at(Machine::HybridLaptop, 7) && run.lifecycle() == Lifecycle::Live
+    });
+    app.activate_action("demo-simulate", Some(&"freeze".to_variant()));
+    until(Duration::from_secs(10), "the freeze", || {
+        run.lifecycle() == Lifecycle::Idle
+            && window
+                .last_toast()
+                .and_then(|toast| toast.title())
+                .is_some_and(|title| title == super::simulate::FROZEN)
+    });
+    assert!(window.test_view().shows_interrupted());
+}
+
+/// Whether the demo applied state `number` on `machine` and its run plays.
+fn at(app: &Application, machine: Machine, number: u32) -> bool {
+    app.demo_applied() == Some((machine, State::new(number).expect("a state")))
+        && app.demo_playing().is_some()
 }

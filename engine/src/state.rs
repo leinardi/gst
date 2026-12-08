@@ -29,10 +29,10 @@ use crate::{
     plan::{Plan, Span, Turn, Work},
     sequence::OnFailure,
     supervisor::{
-        Abort, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
-        UnitResult,
+        Abort, CpuSelfTests, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop,
+        StopReason, Unit, UnitResult,
     },
-    test::{CoreRef, Kind},
+    test::{CoreRef, Kind, Pattern},
 };
 
 /// How many errors are kept with their details; past it they are only counted.
@@ -63,6 +63,13 @@ pub enum Layout {
     Memory {
         /// The worker's threads: the first this many CPUs show "Running".
         threads: u32,
+        /// The rounds, when the test runs a number of them (a record written before this field
+        /// loads with none).
+        #[serde(default)]
+        rounds: Option<u64>,
+        /// The pattern tests of a round, in order.
+        #[serde(default)]
+        patterns: Vec<Pattern>,
     },
 }
 
@@ -87,6 +94,11 @@ impl Layout {
             },
             Work::Memory(memory) => Self::Memory {
                 threads: memory.threads,
+                rounds: match plan.span {
+                    Span::Rounds(rounds) => Some(u64::from(rounds)),
+                    Span::Time(_) | Span::UntilStopped | Span::Settle { .. } => None,
+                },
+                patterns: memory.patterns.as_slice().to_vec(),
             },
         }
     }
@@ -273,6 +285,8 @@ pub struct ErrorEntry {
     pub error: RunError,
     /// The time into the run.
     pub at: Duration,
+    /// The time into its step: "Time into the test".
+    pub into_step: Duration,
     /// The step, from 0.
     pub step: usize,
     /// The logical CPUs it concerns; none for memory and the kernel.
@@ -281,6 +295,8 @@ pub struct ErrorEntry {
     pub temperature: Option<i64>,
     /// The clock of its CPU in the last sample, in kHz, for an error on one CPU.
     pub clock_khz: Option<u64>,
+    /// The FFT length in K its CPU's Mlucas ran, as the engine's start told it.
+    pub fft_kilo: Option<u32>,
 }
 
 /// The errors so far, counted as the sentences count them.
@@ -307,6 +323,14 @@ pub enum LogKind {
         round: u64,
         /// Whether it had an error.
         failed: bool,
+    },
+    /// "Memory round {r}[ of {R}] finished", or "Memory rounds {a} to {b} finished" for a report
+    /// that covered several.
+    MemoryRound {
+        /// The first round, from 1.
+        first: u64,
+        /// The last one.
+        last: u64,
     },
     /// "Took {size} of memory; {x} GiB of it could be locked in place".
     MemoryTaken {
@@ -339,6 +363,39 @@ pub enum LogKind {
     SwitchedToBattery,
     /// "Ended: {verdict}", always the last line.
     Ended(Verdict),
+}
+
+/// What the memory worker last reported, for the memory card (ui.md, "Memory card").
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct MemoryDetail {
+    /// Bytes moved so far.
+    pub bytes: u64,
+    /// Bytes per second.
+    pub rate: u64,
+    /// The pattern test of the slowest thread.
+    pub test: Option<Pattern>,
+    /// The round the slowest thread is in, from 0.
+    pub round: Option<u64>,
+    /// System swap in use, in KiB.
+    pub swap_used_kib: Option<u64>,
+    /// System swap, in KiB.
+    pub swap_total_kib: Option<u64>,
+    /// The stall rate of the system, in percent.
+    pub pressure: Option<f64>,
+    /// Memory available, in KiB.
+    pub available_kib: Option<u64>,
+    /// The rounds every thread finished, as logged.
+    pub rounds_finished: u64,
+}
+
+/// The self-tests one CPU completed in a step (rule 27): a passed radix set of Mlucas on it, or a
+/// passed diagnostic test of OpenDCDiag on its CPUs.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SelfTests {
+    /// How many.
+    pub count: u64,
+    /// The time into the run of the last one.
+    pub last: Duration,
 }
 
 /// A line of the event log and its time into the run.
@@ -382,6 +439,12 @@ struct Track {
     turns_in_round: (u64, usize),
     memory_progress: u64,
     preparing: Option<(u64, u64)>,
+    locked_bytes: Option<u64>,
+    memory: Option<MemoryDetail>,
+    rounds_finished: u64,
+    self_tests: BTreeMap<u32, SelfTests>,
+    /// When it started, into the run.
+    started: Option<Duration>,
 }
 
 impl Track {
@@ -396,6 +459,11 @@ impl Track {
             turns_in_round: (0, 0),
             memory_progress: 0,
             preparing: None,
+            locked_bytes: None,
+            memory: None,
+            rounds_finished: 0,
+            self_tests: BTreeMap::new(),
+            started: None,
         }
     }
 }
@@ -419,6 +487,8 @@ pub struct RunState {
     /// The CPUs that had an error, in any step.
     failed_cpus: BTreeSet<u32>,
     first_kind: BTreeMap<u32, ErrorKind>,
+    /// The FFT length in K each CPU's Mlucas runs, as its last start told it.
+    fft: BTreeMap<u32, u32>,
     log: VecDeque<LogEntry>,
     dropped_log: u64,
     cut: Option<Cut>,
@@ -449,6 +519,7 @@ impl RunState {
             unit_failed: false,
             failed_cpus: BTreeSet::new(),
             first_kind: BTreeMap::new(),
+            fft: BTreeMap::new(),
             log: VecDeque::new(),
             dropped_log: 0,
             cut: None,
@@ -524,6 +595,13 @@ impl RunState {
             .collect()
     }
 
+    /// The errors of each step, counted without the cap of [`Self::errors`]: the steps strip
+    /// marks every step that had one.
+    #[must_use]
+    pub fn step_errors(&self) -> Vec<u64> {
+        self.tracks.iter().map(|track| track.errors).collect()
+    }
+
     /// The step that runs or last ran, from 0.
     #[must_use]
     pub const fn step(&self) -> Option<usize> {
@@ -549,6 +627,50 @@ impl RunState {
             return None;
         }
         self.track().and_then(|track| track.preparing)
+    }
+
+    /// The bytes the memory test of the step that runs or last ran could lock in place; none
+    /// before it has taken its memory.
+    #[must_use]
+    pub fn locked_bytes(&self) -> Option<u64> {
+        self.track()?.locked_bytes
+    }
+
+    /// What the memory worker of the step that runs or last ran last reported; none before its
+    /// first report.
+    #[must_use]
+    pub fn memory(&self) -> Option<MemoryDetail> {
+        let track = self.track()?;
+        track.memory.clone().map(|memory| MemoryDetail {
+            rounds_finished: track.rounds_finished,
+            ..memory
+        })
+    }
+
+    /// The self-tests `cpu` completed in the step that runs or last ran; none for a CPU that ran
+    /// none (rule 27).
+    #[must_use]
+    pub fn self_tests(&self, cpu: u32) -> Option<SelfTests> {
+        self.track()?.self_tests.get(&cpu).copied()
+    }
+
+    /// The self-tests of every CPU in the step that runs or last ran, for the record
+    /// ([`EventKind::SelfTests`]).
+    #[must_use]
+    pub fn self_tests_of_step(&self) -> Vec<CpuSelfTests> {
+        self.track()
+            .map(|track| {
+                track
+                    .self_tests
+                    .iter()
+                    .map(|(cpu, tests)| CpuSelfTests {
+                        cpu: *cpu,
+                        count: tests.count,
+                        last: tests.last,
+                    })
+                    .collect()
+            })
+            .unwrap_or_default()
     }
 
     /// The Core by Core turn that runs, and how far into it.
@@ -638,7 +760,7 @@ impl RunState {
                 skipped,
                 rounds,
             } => core_by_core(track, turns, skipped, *rounds, cpu),
-            Layout::Memory { threads } => {
+            Layout::Memory { threads, .. } => {
                 let running = live
                     && self.phase == Phase::Running
                     && self
@@ -673,12 +795,20 @@ impl RunState {
                     },
                 );
             }
+            // The size a CPU's Mlucas runs, for the rows of its errors.
+            EventKind::EngineStarted {
+                unit: Unit::Cpu(cpu),
+                fft_kilo: Some(kilo),
+                ..
+            } => {
+                self.fft.insert(*cpu, *kilo);
+            }
             // A sample changes nothing: the supervisor stamps errors and reports throttling. A
             // settled temperature is the cooling result's (engine::cooling::Analysis).
-            EventKind::Sample(_)
-            | EventKind::EngineStarted { .. }
-            | EventKind::Verified { .. }
-            | EventKind::Settled(_) => {}
+            EventKind::Sample(_) | EventKind::EngineStarted { .. } | EventKind::Settled(_) => {}
+            EventKind::Verified { unit } => self.on_verified(*unit, at),
+            EventKind::SelfTests(tally) => self.on_self_tests(tally),
+            EventKind::MemoryRound { first, last } => self.on_memory_round(*first, *last, at),
             EventKind::TurnStarted { round, core, cpus } => {
                 if let Some(track) = self.track_mut() {
                     let index = if track.turns_in_round.0 == *round {
@@ -718,6 +848,9 @@ impl RunState {
                 if self.phase == Phase::Preparing {
                     self.phase = Phase::Running;
                 }
+                if let Some(track) = self.track_mut() {
+                    track.locked_bytes = Some(*locked_bytes);
+                }
                 self.push_log(
                     at,
                     LogKind::MemoryTaken {
@@ -726,12 +859,7 @@ impl RunState {
                     },
                 );
             }
-            EventKind::MemoryProgress { errors, .. } => {
-                if let Some(track) = self.track_mut() {
-                    track.memory_progress = track.memory_progress.max(*errors);
-                }
-                self.counts.memory = self.tracks.iter().map(|track| track.memory_progress).sum();
-            }
+            EventKind::MemoryProgress { .. } => self.on_memory_progress(&event.kind),
             EventKind::Error(error) => self.on_error(error, at),
             EventKind::Ended { unit, result } => {
                 if *result == UnitResult::Failed {
@@ -798,6 +926,7 @@ impl RunState {
         };
         self.step = Some(step);
         self.tracks[step].state = StepState::Running;
+        self.tracks[step].started = Some(self.time_into_run(at));
         let takes_memory = matches!(
             self.setup.steps[step].kind,
             Kind::Memory | Kind::ProcessorAndMemory
@@ -822,6 +951,88 @@ impl RunState {
             }
         }
         None
+    }
+
+    fn on_memory_progress(&mut self, kind: &EventKind) {
+        let &EventKind::MemoryProgress {
+            bytes,
+            rate,
+            errors,
+            test,
+            round,
+            swap_used_kib,
+            swap_total_kib,
+            pressure,
+            available_kib,
+        } = kind
+        else {
+            return;
+        };
+        if let Some(track) = self.track_mut() {
+            track.memory_progress = track.memory_progress.max(errors);
+            track.memory = Some(MemoryDetail {
+                bytes,
+                rate,
+                test,
+                round,
+                swap_used_kib,
+                swap_total_kib,
+                pressure,
+                available_kib,
+                rounds_finished: 0,
+            });
+        }
+        self.counts.memory = self.tracks.iter().map(|track| track.memory_progress).sum();
+    }
+
+    fn on_self_tests(&mut self, tally: &[CpuSelfTests]) {
+        if let Some(track) = self.track_mut() {
+            track.self_tests = tally
+                .iter()
+                .map(|tests| {
+                    let counted = SelfTests {
+                        count: tests.count,
+                        last: tests.last,
+                    };
+                    (tests.cpu, counted)
+                })
+                .collect();
+        }
+    }
+
+    fn on_memory_round(&mut self, first: u64, last: u64, at: Duration) {
+        if let Some(track) = self.track_mut() {
+            track.rounds_finished = track.rounds_finished.max(last);
+        }
+        self.push_log(at, LogKind::MemoryRound { first, last });
+    }
+
+    /// A self-test passed: on its CPU (Mlucas), or on each CPU of the diagnostic. The memory
+    /// worker's verified seconds are no self-tests.
+    fn on_verified(&mut self, unit: Unit, at: Duration) {
+        let at = self.time_into_run(at);
+        let cpus: Vec<u32> = match unit {
+            Unit::Cpu(cpu) => vec![cpu],
+            Unit::Diagnostic => match self
+                .step
+                .and_then(|step| self.setup.steps.get(step))
+                .and_then(|setup| setup.layout.as_ref())
+            {
+                Some(Layout::Selected { cpus }) => cpus.iter().copied().collect(),
+                Some(Layout::CoreByCore { .. } | Layout::Memory { .. }) | None => Vec::new(),
+            },
+            Unit::Memory | Unit::Machine => Vec::new(),
+        };
+        if let Some(track) = self.track_mut() {
+            for cpu in cpus {
+                let tests = track
+                    .self_tests
+                    .entry(cpu)
+                    .or_insert(SelfTests { count: 0, last: at });
+                tests.count += 1;
+                tests.last = at;
+            }
+        }
     }
 
     fn on_turn_ended(
@@ -895,13 +1106,22 @@ impl RunState {
                 turn.failed = true;
             }
         }
+        let fft_kilo = cpus.first().and_then(|cpu| self.fft.get(cpu)).copied();
+        let into_run = self.time_into_run(at);
+        let into_step = self
+            .tracks
+            .get(step)
+            .and_then(|track| track.started)
+            .map_or(into_run, |started| into_run.saturating_sub(started));
         let entry = ErrorEntry {
             error: error.clone(),
-            at: self.time_into_run(at),
+            at: into_run,
+            into_step,
             step,
             cpus,
             temperature: error.temperature,
             clock_khz: error.clock_khz,
+            fft_kilo,
         };
         if self.errors.len() < ERROR_CAP {
             self.errors.push(entry.clone());

@@ -1,0 +1,53 @@
+using Gtk 4.0;
+using Adw 1;
+// The errors section (ui.md 2066 to 2130): its heading; without errors a card with a check icon and
+// a sentence; with errors a boxed list per error, oldest first, which the view adds.
+template $StressErrorsSection: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    spacing: 12;
+
+    accessibility {
+      label: _("Errors");
+    }
+
+    Label heading {
+      xalign: 0;
+
+      styles [
+        "heading",
+      ]
+    }
+
+    Box empty {
+      spacing: 12;
+
+      styles [
+        "card",
+        "run-card",
+      ]
+
+      Image {
+        icon-name: "gst-state-passed-symbolic";
+        valign: start;
+        accessible-role: presentation;
+
+        styles [
+          "tone-success",
+        ]
+      }
+
+      Label none {
+        xalign: 0;
+        wrap: true;
+        hexpand: true;
+      }
+    }
+
+    Box rows {
+      orientation: vertical;
+      spacing: 12;
+      visible: false;
+    }
+  };
+}

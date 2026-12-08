@@ -467,13 +467,35 @@ so that the journal, which keeps no samples, replays to the same state.
   sample counts none), and the first sample without a rise, or the end of the run, reports it as
   `Throttled`, logged as "the CPU throttled for 14 s".
 - **The event log** keeps its newest 400 lines (`LOG_CAP`, the most ui.md shows); "Ended: …" is
-  always the last. The memory worker's rounds are not logged yet: the supervisor does not report
-  them.
+  always the last.
+- **Memory rounds**: the supervisor logs `MemoryRound { first, last }` when the lowest completed
+  count over the worker's threads (`progress`, `threads[].rounds`) passes the last round logged,
+  one event per report however many rounds it covers, and at `done` the rounds up to
+  `done.rounds` not logged yet, never beyond. A finished round is never inferred from the round a
+  thread is in: a thread can end its only round still reporting round 0. The counts are untrusted:
+  a report whose counts are above the plan's rounds, above what the bytes it reports allow (a
+  thread's round moves its part, `bytes / threads` of the `started` line, at least once, so the
+  sum of the counts times the part is at most the bytes moved; at `done`, every thread's part
+  `done.rounds` times), for threads the `started` line did not announce, or going down, is
+  counted as malformed (logged once) and its counts ignored; a `done.rounds` lower than a round
+  already logged leaves the log as it is (published events are never retracted) and is logged as a
+  warning. Rounds feed the event log and the memory card only; the verdict stays on the pass rule
+  of "The worker's protocol".
+  `MemoryProgress` carries the slowest thread's pattern test and the round it is in, system swap
+  in use and its size, the pressure and the available memory, all optional in the journal so a
+  record written before them loads (format 1 unchanged); the `Layout` of a Memory step adds its
+  rounds and its pattern tests the same way.
+- **Self-tests** (rule 27): `RunState::self_tests` counts, per CPU and per step, the verified
+  reports of Mlucas on that CPU and of OpenDCDiag on each of its CPUs, with the time of the last;
+  the memory worker's seconds are no self-tests. The journal keeps no verified report, so the
+  recorder writes each step's counts as one `SelfTests` line before its `Finished`, and a record
+  replays to the counts the live state had (a step cut by a freeze has none).
 - **Nothing verified**: a step that reached its scheduled end with an engine that proved nothing
   (every diagnostic test skipped, a Mlucas that verified no radix set) is Aborted, with the reason
   `NothingVerified`; never a pass. Without a stop a step passes only when every unit the supervisor
   ended passed, so a CPU one of whose processes verified nothing does not pass the run. Decided with
-  the user on 2026-12-04; ui.md gains its short reason and sentence in M4b.
+  the user on 2026-12-04; its short reason and sentence are in ui.md ("Safety stops"), as are those
+  of the supervisor's other aborts.
 
 ### Safety stops and warnings
 
@@ -541,8 +563,10 @@ Anything else holds the clock below its highest at a temperature below the limit
 power takes no part: most machines have no power sensor without root ([spike
 3](internal/research/spikes/05-cpu-heat.md), finding 6). `Analysis` follows the events of a run and
 gives the result of a Cooling test that ended as scheduled, settled or at its maximum; a run stopped
-or aborted has none (ui.md, "Cooling result card"). The harness prints it for a run of one Cooling
-test; the card, also after a sequence whose last step is Cooling, is M4b's.
+or aborted has none (ui.md, "Cooling result card"). `session::LastStepCooling` feeds it the events
+of a run's last step when that step is a Cooling test that can run here (the generation of the last
+start of the supervisor), so a sequence that ends with Cooling gives the same result as a Cooling
+test on its own; the harness prints it, and the window shows it on its card.
 
 | Number | Value | Source |
 | --- | --- | --- |
@@ -602,8 +626,9 @@ gives the Test view no "Last run" caption but can still be its interrupted card.
   they are dropped and counted; starts, stops, aborts, ends and the verdict are never dropped, so
   a writer that recovers still writes the run's end and its errors before `result.json`.
 - **What the journal keeps**: one `Line` per line, an event or a checkpoint, each with `format` 1
-  in the files around it. No sample (they go to `samples.csv`), no verified report, and of the
-  memory worker's progress only the latest, at each checkpoint and before the run's end. Errors,
+  in the files around it. No sample (they go to `samples.csv`), no verified report (each step's
+  self-tests per CPU are one `SelfTests` line before its `Finished`), and of the memory worker's
+  progress only the latest, at each checkpoint and before the run's end. Errors,
   stops, aborts and ends are synced (`fdatasync`) as they are written, so an error survives a
   reset once its line is written: the window is the time the writer takes to reach it, a few
   milliseconds unless it is behind. A checkpoint every 10 s (`CHECKPOINT`), synced too, carries
@@ -622,7 +647,9 @@ gives the Test view no "Last run" caption but can still be its interrupted card.
   descriptor of the recorder's, never the writer's. Past the bound it reports "The record was not
   saved within 5 s" with the verdict, which the caller shows, and the writer is left to finish: it
   may publish `result.json` later, and then that file holds the verdict already reported, the
-  terminal lines are written before it and nothing after it. `result.json` goes to a temporary
+  terminal lines are written before it and nothing after it. `finish` returns, beside the outcome,
+  a `WriterDone` that resolves when the writer thread has exited: at once after a save within the
+  bound, and after the late publication otherwise. `result.json` goes to a temporary
   file, synced, renamed, and the directory synced.
 - **Loading** (`record::load`): a record whose `live.lock` is held is live. Otherwise
   `result.json`, when present and parseable, is authoritative; else the valid prefix of the
@@ -644,11 +671,17 @@ holds the lock until the record has ended, across every step, so no other run st
 steps of a sequence (each start of the supervisor gets a share of it, `ActiveRun::share`, a
 duplicate of the locked descriptor). While the run's state has a next step it makes the step's
 directory below `$XDG_RUNTIME_DIR/gst`, starts a sampler and the supervisor (each step a
-generation), records each event and hands it on, and ends at `Finished`. A flag (set by SIGINT or
-SIGTERM in the harness) stops the run as the user would, which also ends a sequence; set before a
-step starts, the step is recorded as started and stopped at once with no engine started, so the run
-still ends Stopped and is saved. The record is ended within the save bound whatever happens. A step
-that cannot start after the first leaves the record without a verdict, so it loads as interrupted.
+generation), records each event and hands it on, and ends at `Finished`. A `session::Stop` stops
+the run, which also ends a sequence: it holds no request or one `StopRequest`, "Stop" (`User`, also
+SIGINT or SIGTERM in the harness through `stop_on_signals`), the window closed (`WindowClosed`) or
+GST quit (`Quit`); the first request wins and is the stop the run logs. Requested before a step
+starts, the step is recorded as started and stopped at once for that reason with no engine
+started, so the run still ends Stopped and is saved. The record is ended within the save bound
+whatever happens, and `Ended::writer` (a `WriterDone`) resolves once the record's writer thread
+has exited, which a caller that reuses or deletes the directory waits for. A step that cannot
+start after the first leaves the record without a verdict, so it loads as interrupted. The
+`Environment` is `Send` (its sampler sources are made by a `Send` closure), so the application
+builds it off its main thread and moves it to the thread that runs the session.
 
 ## The memory worker
 
@@ -737,13 +770,17 @@ in `engine`.
 | --- | --- | --- |
 | `preparing` | Once a second while the baseline is taken and the memory is filled, and at once when the fill pauses, changes why or resumes | `phase` (`baseline`, `fill`), `bytes` made resident, `target_bytes`, `locked_bytes`, `paused` (`null`, `pressure`, `available`, `telemetry`) |
 | `started` | Once, when the fill and the locking are done and the tests begin | `bytes`, `threads`, `tests`, `seed`, `mapping` and `thread_ranges` (`start`, `end`), `locked_bytes`, `lock_limit_bytes` (`null` when unlimited), `huge_pages_advised`, `oom_score_adj`, `pressure` (`available`, `unavailable`), `baseline_stall_percent`, `baseline_swap_kib` (`null` when unreadable), `baseline_swap_in_kib_per_sec` |
-| `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `system_swap_kib`, `swap_in_kib` (read back from swap since the test began), `pressure` (the stall rate over the last second, in percent), `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round` and `sweeps` |
+| `progress` | Once a second while the tests run | `bytes` moved, `rate` (bytes per second), `errors`, `swap_kib` (own `VmSwap`), `system_swap_kib`, `system_swap_total_kib`, `swap_in_kib` (read back from swap since the test began), `pressure` (the stall rate over the last second, in percent), `available_kib`, `huge_pages_kib` (read every fifth second), `threads`: per thread `test`, `round`, `sweeps` and `rounds` (completed) |
 | `error` | A wrong word, for the first `--error-details` (200) | `test`, `thread`, `round`, `address`, `source` (the word a copy test copied, else `null`), `expected`, `actual`, `difference`, `reread` and `reread_kind` (`same`, `correct`, `other`) |
 | `notice` | A warning that is not an error | `kind` (`unknown-command`, `pressure-unavailable`), `detail` (at most 80 characters) |
 | `done` | Last, once | `reason`, `huge_pages_kib` (read before the mapping is dropped), `errors` (all of them), `detailed_errors`, `bit_histogram` (`[bit, count]` for every bit ever wrong), `rounds` completed by every thread, `bytes`, `notices` |
 
 `sweeps` counts the completed verification sweeps over all of a thread's words (the two halves of
-the copy test count as one); the fault injector waits on it.
+the copy test count as one); the fault injector waits on it. `rounds` counts the thread's
+completed rounds; a report reads every thread's count first and the bytes moved after them, so a
+round that ends while the report is collected can only make `bytes` larger than the counts need,
+never smaller. `rounds` and `system_swap_total_kib` extend version 1: the parser reads a line
+without them, with none.
 
 Commands are lines on standard input, read by one thread: `stop`. The end of standard input is a
 stop too: the application is gone. Any other line is a `notice`, counted in `done`; lines are read
@@ -817,6 +854,49 @@ index.
 - **At most one update a second** reaches the widgets from samples; errors and changes of phase
   arrive at once.
 
+### The run's bridge
+
+`StressRun` (`src/run/`), owned by `StressApplication`, is the one place a run lives. A start
+takes a new run number, plans the request and builds the `Environment` off the main thread (the
+machine's facts, the engines in the profile's `libexec`, the runs and runtime directories,
+`Bounds::DEFAULT`, `SystemClock`), and moves them to a thread "gst-run" that calls
+`session::run`. The session's callback hands every event, samples too, to a reducer thread
+"gst-run-reduce" over an unbounded `std::sync::mpsc` channel, so the session never waits on the
+window. The reducer applies them to a `RunState` of its own and keeps what results need: each
+sensor's series and the mean clock's (with the highest clock, and the mean of each kind of core on a
+processor with two), in time buckets of their lowest and highest value so peaks survive. Every
+line keeps the whole run in at most 1,200 buckets, one second wide at first and doubled whenever
+there are more; the lines the graph draws (temperatures, power and the clocks) keep, besides,
+every second of the last two hours, in shared chunks of 600 buckets so a snapshot copies the
+chunks' handles, not their values, the older chunks dropped. A line so takes at most about 9,000
+buckets of 24 bytes, about 210 KiB, however long the run. The phases of the run for the graph
+(each Core by Core turn, each memory round, or in a sequence each step) and each episode of
+throttling are shared with the snapshots until the next one is added; then the lowest, average
+and highest of each; the mean clock of the current step alone, for "Clock against its peak" on a
+finished run; the throttling the processor counted since the first sample, each core once, by its
+first logical CPU; each CPU's latest clock and load; the cooling analysis of a last Cooling step
+(`LastStepCooling`); and the elapsed time, which advances with the run's clock between events
+while the run goes on. It sends the main loop, over one `async-channel`, every event that is not a
+sample at once and a snapshot of the reduced data at most once a second of real time. When the
+session returns it sends the final snapshot, made after every event and sample before it, with
+what the session returned. Every message carries the run number; the main side drops one of an
+earlier run.
+
+A `Runner` is the session or a script of events on its own clock (the demo's runs and the tests),
+behind the same messages; a start in the demo never builds a session, since its machines are
+recordings and the engines would run on the host. `StressRun`'s lifecycle is apart from the run's
+phase: idle, starting, live, ending (the run is over or stopping and the session has not returned:
+it stops engines, saves the record, releases the lock) and ended once the session returned, whatever
+it returned; a refused start goes back to idle. The application holds itself from starting until
+ended, and a start is refused at once while the run is busy, not from the next lock poll (rule 20).
+How each end is told is in ui.md, "When a run cannot start, or its record is not saved".
+
+Until M7 brings its dialog: `app.quit` (Ctrl+Q, the menu) during a run stops it with
+`StopRequest::Quit`, hides the windows and quits once the session has returned; closing the window
+(Ctrl+W, the close button) stops it with `StopRequest::WindowClosed`, hides the window and closes it
+once the session has returned. So a quit is never logged as a closed window, and the process ends
+only after the record is saved (or its save failed, which is logged) and the lock released.
+
 ## Interface
 
 Blueprint files compiled to composite templates, one per window, page, dialog and custom widget. The
@@ -853,6 +933,20 @@ The wall time and the local time zone, which only date things for people, are re
 readers), so that the demo mode can fix both before anything reads them; the time that measures a
 run is `machine::time::Clock`. The local zone may read `/etc/localtime`, so it is read off the
 main thread.
+
+The run view (`src/widgets/run_view.rs`) replaces the chooser in the Test view from the moment
+the run goes live until "Done", or until the next run; a refused start, one that fails before it
+goes live, and the demo's freeze leave the chooser, which reads the history again whenever it comes
+back. What it shows is made without a display by `src/run_view_model.rs` from the run's
+`RunState` and its `Outline` (`src/run/outline.rs`: each step's title, summary and expected time,
+from the request and its plans, kept with the run so the window needs no engine to tell what is
+left), and the view changes a widget only when its text or value changes. The verdict's caption
+dates the run in the local time zone, which the view reads off the main thread once, since it may
+read a file. The window follows the run for the banner on the other views, the needs-attention mark
+on the Test page, and `win.stop-test`, enabled while the run is preparing or running, which opens
+"Stop the Test?" from the header's "Stop" and from Ctrl+. also over another dialog (rule 7). "Run
+Again" starts the request's test or sequence again through the warnings; a sequence of the user's
+is rebuilt from the request's steps, its repeats folded back.
 
 The complete specification of every view is [internal/ui.md](internal/ui.md).
 
@@ -985,6 +1079,90 @@ reset and the limit that keeps one CPU or core to test count only those that can
 dialog never leaves a choice that `Plan::new` refuses with `NoCpus`. The dialog
 (`src/widgets/cpu_chooser.rs`) shows the cells as toggle buttons and emits `changed` after each
 click.
+
+In a run the same structure is the live map (`src/widgets/cpu_map.rs`, `StressCpuMap`). Its
+machine, a `MapFrame` (`src/run_view_model/map.rs`: the layout, the sensor of each core's
+temperature where `coretemp` has one, and whether the machine tells clocks), is made once a run
+with its outline, off the main thread with the plan; `map_view` turns the run's state and the
+latest samples into each cell's state, value and tooltip, each core header's rank and
+temperature, the legend and the Memory test's note, without GTK. The widget builds a box per
+package, group, core and cell, like the chooser, only when the machine changes, and an update
+changes only the cells whose state, value or tooltip changed. The tooltip is also the cell's
+accessible label.
+
+The package, memory and pinned sensors cards follow the same split. A `CardsFrame`
+(`src/run_view_model/cards.rs`), made with the outline, holds what the machine says once: the
+package temperature sensors (the processor's channels with the preferred label of
+`safety::PACKAGE_LABELS`), the limit the processor reports and the stop in force, a real power
+sensor (a power channel of any driver but a graphics card's), what a laptop reports of its power
+limits (the package powercap zone, the short limit first), whether the processor counts its
+throttling, and the memory free at the start. `package_card`, `memory_card` and `pinned` make
+each card's sentences from it, the run's state and the samples; `StressPackageCard` (with its
+drawn `StressTemperatureBar`) and `StressMemoryCard` lay them out and change a value only when
+its text changes. Derived power, its sentence on A and its button wait for M6's dialog, so the
+power of a machine without a sensor reads only the machine's sentence; pinning waits for M6 too,
+so the pinned sensors card shows its hint.
+
+The graph over time is one drawn widget, `StressGraph` (`src/widgets/graph.rs`), in
+`StressGraphCard` with its bar and caption. A `GraphFrame` (`src/run_view_model/graph.rs`), made
+with the outline, holds its panels: the package temperature, the clock (the mean and the highest,
+dashed, or each kind's mean) and a real power sensor, each with its note where the machine has
+none, and the stop in force for the limit line. For each draw the model reduces every line to the
+plot's pixel columns, each column the lowest and highest value of the buckets that overlap it, so a
+one-second peak survives eight hours on 800 pixels. The widget draws a line through the middle of
+each column and fills the envelope between the lowest and highest values, which costs less than
+stroking a line up and down every column (what the first measurements drew). A time shown older
+than the last two hours is drawn from the whole run's buckets, coarser on a long run: "5 Minutes"
+moved back there shows the envelope of those buckets. Only the phases in the time shown are looked
+at, one narrower than a pixel is not shaded, and a label is laid out only for a band wide enough
+for one. The scales, the limit line (drawn when the temperature comes within 16 degrees of it), the
+axis steps, the ranges and their view, the readout and the caption are the model's, tested without
+GTK. The widget keeps the view (the range,
+and its end while the user has moved it back with a click on the overview strip) and draws again
+only when its input changes (a new snapshot, at most once a second while the run goes on, none
+after it), when the view, the pointer or its size change, or when the style manager's accent,
+dark style or contrast change; its colours come from hidden children styled by the CSS. The
+drawing is one image to assistive technology, labelled; the readout is part of the drawing. A
+check on A's 32 CPUs (`make demo-check`, Cairo on a headless weston, which paints the whole
+window each frame) drew an 8-hour run with 4,800 phases in 7.1 ms from layout to paint for the
+whole run, 11.4 ms for the last hour, 8.0 ms for 5 minutes, and moved the readout in 11.5 ms; with
+nothing changing, no frame was drawn in 2 s. Derived power and pinned panels wait for M6.
+
+The errors and the events are two sections under the graph, made by models without GTK. The
+errors' (`src/run_view_model/errors.rs`) make a row per error the state kept, oldest first, but
+the wrong words of one pattern test and round that come one after another share a row with the
+bit histogram of all of them. A processor error's row takes its CPU's core, thread and kind of
+core from the outline's map, the size from the start of its CPU's engine (`ErrorEntry::fft_kilo`),
+the instruction set from its step's Mlucas build (for the Processor Diagnostic the processor's
+widest) and a hang's silence from the step's watchdog; its time into the test counts from the
+step's start, which the state keeps (`ErrorEntry::into_step`). `StressErrorsSection` gives each
+row its own boxed list with an `AdwExpanderRow`, updates a row that changes (a memory row that
+grows) in place, open or closed as it was, and closes them all for a new run;
+`StressBitHistogram` is a small drawn widget, one image to assistive technology labelled with the
+wrong bits, its colours from hidden children. The
+events' model (`src/run_view_model/events.rs`) orders the log's lines newest first by the second
+and, within one second, "Ended: …" first and "Started …" last, and gives each line its step for
+"in round {r}" even when the log's cap dropped the line that began it; `StressEventsSection`
+shows the eight newest or, with "Show All {n} Events", up to 400 in a `GtkListView` on its card,
+and a new run goes back to eight. The Test view makes both again only when the errors kept, the
+run's end, the temperature unit or the log change.
+
+A finished run adds the cooling result card under its verdict and three sections at the end,
+made by `src/run_view_model/result.rs` without GTK from a `ResultFrame` the outline keeps (rule
+4: what applied during the run): the machine's temperature, fan and power sensors by name and
+device, a device numbered where several share a title ("Processor 1"); each step's parameter row,
+from the request and its plan (the instruction set the plan resolved, the memory threads it
+planned); and the hardware and versions as the run started. "Sensors During the Run" takes the
+statistics of the reducer; "Temperature stop" is the stop the run had in force, from the cards'
+frame. The cooling card reads the engine's `CoolingResult` with the series: the package's hottest
+in the first half minute under two power limits, the last half's clock for each kind of core or
+its range, the power sensor's average over the last two minutes, the other sensors' last values.
+`StressCoolingCard` lays out the three limits (stacked in a narrow window) and its rows;
+`StressResultSections` shows the statistics in a `GtkColumnView` on a card, in two columns with a
+dimmed line under each sensor in a narrow window, and the two groups of property rows. The
+demo's Cooling runs hold their clocks as each machine's limit would (`demo::script::Clocking`):
+A's fall as it warms up and it settles on its water sensor, B's and C's are held by one or two
+power limits, and D stays cool at its highest.
 
 ### The sequence file
 
@@ -1229,43 +1407,96 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   13, and the user's sequence "Undervolt Check".
 - **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
   property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
-  machine, state, the four "Before the Start" switches, "Narrow Window" (400 × 820, the wide window
-  1220 × 856) and the style.
+  machine, state, the simulation's speed (1×, 10×, 60×, 600×), the four "Before the Start"
+  switches, "Narrow Window" (400 × 820, the wide window 1220 × 856) and the style; what the panel
+  injects into the running test and its safety stops and freeze are the application's action
+  `app.demo-simulate` (`demo::simulate`), each checked against the run of the shown machine and
+  refused with the panel's line of ui.md, shown as a toast.
   Choosing a state or a machine resets the base of ui.md (the Test view's main page, the switches
   off, no card dismissed, the temperature stop at the machine's default) and writes the machine's
   history again off the main thread, the last choice winning: the jobs run one at a time, and one
-  that is no longer the last stops before it touches the files. The states of M4a are 1 to 5, 14 and
-  15; the others log the milestone that shows them and change nothing. The menu is a development
+  that is no longer the last stops before it touches the files. A run that plays goes first: the
+  demo lets it go at once (its record left without a result) and waits until its session returned;
+  its record's writer (`WriterDone`) goes to a slot the reseed drains under its lock, waiting for
+  each writer to exit, even past the save bound, before it removes the directory, whichever choice
+  took the writer. Choices made meanwhile collapse to the last, and a start in the Test view is a
+  choice too: it takes a ticket, is prepared under the same lock, and plays only if no later choice
+  was made. States 6 to 13, 18 and 19 then play the state's run; 16 and 17 log that they come with
+  M7 and change nothing. The switches a state turns on are not simulations in the run let go.
+- **The scripted runs** (`demo::script`, `demo::player`) go through the run's bridge as a
+  `Runner::Player`, so the window cannot tell them from a session. A scenario plans the state's
+  test on the machine's recording as a real start does, and schedules its events (a turn, a worker,
+  a self-test, the memory worker's progress and rounds, the errors and the stops of the state);
+  samples, one a second, are the recording's values moved by the load of the run's state, never
+  random, so the same scenario gives the same events. The play starts at the state's moment: what
+  comes before is played at once, then the run goes on live on the demo's clock, which the speed
+  control makes faster. Every event goes through `Recorder` into the demo's history, so the run's
+  record replays; "Freeze the Machine" ends it with `Recorder::abandon` (the engine's feature
+  `demo`, never called by a session): the journal synced, the lock released, no `result.json`,
+  so the history shows the card of the interrupted run. A start made in the Test view in the demo
+  plays a script of its test from its beginning. The menu is a development
   tool and, like the harness, speaks English only.
 - **The check** `make demo-check` (`scripts/demo-check.sh`) runs the ignored test
   `demo::check` on the real application and window, on a private headless weston in a private
   D-Bus session that activates nothing: the "Demo" section leads the primary menu, a machine
   chosen twice quickly ends on the second with its history alone, state 1 leaves no history, and
-  "Narrow Window" and the style change the window's width and libadwaita's colour scheme.
+  "Narrow Window" and the style change the window's width and libadwaita's colour scheme. A second
+  test plays the scripted runs: an injection taken and one refused, the speed, a stop whose record
+  replays the verdict, quick changes of machine during a run and during its stop and save, a writer
+  slower than the save bound that the reseed waits for, and the freeze. A third injects eight
+  wrong words into the memory run of state 6 on A: one row with its bit histogram, the rows closed
+  at first, the eight newest events and "Show All {n} Events"; with `GST_CHECK_SHOTS` it saves the
+  shot `memory-error-a`.
 - **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
-  E's only, as ui.md forces it), a state of a later milestone and a state listed twice. Each entry
-  makes four shots a machine, wide and narrow, light and dark, saved as
-  `<state>-<machine>-<width>-<style>.png`, the state's number in the review control's list on two
-  digits. A pure driver orders the run: set a shot up through the review controls' actions, poll
-  its readiness by named conditions, which always check the machine and the state the shot names
-  so that none can pass on another, wait two frames, and save the window through its own renderer
-  with the rounded corners and the shadow; a shot not ready in 20 s, or a run past its deadline,
-  fails naming the shot and the condition, and the process exits with 1. The animations are off
-  and the fonts pinned. `--list-shots` prints the file names, and `--never-ready` adds a last shot
-  that never becomes ready, the check of that failure. `make demo-capture`
-  (`scripts/demo-capture.sh`) runs the installed Devel Flatpak on a private headless weston, in a
-  private D-Bus session and an environment built from scratch, into `_demo/captures/` (not kept in
-  git), and fails unless every listed shot was saved. Each task of M4a adds the states it builds
-  to the manifest, with the readiness of each: the Test view (task 7) adds states 1, 2 and 13 on
-  every machine, each ready once the view shows what it read last of the shot's machine, with the
-  first-start wording for state 1 and the interrupted card for state 13 alone. The captures become
-  M5's screenshots.
+  E's only, as ui.md forces it), a state of M7 and a state listed twice under one scenario. An entry
+  may name a scenario of its state (the graph or the errors scrolled into view, a data case), so
+  that two shots of one state and machine are distinct. A scenario can also be a case of the
+  state's run (`demo::Case`), which the capture asks for through the action `demo-case`, not in
+  the menu: `memory-error` plays state 8 on A as a Memory run with six wrong words scripted into
+  it, its row open and its bit histogram in view. Each entry makes four shots a machine, wide
+  and narrow, light and dark, saved as `<state>-<machine>-<width>-<style>.png` or
+  `<state>-<scenario>-<machine>-<width>-<style>.png`, the state's number in the review control's
+  list on two digits. In a capture the scripted run's clock stands still at the state's moment, so
+  a run never moves on between the shots of its state (a stopping run stays stopping), and a shot of
+  a run is ready only once the run of the state stands at its moment. A pure driver orders the run:
+  set a shot up through the review controls' actions, poll its readiness by named conditions, which
+  always check the machine and the state the shot names so that none can pass on another, wait two
+  frames, and save the window through its own renderer with the rounded corners and the shadow; a
+  shot not ready in 20 s, or a run past its deadline, fails naming the shot and the condition, and
+  the process exits with 1. The animations are off and the fonts pinned. `--list-shots` prints the
+  file names, and `--never-ready` adds a last shot that never becomes ready, the check of that
+  failure. `make demo-capture` (`scripts/demo-capture.sh`) runs the installed Devel Flatpak on a
+  private headless weston, in a private D-Bus session and an environment built from scratch, into
+  `_demo/captures/` (not kept in git), and fails unless every listed shot was saved. Each task of
+  M4a adds the states it builds to the manifest, with the readiness of each: the Test view (task 7)
+  adds states 1, 2 and 13 on every machine, each ready once the view shows what it read last of the
+  shot's machine, with the first-start wording for state 1 and the interrupted card for state 13
+  alone. M4b's run view (task 5) adds the run states 5 to 12 on every machine, each ready once its
+  scripted run stands at its moment. The captures become M5's screenshots.
 
 ## Decided during implementation
 
 Left open on purpose, each settled by the first task that needs it:
 
 - Whether a cell of the CPU map is a widget of its own on machines with hundreds of CPUs, or the map
-  draws itself.
+  draws itself. Settled in M4b: a widget per cell. The criterion: one update of every cell, the
+  change and the frame that shows it, within one frame of the display (16.7 ms at 60 Hz), and no
+  visible stall when the map is built. `make demo-check` prints both: the time to change the
+  widgets, and the frame after it from its layout to its paint (the frame clock's `layout` to
+  `after-paint`), the wait for that frame left out. Measured with the debug build on the
+  development machine (Ryzen 9 5950X), in a window on its GNOME Wayland session, with the GL
+  renderer and the accessibility bus on:
+  - idle: every cell of D (128 CPUs) updated in 1.7 to 1.9 ms, its frame 0.8 to 4.7 ms; a made-up
+    machine of 512 CPUs (`MapFrame::synthetic`) built in 29.8 ms, its frame 5.3 ms, and every
+    cell updated in 1.6 ms, its frame 0.7 ms;
+  - under an All Cores run of `gst harness` on all 32 CPUs: D updated in 4.0 to 4.8 ms, its frame
+    1.5 to 8.8 ms (13.6 ms at most in all); the 512 CPUs built in 60.2 ms, its frame 10.1 ms, and
+    updated in 1.7 ms, its frame 1.1 ms.
+
+  An update fits a frame even under load. The build takes about four frames on 512 CPUs under load,
+  once a run and only for another machine, while the view turns to the run anyway; a drawn widget
+  would save that once and lose a real accessible object per cell. `make demo-check` repeats the
+  measurement on its headless weston (Cairo renderer, no accessibility) and prints it; those
+  numbers are not the criterion.

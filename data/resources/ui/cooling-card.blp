@@ -1,0 +1,97 @@
+using Gtk 4.0;
+using Adw 1;
+// The cooling result card (ui.md 2215 to 2278): the heading and its caption, the three limits side
+// by side (stacked in a narrow window), the paragraph for this machine, the notes when it did not
+// settle in time and when the limit was inferred, and the boxed list of its rows. The view makes
+// the limits and the rows.
+template $StressCoolingCard: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    spacing: 12;
+
+    styles [
+      "card",
+      "run-card",
+    ]
+
+    accessibility {
+      label: _("Cooling result");
+    }
+
+    Label heading {
+      xalign: 0;
+      wrap: true;
+
+      styles [
+        "title-4",
+      ]
+    }
+
+    Label caption {
+      xalign: 0;
+      wrap: true;
+
+      styles [
+        "dim-label",
+      ]
+    }
+
+    Box limits {
+      spacing: 12;
+      homogeneous: true;
+      margin-top: 6;
+    }
+
+    Label paragraph {
+      xalign: 0;
+      wrap: true;
+    }
+
+    Box not_settled {
+      spacing: 10;
+      visible: false;
+
+      Image {
+        icon-name: "gst-state-aborted-symbolic";
+        valign: start;
+        accessible-role: presentation;
+
+        styles [
+          "tone-warning",
+        ]
+      }
+
+      Label not_settled_note {
+        xalign: 0;
+        wrap: true;
+        hexpand: true;
+      }
+    }
+
+    Box inferred {
+      spacing: 10;
+      visible: false;
+
+      Image {
+        icon-name: "gst-state-info-symbolic";
+        valign: start;
+        accessible-role: presentation;
+      }
+
+      Label inferred_note {
+        xalign: 0;
+        wrap: true;
+        hexpand: true;
+      }
+    }
+
+    ListBox rows {
+      selection-mode: none;
+      margin-top: 6;
+
+      styles [
+        "boxed-list",
+      ]
+    }
+  };
+}

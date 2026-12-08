@@ -1,0 +1,411 @@
+using Gtk 4.0;
+using Adw 1;
+// The run view (ui.md 1562 to 1909): live, the run header card; done, the verdict card; then the
+// steps strip of a run of more than one step, and the CPU map card. The view fills them from the run's state; in a
+// narrow window the header's parts and the verdict's badge go above each other.
+template $StressRunView: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    spacing: 18;
+
+    Box header_card {
+      spacing: 20;
+
+      styles [
+        "card",
+        "run-header",
+      ]
+
+      accessibility {
+        label: _("Run");
+      }
+
+      Box {
+        orientation: vertical;
+        spacing: 6;
+        hexpand: true;
+
+        Adw.WrapBox {
+          child-spacing: 10;
+          line-spacing: 6;
+
+          Label title {
+            xalign: 0;
+            wrap: true;
+
+            styles [
+              "title-3",
+            ]
+          }
+
+          Box pill {
+            spacing: 6;
+            valign: center;
+
+            styles [
+              "state-pill",
+            ]
+
+            Image pill_glyph {
+              pixel-size: 12;
+              accessible-role: presentation;
+            }
+
+            Label pill_label {}
+          }
+        }
+
+        Label caption {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+
+        Label status {
+          xalign: 0;
+          wrap: true;
+          accessible-role: status;
+        }
+      }
+
+      Box {
+        orientation: vertical;
+        spacing: 8;
+        hexpand: true;
+        valign: center;
+
+        Box {
+          spacing: 12;
+
+          Label elapsed {
+            xalign: 0;
+            hexpand: true;
+
+            styles [
+              "caption",
+              "numeric",
+            ]
+          }
+
+          Label remaining {
+            xalign: 1;
+            wrap: true;
+
+            styles [
+              "caption",
+              "numeric",
+              "dim-label",
+            ]
+          }
+        }
+
+        ProgressBar progress {
+          accessibility {
+            label: _("Progress of the run");
+          }
+        }
+      }
+
+      Box {
+        spacing: 10;
+        valign: center;
+
+        Button stop_button {
+          label: _("Stop");
+          action-name: "win.stop-test";
+
+          styles [
+            "pill",
+          ]
+        }
+
+        // A GtkSpinner, not an AdwSpinner, which turns whatever the animations setting: the view
+        // shows it only while animations are on.
+        Spinner stopping_spinner {
+          visible: false;
+
+          accessibility {
+            label: _("Stopping");
+          }
+        }
+
+        Button stopping_button {
+          label: _("Stopping…");
+          sensitive: false;
+          visible: false;
+
+          styles [
+            "pill",
+          ]
+        }
+      }
+    }
+
+    Box verdict_card {
+      spacing: 18;
+      visible: false;
+
+      styles [
+        "card",
+        "verdict-card",
+      ]
+
+      accessibility {
+        label: _("Verdict");
+      }
+
+      Image badge {
+        pixel-size: 26;
+        halign: center;
+        valign: start;
+        accessible-role: presentation;
+
+        styles [
+          "verdict-badge",
+        ]
+      }
+
+      Box {
+        orientation: vertical;
+        spacing: 8;
+        hexpand: true;
+
+        Label verdict_caption {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+
+        Label verdict_title {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "title-1",
+          ]
+        }
+
+        Label sentence {
+          xalign: 0;
+          wrap: true;
+        }
+
+        Label note {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+
+        Label saved {
+          xalign: 0;
+          wrap: true;
+          visible: false;
+
+          styles [
+            "caption",
+            "warning",
+          ]
+        }
+
+        Box {
+          spacing: 10;
+          margin-top: 6;
+
+          Button {
+            label: _("Done");
+            action-name: "test.dismiss-run";
+
+            styles [
+              "pill",
+              "suggested-action",
+            ]
+          }
+
+          Button {
+            label: _("Run Again");
+            action-name: "test.run-again";
+
+            styles [
+              "pill",
+            ]
+          }
+        }
+      }
+    }
+
+    Adw.WrapBox steps {
+      child-spacing: 6;
+      line-spacing: 6;
+      visible: false;
+
+      accessibility {
+        label: _("Steps of the sequence");
+      }
+    }
+
+    // The cooling result card, of a finished run whose Cooling test completed (ui.md 1577).
+    $StressCoolingCard cooling_card {
+      visible: false;
+    }
+
+    // The two columns (ui.md 1579 to 1581): the CPU map and the memory card on the left; on the
+    // right, narrower, the package card and the pinned sensors card, or on a machine without
+    // sensors its note. In a narrow window they stack.
+    Grid columns {
+      column-spacing: 18;
+      row-spacing: 18;
+
+      Box left_column {
+        layout {
+          column: 0;
+          row: 0;
+        }
+
+        orientation: vertical;
+        spacing: 18;
+        hexpand: true;
+
+        $StressCpuMap map {
+          visible: false;
+        }
+
+        $StressMemoryCard memory_card {
+          visible: false;
+        }
+      }
+
+      // 340 px wide beside the map, as the prototype; the full width in a narrow window.
+      Box right_column {
+        layout {
+          column: 1;
+          row: 0;
+        }
+
+        orientation: vertical;
+        spacing: 18;
+        width-request: 340;
+
+        $StressPackageCard package_card {
+          visible: false;
+        }
+
+        Box pinned_card {
+          orientation: vertical;
+          spacing: 6;
+          visible: false;
+
+          styles [
+            "card",
+            "run-card",
+          ]
+
+          accessibility {
+            label: _("Pinned sensors");
+          }
+
+          Label pinned_heading {
+            xalign: 0;
+
+            styles [
+              "heading",
+            ]
+          }
+
+          Label pinned_caption {
+            xalign: 0;
+
+            styles [
+              "caption",
+              "dim-label",
+            ]
+          }
+
+          Label pinned_hint {
+            xalign: 0;
+            wrap: true;
+            max-width-chars: 24;
+            margin-top: 6;
+
+            styles [
+              "dim-label",
+            ]
+          }
+        }
+
+        Box no_sensors {
+          spacing: 12;
+          visible: false;
+
+          styles [
+            "card",
+            "run-card",
+          ]
+
+          Image {
+            icon-name: "gst-state-info-symbolic";
+            valign: start;
+            accessible-role: presentation;
+          }
+
+          Label no_sensors_note {
+            xalign: 0;
+            wrap: true;
+            max-width-chars: 24;
+            hexpand: true;
+          }
+        }
+      }
+    }
+
+    // The graph card, full width (ui.md 1580).
+    $StressGraphCard graph_card {
+      visible: false;
+    }
+
+    // The errors on the left, the events in the narrower right column, as the columns above
+    // (ui.md 1583 to 1584); in a narrow window they stack.
+    Grid lower_columns {
+      column-spacing: 18;
+      row-spacing: 18;
+
+      $StressErrorsSection errors_section {
+        layout {
+          column: 0;
+          row: 0;
+        }
+
+        hexpand: true;
+        valign: start;
+        visible: false;
+      }
+
+      $StressEventsSection events_section {
+        layout {
+          column: 1;
+          row: 0;
+        }
+
+        width-request: 340;
+        valign: start;
+        visible: false;
+      }
+    }
+
+    // A finished run's statistics, parameters and hardware, full width (ui.md 1585 to 1586).
+    $StressResultSections result_sections {
+      visible: false;
+    }
+  };
+}

@@ -24,14 +24,14 @@ use engine::plan::Turn;
 use engine::safety::{Limit, LimitSource};
 use engine::sequence::OnFailure;
 use engine::state::{
-    AbortReason, CpuState, Layout, LogKind, Phase, RunState, Setup, StepSetup, StepState, Then,
-    Verdict,
+    AbortReason, CpuState, LOG_CAP, Layout, LogKind, Phase, RunState, Setup, StepSetup, StepState,
+    Then, Verdict,
 };
 use engine::supervisor::{
     Abort, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
     UnitResult,
 };
-use engine::test::{CoreRef, Kind};
+use engine::test::{CoreRef, Kind, Pattern};
 use proptest::prelude::*;
 
 /// Events at whole seconds, in the order given.
@@ -534,7 +534,11 @@ fn a_memory_error_fails_the_run_at_once() {
         setup(
             vec![StepSetup {
                 kind: Kind::Memory,
-                layout: Some(Layout::Memory { threads: 1 }),
+                layout: Some(Layout::Memory {
+                    threads: 1,
+                    rounds: None,
+                    patterns: Vec::new(),
+                }),
             }],
             OnFailure::Stop,
         )
@@ -640,10 +644,54 @@ fn an_error_keeps_its_moment_and_throttling_is_an_event() {
 }
 
 #[test]
+fn an_error_keeps_the_size_its_cpu_runs() {
+    let mut feed = Feed::new(all_cores());
+    feed.at(EventKind::Started)
+        .at(EventKind::EngineStarted {
+            unit: Unit::Cpu(0),
+            pid: 100,
+            fft_kilo: Some(6_144),
+        })
+        .at(EventKind::EngineStarted {
+            unit: Unit::Cpu(1),
+            pid: 101,
+            fft_kilo: None,
+        })
+        .then(error(0))
+        .then(error(1));
+    let (errors, _dropped) = feed.state.errors();
+    assert_eq!(errors[0].fft_kilo, Some(6_144));
+    assert_eq!(errors[1].fft_kilo, None);
+}
+
+#[test]
+fn an_error_counts_its_time_into_its_step_from_the_steps_start() {
+    let steps = vec![
+        selected(Kind::AllCores, &[0, 1]),
+        selected(Kind::AllCores, &[0, 1]),
+    ];
+    let mut feed = Feed::new(setup(steps, OnFailure::GoOn));
+    feed.at(EventKind::Started)
+        .then(ended(0, UnitResult::Passed))
+        .at(ended(1, UnitResult::Passed))
+        .at(EventKind::Finished)
+        .then(EventKind::Started)
+        .then(error(0));
+    let (errors, _dropped) = feed.state.errors();
+    assert_eq!(errors[0].step, 1);
+    assert_eq!(errors[0].at, Duration::from_secs(3));
+    assert_eq!(errors[0].into_step, Duration::from_secs(1));
+}
+
+#[test]
 fn memory_prepares_then_runs_on_its_threads() {
     let steps = vec![StepSetup {
         kind: Kind::Memory,
-        layout: Some(Layout::Memory { threads: 2 }),
+        layout: Some(Layout::Memory {
+            threads: 2,
+            rounds: None,
+            patterns: Vec::new(),
+        }),
     }];
     let mut feed = Feed::new(setup(steps, OnFailure::Stop));
     feed.at(EventKind::Started).at(EventKind::MemoryPreparing {
@@ -668,13 +716,146 @@ fn memory_prepares_then_runs_on_its_threads() {
         ]
     );
     feed.then(EventKind::MemoryProgress {
-        bytes: 1,
-        rate: 1,
+        bytes: 1 << 33,
+        rate: 1 << 30,
         errors: 3,
+        test: Some(Pattern::MirrorCopy),
+        round: Some(1),
+        swap_used_kib: Some(2048),
+        swap_total_kib: Some(16 << 20),
+        pressure: Some(2.5),
+        available_kib: Some(8 << 20),
     })
-    .then(EventKind::Finished);
+    .then(EventKind::MemoryRound { first: 1, last: 1 });
+    let memory = feed.state.memory().unwrap();
+    assert_eq!(memory.test, Some(Pattern::MirrorCopy));
+    assert_eq!((memory.round, memory.rounds_finished), (Some(1), 1));
+    assert_eq!(
+        (memory.swap_used_kib, memory.swap_total_kib),
+        (Some(2048), Some(16 << 20))
+    );
+    assert_eq!(
+        (memory.pressure, memory.available_kib),
+        (Some(2.5), Some(8 << 20))
+    );
+    assert!(last_log(&feed.state).contains(&LogKind::MemoryRound { first: 1, last: 1 }));
+    // Memory seconds are no self-tests.
+    feed.then(EventKind::Verified { unit: Unit::Memory });
+    assert_eq!(feed.state.self_tests(0), None);
+    feed.then(EventKind::Finished);
     assert_eq!(feed.state.counts().memory, 3);
     assert_eq!(outcome(&feed.state).0, Verdict::Failed);
+}
+
+#[test]
+fn each_memory_step_keeps_its_locked_bytes_past_the_log() {
+    let memory = || StepSetup {
+        kind: Kind::Memory,
+        layout: Some(Layout::Memory {
+            threads: 2,
+            rounds: None,
+            patterns: Vec::new(),
+        }),
+    };
+    let mut feed = Feed::new(setup(vec![memory(), memory()], OnFailure::GoOn));
+    feed.at(EventKind::Started);
+    assert_eq!(feed.state.locked_bytes(), None);
+    feed.then(EventKind::MemoryTaken {
+        bytes: 4 << 30,
+        locked_bytes: 1 << 20,
+    });
+    // More lines than the log keeps: the MemoryTaken line drops out of it.
+    for round in 0..=u64::try_from(LOG_CAP).unwrap() {
+        feed.then(EventKind::MemoryRound {
+            first: round,
+            last: round,
+        });
+    }
+    assert!(
+        !last_log(&feed.state)
+            .iter()
+            .any(|kind| matches!(kind, LogKind::MemoryTaken { .. }))
+    );
+    assert_eq!(feed.state.locked_bytes(), Some(1 << 20));
+    // The next step locks nothing until it has taken its own memory.
+    feed.then(EventKind::Ended {
+        unit: Unit::Memory,
+        result: UnitResult::Passed,
+    })
+    .then(EventKind::Finished)
+    .then(EventKind::Started);
+    assert_eq!(feed.state.locked_bytes(), None);
+    feed.then(EventKind::MemoryTaken {
+        bytes: 4 << 30,
+        locked_bytes: 2 << 20,
+    });
+    assert_eq!(feed.state.locked_bytes(), Some(2 << 20));
+}
+
+#[test]
+fn a_journal_line_of_memory_progress_written_before_its_detail_loads() {
+    let line = r#"{"memory_progress":{"bytes":8,"rate":4,"errors":0}}"#;
+    let kind: EventKind = serde_json::from_str(line).unwrap();
+    assert_eq!(
+        kind,
+        EventKind::MemoryProgress {
+            bytes: 8,
+            rate: 4,
+            errors: 0,
+            test: None,
+            round: None,
+            swap_used_kib: None,
+            swap_total_kib: None,
+            pressure: None,
+            available_kib: None,
+        }
+    );
+    let layout: Layout = serde_json::from_str(r#"{"memory":{"threads":2}}"#).unwrap();
+    assert_eq!(
+        layout,
+        Layout::Memory {
+            threads: 2,
+            rounds: None,
+            patterns: Vec::new()
+        }
+    );
+}
+
+#[test]
+fn self_tests_are_counted_per_cpu_and_per_step() {
+    let mut feed = Feed::new(setup(
+        vec![
+            selected(Kind::AllCores, &[0, 1]),
+            selected(Kind::ProcessorDiagnostic, &[0, 1, 2]),
+        ],
+        OnFailure::GoOn,
+    ));
+    feed.at(EventKind::Started)
+        .then(EventKind::Verified { unit: Unit::Cpu(0) })
+        .then(EventKind::Verified { unit: Unit::Cpu(0) })
+        .then(EventKind::Verified { unit: Unit::Cpu(1) });
+    let zero = feed.state.self_tests(0).unwrap();
+    assert_eq!(zero.count, 2);
+    assert_eq!(feed.state.self_tests(1).unwrap().count, 1);
+    assert!(feed.state.self_tests(1).unwrap().last > zero.last);
+    assert_eq!(feed.state.self_tests(2), None);
+    feed.then(EventKind::Ended {
+        unit: Unit::Cpu(0),
+        result: UnitResult::Passed,
+    })
+    .then(EventKind::Ended {
+        unit: Unit::Cpu(1),
+        result: UnitResult::Passed,
+    })
+    .then(EventKind::Finished)
+    .then(EventKind::Started)
+    .then(EventKind::Verified {
+        unit: Unit::Diagnostic,
+    });
+    // A new step counts afresh; a diagnostic test counts on each of its CPUs.
+    for cpu in [0, 1, 2] {
+        assert_eq!(feed.state.self_tests(cpu).unwrap().count, 1, "CPU {cpu}");
+    }
 }
 
 #[test]

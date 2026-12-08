@@ -43,7 +43,7 @@ use engine::supervisor::{
     self, Bounds, Command, ErrorDetail, ErrorKind, EventKind, FirstError, Handle, RunEvent,
     SafetyStop, Settings, StopReason, Unit, UnitResult,
 };
-use engine::test::{CoreOrder, CoreRef, Kind, Patterns, SettleSensor};
+use engine::test::{CoreOrder, CoreRef, Kind, Pattern, Patterns, SettleSensor};
 use machine::counters::{Counters, Interrupts, Throttle};
 use machine::features::MlucasBuild;
 use machine::power::{Power, PowerSupply};
@@ -513,6 +513,68 @@ fn memory_case(script: &'static str) -> Case {
         };
         bench.run(plan, FirstError::GoOn, clock(), |_| {})
     })
+}
+
+/// The memory rounds a run logged.
+fn memory_rounds(events: &[RunEvent]) -> Vec<(u64, u64)> {
+    events
+        .iter()
+        .filter_map(|event| match event.kind {
+            EventKind::MemoryRound { first, last } => Some((first, last)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_one_round_run_logs_its_round_from_done_with_every_thread_at_round_0() {
+    let bench = Bench::new();
+    let events = memory_case("pass")(&bench);
+    assert_eq!(memory_rounds(&events), [(1, 1)]);
+    let progress = events
+        .iter()
+        .find_map(|event| match &event.kind {
+            EventKind::MemoryProgress { round, test, .. } => Some((*round, *test)),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("no progress in {events:#?}"));
+    assert_eq!(progress, (Some(0), Some(Pattern::OwnAddress)));
+    // The round comes after the progress that preceded the end, and before the unit's end.
+    let round_at = events
+        .iter()
+        .position(|event| matches!(event.kind, EventKind::MemoryRound { .. }));
+    let ended_at = events
+        .iter()
+        .position(|event| matches!(event.kind, EventKind::Ended { .. }));
+    assert!(round_at < ended_at, "{events:#?}");
+}
+
+#[test]
+fn rounds_the_bytes_cannot_hold_log_nothing_and_a_stop_still_ends_the_run() {
+    let bench = Bench::new();
+    let plan = Plan {
+        kind: Kind::Memory,
+        span: Span::UntilStopped,
+        work: Work::Memory(memory(bench.fake("ramtest", "rounds-jump"))),
+    };
+    let mut took = Duration::ZERO;
+    let events = bench.run(
+        plan,
+        FirstError::GoOn,
+        clock(),
+        stop_after(Duration::from_secs(1), &mut took),
+    );
+    assert_eq!(memory_rounds(&events), [(1, 1)]);
+    assert_eq!(
+        result(&events, Unit::Memory),
+        Some(UnitResult::NoErrorsBeforeStop)
+    );
+    let bound = BOUNDS.grace + Duration::from_secs(3);
+    assert!(
+        stopped_at(&events) <= bound,
+        "took {:?}",
+        stopped_at(&events)
+    );
 }
 
 #[test]
@@ -1548,7 +1610,11 @@ fn memory_state() -> RunState {
     RunState::new(Setup {
         steps: vec![StepSetup {
             kind: Kind::Memory,
-            layout: Some(Layout::Memory { threads: 1 }),
+            layout: Some(Layout::Memory {
+                threads: 1,
+                rounds: None,
+                patterns: Vec::new(),
+            }),
         }],
         on_failure: OnFailure::Stop,
         cpus: vec![0, 1],

@@ -40,6 +40,8 @@ pub(super) fn install(klass: &mut <super::imp::TestView as ObjectSubclass>::Clas
     klass.install_action("test.dismiss-interrupted", None, |view, _, _| {
         view.dismiss_interrupted();
     });
+    klass.install_action("test.dismiss-run", None, |view, _, _| view.dismiss_run());
+    klass.install_action("test.run-again", None, |view, _, _| view.run_again());
     klass.install_action("test.start-quick-check", None, |view, _, _| {
         view.start_sequence(Sequence::quick_check());
     });

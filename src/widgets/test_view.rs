@@ -19,6 +19,9 @@
 //! and carries out the actions of its cards and rows.
 
 mod actions;
+mod run;
+
+pub(crate) use run::ScrollTo;
 mod starting;
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -52,12 +55,22 @@ mod imp {
         conditions::Conditions,
         machine_source::MachineSource,
         test_view_model::{Loads, Model},
-        widgets::{InterruptedCard, QuickCheckCard},
+        widgets::{InterruptedCard, QuickCheckCard, RunView},
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/com/leinardi/gst/ui/test-view.ui")]
     pub struct TestView {
+        #[template_child]
+        pub pages: TemplateChild<gtk::Stack>,
+        #[template_child]
+        pub run_view: TemplateChild<RunView>,
+        /// Where a shot last scrolled the run view, how many frames in a row found it there, and
+        /// the last of them.
+        pub(super) scrolled_to: Cell<Option<(f64, u32, i64)>>,
+        /// What the errors and the events shown were made from, so that they are made again
+        /// only when it changes.
+        pub(super) lists_key: Cell<Option<super::run::ListsKey>>,
         #[template_child]
         pub content: TemplateChild<gtk::Box>,
         #[template_child]
@@ -89,6 +102,22 @@ mod imp {
         pub(crate) settings: OnceCell<gio::Settings>,
         /// Whether a start is being prepared or waits in its alert: another is ignored meanwhile.
         pub(crate) starting: Cell<bool>,
+        /// The handlers on the application's run.
+        pub(crate) run_handlers: RefCell<
+            Option<(
+                glib::WeakRef<crate::run::StressRun>,
+                Vec<glib::SignalHandlerId>,
+            )>,
+        >,
+        /// The number of the run "Done" dismissed.
+        pub(crate) dismissed: Cell<u64>,
+        /// The verdict card made, for a run's number, a temperature unit and the day it was made.
+        pub(crate) verdict:
+            RefCell<Option<(super::run::VerdictKey, crate::run_view_model::VerdictCard)>>,
+        /// The local time zone, read off the main thread once, which dates the verdict.
+        pub(crate) zone: RefCell<Option<jiff::tz::TimeZone>>,
+        /// The value the CPU map's switch shows, kept from one run to the next.
+        pub(crate) map_value: Cell<crate::words::run::map::Value>,
         /// The last start prepared, for the checks.
         #[cfg(test)]
         pub(crate) last_prepared: RefCell<Option<crate::start::Prepared>>,
@@ -103,6 +132,7 @@ mod imp {
         fn class_init(klass: &mut Self::Class) {
             InterruptedCard::ensure_type();
             QuickCheckCard::ensure_type();
+            RunView::ensure_type();
             klass.bind_template();
             super::actions::install(klass);
         }
@@ -118,6 +148,13 @@ mod imp {
                 && let Some(conditions) = conditions.upgrade()
             {
                 conditions.disconnect(handler);
+            }
+            if let Some((run, handlers)) = self.run_handlers.take()
+                && let Some(run) = run.upgrade()
+            {
+                for handler in handlers {
+                    run.disconnect(handler);
+                }
             }
         }
 
@@ -200,6 +237,7 @@ impl TestView {
         );
         // Kept with the view, so its handler lives as long as the view does.
         self.imp().settings.set(settings).ok();
+        self.follow_run(app);
         self.refresh();
     }
 
@@ -329,6 +367,8 @@ impl TestView {
         let Some(app) = self.app() else {
             return;
         };
+        // The verdict is made again in the temperature unit chosen.
+        self.update_run();
         let Some(source) = app
             .conditions()
             .and_then(crate::conditions::Conditions::source)
@@ -444,6 +484,10 @@ impl TestView {
         imp.content.set_margin_end(margin);
         imp.content.set_margin_top(margin);
         imp.interrupted_card.set_narrow(narrow);
+        imp.run_view.set_narrow(narrow);
+        imp.run_view.set_margin_start(margin);
+        imp.run_view.set_margin_end(margin);
+        imp.run_view.set_margin_top(margin);
         imp.quick_check_card.set_narrow(narrow);
         self.notify("narrow");
     }

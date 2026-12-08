@@ -14,12 +14,32 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The shot manifest, without GTK: the states the demo can show by now, each with the machines it
-//! applies to, and the shots they make: every state on each of its machines, wide and narrow,
+//! applies to and, for a named scenario of a state (the memory-error histogram, a data case), its
+//! identifier; and the shots they make: every entry on each of its machines, wide and narrow,
 //! light and dark (docs/architecture.md, "The demo mode").
 
 use std::fmt;
 
-use crate::demo::{Machine, Milestone, State, controls::Style};
+use crate::demo::{Case, Machine, Milestone, State, controls::Style};
+
+/// The scenario of the graph's shots: the run view scrolled to its graph card.
+pub(crate) const GRAPH: &str = "graph";
+
+/// The scenario of the errors' shots: the run view scrolled to its errors, the first one open.
+pub(crate) const ERRORS: &str = "errors";
+
+/// The scenario of the memory error's shots: state 8 as a Memory run with wrong words scripted
+/// into it (`Case::MemoryErrors`), its row open and the view at its end, where the bit histogram
+/// is.
+pub(crate) const MEMORY_ERROR: &str = Case::MemoryErrors.id();
+
+/// The scenario of a finished run's sections: the run view scrolled to its end, "Hardware and
+/// Versions" whole, "Parameters" and "Sensors During the Run" above it.
+pub(crate) const RESULT: &str = "result";
+
+/// The scenario of the inferred limit: the Cooling result on A, which reports no temperature
+/// limit, scrolled to its card with the note "Inferred from behaviour".
+pub(crate) const INFERRED: &str = "inferred";
 
 /// One state of the manifest and the machines it is captured on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -28,42 +48,201 @@ pub(crate) struct Entry {
     pub(crate) state: State,
     /// The machines, in the order they are captured.
     pub(crate) machines: &'static [Machine],
+    /// A named scenario of the state, apart from the state and the machine: none for the state as
+    /// it is.
+    pub(crate) scenario: Option<&'static str>,
 }
 
-/// The manifest: each task of M4a adds the states it builds (docs/internal/roadmap.md). The Test
+/// The manifest: each task of M4a and M4b adds the states it builds (docs/internal/roadmap.md). The Test
 /// view (task 7) shows the first start, the idle view with a history, and the start after an
 /// interrupted run, on each machine; the setup page (task 9) shows Core by Core on each machine
 /// and, on E only, the Processor Diagnostic it cannot run; the sequence page (task 10) shows
 /// "Undervolt Check" on each machine; the warnings (task 11) show All Cores on each machine with
-/// Power Saver on and the laptops on battery or the others loaded.
+/// Power Saver on and the laptops on battery or the others loaded. The run view (M4b, task 5)
+/// shows the run states, 5 to 12, on each machine; its cards (task 7) add the data cases "value
+/// missing" on E and "limit unknown" on A and D, as named scenarios of state 7 (`State::RUNNING`); the
+/// graph (task 8) adds the run view scrolled to its graph in states 7, 8 and 10 on each machine and
+/// in state 19 on A; the errors and events (task 9) add the run view scrolled to its errors, the
+/// first one open, in states 8 and 11 on each machine, and state 8 on A as a memory run with its
+/// wrong words and their bit histogram; the finished run's sections and the Cooling result (task
+/// 10) add the run view scrolled to its end, where its sections are, in states 10 and 13 on each
+/// machine, state 18 on A to D at its top and at its end, its cooling card on A scrolled into view
+/// with its inferred limit, and state 19 on A at its top and at its end.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::IDLE,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::CONFIGURING,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::EDITING,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::WARNINGS,
         machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::PREPARING,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::RUNNING,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    // The data cases of a run (task 7): a value missing, where E has no sensor and no clock; a
+    // limit unknown, where A and D report none and none is set.
+    Entry {
+        state: State::RUNNING,
+        machines: &[Machine::Virtual],
+        scenario: Some("value-missing"),
+    },
+    Entry {
+        state: State::RUNNING,
+        machines: &[Machine::Desktop, Machine::Workstation],
+        scenario: Some("limit-unknown"),
+    },
+    // The graph (task 8), scrolled into view: running, running with errors, passed, and the
+    // Cooling run that did not settle (always on A).
+    Entry {
+        state: State::RUNNING,
+        machines: &Machine::ALL,
+        scenario: Some(GRAPH),
+    },
+    Entry {
+        state: State::FAILING,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::FAILING,
+        machines: &Machine::ALL,
+        scenario: Some(GRAPH),
+    },
+    // The errors and the events (task 9), scrolled into view with the first error open: running
+    // with errors, and failed.
+    Entry {
+        state: State::FAILING,
+        machines: &Machine::ALL,
+        scenario: Some(ERRORS),
+    },
+    Entry {
+        state: State::STOPPING,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::PASSED,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::PASSED,
+        machines: &Machine::ALL,
+        scenario: Some(GRAPH),
+    },
+    // The sections of a finished run (task 10), scrolled into view.
+    Entry {
+        state: State::PASSED,
+        machines: &Machine::ALL,
+        scenario: Some(RESULT),
+    },
+    Entry {
+        state: State::FAILED,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::FAILED,
+        machines: &Machine::ALL,
+        scenario: Some(ERRORS),
+    },
+    // The memory error's row and its bit histogram (task 9), on A.
+    Entry {
+        state: State::FAILING,
+        machines: &[Machine::Desktop],
+        scenario: Some(MEMORY_ERROR),
+    },
+    Entry {
+        state: State::STOPPED,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::ABORTED,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::ABORTED,
+        machines: &Machine::ALL,
+        scenario: Some(RESULT),
     },
     Entry {
         state: State::INTERRUPTED,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::UNAVAILABLE,
         machines: &[Machine::Virtual],
+        scenario: None,
+    },
+    // The Cooling result (task 10): on A to D, where the test exists, at the top and with its
+    // sections; on A its card with the inferred limit.
+    Entry {
+        state: State::COOLING,
+        machines: &[
+            Machine::Desktop,
+            Machine::HybridLaptop,
+            Machine::OlderLaptop,
+            Machine::Workstation,
+        ],
+        scenario: None,
+    },
+    Entry {
+        state: State::COOLING,
+        machines: &[
+            Machine::Desktop,
+            Machine::HybridLaptop,
+            Machine::OlderLaptop,
+            Machine::Workstation,
+        ],
+        scenario: Some(RESULT),
+    },
+    Entry {
+        state: State::COOLING,
+        machines: &[Machine::Desktop],
+        scenario: Some(INFERRED),
+    },
+    Entry {
+        state: State::NOT_SETTLED,
+        machines: &[Machine::Desktop],
+        scenario: None,
+    },
+    Entry {
+        state: State::NOT_SETTLED,
+        machines: &[Machine::Desktop],
+        scenario: Some(GRAPH),
+    },
+    Entry {
+        state: State::NOT_SETTLED,
+        machines: &[Machine::Desktop],
+        scenario: Some(RESULT),
     },
 ];
 
@@ -142,6 +321,8 @@ impl Look {
 pub(crate) struct Shot {
     /// The state.
     pub(crate) state: State,
+    /// The named scenario of the state, if any.
+    pub(crate) scenario: Option<&'static str>,
     /// The machine.
     pub(crate) machine: Machine,
     /// The width.
@@ -151,11 +332,21 @@ pub(crate) struct Shot {
 }
 
 impl Shot {
-    /// Its PNG's name without the extension: `<state>-<machine>-<width>-<style>`, the state's
-    /// number in the review control's list on two digits.
+    /// The case of the state's run it shows: the one its scenario names, else the state as it is.
+    pub(crate) fn case(self) -> Case {
+        self.scenario.and_then(Case::from_id).unwrap_or_default()
+    }
+
+    /// Its PNG's name without the extension: `<state>-<machine>-<width>-<style>`, or
+    /// `<state>-<scenario>-<machine>-<width>-<style>` for a named scenario, the state's number in the
+    /// review control's list on two digits.
     pub(crate) fn name(self) -> String {
+        let scenario = self
+            .scenario
+            .map(|scenario| format!("-{scenario}"))
+            .unwrap_or_default();
         format!(
-            "{:02}-{}-{}-{}",
+            "{:02}{scenario}-{}-{}-{}",
             self.state.number(),
             self.machine.letter(),
             self.width.name(),
@@ -171,8 +362,8 @@ pub(crate) enum ManifestError {
     Excluded(State, Machine),
     /// The state arrives with a later milestone, so its shot could never be ready.
     NotYet(State),
-    /// The state, or one of its machines, is listed twice.
-    Twice(State, Machine),
+    /// The state, or one of its machines, is listed twice under the same scenario.
+    Twice(State, Machine, Option<&'static str>),
 }
 
 impl fmt::Display for ManifestError {
@@ -192,10 +383,13 @@ impl fmt::Display for ManifestError {
                     state.title()
                 )
             }
-            Self::Twice(state, machine) => write!(
+            Self::Twice(state, machine, scenario) => write!(
                 formatter,
-                "“{}” on {} is listed twice",
+                "“{}”{} on {} is listed twice",
                 state.title(),
+                scenario
+                    .map(|scenario| format!(" ({scenario})"))
+                    .unwrap_or_default(),
                 machine.title()
             ),
         }
@@ -208,26 +402,28 @@ impl fmt::Display for ManifestError {
 /// # Errors
 ///
 /// [`ManifestError`] for an entry whose state never shows on one of its machines, arrives with a
-/// later milestone, or comes twice.
+/// later milestone (M7), or comes twice under the same scenario.
 pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
     let mut shots = Vec::new();
     let mut seen = Vec::new();
     for entry in manifest {
-        if entry.state.milestone() != Milestone::M4a {
+        if entry.state.milestone() == Milestone::M7 {
             return Err(ManifestError::NotYet(entry.state));
         }
         for &machine in entry.machines {
             if entry.state.machine(machine) != machine {
                 return Err(ManifestError::Excluded(entry.state, machine));
             }
-            if seen.contains(&(entry.state, machine)) {
-                return Err(ManifestError::Twice(entry.state, machine));
+            let key = (entry.state, machine, entry.scenario);
+            if seen.contains(&key) {
+                return Err(ManifestError::Twice(entry.state, machine, entry.scenario));
             }
-            seen.push((entry.state, machine));
+            seen.push(key);
             for width in Width::ALL {
                 for look in Look::ALL {
                     shots.push(Shot {
                         state: entry.state,
+                        scenario: entry.scenario,
                         machine,
                         width,
                         look,

@@ -80,16 +80,33 @@ fn words_use_no_gtk() {
     );
 }
 
+/// `from` copied into `to`, its subdirectories (`src/words/run/`) too.
+fn copy_tree(from: &Path, to: &Path) {
+    let entries = fs::read_dir(from).unwrap_or_else(|error| panic!("{}: {error}", from.display()));
+    for entry in entries {
+        let path = entry
+            .unwrap_or_else(|error| panic!("{}: {error}", from.display()))
+            .path();
+        let Some(name) = path.file_name() else {
+            panic!("{} has no file name", path.display());
+        };
+        let target = to.join(name);
+        if path.is_dir() {
+            fs::create_dir(&target).unwrap_or_else(|error| panic!("{}: {error}", target.display()));
+            copy_tree(&path, &target);
+        } else {
+            fs::copy(&path, &target)
+                .unwrap_or_else(|error| panic!("{}: {error}", target.display()));
+        }
+    }
+}
+
 /// The negative control: the same check fails on a scratch copy of `src/words/` that gains a GTK
 /// path.
 #[test]
 fn a_gtk_path_in_a_scratch_copy_fails() {
     let scratch = tempfile::tempdir().expect("a temporary directory");
-    for entry in fs::read_dir(repo::path(WORDS)).expect("src/words is readable") {
-        let path = entry.expect("a directory entry").path();
-        let name = path.file_name().expect("a file name");
-        fs::copy(&path, scratch.path().join(name)).expect("the file is copied");
-    }
+    copy_tree(&repo::path(WORDS), scratch.path());
     assert!(
         violations(scratch.path()).is_empty(),
         "the copy already breaks the rule"

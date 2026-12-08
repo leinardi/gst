@@ -32,6 +32,7 @@ fn every_entry_makes_four_shots_a_machine_in_order() {
     const ENTRY: [Entry; 1] = [Entry {
         state: State::FIRST_START,
         machines: &[Machine::Workstation, Machine::Virtual],
+        scenario: None,
     }];
     let names: Vec<String> = shots(&ENTRY)
         .expect("valid")
@@ -59,15 +60,18 @@ fn a_machine_the_state_excludes_is_rejected() {
     const ON_A: [Entry; 1] = [Entry {
         state: State::UNAVAILABLE,
         machines: &[Machine::Virtual, Machine::Desktop],
+        scenario: None,
     }];
     const ON_E: [Entry; 1] = [Entry {
         state: State::UNAVAILABLE,
         machines: &[Machine::Virtual],
+        scenario: None,
     }];
-    // "Cooling test, not settled in time" shows on A only, and arrives with M4b.
+    // "Cooling test, not settled in time" shows on A only.
     const NOT_SETTLED: [Entry; 1] = [Entry {
         state: State::NOT_SETTLED,
-        machines: &[Machine::Desktop],
+        machines: &[Machine::Workstation],
+        scenario: None,
     }];
     assert_eq!(
         shots(&ON_A),
@@ -79,7 +83,63 @@ fn a_machine_the_state_excludes_is_rejected() {
     assert_eq!(shots(&ON_E).map(|shots| shots.len()), Ok(4));
     assert_eq!(
         shots(&NOT_SETTLED),
-        Err(ManifestError::NotYet(State::NOT_SETTLED))
+        Err(ManifestError::Excluded(
+            State::NOT_SETTLED,
+            Machine::Workstation
+        ))
+    );
+}
+
+#[test]
+fn the_states_of_a_run_are_taken_and_those_of_m7_wait() {
+    // "8 · Stopping" and "15 · Window closed, with a tray".
+    const STOPPING: [Entry; 1] = [Entry {
+        state: State::new_const(9),
+        machines: &[Machine::Desktop],
+        scenario: None,
+    }];
+    const TRAY: [Entry; 1] = [Entry {
+        state: State::new_const(16),
+        machines: &[Machine::Desktop],
+        scenario: None,
+    }];
+    assert_eq!(shots(&STOPPING).map(|shots| shots.len()), Ok(4));
+    assert_eq!(
+        shots(&TRAY),
+        Err(ManifestError::NotYet(State::new_const(16)))
+    );
+}
+
+#[test]
+fn two_scenarios_of_one_state_and_machine_are_two_shots() {
+    const SCENARIOS: [Entry; 2] = [
+        Entry {
+            state: State::new_const(8),
+            machines: &[Machine::Desktop],
+            scenario: None,
+        },
+        Entry {
+            state: State::new_const(8),
+            machines: &[Machine::Desktop],
+            scenario: Some("memory-error"),
+        },
+    ];
+    const TWICE: [Entry; 2] = [SCENARIOS[1], SCENARIOS[1]];
+    let names: Vec<String> = shots(&SCENARIOS)
+        .expect("valid")
+        .into_iter()
+        .map(Shot::name)
+        .collect();
+    assert_eq!(names.len(), 8);
+    assert!(names.contains(&"08-a-wide-light".to_owned()));
+    assert!(names.contains(&"08-memory-error-a-wide-light".to_owned()));
+    assert_eq!(
+        shots(&TWICE),
+        Err(ManifestError::Twice(
+            State::new_const(8),
+            Machine::Desktop,
+            Some("memory-error")
+        ))
     );
 }
 
@@ -89,15 +149,17 @@ fn a_state_listed_twice_on_a_machine_is_rejected() {
         Entry {
             state: State::IDLE,
             machines: &[Machine::Desktop],
+            scenario: None,
         },
         Entry {
             state: State::IDLE,
             machines: &[Machine::OlderLaptop, Machine::Desktop],
+            scenario: None,
         },
     ];
     assert_eq!(
         shots(&TWICE),
-        Err(ManifestError::Twice(State::IDLE, Machine::Desktop))
+        Err(ManifestError::Twice(State::IDLE, Machine::Desktop, None))
     );
 }
 

@@ -52,6 +52,8 @@
 //!   SIGTERM and `stop` change nothing.
 //! - `skip-only` (Mlucas): a skipped radix set every 100 ms for ever, never verified work.
 //! - `back-off` (worker): progress, then `done` `swap` without an error, exit 3.
+//! - `rounds-jump` (worker): progress with one round completed, then a line claiming 10^12
+//!   rounds (more than its bytes allow), then valid progress every 100 ms until stopped.
 //! - `prepare` (worker): a `preparing` line every 100 ms until `stop`, then `done` `stopped`.
 //!
 //! A command line it does not understand, or a script that does not fit the driver, exits 64; a
@@ -159,6 +161,7 @@ enum Script {
     SkipOnly,
     BackOff,
     Prepare,
+    RoundsJump,
 }
 
 impl Script {
@@ -186,6 +189,7 @@ impl Script {
             "skip-only" => Self::SkipOnly,
             "back-off" => Self::BackOff,
             "prepare" => Self::Prepare,
+            "rounds-jump" => Self::RoundsJump,
             _ => return None,
         })
     }
@@ -195,7 +199,7 @@ impl Script {
         match self {
             Self::FifoLate | Self::FifoNever | Self::SkipOnly => matches!(driver, Driver::Mlucas),
             Self::AllSkipped => matches!(driver, Driver::OpenDcDiag),
-            Self::DoneThenKill | Self::Swap | Self::BackOff | Self::Prepare => {
+            Self::DoneThenKill | Self::Swap | Self::BackOff | Self::Prepare | Self::RoundsJump => {
                 matches!(driver, Driver::Ramtest)
             }
             Self::FailThenIgnoreStop => !matches!(driver, Driver::OpenDcDiag),
@@ -274,6 +278,8 @@ struct Fake {
     stop: Arc<AtomicBool>,
     /// Whether the preamble was written.
     begun: bool,
+    /// The worker's completed rounds, in its `progress` lines.
+    rounds: u64,
 }
 
 impl Fake {
@@ -284,6 +290,7 @@ impl Fake {
             opened: None,
             stop: Arc::new(AtomicBool::new(false)),
             begun: false,
+            rounds: 0,
         }
     }
 
@@ -339,6 +346,7 @@ impl Fake {
             Script::IgnoreStop => self.ignore_stops(),
             Script::BackOff => self.back_off(),
             Script::Prepare => self.prepare_until_stopped(),
+            Script::RoundsJump => self.rounds_jump(),
             Script::SkipOnly => loop {
                 self.write_line(MLUCAS_SKIPPED)?;
                 thread::sleep(PACE);
@@ -400,6 +408,15 @@ impl Fake {
             self.progress(1)?;
             thread::sleep(PACE);
         }
+    }
+
+    /// The worker reporting one round, then 10^12 that its bytes cannot hold, then valid progress
+    /// until stopped.
+    fn rounds_jump(&mut self) -> io::Result<u8> {
+        self.rounds = 1;
+        self.progress(1)?;
+        self.write_line(&json!({"event": "progress", "seconds": 1.5, "bytes": 134_217_728, "rate": 67_108_864, "errors": 0, "swap_kib": 0, "system_swap_kib": 0, "swap_in_kib": 0, "pressure": 0.0, "available_kib": 8_388_608, "huge_pages_kib": 0, "threads": [{"test": "own-address", "round": 0, "sweeps": 1, "rounds": 1_000_000_000_000_u64}], "version": 1}).to_string())?;
+        self.progress_until_stopped(PACE)
     }
 
     /// The worker backing off: progress, then `done` `swap` without an error, status 3.
@@ -496,7 +513,7 @@ impl Fake {
             match self.driver {
                 Driver::Mlucas => self.write(first_line(MLUCAS_PASS))?,
                 Driver::OpenDcDiag => self.write(&first_entry(OPENDCDIAG_PASS))?,
-                Driver::Ramtest => self.write_line(&json!({"event": "progress", "seconds": 1.0, "bytes": 67_108_864, "rate": 67_108_864, "errors": 0, "swap_kib": 0, "system_swap_kib": 0, "swap_in_kib": 0, "pressure": 0.0, "available_kib": 8_388_608, "huge_pages_kib": 0, "threads": [{"test": "own-address", "round": 0, "sweeps": 1}], "version": 1}).to_string())?,
+                Driver::Ramtest => self.write_line(&json!({"event": "progress", "seconds": 1.0, "bytes": 67_108_864, "rate": 67_108_864, "errors": 0, "swap_kib": 0, "system_swap_kib": 0, "swap_in_kib": 0, "pressure": 0.0, "available_kib": 8_388_608, "huge_pages_kib": 0, "threads": [{"test": "own-address", "round": 0, "sweeps": 1, "rounds": self.rounds}], "version": 1}).to_string())?,
             }
         }
         Ok(())

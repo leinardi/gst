@@ -338,6 +338,7 @@ fn write_run(
     } else {
         recorder
             .finish(SAVE_BOUND)
+            .saved
             .map_err(|error| io::Error::other(error.to_string()))?;
     }
     // The writer's thread holds the live lock until it ends, just after the recorder's end; until

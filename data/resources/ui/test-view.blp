@@ -1,51 +1,82 @@
 using Gtk 4.0;
 using Adw 1;
-// The Test view while no run is on display (ui.md 905 to 1114): the card for an interrupted run,
-// the quick-check card, and the groups "Tests" and "Sequences", whose rows the view builds.
+// The Test view (ui.md 905 to 1114): while no run is on display, the card for an interrupted run,
+// the quick-check card, and the groups "Tests" and "Sequences", whose rows the view builds; from a
+// start until "Done", the run view instead (ui.md 1566 to 1572).
 template $StressTestView: Adw.Bin {
-  child: ScrolledWindow {
-    hscrollbar-policy: never;
+  child: Stack pages {
+    transition-type: none;
+    // Each page is measured alone: the chooser's rows, rebuilt behind the run, resize nothing.
+    hhomogeneous: false;
+    vhomogeneous: false;
 
-    child: Adw.Clamp {
-      maximum-size: 920;
+    StackPage {
+      name: "chooser";
 
-      child: Box content {
-        orientation: vertical;
-        spacing: 24;
-        margin-top: 24;
-        margin-bottom: 40;
-        margin-start: 24;
-        margin-end: 24;
+      child: ScrolledWindow {
+        hscrollbar-policy: never;
 
-        $StressInterruptedCard interrupted_card {
-          visible: false;
-        }
+        child: Adw.Clamp {
+          maximum-size: 920;
 
-        $StressQuickCheckCard quick_check_card {}
+          child: Box content {
+            orientation: vertical;
+            spacing: 24;
+            margin-top: 24;
+            margin-bottom: 40;
+            margin-start: 24;
+            margin-end: 24;
 
-        Adw.PreferencesGroup tests_group {
-          title: _("Tests");
-          description: _(
-            "Each test checks its own results: a wrong answer, a crash or a hang is an error, named by the core it ran on."
-          );
-        }
+            $StressInterruptedCard interrupted_card {
+              visible: false;
+            }
 
-        Adw.PreferencesGroup sequences_group {
-          title: _("Sequences");
-          description: _("Tests that run one after another, each with its own options.");
+            $StressQuickCheckCard quick_check_card {}
 
-          header-suffix: Button {
-            icon-name: "list-add-symbolic";
-            tooltip-text: _("New Sequence");
-            valign: center;
-            action-name: "test.new-sequence";
+            Adw.PreferencesGroup tests_group {
+              title: _("Tests");
+              description: _(
+                "Each test checks its own results: a wrong answer, a crash or a hang is an error, named by the core it ran on."
+              );
+            }
 
-            styles [
-              "flat",
-            ]
+            Adw.PreferencesGroup sequences_group {
+              title: _("Sequences");
+              description: _("Tests that run one after another, each with its own options.");
+
+              header-suffix: Button {
+                icon-name: "list-add-symbolic";
+                tooltip-text: _("New Sequence");
+                valign: center;
+                action-name: "test.new-sequence";
+
+                styles [
+                  "flat",
+                ]
+              };
+            }
           };
-        }
+        };
       };
-    };
+    }
+
+    StackPage {
+      name: "run";
+
+      child: ScrolledWindow {
+        hscrollbar-policy: never;
+
+        child: Adw.Clamp {
+          maximum-size: 1180;
+
+          child: $StressRunView run_view {
+            margin-top: 24;
+            margin-bottom: 40;
+            margin-start: 24;
+            margin-end: 24;
+          };
+        };
+      };
+    }
   };
 }

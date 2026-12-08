@@ -709,7 +709,9 @@ machines D and E.
    load the processor.
 6. **"5 · Preparing (memory test)"**: a Memory run with default options (4 rounds) in the preparing
    phase, half way through taking its memory: 9 s in on A, 16 s on B, 6 s on C, 69 s on D, 1 s on E.
-   State pill "Preparing".
+   State pill "Preparing". (Settled in M4b: the demo's run is half way through the preparation GST
+   itself estimates for the machine's memory, 1 s on A, C and E, 2 s on B and 8 s on D; the times
+   above were the prototype's model of the memory.)
 7. **"6 · Running, no errors"**: on A, B and C a Core by Core run with 180 s per core, one round
    (three rounds on C), at 28 min 15 s on A (the tenth core), 22 min 2 s on B (the eighth core), 6
    min 40 s on C. On D All Cores, 1 hour, at 25 min; on E at 5 min. State pill "Running". Tray icon
@@ -728,15 +730,19 @@ machines D and E.
     icon error.
 12. **"11 · Stopped by the user"**: a Memory run of 4 rounds stopped after 12 min, with the event
     "Stop requested by you" at 11 min 57 s and "Ended: stopped" at 12 min, verdict Stopped. Tray
-    icon stopped, status "Last run: stopped, Memory". On every
-    machine but D, 12 min is longer than the whole test lasts (see Questions).
+    icon stopped, status "Last run: stopped, Memory". Where 12 min is longer than the whole test
+    lasts, the demo stops the run at half its estimate instead (settled in M4b: the "Questions" this
+    pointed to were never written); by GST's own estimates that is on A and E, while B, C and D stop
+    at 12 min. The stop is asked for 3 s before the end.
 13. **"12 · Aborted by a safety stop"**: a finished run, verdict Aborted, with the event "Safety
     stop: <reason in lower case>". On A the preference for the temperature stop is set to on at 90
     for this state, and All Cores was aborted after 7 s: "Temperature Limit", "The processor reached
     90.1 °C, the limit set in Preferences." On B and C All Cores was aborted after 23 min: "Switched
     to Battery", "The laptop switched to battery 23 min into the run." On D and E a Memory run of 4
     rounds was aborted after 4 min 48 s (D) or 2 min 32 s (E): "Short of Memory", "The system ran
-    short of memory during the memory test: it started swapping." Tray icon aborted.
+    short of memory during the memory test: it started swapping." Tray icon aborted. (Settled in
+    M4b: where the memory test lasts less than that, as on E by GST's estimate, it is aborted at
+    half its estimate, as in state 11.)
 14. **"13 · Start after an interrupted run"**: the chooser with the card "The Last Test Did Not
     Finish" on top. On every machine an interrupted run started three hours ago is added on top of
     the history, and the card refers to it, the most recent run: Core by Core on A (17 min 40 s
@@ -1655,11 +1661,13 @@ A card (accessible label "Run") with three parts. (RunView 29-48; Main 1432-1454
      than one round), and for a memory round "Round {r}[ of {R}]". Examples: "Core 9 · 10 of 16
      cores · 19 min 45 s left", "Round 2 of 4 · 4 min 28 s left", "55 min left".
    - A run until stopped has no progress bar; the right text is "[{position} · ]Runs until stopped".
-   - The script has a third case for Cooling, "Ends when settled, at most {maxMin} min" with the bar
-     filled against the maximum time; see Questions.
+   - Cooling: "Ends when settled, at most {maxMin} min", with the bar filled against the maximum
+     time (settled in M4b; the "Questions" this pointed to were never written).
 3. Action. A pill GtkButton "Stop", shown while live and not stopping (also while preparing). While
-   stopping it is replaced by an AdwSpinner (accessible label "Stopping") and a disabled pill button
-   "Stopping…".
+   stopping it is replaced by a spinner (accessible label "Stopping") and a disabled pill button
+   "Stopping…". The spinner is shown only while animations are on: with reduced motion, and
+   in the demo's capture, it is left out and the disabled "Stopping…" tells the state alone. It is a
+   GtkSpinner, since AdwSpinner turns whatever the setting (settled in M4b).
 
 The summary of a test is: Cooling "Until the temperatures settle, at most {maxMin} min"; otherwise
 "Until stopped", "{n} round" or "{n} rounds", or the duration in words ("10 minutes", "15 minutes",
@@ -1717,6 +1725,10 @@ on 1 core: core 6 (wrong result); 1 reported by the kernel.", "3 memory errors."
 core:
 core 3 (wrong result). The run stopped at the first error, after 41 min 12 s."
 
+A run stopped by closing the window or by quitting GST adds " Then stopped after {duration}: the
+window was closed." or " Then stopped after {duration}: GST was quit." (settled in M4b, as the
+events name those stops).
+
 In the pass sentence "over {n} step(s)" appears for a run of more than one step and counts only the
 steps that ran; the skipped part, "1 step was skipped: not available on this machine." or "{k} steps
 were skipped: not available on this machine.", follows when a step of a sequence was skipped because
@@ -1740,6 +1752,21 @@ Buttons:
 - "Share…": always; opens the share dialog for this run.
 
 (Main 2241-2261)
+
+#### When a run cannot start, or its record is not saved
+
+Settled in M4b, from the ends `engine::session` returns (architecture.md, "A run"):
+
+- A plan refused, or another run holding the lock: a toast and nothing changes, "A test is already
+  running" or, while the engines of an earlier run are still ending, "The previous test is still
+  ending".
+- Any other failure to start (an unwritable runtime directory, the record, an engine): an alert
+  with the heading "The test could not be started", the reason as its body, and the response
+  "Close". When a later step of a sequence cannot start, the body names it: "Step {i} of {n},
+  {test title}, could not be started: {reason}".
+- On the verdict card, a record not saved in time: "The record was not saved within {bound}" (it
+  may still be published); a record that could not be saved: "The record could not be saved:
+  {reason}".
 
 ### Steps strip
 
@@ -1877,7 +1904,10 @@ while it prepares or when done; with no entry there is no legend. In the Memory 
 #### Small variant
 
 From 24 cores up (D) the map is drawn small: core headers (name, kind, rank, temperature) are
-hidden and each cell shows only its state shape; number and value are in the tooltip. The core boxes
+hidden and each cell shows only its state shape; number and value are in the tooltip. With
+"Temperature" shown, a processor with a temperature per core names its core's temperature in each
+cell's tooltip, also its accessible label, after the clock: "CPU 0 · Core 0, first thread · Running
+· 4.31 GHz · 45.2 °C" (settled in M4b: the small form has no header to show it). The core boxes
 fill their group in a grid of equal columns: at least 76 px wide normally, 64 px in a narrow window,
 and in the small variant 22 px for cores with two threads or 18 px for cores with one. (Main
 1261-1265, 1275; gst.css 189-194)
@@ -1932,12 +1962,15 @@ and the sentence carry the information. (RunView 122-125)
 The sentence under the bar:
 
 - the processor reports a limit: "Limit {T}, reported by the processor." followed by " The test
-  stops there." when the safety stop is on, or " The safety stop is off." (B, C by default: "Limit
-  100.0 °C, reported by the processor. The test stops there.")
+  stops there." when that limit is the stop in force, or " The safety stop is off." (B, C by
+  default: "Limit 100.0 °C, reported by the processor. The test stops there.")
 - no reported limit, a stop is set: "This processor reports no limit. The test stops at {T}, set in
   Preferences."
 - neither (A, D by default): "This processor reports no limit, and none is set: only its own
   protection applies."
+- the processor reports a limit and a stop is set in Preferences, which is the one in force: "Limit
+  {T}, reported by the processor. The test stops at {S}, set in Preferences." (settled in M4b; the
+  bar's scale then reads "Stop at {N}°").
 
 **Clock.** Label "Clock". Without clock information (E): "Not known" (placeholder) and "This machine
 exposes no clock information." Live, one kind of core: the mean, for example "3.70", and "GHz mean ·
@@ -2073,7 +2106,10 @@ other finished run "None before the run ended."
 
 With errors, each error, oldest first, is its own boxed list with one row that expands
 (AdwExpanderRow: error icon, title, subtitle, an arrow down or up) into property rows. Activating
-the row opens or closes it. All are collapsed at first; a new run collapses them.
+the row opens or closes it. All are collapsed at first; a new run collapses them. (Settled in M4b:
+the wrong words of one pattern test and round that come one after another share one row, whose
+title counts them, whose subtitle names the bits of all of them, whose rows are the first word's
+and whose histogram counts all of them; a row that grows keeps whether it is open.)
 
 **Processor errors** (wrong result, crash, hang, diagnostic failure).
 
@@ -2081,9 +2117,12 @@ the row opens or closes it. All are collapsed at first; a new run collapses them
   {kind} after {duration}{extra}", kind as in the verdict, extra " ({signal})" for a crash and " (no
   progress for {s} s)" for a hang. The thread is named only on a core with two threads. Examples:
   "CPU 19 (core 3, second thread): wrong result after 41 min 12 s", "CPU 5 (core 5, first thread):
-  worker crashed after 45 min 6 s (segmentation fault)", "CPU 2 (core 4, first thread, performance
+  worker crashed after 45 min 06 s (segmentation fault)", "CPU 2 (core 4, first thread, performance
   core): worker hung after 40 min (no progress for 30 s)", "CPU 13 (core 25, efficiency core):
-  diagnostic test failed after 5 min".
+  diagnostic test failed after 5 min". A worker that exited when it should not have, instead of
+  dying from a signal, has the extra " (exit status {n})". The signal is named in words:
+  "segmentation fault", "bus error", "illegal instruction", "arithmetic exception", "aborted",
+  "killed", "terminated", or "signal {n}" for another (settled in M4b).
 - Subtitle: "[Size {size}, ]{instruction set}. [{temperature}, ][{clock} GHz.]", for example "Size
   128K, AVX2. 90.3 °C, 3.70 GHz."; the size is left out for an error in the Processor Diagnostic
   test, which has no computation size ("AVX2. 90.3 °C, 3.70 GHz."); for a diagnostic failure
@@ -2097,7 +2136,12 @@ the row opens or closes it. All are collapsed at first; a new run collapses them
   core, "{T}, package" otherwise, or the placeholder "Not measured: no temperature sensor"); "Clock"
   ("3.70 GHz", or the placeholder "Not known: no clock information"); for a crash "Signal"
   ("segmentation fault"); for a hang "No progress for" ("30 s"). A placeholder is drawn in the style
-  .gs-placeholder, dimmed and of normal weight, not like a value.
+  .gs-placeholder, dimmed and of normal weight, not like a value. (Settled in M4b: an error carries
+  the processor's temperature the supervisor read last, not its core's, so the row reads "{T},
+  package" on every machine; the size is the FFT length the CPU's Mlucas started with; the hang's
+  silence is the watchdog of the step's largest length, or the diagnostic's bound; the engine takes
+  only the failed test from OpenDCDiag's report, so a diagnostic failure's subtitle is "{test}."
+  and the rows "Expected", "Actual" and "Bits that differ" are left out.)
 
 **Memory errors.**
 
@@ -2107,14 +2151,18 @@ the row opens or closes it. All are collapsed at first; a new run collapses them
   address."
 - Rows: "Address" ("0x7f3a5c2e1040"), "Expected" ("0xffffffffffffffff"), "Read"
   ("0xffffffffffffbfff"), "Bits that differ" ("bit 14"), "Second read" ("Correct: the error did not
-  repeat" or "Wrong again"), "Pattern test" ("Moving inversions, round 2"), "Thread" ("Memory thread
-  3").
+  repeat", "Wrong again", or "Wrong again, with another value" when the second read gave neither
+  the expected nor the first value; settled in M4b), "Pattern test" ("Moving inversions, round
+  2"), "Thread" ("Memory thread 3", counted from 1; settled in M4b).
 - Below the rows, while expanded, the bit histogram.
 
 **Errors reported by the kernel.** Title "Reported by the kernel: {n} {kind in lower case}"
-("Reported by the kernel: 1 machine check, corrected"); subtitle "Counted during the run, {duration}
-in. The kernel does not say which core."; rows "Kind" ("Machine check, corrected") and "Count"
-("1").
+("Reported by the kernel: 1 machine check"); subtitle "Counted during the run, {duration} in. The
+kernel does not say which core."; rows "Kind" ("Machine check") and "Count" ("1"). The kind follows
+the counter that rose: "Machine check", "Deferred error", "Memory error, corrected" or "Memory
+error, not corrected" (the EDAC counters); the kernel's interrupt counts do not say whether a
+machine check was corrected, so the prototype's "Machine check, corrected" is not used (settled in
+M4b).
 
 The short texts used in the event log, the graph marks and notifications are "CPU {n} (core {N}):
 {kind}", "Memory: {n} error(s) in “{pattern}”" and "Kernel: {kind in lower case}".
@@ -2143,12 +2191,14 @@ starting a run and opening a result return it to the eight newest. (RunView 188-
 | "Core {n} finished its turn[ in round {r}]: no errors" | check, success |
 | "Core {n} finished its turn[ in round {r}]: error found" | cross, error |
 | "Took {size} of memory; {x} GiB of it could be locked in place" | information mark |
-| "Memory round {r}[ of {R}] finished" | check, success |
+| "Memory round {r}[ of {R}] finished"; "Memory rounds {a} to {b} finished" when one report of the worker covers several (a small size) | check, success |
 | "Step {i} finished: {test title}" (sequences) | check |
 | "Step {i} skipped: {test title} is not available on this machine" (sequences) | dash |
 | the short text of an error | cross, error |
 | "The processor throttled for 14 s" | three shortening lines, warning |
 | "Stop requested by you" | square, warning |
+| "Stopped at the first error" (settled in M4b) | square, warning |
+| "Switched to battery; the safety stop is off, so the test goes on" (settled in M4b) | information mark, warning |
 | "Stopped: the window was closed" | square, warning |
 | "Stopped: GST was quit" | square, warning |
 | "Safety stop: temperature limit", "Safety stop: switched to battery", "Safety stop: short of memory" | exclamation mark, warning |
@@ -2192,8 +2242,10 @@ order" or "preferred cores first"; "both threads" or "one thread per core"; "ski
 Cores, Core by Core and Processor and Memory, the instruction set for those and Processor
 Diagnostic; the order, the threads per core and the skipped cores for Core by Core; the number of
 logical CPUs for any test but Core by Core in which not all are selected; the threads and the
-pattern tests for Memory. A step that was skipped has its row like any other. The temperature stop
-is read from the current preferences, not from the run. The engine is "OpenDCDiag
+pattern tests for Memory. A step that was skipped has its row like any other, its value ending in
+"Skipped: not available on this machine." in place of "Run by {engine}.", since it never ran
+(settled in M4b). The temperature stop is the one the run had in force, read from the run as rule
+4 asks (settled in M4b: the prototype read the current preferences). The engine is "OpenDCDiag
 (snapshot bb5eb89)" for Processor Diagnostic, "GST memory engine 1.0.0" for Memory, "Mlucas 21.0.2
 (development snapshot 9a4faa9, with GST’s patches) and GST memory engine 1.0.0" for Processor and
 Memory, and "Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)" for the others.
@@ -2210,7 +2262,12 @@ name, or the product's name where the firmware describes no board, then the firm
 COMPUTER INC. ROG CROSSHAIR VII HERO · American Megatrends Inc. · 4603 · 2021-09-14"), "System"
 ("Arch Linux, kernel 6.17.8-arch1-1") and "Versions" ("GST 1.0.0 · Mlucas 21.0.2 (development
 snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0").
-(Main 1630, 1664-1668)
+(Main 1630, 1664-1668) Settled in M4b: several packages read "2 × {name}"; an Arm processor, which
+`/proc/cpuinfo` names by numbers, "Implementer 0x41, part 0xd0c"; modules of different kinds are
+counted by kind and joined by " · ", a module the firmware gives no maker and part, or no type and
+speed, without them ("4 × 16 GiB DDR4-3600"); the firmware's date is written as ISO
+("2021-09-14"); a value the machine does not give reads "Unknown" ("Unknown, kernel 6.17.8");
+"Versions" leaves out OpenDCDiag where it is not built (aarch64).
 
 ### Cooling result card
 
@@ -2265,6 +2322,11 @@ the first error", shows no cooling result. (RunView 73-92; Main 1582-1599, 991, 
 When the test did not settle in time, "Settling" reads "Did not settle within {maximum} min" on any
 machine.
 
+Settled in M4b: "Highest all-core clock seen" reads "{clock} GHz, {duration} into the run" from the
+moment the run recorded, where the prototype wrote a phrase for each machine; a single processor
+limited by its clock reads "The processor runs at its highest all-core clock and stays cool, at
+{T}. The cooling is not what limits it."
+
 The last rows are, on A: "Water In (Motherboard) settled at" "40.1 °C", "Water Out (Motherboard)
 settled at" "41.3 °C", "CPU VRM Temperature (Motherboard) settled at" "63.8 °C", "Memory modules
 (temp1 × 4) settled at" "45.2 °C to 47.6 °C", "Composite (NVMe drive) settled at" "41.0 °C"; on B:
@@ -2274,8 +2336,20 @@ settled at" "72.4 °C", "temp1 (ACPI thermal zone) settled at" "70.1 °C"; on D:
 (Motherboard) settled at" "2,100 RPM", "CPUTIN (Motherboard) settled at" "52.0 °C", "Tctl
 (Processor 1) settled at" "69.6 °C". Not settled in time on A, the first reads "Water In
 (Motherboard) at the end" "40.1 °C". Example with derived power on A: "162 W, derived: CPU VRM
-Output
-Current (curr1) × CPU Core Voltage (in0)".
+Output Current (curr1) × CPU Core Voltage (in0)".
+
+Settled in M4b, where the prototype listed a few sensors per machine: the other rows are every
+temperature and fan with a value at the end, in the machine's order, but the package sensor's
+device (the processor's own), the graphics cards (which the settling leaves out too) and fans that
+stood still the whole run; sensors of one name on several devices of one title share a row titled
+"{device title} ({sensor name} × {n})" with the range of their values. A device whose title several
+devices share is numbered from 0, as the sensors page numbers them ("Processor 1"); the device
+titles are those of the sensor choice ("Drive", "Wireless", "System") until M6 names the devices.
+"Sustained clock" under two power limits is the range of the mean clock over the last half of the
+run, and the paragraph's first temperature the package's hottest in its first half minute. Limited
+by power where the machine reports no power limit or no temperature limit, the paragraph reads
+"The clock stays below its highest to keep within a power limit, with the temperature settled at
+{T}, below its limit."
 
 ### Safety stops
 
@@ -2296,6 +2370,19 @@ prepares (takes its memory) as well as while it runs. (Main 2162-2163, 2294-2304
   laptop switched to battery {duration} into the run."
 - Memory (Memory and Processor and Memory, also while the memory is being taken): reason "Short of
   Memory"; "The system ran short of memory during the memory test: it started swapping."
+
+A run is also aborted when it cannot go on, or when it reached its end with an engine that verified
+nothing (architecture.md, "Nothing verified"). These are no safety stops: they log no "Safety stop"
+event, and their verdict note is "Not a hardware fault: the test could not go on.", or "Not a pass:
+the engine verified no result." for the last. Settled in M4b:
+
+| Cause | Short reason | Sentence |
+| --- | --- | --- |
+| An engine could not be started | "Engine Not Started" | "The engine could not be started." |
+| A guard died before its engine's end | "Supervisor Failed" | "The engine’s supervisor process failed." |
+| The memory worker backed off | "Short of Memory" | "The memory test gave its memory back: the system ran short of memory." |
+| The memory worker reported its end and did not exit | "Worker Did Not Exit" | "The memory worker reported its end but did not exit." |
+| Nothing verified | "Nothing Verified" | "The test ran to its end, but its engine verified no result, so it proves nothing." |
 
 ### Notifications sent by a run
 
@@ -2376,10 +2463,6 @@ The review panel simulates what a real machine would do. (Main 560-581, 2058-206
   the temperatures did not settle. (Main 752-755, 1590-1597)
 - On a finished run a pinned sensor without a value reads "No value right now", although the column
   shows the highest value of the run. (Main 1608)
-- A skipped step of a sequence has a row in "Parameters" with "Run by {engine}." although it never
-  ran, and the verdict caption counts it in "{n} steps" while the pass sentence counts only the
-  steps
-  that ran ("over {n} steps"). (Main 1628, 1450, 1236-1237)
 
 ## The Sensors and Hardware views
 

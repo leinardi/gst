@@ -1,0 +1,54 @@
+using Gtk 4.0;
+using Adw 1;
+// The graph card (ui.md 1991 to 2064): its bar, with the heading, "Back to Now" and the range
+// switch; the graph; the caption. The view fills the texts and the switch's choices.
+template $StressGraphCard: Adw.Bin {
+  child: Box card {
+    orientation: vertical;
+    spacing: 12;
+
+    styles [
+      "card",
+      "run-card",
+    ]
+
+    Box bar {
+      spacing: 12;
+
+      Label heading {
+        xalign: 0;
+        hexpand: true;
+
+        styles [
+          "heading",
+        ]
+      }
+
+      Box controls {
+        spacing: 12;
+
+        Button back_to_now {
+          valign: center;
+          visible: false;
+        }
+
+        Adw.ToggleGroup ranges {
+          valign: center;
+          visible: false;
+        }
+      }
+    }
+
+    $StressGraph graph {}
+
+    Label caption {
+      xalign: 0;
+      wrap: true;
+
+      styles [
+        "caption",
+        "dim-label",
+      ]
+    }
+  };
+}

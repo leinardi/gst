@@ -22,7 +22,10 @@
 
 pub(crate) mod capture;
 pub(crate) mod controls;
+pub(crate) mod player;
+pub(crate) mod script;
 pub(crate) mod seed;
+pub(crate) mod simulate;
 
 use std::{
     env,
@@ -189,6 +192,22 @@ impl State {
     pub(crate) const CONFIGURING: Self = Self(3);
     /// "3 · Editing a sequence": the page of the user's "Undervolt Check".
     pub(crate) const EDITING: Self = Self(4);
+    /// "5 · Preparing (memory test)".
+    pub(crate) const PREPARING: Self = Self(6);
+    /// "6 · Running, no errors".
+    pub(crate) const RUNNING: Self = Self(7);
+    /// "7 · Running, errors found".
+    pub(crate) const FAILING: Self = Self(8);
+    /// "8 · Stopping".
+    pub(crate) const STOPPING: Self = Self(9);
+    /// "9 · Passed".
+    pub(crate) const PASSED: Self = Self(10);
+    /// "10 · Failed".
+    pub(crate) const FAILED: Self = Self(11);
+    /// "11 · Stopped by the user".
+    pub(crate) const STOPPED: Self = Self(12);
+    /// "12 · Aborted by a safety stop".
+    pub(crate) const ABORTED: Self = Self(13);
     /// "4 · Warnings before the start": the setup page of All Cores with Power Saver on, and on
     /// battery on a laptop or other programs loading a desktop.
     pub(crate) const WARNINGS: Self = Self(5);
@@ -196,6 +215,8 @@ impl State {
     pub(crate) const INTERRUPTED: Self = Self(14);
     /// "14 · A test unavailable here", always on machine E.
     pub(crate) const UNAVAILABLE: Self = Self(15);
+    /// "Cooling test result".
+    pub(crate) const COOLING: Self = Self(18);
     /// "Cooling test, not settled in time", always on machine A.
     pub(crate) const NOT_SETTLED: Self = Self(19);
 
@@ -210,6 +231,13 @@ impl State {
             .ok()
             .filter(|number| (1..=19).contains(number))
             .map(Self)
+    }
+
+    /// The state numbered `number`, 1 to 19, in a constant (tests).
+    #[cfg(test)]
+    pub(crate) const fn new_const(number: u8) -> Self {
+        assert!(number >= 1 && number <= 19, "a state is numbered 1 to 19");
+        Self(number)
     }
 
     /// Its number, from 1.
@@ -239,6 +267,21 @@ impl State {
             Self::UNAVAILABLE => Some(engine::test::Kind::ProcessorDiagnostic),
             _ => None,
         }
+    }
+
+    /// The test whose setup page the state shows over the main page on `machine`: the state's
+    /// own, and Cooling for the Cooling result on E, which has no temperature sensor (ui.md 755).
+    pub(crate) const fn setup_kind_on(self, machine: Machine) -> Option<engine::test::Kind> {
+        if self.0 == Self::COOLING.0 && matches!(machine, Machine::Virtual) {
+            return Some(engine::test::Kind::Cooling);
+        }
+        self.setup_kind()
+    }
+
+    /// Whether the setup page the state shows on `machine` says the test cannot run there.
+    pub(crate) const fn shows_unavailable(self, machine: Machine) -> bool {
+        self.0 == Self::UNAVAILABLE.0
+            || (self.0 == Self::COOLING.0 && matches!(machine, Machine::Virtual))
     }
 
     /// The switches of "Before the Start" the state turns on, on `machine` (ui.md 1183 to 1187).
@@ -665,6 +708,36 @@ impl Switches {
     /// Turns `switch` on or off.
     pub(crate) fn set(&self, switch: Switch, on: bool) {
         self.flag(switch).store(on, Ordering::Release);
+    }
+}
+
+/// A variant of a state's run that the capture asks for through the action `demo-case`, which
+/// the menu does not offer: the state as ui.md describes it, or with more scripted into its run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Case {
+    /// The state as it is.
+    #[default]
+    Plain,
+    /// State 8, "Running, errors found", as a Memory run with wrong words of one pattern test
+    /// and round: the memory error's row and its bit histogram.
+    MemoryErrors,
+}
+
+impl Case {
+    /// Every case.
+    pub(crate) const ALL: [Self; 2] = [Self::Plain, Self::MemoryErrors];
+
+    /// Its value in the action's target and the shot's scenario.
+    pub(crate) const fn id(self) -> &'static str {
+        match self {
+            Self::Plain => "",
+            Self::MemoryErrors => "memory-error",
+        }
+    }
+
+    /// The case of `id`.
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|case| case.id() == id)
     }
 }
 

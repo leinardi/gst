@@ -30,8 +30,8 @@ use crate::{
 };
 
 /// The most core boxes in a row of a group, in the usual and in the small form.
-const CORES_PER_LINE: u32 = 8;
-const CORES_PER_LINE_SMALL: u32 = 16;
+pub(super) const CORES_PER_LINE: u32 = 8;
+pub(super) const CORES_PER_LINE_SMALL: u32 = 16;
 
 /// A cell's widgets.
 #[derive(Debug)]
@@ -362,7 +362,7 @@ impl CpuChooser {
 }
 
 /// A package's bordered box with its heading.
-fn package_box(package: &Package) -> gtk::Box {
+pub(super) fn package_box(package: &Package) -> gtk::Box {
     let container = gtk::Box::builder()
         .orientation(gtk::Orientation::Vertical)
         .spacing(8)
@@ -376,7 +376,7 @@ fn package_box(package: &Package) -> gtk::Box {
 }
 
 /// A label in the style `class`; a caption is dimmed too.
-fn heading(text: &str, class: &str) -> gtk::Label {
+pub(super) fn heading(text: &str, class: &str) -> gtk::Label {
     let label = gtk::Label::builder()
         .label(text)
         .xalign(0.0)
@@ -390,7 +390,7 @@ fn heading(text: &str, class: &str) -> gtk::Label {
 }
 
 /// The image that shows a cell's shape.
-fn glyph() -> gtk::Image {
+pub(super) fn glyph() -> gtk::Image {
     gtk::Image::builder()
         .pixel_size(10)
         .accessible_role(gtk::AccessibleRole::Presentation)

@@ -27,15 +27,14 @@ use std::{
 };
 
 use engine::{
-    cooling::Analysis,
     inventory::{CpuMask, Inventory},
     lock,
-    plan::{self, Plan, Span},
+    plan::{self, Span},
     process,
     record::{self, Profile, SaveError, Status},
     safety::{self, TemperaturePreference},
     sequence::{BuiltIn, Sequence, file as sequence_file},
-    session::{self, Ended, Environment, Planned, Request},
+    session::{self, Ended, Environment, LastStepCooling, Planned, Request},
     state::Verdict,
     supervisor::{Bounds, EventKind, FirstError, RunEvent},
     test::{
@@ -701,7 +700,8 @@ fn run_test(args: &RunArgs) -> Result<u8, String> {
         sources: Box::new(|| Source::of(&Root::live("/"))),
     };
     let stop = session::stop_on_signals().map_err(|error| format!("the signals: {error}"))?;
-    let mut analysis = cooling_analysis(&planned, &snapshot);
+    let limit = safety::reported_limit(&snapshot.sensors, &planned.info.safety.temperatures);
+    let mut analysis = LastStepCooling::of(&planned, limit);
     let mut printed = Ok(());
     let ended = session::run(&planned, &environment, &stop, |event| {
         if let Some(analysis) = &mut analysis {
@@ -713,7 +713,7 @@ fn run_test(args: &RunArgs) -> Result<u8, String> {
     })
     .map_err(|error| error.to_string())?;
     printed?;
-    if let Some(result) = analysis.as_ref().and_then(Analysis::result) {
+    if let Some(result) = analysis.as_ref().and_then(LastStepCooling::result) {
         print_line(&serde_json::json!({ "cooling": result }))?;
     }
     print_line(&end_line(&ended))?;
@@ -721,22 +721,6 @@ fn run_test(args: &RunArgs) -> Result<u8, String> {
         tracing::error!("{error}");
     }
     Ok(exit_status(&ended))
-}
-
-/// The cooling analysis of a run whose one step is a Cooling test that can run here.
-fn cooling_analysis(planned: &Planned, snapshot: &Snapshot) -> Option<Analysis> {
-    let [
-        Ok(Plan {
-            span: Span::Settle { maximum, .. },
-            ..
-        }),
-    ] = planned.plans.as_slice()
-    else {
-        return None;
-    };
-    let processor = planned.info.safety.temperatures.clone();
-    let limit = safety::reported_limit(&snapshot.sensors, &processor);
-    Some(Analysis::new(processor, limit, *maximum))
 }
 
 /// Why the record was not saved: a bound passed or a write failed. A run that ended without a
@@ -1459,6 +1443,7 @@ mod tests {
             directory: PathBuf::from("/runs/1"),
             saved: saved.and_then(|()| outcome.clone().ok_or(SaveError::NotOver)),
             outcome,
+            writer: engine::record::WriterDone::default(),
         }
     }
 

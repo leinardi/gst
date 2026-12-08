@@ -222,3 +222,59 @@ fn the_end_of_the_commands_is_a_stop() {
     assert_eq!(events.last().expect("a done line")["reason"], "stopped");
     assert_eq!(status, Status::Passed);
 }
+/// Each thread's completed rounds are read before the bytes moved: with the report held between
+/// the two reads while rounds end, every report's bytes still cover every thread's rounds.
+#[test]
+fn a_report_never_counts_more_rounds_than_its_bytes_moved() {
+    let options = options(&[
+        "--size-mib",
+        "8",
+        "--threads",
+        "2",
+        "--tests",
+        "own-address",
+        "--secs",
+        "3",
+        "--no-lock",
+    ]);
+    let output = SharedBuffer::default();
+    let (reader, _writer) = std::io::pipe().expect("a pipe");
+    let environment = Environment::new(
+        Box::new(FakeSystem::with_memory(64 * GIB_KIB)),
+        Box::new(SystemClock::new()),
+        Output::new(Box::new(output.clone())),
+        Box::new(reader),
+    )
+    .with_report_hook(Box::new(|| thread::sleep(Duration::from_millis(300))));
+    let status = run::run(&options, environment).expect("the run starts");
+    assert_eq!(status, Status::Passed);
+    let events = output.events();
+    let started = events
+        .iter()
+        .find(|line| line["event"] == "started")
+        .expect("a started line");
+    let part =
+        started["bytes"].as_u64().expect("bytes") / started["threads"].as_u64().expect("threads");
+    let mut reports = 0;
+    let mut most = 0;
+    for line in events.iter().filter(|line| line["event"] == "progress") {
+        reports += 1;
+        let bytes = line["bytes"].as_u64().expect("bytes");
+        let counts: Vec<u64> = line["threads"]
+            .as_array()
+            .expect("threads")
+            .iter()
+            .map(|thread| thread["rounds"].as_u64().expect("rounds"))
+            .collect();
+        most = most.max(counts.iter().copied().max().unwrap_or(0));
+        // Every thread moved its part once per round at least: together, the sum of the counts.
+        let rounds: u64 = counts.iter().sum();
+        assert!(
+            rounds * part <= bytes,
+            "{rounds} rounds of {part} bytes in {bytes}: {line}"
+        );
+    }
+    assert!(reports > 0 && most > 0, "no round was reported: {events:?}");
+    let done = events.last().expect("a done line");
+    assert!(done["rounds"].as_u64().expect("rounds") >= 1);
+}

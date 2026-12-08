@@ -328,6 +328,40 @@ fn write_loop(
     }
 }
 
+/// Resolves when a record's writer thread has exited. A writer that missed the save bound may
+/// still publish `result.json` after [`Recorder::finish`] returned; whoever reuses or deletes the
+/// record's directory waits for this first.
+/// The default is a writer that has already exited.
+#[derive(Debug, Default)]
+pub struct WriterDone(Option<thread::JoinHandle<()>>);
+
+impl WriterDone {
+    /// Whether the writer has exited.
+    #[must_use]
+    pub fn is_done(&self) -> bool {
+        self.0.as_ref().is_none_or(thread::JoinHandle::is_finished)
+    }
+
+    /// Blocks until the writer has exited: never on the main thread of an application.
+    pub fn wait(mut self) {
+        if let Some(handle) = self.0.take()
+            && handle.join().is_err()
+        {
+            tracing::warn!("the record's writer panicked");
+        }
+    }
+}
+
+/// How [`Recorder::finish`] ended the record.
+#[derive(Debug)]
+#[must_use]
+pub struct Finished {
+    /// Whether the record was saved within the bound, with its verdict.
+    pub saved: Result<Outcome, SaveError>,
+    /// The writer thread's exit.
+    pub writer: WriterDone,
+}
+
 /// Why a record was not saved.
 #[derive(Debug, PartialEq, Eq, thiserror::Error)]
 pub enum SaveError {
@@ -350,6 +384,7 @@ pub struct Recorder {
     lock: Option<File>,
     sender: SyncSender<Message>,
     done: Receiver<Result<(), String>>,
+    writer: Option<thread::JoinHandle<()>>,
     pending: VecDeque<(Message, Keep)>,
     /// The routine lines and the errors in `pending`.
     routine_kept: usize,
@@ -417,7 +452,7 @@ impl Recorder {
     ) -> io::Result<Self> {
         let (sender, messages) = mpsc::sync_channel(CHANNEL);
         let (finished, done) = mpsc::channel();
-        thread::Builder::new()
+        let writer = thread::Builder::new()
             .name("gst-record".to_owned())
             .spawn(move || write_loop(sink, &messages, &finished))?;
         Ok(Self {
@@ -425,6 +460,7 @@ impl Recorder {
             lock: Some(lock),
             sender,
             done,
+            writer: Some(writer),
             pending: VecDeque::new(),
             routine_kept: 0,
             errors_kept: 0,
@@ -474,11 +510,24 @@ impl Recorder {
                 self.sample(sample, event.at);
                 self.last_sample = Some((**sample).clone());
             }
-            EventKind::Verified { .. } => {}
+            // The verified reports reach the journal as each step's SelfTests, written here.
+            EventKind::Verified { .. } | EventKind::SelfTests(_) => {}
             EventKind::MemoryProgress { .. } => self.progress = Some(event.clone()),
             EventKind::Ended { .. } | EventKind::Finished | EventKind::Interrupted => {
                 if let Some(progress) = self.progress.take() {
                     self.line(&Line::Event(progress), false, Keep::Always);
+                }
+                if event.kind == EventKind::Finished {
+                    // The step's self-tests, from the verified reports the journal leaves out.
+                    let tally = self.state.self_tests_of_step();
+                    if !tally.is_empty() {
+                        let tally = RunEvent {
+                            generation: event.generation,
+                            at: event.at,
+                            kind: EventKind::SelfTests(tally),
+                        };
+                        self.line(&Line::Event(tally), false, Keep::Always);
+                    }
                 }
                 self.line(&Line::Event(event.clone()), true, Keep::Always);
             }
@@ -492,6 +541,7 @@ impl Recorder {
             | EventKind::TurnEnded { .. }
             | EventKind::MemoryPreparing { .. }
             | EventKind::MemoryTaken { .. }
+            | EventKind::MemoryRound { .. }
             | EventKind::Throttled { .. }
             | EventKind::SwitchedToBattery => {
                 self.line(&Line::Event(event.clone()), false, Keep::Routine);
@@ -731,18 +781,51 @@ impl Recorder {
 
     /// Ends the record once the run is over: the last lines and `result.json` within `bound`.
     /// The record's lock is released whatever happens; a writer still busy past the bound is left
-    /// to finish, and may publish `result.json` later with the verdict returned here.
+    /// to finish, and may publish `result.json` later with the verdict returned here: the
+    /// returned [`WriterDone`] resolves when it has exited.
     ///
-    /// # Errors
-    ///
-    /// [`SaveError::NotOver`] before the run's end; [`SaveError::NotWithin`] when the writer did
-    /// not finish within `bound`; [`SaveError::Failed`] when a write failed. The verdict is in
-    /// [`Recorder::state`] either way.
-    pub fn finish(mut self, bound: Duration) -> Result<Outcome, SaveError> {
+    /// [`Finished::saved`] is [`SaveError::NotOver`] before the run's end,
+    /// [`SaveError::NotWithin`] when the writer did not finish within `bound`, and
+    /// [`SaveError::Failed`] when a write failed. The verdict is in [`Recorder::state`] either way.
+    pub fn finish(mut self, bound: Duration) -> Finished {
         let lock = self.lock.take();
-        let result = self.save(bound);
+        let saved = self.save(bound);
         drop(lock);
-        result
+        let writer = WriterDone(self.writer.take());
+        // Dropping the recorder closes the writer's channel: a writer that took no result ends
+        // once it has written what it holds.
+        drop(self);
+        Finished { saved, writer }
+    }
+
+    /// Leaves the record as a machine that froze leaves it, for the demo's "Freeze the Machine":
+    /// every line taken so far is handed to the writer and the journal synced after them, the live
+    /// lock is released, and no `result.json` is written, so the record loads as
+    /// [`Status::WithoutResult`] with the state of its journal ended as interrupted. A session
+    /// never calls it. The returned [`WriterDone`] resolves once the writer has written them: whoever
+    /// reuses or deletes the record's directory waits for it.
+    #[cfg(feature = "demo")]
+    #[must_use]
+    pub fn abandon(mut self) -> WriterDone {
+        // An empty line that only syncs the journal, after everything kept.
+        self.keep(
+            Message::Journal {
+                line: Vec::new(),
+                sync: true,
+            },
+            Keep::Always,
+        );
+        while let Some((message, _)) = self.pending.pop_front() {
+            // The writer's end is its failure, logged by it; nothing is left to hand it then.
+            if self.sender.send(message).is_err() {
+                break;
+            }
+        }
+        drop(self.lock.take());
+        let writer = WriterDone(self.writer.take());
+        // Dropping the recorder closes the writer's channel: it ends once it has written them.
+        drop(self);
+        writer
     }
 
     fn save(&mut self, bound: Duration) -> Result<Outcome, SaveError> {

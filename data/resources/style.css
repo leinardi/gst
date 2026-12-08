@@ -143,6 +143,161 @@
   color: var(--dimmed-fg-color);
 }
 
+/* The CPU map of a run (.gs-map, gst.css 180 to 194, 304): the states of its cells, and the core
+ * boxes in equal columns, smaller in a narrow window and in the small form. */
+.run-map .cpu-core {
+  min-width: 76px;
+}
+
+.run-map.narrow .cpu-core {
+  min-width: 64px;
+}
+
+.run-map.small .cpu-core {
+  min-width: 18px;
+}
+
+.run-map.small .cpu-core.two-threads {
+  min-width: 22px;
+}
+
+.run-map .cpu-cell {
+  min-height: 22px;
+}
+
+.run-map.small .cpu-cell {
+  min-height: 12px;
+}
+
+.run-map .cpu-core-name {
+  font-weight: bold;
+  color: var(--window-fg-color);
+}
+
+.cpu-cell.waiting,
+.cpu-cell.idle {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+}
+
+.cpu-cell.running {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--accent-bg-color) 22%, transparent);
+  color: var(--accent-color);
+}
+
+.cpu-cell.passed {
+  border-color: transparent;
+  background-color: color-mix(in srgb, var(--success-bg-color) 20%, transparent);
+  color: var(--success-color);
+}
+
+.cpu-cell.failed {
+  border-color: transparent;
+  background-color: var(--error-bg-color);
+  color: var(--error-fg-color);
+}
+
+.cpu-cell.excluded {
+  border-color: transparent;
+  opacity: 0.55;
+}
+
+.cpu-cell.plain {
+  border: 1px solid var(--border-color);
+  color: var(--window-fg-color);
+}
+
+.cpu-cell.running label,
+.cpu-cell.passed label,
+.cpu-cell.plain label {
+  color: var(--window-fg-color);
+}
+
+.map-card {
+  padding: 18px;
+}
+
+/* The cards of a run (gst.css 114 to 118, 271 to 273): their padding, a value that cannot be
+ * read shown as a placeholder (.gs-placeholder), and the package card's temperature bar with the
+ * mark of its limit. */
+.run-card {
+  padding: 18px;
+}
+
+.placeholder {
+  font-weight: normal;
+  color: var(--dimmed-fg-color);
+}
+
+/* The graph's colours, read from hidden children of the drawing. */
+graph > .graph-accent {
+  color: var(--accent-color);
+}
+
+graph > .graph-second {
+  color: var(--purple-3);
+}
+
+graph > .graph-error {
+  color: var(--error-color);
+}
+
+graph > .graph-warning {
+  color: var(--warning-color);
+}
+
+graph > .graph-readout {
+  color: var(--popover-bg-color);
+}
+
+/* The bit histogram's colours, read from hidden children of the drawing: the error colour of a
+ * wrong position's bar, and the dimmed stub of a position never wrong and the base line. */
+bit-histogram > .histogram-error {
+  color: var(--error-color);
+}
+
+bit-histogram > .histogram-stub {
+  color: var(--dimmed-fg-color);
+}
+
+/* A glyph in a tone: the events' glyphs, the errors' icons and the check of the card without
+ * errors. */
+image.tone-accent {
+  color: var(--accent-color);
+}
+
+image.tone-success {
+  color: var(--success-color);
+}
+
+image.tone-warning {
+  color: var(--warning-color);
+}
+
+image.tone-error {
+  color: var(--error-color);
+}
+
+/* The events: the list view on its card has no background of its own. */
+.events-list {
+  background: none;
+}
+
+temperature-bar {
+  min-height: 8px;
+  color: var(--accent-color);
+}
+
+temperature-bar.warning {
+  color: var(--warning-color);
+}
+
+.temperature-mark {
+  border-radius: 2px;
+  background-color: var(--error-color);
+}
+
 /* The sequence page: the card of a built-in sequence, and the number of a step in a circle
  * (.gs-step-num). */
 .built-in-card {
@@ -172,4 +327,159 @@ row.drop-above {
 
 row.drop-below {
   box-shadow: inset 0 -2px var(--accent-color);
+}
+
+/* The run view (gst.css, "run header, steps, verdict"): the run header card, the state pill, the
+ * verdict card with its badge, and the pills of the steps strip. */
+.run-header {
+  padding: 18px 20px;
+}
+
+.verdict-card {
+  padding: 22px;
+}
+
+.state-pill {
+  min-height: 24px;
+  padding: 0 10px 0 8px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: bold;
+}
+
+.state-pill.tone-neutral {
+  background-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+  color: var(--window-fg-color);
+}
+
+.state-pill.tone-accent {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 15%, transparent);
+  color: var(--accent-color);
+}
+
+.state-pill.tone-success {
+  background-color: color-mix(in srgb, var(--success-bg-color) 18%, transparent);
+  color: var(--success-color);
+}
+
+.state-pill.tone-warning {
+  background-color: color-mix(in srgb, var(--warning-bg-color) 24%, transparent);
+  color: var(--warning-color);
+}
+
+.state-pill.tone-error {
+  background-color: var(--error-bg-color);
+  color: var(--error-fg-color);
+}
+
+.verdict-badge {
+  min-width: 56px;
+  min-height: 56px;
+  border-radius: 9999px;
+}
+
+.verdict-badge.tone-neutral {
+  background-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+  color: var(--window-fg-color);
+}
+
+.verdict-badge.tone-accent {
+  background-color: var(--accent-bg-color);
+  color: var(--accent-fg-color);
+}
+
+.verdict-badge.tone-success {
+  background-color: var(--success-bg-color);
+  color: var(--success-fg-color);
+}
+
+.verdict-badge.tone-warning {
+  background-color: var(--warning-bg-color);
+  color: var(--warning-fg-color);
+}
+
+.verdict-badge.tone-error {
+  background-color: var(--error-bg-color);
+  color: var(--error-fg-color);
+}
+
+.step-pill {
+  padding: 4px 10px 4px 7px;
+  border-radius: 9px;
+  font-size: 12px;
+  background-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
+}
+
+.step-pill .step-label {
+  font-weight: bold;
+  color: var(--window-fg-color);
+}
+
+.step-pill.current {
+  box-shadow: inset 0 0 0 2px var(--accent-bg-color);
+}
+
+.step-pill.tone-accent {
+  color: var(--accent-color);
+}
+
+.step-pill.tone-success {
+  color: var(--success-color);
+}
+
+.step-pill.tone-warning {
+  color: var(--warning-color);
+}
+
+.step-pill.tone-error {
+  background-color: var(--error-bg-color);
+  color: var(--error-fg-color);
+}
+
+.step-pill.tone-error .step-label {
+  color: inherit;
+}
+
+.step-pill.skipped {
+  color: var(--dimmed-fg-color);
+}
+
+.step-pill.skipped .step-label {
+  font-weight: normal;
+  color: inherit;
+}
+
+/* The cooling result card (gst.css 135-139): three limit cards, the one that applies outlined and
+ * tinted in the accent colour with its tag small, bold and in capitals; a "Power" not measured is a
+ * placeholder. */
+.limit-card {
+  padding: 12px;
+  border-radius: 12px;
+  background-color: color-mix(in srgb, var(--window-fg-color) 5%, transparent);
+}
+
+.limit-card.applies {
+  box-shadow: inset 0 0 0 2px var(--accent-bg-color);
+  background-color: color-mix(in srgb, var(--accent-bg-color) 12%, transparent);
+}
+
+.limit-card .accent {
+  color: var(--accent-color);
+}
+
+.limit-tag {
+  font-size: 11px;
+  font-weight: bold;
+  color: var(--accent-color);
+  text-transform: uppercase;
+}
+
+row.property.placeholder-value > box.header > box.title > label.subtitle {
+  font-weight: normal;
+  color: var(--dimmed-fg-color);
+}
+
+/* "Sensors During the Run": the column view drawn on its card, without a background of its own. */
+.statistics-table {
+  background: none;
 }

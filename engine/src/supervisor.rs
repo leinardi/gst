@@ -23,6 +23,7 @@ pub mod event;
 pub mod evidence;
 pub mod judge;
 mod proc;
+mod rounds;
 mod throttle;
 
 use std::collections::BTreeMap;
@@ -46,8 +47,8 @@ use crate::process::Control;
 use crate::safety::{Action, Safety, Watch};
 
 pub use event::{
-    Abort, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
-    UnitResult,
+    Abort, CpuSelfTests, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop,
+    StopReason, Unit, UnitResult,
 };
 use evidence::Evidence;
 use judge::{Asked, End};

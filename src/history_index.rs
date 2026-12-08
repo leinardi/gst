@@ -221,6 +221,7 @@ mod tests {
         let directory = recorder.directory().to_path_buf();
         let verdict = recorder
             .finish(SAVE_BOUND)
+            .saved
             .expect("the result is saved")
             .verdict;
         wait_unlocked(&directory);

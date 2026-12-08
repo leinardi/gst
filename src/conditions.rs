@@ -203,6 +203,8 @@ mod imp {
         pub(super) window: RefCell<LoadWindow>,
         pub(super) polled: Cell<Option<Polled>>,
         pub(super) power_saver: Cell<bool>,
+        /// The application's own run is busy: the lock counts as held whatever the last poll read.
+        pub(super) own_run: Cell<bool>,
         pub(super) tickets: Tickets,
         pub(super) refresh: RefCell<Option<glib::JoinHandle<()>>>,
         pub(super) sampler: RefCell<Option<(Sampler, JoinHandle<()>)>>,
@@ -399,8 +401,25 @@ impl Conditions {
         self.gathered_with(self.imp().polled.get().unwrap_or_default())
     }
 
+    /// Tells whether the application's own run is busy: a start is refused at once, not from the
+    /// next lock poll (rule 20).
+    pub(crate) fn set_own_run(&self, busy: bool) {
+        if self.imp().own_run.replace(busy) != busy {
+            self.emit_by_name::<()>("changed", &[]);
+        }
+    }
+
+    /// Whether the application's own run is busy.
+    pub(crate) fn own_run(&self) -> bool {
+        self.imp().own_run.get()
+    }
+
     /// The conditions of the warnings with `polled` read just now.
     fn gathered_with(&self, polled: Polled) -> safety::Conditions {
+        let polled = Polled {
+            running: polled.running || self.own_run(),
+            ..polled
+        };
         let sampled = self.sampled();
         self.source()
             .map(|source| source.gather(polled, &sampled))

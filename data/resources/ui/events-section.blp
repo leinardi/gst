@@ -1,0 +1,56 @@
+using Gtk 4.0;
+using Adw 1;
+// The events section (ui.md 2132 to 2168): its heading and a card with the run's lines, newest
+// first, the eight newest at first; with more, a flat button shows up to 400 and becomes "Show
+// Fewer". The view sets the list's factory and model.
+template $StressEventsSection: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    spacing: 12;
+
+    accessibility {
+      label: _("Events");
+    }
+
+    Label heading {
+      xalign: 0;
+
+      styles [
+        "heading",
+      ]
+    }
+
+    Box {
+      orientation: vertical;
+
+      styles [
+        "card",
+        "events-card",
+      ]
+
+      ListView list {
+        single-click-activate: false;
+
+        styles [
+          "events-list",
+        ]
+
+        accessibility {
+          label: _("Events");
+        }
+      }
+
+      Button more {
+        halign: center;
+        margin-top: 4;
+        margin-bottom: 8;
+        visible: false;
+        clicked => $toggle() swapped;
+
+        styles [
+          "flat",
+        ]
+      }
+    }
+  };
+}

@@ -18,6 +18,8 @@
 
 //! `StressApplication`: the single-instance application object and its actions.
 
+mod demo_runs;
+
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{
     gio,
@@ -26,27 +28,27 @@ use gtk::{
 
 use std::{
     cell::Cell,
-    sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::{Arc, Mutex, atomic::AtomicU64},
 };
 
 use crate::{
     conditions::{Conditions, Tickets},
     config,
     demo::{
-        self, Capture, Machine, Milestone, State,
+        self, Capture, Case, Machine, State,
         capture::{self, manifest::Width},
         controls::Demo,
         seed,
     },
     machine_source::MachineSource,
     paths::Paths,
+    run::{End, StressRun},
     sequences::Queue,
-    settings, time,
     window::{self, Window},
+    words::run::verdict as verdict_words,
 };
+
+use engine::session::StopRequest;
 
 /// The demo mode, when the application runs in it.
 #[derive(Debug)]
@@ -66,8 +68,17 @@ pub(crate) struct DemoMode {
     reseeding: Arc<Mutex<()>>,
     /// The machine and the state applied last; `None` while one is being applied.
     applied: Cell<Option<(Machine, State)>>,
+    /// The case of the state applied last.
+    applied_case: Cell<Case>,
     /// The capture asked for, if any.
     capture: Option<Capture>,
+    /// The scripted run that plays, once it started.
+    playing: std::cell::RefCell<Option<demo::player::Playing>>,
+    /// Set while the demo itself turns "On Battery" on, so that it is not taken as a switch.
+    switching_battery: Cell<bool>,
+    /// The writers of the runs let go, waited for by the next reseeding under its lock before it
+    /// removes the history's directory.
+    writers: Arc<Mutex<Vec<engine::record::WriterDone>>>,
     /// Whether the capture has started: it starts once, with the first window.
     capture_started: Cell<bool>,
     /// Whether the capture failed, so that the process exits with 1.
@@ -97,6 +108,12 @@ mod imp {
         pub(super) hold: RefCell<Option<gio::ApplicationHoldGuard>>,
         /// The demo mode of Devel builds; set once by [`super::Application::demo`].
         pub(super) demo: OnceCell<super::DemoMode>,
+        /// The run: the one place a run lives.
+        pub(super) run: crate::run::StressRun,
+        /// Held from a run's start until its session returned.
+        pub(super) run_hold: RefCell<Option<gio::ApplicationHoldGuard>>,
+        /// "Quit" was asked for during a run: the application quits once it has ended.
+        pub(super) quitting: std::cell::Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -116,6 +133,7 @@ mod imp {
             gtk::Window::set_default_icon_name(config::APP_ID);
             let app = self.obj();
             app.setup_actions();
+            app.setup_run();
             let source = Arc::new(app.first_machine());
             let conditions = Conditions::new(source);
             conditions.start();
@@ -205,7 +223,11 @@ impl Application {
                 latest: Arc::default(),
                 reseeding: Arc::default(),
                 applied: Cell::new(None),
+                applied_case: Cell::new(Case::Plain),
                 capture,
+                playing: std::cell::RefCell::new(None),
+                switching_battery: Cell::new(false),
+                writers: Arc::default(),
                 capture_started: Cell::new(false),
                 capture_failed: Cell::new(false),
             })
@@ -222,6 +244,13 @@ impl Application {
     /// outside the demo mode.
     pub(crate) fn demo_applied(&self) -> Option<(Machine, State)> {
         self.imp().demo.get().and_then(|demo| demo.applied.get())
+    }
+
+    /// The case of the state the demo applied last; `None` while one is being applied, and
+    /// outside the demo mode.
+    pub(crate) fn demo_case(&self) -> Option<Case> {
+        let demo = self.imp().demo.get()?;
+        demo.applied.get().map(|_| demo.applied_case.get())
     }
 
     /// The capture asked for, in the demo mode.
@@ -290,7 +319,7 @@ impl Application {
             self.add_action(&action);
         }
         let controls = &demo.controls;
-        for property in ["machine", "state"] {
+        for property in ["machine", "state", "case"] {
             controls.connect_notify_local(
                 Some(property),
                 clone!(
@@ -310,10 +339,33 @@ impl Application {
                         if let Some(conditions) = app.conditions() {
                             conditions.switches_changed();
                         }
+                        if switch == demo::Switch::OnBattery {
+                            app.demo_on_battery_changed();
+                        }
                     }
                 ),
             );
         }
+        controls.connect_notify_local(
+            Some("speed"),
+            clone!(
+                #[weak(rename_to = app)]
+                self,
+                move |_, _| app.demo_speed_changed()
+            ),
+        );
+        let simulate = gio::ActionEntry::builder("demo-simulate")
+            .parameter_type(Some(glib::VariantTy::STRING))
+            .activate(|app: &Self, _, parameter| {
+                let simulated = parameter
+                    .and_then(glib::Variant::str)
+                    .and_then(demo::simulate::Simulated::from_id);
+                if let Some(simulated) = simulated {
+                    app.simulate(simulated);
+                }
+            })
+            .build();
+        self.add_action_entries([simulate]);
         controls.connect_notify_local(
             Some("narrow"),
             clone!(
@@ -347,126 +399,6 @@ impl Application {
             }
         });
         self.apply_demo_state();
-    }
-
-    /// Applies the state of the review controls on their machine (ui.md, "The states of the review
-    /// controls"): the base every state starts from, then its history, written off the main thread.
-    fn apply_demo_state(&self) {
-        let Some(demo) = self.imp().demo.get() else {
-            return;
-        };
-        let state = demo.controls.state_value();
-        demo.applied.set(None);
-        match state.milestone() {
-            Milestone::M4a => {}
-            Milestone::M4b | Milestone::M7 => {
-                let milestone = if state.milestone() == Milestone::M7 {
-                    "M7"
-                } else {
-                    "M4b"
-                };
-                tracing::info!(
-                    "Demo: the state “{}” arrives with {milestone}",
-                    state.title()
-                );
-                return;
-            }
-        }
-        let machine = state.machine(demo.controls.machine_value());
-        // The base: the Test view's main page, no warning condition, no card dismissed, the
-        // temperature stop at the machine's default.
-        demo.controls.clear_switches();
-        for switch in state.switches(machine) {
-            demo.controls.turn_on(switch);
-        }
-        let settings = gio::Settings::new(config::APP_ID);
-        settings.reset(settings::DISMISSED_INTERRUPTED_RUN);
-        settings.reset(settings::TEMPERATURE_STOP);
-        for window in self.windows() {
-            if let Some(window) = window.downcast_ref::<Window>() {
-                window.show_base();
-            }
-        }
-        let ticket = demo.tickets.issue();
-        demo.latest.store(ticket, Ordering::Release);
-        let latest = Arc::clone(&demo.latest);
-        let reseeding = Arc::clone(&demo.reseeding);
-        let recording = demo.session.recording(machine);
-        let runs = self.paths().runs.clone();
-        let now_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
-        let switches = demo.session.switches();
-        glib::spawn_future_local(clone!(
-            #[weak(rename_to = app)]
-            self,
-            async move {
-                let seeded = gio::spawn_blocking(move || {
-                    // One job at a time, and only the last chosen: an older one never removes or
-                    // writes what a newer one wrote.
-                    let _writing = reseeding.lock().unwrap_or_else(PoisonError::into_inner);
-                    if latest.load(Ordering::Acquire) != ticket {
-                        return Ok(None);
-                    }
-                    let root = demo::load(&recording)?;
-                    let snapshot = machine::Snapshot::read(&root);
-                    let mut seeded = if state == State::FIRST_START {
-                        Vec::new()
-                    } else {
-                        seed::history(machine, now_ms)
-                    };
-                    if state == State::INTERRUPTED {
-                        seeded.insert(0, seed::interrupted(machine, now_ms));
-                    }
-                    seed::write_runs(&runs, &snapshot, &seeded)
-                        .map_err(|error| format!("the history could not be written: {error}"))?;
-                    Ok::<_, String>(Some(root))
-                })
-                .await;
-                let Some(demo) = app.imp().demo.get() else {
-                    return;
-                };
-                if !demo.tickets.accept(ticket) {
-                    return;
-                }
-                match seeded {
-                    Ok(Ok(None)) => {}
-                    Ok(Ok(Some(root))) => {
-                        if let Some(conditions) = app.conditions() {
-                            conditions
-                                .set_source(Arc::new(MachineSource::demo(root, machine, switches)));
-                        }
-                        demo.applied.set(Some((machine, state)));
-                        app.open_state_page(state);
-                        tracing::debug!("Demo: “{}” applied on {}", state.title(), machine.title());
-                        demo.controls.emit_by_name::<()>("applied", &[]);
-                    }
-                    Ok(Err(error)) => tracing::error!("Demo: {error}"),
-                    Err(_) => tracing::error!("Demo: applying the state panicked"),
-                }
-            }
-        ));
-    }
-
-    /// Opens the page a demo state shows over the main page: a setup page, or the page of the
-    /// user's "Undervolt Check".
-    fn open_state_page(&self, state: crate::demo::State) {
-        let sequence = state.shows_sequence().then(|| {
-            crate::test_view_model::SequenceId::File(
-                self.paths()
-                    .sequences
-                    .join(crate::demo::seed::UNDERVOLT_CHECK_FILE),
-            )
-            .to_target()
-        });
-        for window in self.windows() {
-            if let Some(window) = window.downcast_ref::<Window>() {
-                if let Some(kind) = state.setup_kind() {
-                    window.test_view().open_test(kind);
-                }
-                if let Some(target) = &sequence {
-                    window.test_view().open_sequence(target);
-                }
-            }
-        }
     }
 
     /// The conditions of the warnings; `None` before `startup`.
@@ -517,6 +449,77 @@ impl Application {
         })
     }
 
+    /// The application's run.
+    pub(crate) fn stress_run(&self) -> &StressRun {
+        &self.imp().run
+    }
+
+    /// Holds the application while the run is busy, tells the conditions about it at once (rule
+    /// 20: no start while the application's own run lives, not only from the next lock poll), and
+    /// acts on its end.
+    fn setup_run(&self) {
+        self.stress_run().connect_lifecycle_notify(clone!(
+            #[weak(rename_to = app)]
+            self,
+            move |run| {
+                let busy = run.busy();
+                let imp = app.imp();
+                if busy {
+                    if imp.run_hold.borrow().is_none() {
+                        imp.run_hold.replace(Some(app.hold()));
+                    }
+                } else {
+                    imp.run_hold.take();
+                }
+                if let Some(conditions) = app.conditions() {
+                    conditions.set_own_run(busy);
+                }
+            }
+        ));
+        self.stress_run().connect_ended(clone!(
+            #[weak(rename_to = app)]
+            self,
+            move |run| app.run_ended(run)
+        ));
+    }
+
+    /// The run's session returned (or the run was refused): what the window says, then the quit
+    /// or the close that waited for it (architecture.md, "A run"; M7 brings the dialog).
+    fn run_ended(&self, run: &StressRun) {
+        let windows: Vec<Window> = self
+            .windows()
+            .into_iter()
+            .filter_map(|window| window.downcast::<Window>().ok())
+            .collect();
+        // A quit that waited closes every window, so each saves its state (quit() would skip
+        // close-request); the application ends with the last one.
+        let quitting = self.imp().quitting.replace(false);
+        for window in &windows {
+            if quitting || window.closing() {
+                window.close();
+            }
+        }
+        if quitting {
+            return;
+        }
+        let Some(window) = windows
+            .into_iter()
+            .find(gtk::prelude::WidgetExt::is_visible)
+        else {
+            return;
+        };
+        match run.end() {
+            Some(End::Refused(text)) => window.toast(&text),
+            Some(End::Failed(body)) => window.alert_start_failed(&body),
+            Some(End::Lost) => window.alert_start_failed(&verdict_words::run_lost()),
+            Some(End::Finished { .. } | End::Frozen { .. }) | None => {}
+        }
+        // The run view, when it shows the run, reads the history again once it is dismissed.
+        if !window.test_view().shows_run() {
+            window.test_view().refresh();
+        }
+    }
+
     fn setup_actions(&self) {
         let quit = gio::ActionEntry::builder("quit")
             .activate(|app: &Self, _, _| {
@@ -527,6 +530,16 @@ impl Application {
                     .filter_map(|window| window.downcast_ref::<Window>())
                     .any(Window::dialog_open);
                 if dialog_open {
+                    return;
+                }
+                // Until M7's dialog: a quit during a run stops it, logged as a quit, hides the
+                // windows, and the application quits once the session has returned.
+                if app.stress_run().busy() {
+                    app.imp().quitting.set(true);
+                    app.stress_run().stop(StopRequest::Quit);
+                    for window in app.windows() {
+                        window.set_visible(false);
+                    }
                     return;
                 }
                 // Close the windows instead of calling quit(): quit() skips close-request, so
@@ -542,6 +555,7 @@ impl Application {
         self.set_accels_for_action("app.quit", &["<Control>q"]);
         self.set_accels_for_action("win.close", &["<Control>w"]);
         self.set_accels_for_action("win.start-quick-check", &["<Control>Return"]);
+        self.set_accels_for_action("win.stop-test", &["<Control>period"]);
         for (index, view) in window::VIEWS.iter().enumerate() {
             let accel = format!("<Alt>{}", index + 1);
             self.set_accels_for_action(&format!("win.show-view::{view}"), &[accel.as_str()]);
