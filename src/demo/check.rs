@@ -945,7 +945,7 @@ fn the_graph_follows_its_view_and_draws_in_time() {
     until(
         Duration::from_secs(10),
         "the run view scrolled to its graph",
-        || view.scroll_run_view(true),
+        || view.scroll_run_view(crate::widgets::ScrollTo::Graph),
     );
     // 28 min in: the whole run and the last 5 minutes, no strip, the run's turns, no mark.
     let (names, back, caption) = card.bar();
@@ -999,6 +999,137 @@ fn the_graph_follows_its_view_and_draws_in_time() {
     assert_eq!(paints.get(), 0, "frames drawn while nothing changed");
     measure_eight_hours(&window, &card, &graph);
     window.destroy();
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_errors_and_events_of_a_memory_run() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::new(6).expect("state 6, “5 · Preparing”"),
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    let run = app.stress_run().clone();
+    let view = window.test_view();
+    let run_view = view.run_view();
+    let (errors, events) = (run_view.errors_section(), run_view.events_section());
+    // The memory test of state 6 on A runs once its memory is taken: no error so far.
+    until(
+        Duration::from_secs(30),
+        "the memory test of state 6 on A",
+        || {
+            at(&app, Machine::Desktop, 6)
+                && run.lifecycle() == Lifecycle::Live
+                && run.with_state(|state| {
+                    state.is_some_and(|state| {
+                        state.memory().is_some_and(|memory| memory.test.is_some())
+                    })
+                })
+                && view.shows_run_completely()
+                && window.is_mapped()
+        },
+    );
+    assert!(errors.is_visible() && errors.expanders().is_empty());
+    // Eight wrong words, injected: one row for their pattern test and round, its histogram, and
+    // more lines than the eight newest.
+    for count in 1..=8 {
+        app.activate_action("demo-simulate", Some(&"memory-error".to_variant()));
+        until(Duration::from_secs(10), "the injected memory error", || {
+            run.errors() == count
+        });
+    }
+    until(Duration::from_secs(10), "the errors' row", || {
+        errors
+            .expanders()
+            .first()
+            .is_some_and(|row| row.title().starts_with("Memory: "))
+    });
+    let rows = errors.expanders();
+    assert!(
+        rows.iter().all(|row| !row.is_expanded()),
+        "the rows are closed at first"
+    );
+    let first = &rows[0];
+    first.set_expanded(true);
+    // The row opens before the view scrolls to it, so that the scroll's end takes it in.
+    pass(Duration::from_millis(500));
+    until(
+        Duration::from_secs(10),
+        "the run view scrolled to its end, the histogram in view",
+        || view.scroll_run_view(crate::widgets::ScrollTo::End),
+    );
+    until(
+        Duration::from_secs(10),
+        "the open memory error's histogram",
+        || errors.shows_histogram(0),
+    );
+    // Another word of the same pattern test and round: the open row is updated in place.
+    let open = first.clone();
+    app.activate_action("demo-simulate", Some(&"memory-error".to_variant()));
+    until(Duration::from_secs(10), "the row of nine words", || {
+        open.title().starts_with("Memory: 9 errors")
+    });
+    let rows = errors.expanders();
+    assert_eq!(rows.len(), 1);
+    assert!(
+        rows[0] == open && open.is_expanded(),
+        "the same row, still open"
+    );
+    the_events_show_the_newest_or_all(&run, &events);
+    pass(Duration::from_millis(300));
+    shoot(&window, "memory-error-a");
+    // All the lines shown, then a new run: its rows start closed and its events at the eight
+    // newest.
+    events.click_more();
+    run.stop(StopRequest::User);
+    until(Duration::from_secs(30), "the run's verdict", || {
+        run.lifecycle() == Lifecycle::Ended && view.shows_run_completely()
+    });
+    assert!(
+        open.is_expanded(),
+        "the row stays open while its run is shown"
+    );
+    let number = run.number();
+    view.run_again();
+    until(Duration::from_secs(30), "the new run", || {
+        run.number() > number && run.lifecycle() == Lifecycle::Live && view.shows_run_completely()
+    });
+    assert!(errors.expanders().is_empty(), "a new run has its own rows");
+    let (lines, button) = events.shown();
+    assert!(lines <= 8, "the eight newest lines at most: {lines}");
+    assert_ne!(button.as_deref(), Some("Show Fewer"));
+    window.destroy();
+}
+
+/// `events` of `run` show the eight newest lines and "Show All {n} Events", then all of them and
+/// "Show Fewer", then the eight newest again.
+fn the_events_show_the_newest_or_all(
+    run: &crate::run::StressRun,
+    events: &crate::widgets::EventsSection,
+) {
+    let (lines, button) = events.shown();
+    assert_eq!(lines, 8, "the eight newest lines");
+    let total = run.with_state(|state| state.map_or(0, |state| state.log().0.count()));
+    assert_eq!(button, Some(format!("Show All {total} Events")));
+    events.click_more();
+    assert_eq!(
+        events.shown(),
+        (
+            u32::try_from(total).unwrap_or(u32::MAX),
+            Some("Show Fewer".to_owned())
+        )
+    );
+    events.click_more();
+    assert_eq!(events.shown().0, 8);
 }
 
 /// How long an 8-hour run on A's 32 CPUs, with 4,800 phases, takes to draw in `card`, in each

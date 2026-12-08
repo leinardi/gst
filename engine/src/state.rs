@@ -285,6 +285,8 @@ pub struct ErrorEntry {
     pub error: RunError,
     /// The time into the run.
     pub at: Duration,
+    /// The time into its step: "Time into the test".
+    pub into_step: Duration,
     /// The step, from 0.
     pub step: usize,
     /// The logical CPUs it concerns; none for memory and the kernel.
@@ -293,6 +295,8 @@ pub struct ErrorEntry {
     pub temperature: Option<i64>,
     /// The clock of its CPU in the last sample, in kHz, for an error on one CPU.
     pub clock_khz: Option<u64>,
+    /// The FFT length in K its CPU's Mlucas ran, as the engine's start told it.
+    pub fft_kilo: Option<u32>,
 }
 
 /// The errors so far, counted as the sentences count them.
@@ -439,6 +443,8 @@ struct Track {
     memory: Option<MemoryDetail>,
     rounds_finished: u64,
     self_tests: BTreeMap<u32, SelfTests>,
+    /// When it started, into the run.
+    started: Option<Duration>,
 }
 
 impl Track {
@@ -457,6 +463,7 @@ impl Track {
             memory: None,
             rounds_finished: 0,
             self_tests: BTreeMap::new(),
+            started: None,
         }
     }
 }
@@ -480,6 +487,8 @@ pub struct RunState {
     /// The CPUs that had an error, in any step.
     failed_cpus: BTreeSet<u32>,
     first_kind: BTreeMap<u32, ErrorKind>,
+    /// The FFT length in K each CPU's Mlucas runs, as its last start told it.
+    fft: BTreeMap<u32, u32>,
     log: VecDeque<LogEntry>,
     dropped_log: u64,
     cut: Option<Cut>,
@@ -510,6 +519,7 @@ impl RunState {
             unit_failed: false,
             failed_cpus: BTreeSet::new(),
             first_kind: BTreeMap::new(),
+            fft: BTreeMap::new(),
             log: VecDeque::new(),
             dropped_log: 0,
             cut: None,
@@ -785,6 +795,14 @@ impl RunState {
                     },
                 );
             }
+            // The size a CPU's Mlucas runs, for the rows of its errors.
+            EventKind::EngineStarted {
+                unit: Unit::Cpu(cpu),
+                fft_kilo: Some(kilo),
+                ..
+            } => {
+                self.fft.insert(*cpu, *kilo);
+            }
             // A sample changes nothing: the supervisor stamps errors and reports throttling. A
             // settled temperature is the cooling result's (engine::cooling::Analysis).
             EventKind::Sample(_) | EventKind::EngineStarted { .. } | EventKind::Settled(_) => {}
@@ -908,6 +926,7 @@ impl RunState {
         };
         self.step = Some(step);
         self.tracks[step].state = StepState::Running;
+        self.tracks[step].started = Some(self.time_into_run(at));
         let takes_memory = matches!(
             self.setup.steps[step].kind,
             Kind::Memory | Kind::ProcessorAndMemory
@@ -1087,13 +1106,22 @@ impl RunState {
                 turn.failed = true;
             }
         }
+        let fft_kilo = cpus.first().and_then(|cpu| self.fft.get(cpu)).copied();
+        let into_run = self.time_into_run(at);
+        let into_step = self
+            .tracks
+            .get(step)
+            .and_then(|track| track.started)
+            .map_or(into_run, |started| into_run.saturating_sub(started));
         let entry = ErrorEntry {
             error: error.clone(),
-            at: self.time_into_run(at),
+            at: into_run,
+            into_step,
             step,
             cpus,
             temperature: error.temperature,
             clock_khz: error.clock_khz,
+            fft_kilo,
         };
         if self.errors.len() < ERROR_CAP {
             self.errors.push(entry.clone());

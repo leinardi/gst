@@ -28,7 +28,7 @@ use gtk::{
     subclass::prelude::*,
 };
 
-use super::{Args, Machine, State, Switch, Switches, simulate::Simulated};
+use super::{Args, Case, Machine, State, Switch, Switches, simulate::Simulated};
 
 /// The speeds of the simulation (ui.md, "Simulation": "1×", "10×", "60×", "600×").
 pub(crate) const SPEEDS: [u32; 4] = [1, 10, 60, 600];
@@ -96,9 +96,10 @@ pub(crate) const fn switch_property(switch: Switch) -> &'static str {
 
 /// The properties of the review controls, in the menu's order; each has the action
 /// `demo-<property>`.
-pub(crate) const PROPERTIES: [&str; 9] = [
+pub(crate) const PROPERTIES: [&str; 10] = [
     "machine",
     "state",
+    "case",
     "speed",
     "power-saver",
     "on-battery",
@@ -132,6 +133,9 @@ mod imp {
         /// The state's number, 1 to 19.
         #[property(get, set, minimum = 1, maximum = 19, default = 2)]
         pub(super) state: Cell<u32>,
+        /// The case of the state's run: the id of a `Case`, empty for the state as it is.
+        #[property(get, set)]
+        pub(super) case: RefCell<String>,
         /// How many times faster than real time the simulated time runs.
         #[property(get, set, minimum = 1, maximum = 600, default = 1)]
         pub(super) speed: Cell<u32>,
@@ -157,6 +161,7 @@ mod imp {
             Self {
                 machine: RefCell::new("a".to_owned()),
                 state: Cell::new(2),
+                case: RefCell::default(),
                 speed: Cell::new(1),
                 power_saver: Cell::default(),
                 on_battery: Cell::default(),
@@ -227,6 +232,11 @@ impl Demo {
     /// The state selected.
     pub(crate) fn state_value(&self) -> State {
         State::new(self.state()).unwrap_or(State::IDLE)
+    }
+
+    /// The case of the state's run selected.
+    pub(crate) fn case_value(&self) -> Case {
+        Case::from_id(&self.case()).unwrap_or_default()
     }
 
     /// The style selected.
@@ -356,6 +366,9 @@ mod tests {
         assert_eq!(demo.machine_value(), Machine::Workstation);
         group.activate_action("demo-state", Some(&14_u32.to_variant()));
         assert_eq!(demo.state_value(), State::INTERRUPTED);
+        assert_eq!(demo.case_value(), Case::Plain);
+        group.activate_action("demo-case", Some(&"memory-error".to_variant()));
+        assert_eq!(demo.case_value(), Case::MemoryErrors);
 
         for switch in Switch::ALL {
             let action = format!("demo-{}", switch_property(switch));

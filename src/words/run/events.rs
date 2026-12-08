@@ -391,10 +391,12 @@ mod tests {
                 clock_khz: None,
             },
             at: Duration::from_secs(60),
+            into_step: Duration::from_secs(60),
             step: 0,
             cpus: vec![19],
             temperature: None,
             clock_khz: None,
+            fft_kilo: None,
         };
         let error = LogKind::Error(Box::new(entry));
         assert_eq!(text(&error, &one), "CPU 19 (core 3): wrong result");

@@ -139,6 +139,7 @@ pub(super) fn scenario(number: u32, machine: Machine) -> Option<Scenario> {
     Scenario::of_state(
         state,
         machine,
+        Case::Plain,
         &machine.snapshot(),
         safety(machine),
         STARTED,
@@ -260,6 +261,29 @@ fn the_errors_of_the_brief_while_running_and_once_failed() {
             "{machine:?}"
         );
     }
+}
+
+#[test]
+fn the_memory_errors_case_of_state_8_is_a_failing_memory_run() {
+    let scenario = Scenario::of_state(
+        State::FAILING,
+        Machine::Desktop,
+        Case::MemoryErrors,
+        &Machine::Desktop.snapshot(),
+        safety(Machine::Desktop),
+        STARTED,
+    )
+    .unwrap();
+    let moment = scenario.moment;
+    let running = play_at(scenario, Machine::Desktop, moment).state();
+    assert_eq!(running.phase(), Phase::Running);
+    assert!(running.failed());
+    let (errors, _) = running.errors();
+    assert_eq!(errors.len(), 6);
+    assert!(errors.iter().all(|entry| matches!(
+        &entry.error.detail,
+        ErrorDetail::Memory(error) if error.round == 0 && error.test == Pattern::OwnAddress
+    )));
 }
 
 #[test]

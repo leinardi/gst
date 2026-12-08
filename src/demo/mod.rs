@@ -711,6 +711,36 @@ impl Switches {
     }
 }
 
+/// A variant of a state's run that the capture asks for through the action `demo-case`, which
+/// the menu does not offer: the state as ui.md describes it, or with more scripted into its run.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Case {
+    /// The state as it is.
+    #[default]
+    Plain,
+    /// State 8, "Running, errors found", as a Memory run with wrong words of one pattern test
+    /// and round: the memory error's row and its bit histogram.
+    MemoryErrors,
+}
+
+impl Case {
+    /// Every case.
+    pub(crate) const ALL: [Self; 2] = [Self::Plain, Self::MemoryErrors];
+
+    /// Its value in the action's target and the shot's scenario.
+    pub(crate) const fn id(self) -> &'static str {
+        match self {
+            Self::Plain => "",
+            Self::MemoryErrors => "memory-error",
+        }
+    }
+
+    /// The case of `id`.
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|case| case.id() == id)
+    }
+}
+
 #[cfg(test)]
 mod check;
 #[cfg(test)]

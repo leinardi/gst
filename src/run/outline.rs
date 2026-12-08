@@ -25,8 +25,10 @@ use engine::{
     record::Origin,
     session::{Planned, Request},
     state::Setup,
+    supervisor::Bounds,
     test::{CoreOrder, CoreRef, Kind},
 };
+use machine::features::MlucasBuild;
 
 use crate::{
     run_view_model::{cards::CardsFrame, graph::GraphFrame, map::MapFrame},
@@ -53,6 +55,12 @@ pub(crate) struct StepOutline {
     pub(crate) ranks: Option<BTreeMap<CoreRef, u32>>,
     /// The memory it tests, in bytes, in Memory and in Processor and Memory.
     pub(crate) memory_bytes: Option<u64>,
+    /// The instruction set its processor errors name: the Mlucas build it runs, or for the
+    /// Processor Diagnostic the widest this processor has; none for the memory test.
+    pub(crate) build: Option<MlucasBuild>,
+    /// How long its engine may go without progress before it counts as hung: the Mlucas watchdog
+    /// of its largest length, or the diagnostic's bound; none for the memory test.
+    pub(crate) silence: Option<Duration>,
 }
 
 /// A run as the window tells it.
@@ -81,7 +89,7 @@ impl Outline {
             .tests
             .iter()
             .zip(&planned.plans)
-            .map(|(test, plan)| step(test, plan))
+            .map(|(test, plan)| step(test, plan, snapshot.features.mlucas))
             .collect();
         let map = MapFrame::new(snapshot);
         let cards = CardsFrame::new(snapshot, &planned.info.safety);
@@ -110,6 +118,8 @@ impl Outline {
                 cooling_maximum: None,
                 ranks: None,
                 memory_bytes: None,
+                build: None,
+                silence: None,
             })
             .collect::<Vec<_>>();
         Self {
@@ -136,8 +146,13 @@ impl Outline {
     }
 }
 
-/// A step from its test and its plan.
-fn step(test: &engine::test::Test, plan: &Result<Plan, Unavailable>) -> StepOutline {
+/// A step from its test and its plan; `widest` is the Mlucas build of this processor's widest
+/// vectors.
+fn step(
+    test: &engine::test::Test,
+    plan: &Result<Plan, Unavailable>,
+    widest: Option<MlucasBuild>,
+) -> StepOutline {
     let kind = test.kind();
     let plan = plan.as_ref().ok();
     let planned_memory = plan.and_then(|plan| match &plan.work {
@@ -155,6 +170,23 @@ fn step(test: &engine::test::Test, plan: &Result<Plan, Unavailable>) -> StepOutl
             Span::Time(_) | Span::Rounds(_) | Span::UntilStopped => None,
         }),
         memory_bytes: planned_memory,
+        build: plan.and_then(|plan| match &plan.work {
+            Work::Mlucas { mlucas, .. }
+            | Work::CoreByCore { mlucas, .. }
+            | Work::ProcessorAndMemory { mlucas, .. } => Some(mlucas.build),
+            Work::Diagnostic { .. } => widest,
+            Work::Memory(_) => None,
+        }),
+        silence: plan.and_then(|plan| match &plan.work {
+            Work::Mlucas { mlucas, .. }
+            | Work::CoreByCore { mlucas, .. }
+            | Work::ProcessorAndMemory { mlucas, .. } => {
+                let largest = mlucas.lengths.iter().map(|length| length.kilo).max()?;
+                Some(Bounds::DEFAULT.mlucas_watchdog(largest))
+            }
+            Work::Diagnostic { .. } => Some(Bounds::DEFAULT.diagnostic_test),
+            Work::Memory(_) => None,
+        }),
         ranks: plan.and_then(|plan| match &plan.work {
             Work::CoreByCore {
                 turns,

@@ -124,6 +124,17 @@ WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	demo::check::the_graph_follows_its_view_and_draws_in_time
 echo "demo-check: the graph follows its view, draws nothing while nothing changes, and draws in time"
 
+# The errors and events of a memory run on A: eight injected wrong words in one row with its bit
+# histogram, the rows closed at first, the eight newest lines and "Show All {n} Events"; the shot
+# memory-error-a into GST_CHECK_SHOTS when it names a directory.
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
+	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+	GST_DEMO_DIR="$PWD/machine/tests/testdata" \
+	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 --nocapture \
+	demo::check::the_errors_and_events_of_a_memory_run
+echo "demo-check: a memory run's errors share a row with their histogram, and its events show the newest"
+
 # The window's starts against the harness's dry run, on this machine: a process of their own.
 WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \

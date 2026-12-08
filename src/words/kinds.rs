@@ -22,6 +22,8 @@ use engine::{
     test::{InstructionSet, Kind},
 };
 
+use machine::features::MlucasBuild;
+
 use crate::i18n::gettext_f;
 
 /// The test's title: "All Cores".
@@ -154,6 +156,16 @@ pub(crate) fn engine_line(kind: Kind, versions: &EngineVersions) -> String {
         "Run by {engine}.",
         &[("engine", &engine)],
     )
+}
+
+/// The instruction set of a Mlucas build: "AVX2".
+pub(crate) const fn build(build: MlucasBuild) -> &'static str {
+    match build {
+        MlucasBuild::Sse2 => "SSE2",
+        MlucasBuild::Avx2 => "AVX2",
+        MlucasBuild::Avx512 => "AVX-512",
+        MlucasBuild::Asimd => "ASIMD",
+    }
 }
 
 /// An instruction set's name: "AVX2"; "Automatic" for the processor's choice.

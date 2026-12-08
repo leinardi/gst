@@ -20,6 +20,8 @@
 
 mod actions;
 mod run;
+
+pub(crate) use run::ScrollTo;
 mod starting;
 
 use std::sync::{Arc, Mutex, PoisonError};
@@ -65,6 +67,9 @@ mod imp {
         pub run_view: TemplateChild<RunView>,
         /// Where a shot last scrolled the run view.
         pub(super) scrolled_to: Cell<Option<f64>>,
+        /// What the errors and the events shown were made from, so that they are made again
+        /// only when it changes.
+        pub(super) lists_key: Cell<Option<super::run::ListsKey>>,
         #[template_child]
         pub content: TemplateChild<gtk::Box>,
         #[template_child]

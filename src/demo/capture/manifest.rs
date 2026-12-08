@@ -20,10 +20,18 @@
 
 use std::fmt;
 
-use crate::demo::{Machine, Milestone, State, controls::Style};
+use crate::demo::{Case, Machine, Milestone, State, controls::Style};
 
 /// The scenario of the graph's shots: the run view scrolled to its graph card.
 pub(crate) const GRAPH: &str = "graph";
+
+/// The scenario of the errors' shots: the run view scrolled to its errors, the first one open.
+pub(crate) const ERRORS: &str = "errors";
+
+/// The scenario of the memory error's shots: state 8 as a Memory run with wrong words scripted
+/// into it (`Case::MemoryErrors`), its row open and the view at its end, where the bit histogram
+/// is.
+pub(crate) const MEMORY_ERROR: &str = Case::MemoryErrors.id();
 
 /// One state of the manifest and the machines it is captured on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -46,7 +54,9 @@ pub(crate) struct Entry {
 /// shows the run states, 5 to 12, on each machine; its cards (task 7) add the data cases "value
 /// missing" on E and "limit unknown" on A and D, as named scenarios of state 7 (`State::RUNNING`); the
 /// graph (task 8) adds the run view scrolled to its graph in states 7, 8 and 10 on each machine and
-/// in state 19 on A.
+/// in state 19 on A; the errors and events (task 9) add the run view scrolled to its errors, the
+/// first one open, in states 8 and 11 on each machine, and state 8 on A as a memory run with its
+/// wrong words and their bit histogram.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -112,6 +122,13 @@ pub(crate) const MANIFEST: &[Entry] = &[
         machines: &Machine::ALL,
         scenario: Some(GRAPH),
     },
+    // The errors and the events (task 9), scrolled into view with the first error open: running
+    // with errors, and failed.
+    Entry {
+        state: State::FAILING,
+        machines: &Machine::ALL,
+        scenario: Some(ERRORS),
+    },
     Entry {
         state: State::STOPPING,
         machines: &Machine::ALL,
@@ -131,6 +148,17 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::FAILED,
         machines: &Machine::ALL,
         scenario: None,
+    },
+    Entry {
+        state: State::FAILED,
+        machines: &Machine::ALL,
+        scenario: Some(ERRORS),
+    },
+    // The memory error's row and its bit histogram (task 9), on A.
+    Entry {
+        state: State::FAILING,
+        machines: &[Machine::Desktop],
+        scenario: Some(MEMORY_ERROR),
     },
     Entry {
         state: State::STOPPED,
@@ -245,6 +273,11 @@ pub(crate) struct Shot {
 }
 
 impl Shot {
+    /// The case of the state's run it shows: the one its scenario names, else the state as it is.
+    pub(crate) fn case(self) -> Case {
+        self.scenario.and_then(Case::from_id).unwrap_or_default()
+    }
+
     /// Its PNG's name without the extension: `<state>-<machine>-<width>-<style>`, or
     /// `<state>-<scenario>-<machine>-<width>-<style>` for a named scenario, the state's number in the
     /// review control's list on two digits.

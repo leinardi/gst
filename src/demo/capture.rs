@@ -43,7 +43,9 @@ use self::{
     manifest::{MANIFEST, ManifestError, Shot},
 };
 use super::{Capture, Milestone, State};
-use crate::{application::Application, window::Window, words::test_view as words};
+use crate::{
+    application::Application, widgets::ScrollTo, window::Window, words::test_view as words,
+};
 
 /// How long a shot may take to become ready.
 const SHOT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -152,6 +154,10 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     if controls.machine_value() != shot.machine {
         app.activate_action("demo-machine", Some(&shot.machine.letter().to_variant()));
     }
+    let case = shot.case();
+    if controls.case_value() != case {
+        app.activate_action("demo-case", Some(&case.id().to_variant()));
+    }
     if controls.state_value() != shot.state {
         app.activate_action("demo-state", Some(&shot.state.number().to_variant()));
     }
@@ -164,12 +170,42 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     window.set_default_size(width, height);
 }
 
+/// Where the run view of `shot` scrolls to, its first error opened for the errors' shots.
+fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
+    match shot.scenario {
+        Some(manifest::GRAPH) => ScrollTo::Graph,
+        Some(scenario @ (manifest::ERRORS | manifest::MEMORY_ERROR)) => {
+            // The first error open, as a reviewer would open it; a memory error's histogram,
+            // under its rows, at the end of the view.
+            if let Some(first) = window
+                .test_view()
+                .run_view()
+                .errors_section()
+                .expanders()
+                .first()
+            {
+                first.set_expanded(true);
+            }
+            if scenario == manifest::MEMORY_ERROR {
+                ScrollTo::End
+            } else {
+                ScrollTo::Errors
+            }
+        }
+        Some(_) | None => ScrollTo::Top,
+    }
+}
+
 /// Whether `window` shows `shot` completely. Every shot checks first that the demo shows its
 /// machine and state, so that none can pass on another; the conditions of the state follow.
 fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
     check(
         app.demo_applied() == Some((shot.machine, shot.state)),
         "the demo has applied the shot's machine and state",
+    )?;
+    check(
+        app.demo_case() == Some(shot.case()),
+        "the demo has applied the shot's case",
     )?;
     check(
         app.conditions()
@@ -206,11 +242,25 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
             window.test_view().shows_run_completely(),
             "the run view shows the run's header while it lives, its verdict once it is done",
         )?;
+        let to = scroll_target(shot, window);
+        if matches!(
+            shot.scenario,
+            Some(manifest::ERRORS | manifest::MEMORY_ERROR)
+        ) {
+            check(
+                window
+                    .test_view()
+                    .run_view()
+                    .errors_section()
+                    .expanders()
+                    .first()
+                    .is_some_and(adw::prelude::ExpanderRowExt::is_expanded),
+                "the first error is open",
+            )?;
+        }
         return check(
-            window
-                .test_view()
-                .scroll_run_view(shot.scenario == Some(manifest::GRAPH)),
-            "the run view is scrolled to its top, or to its graph for the graph's shots",
+            window.test_view().scroll_run_view(to),
+            "the run view is scrolled to its top, its graph, its errors or its end, as the shot asks",
         );
     }
     match shot.state.setup_kind_on(shot.machine) {

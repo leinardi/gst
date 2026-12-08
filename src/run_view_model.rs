@@ -314,6 +314,8 @@ pub(crate) fn step_pills(state: &RunState, outline: &Outline) -> Vec<StepPill> {
 }
 
 pub(crate) mod cards;
+pub(crate) mod errors;
+pub(crate) mod events;
 pub(crate) mod graph;
 pub(crate) mod map;
 #[cfg(test)]

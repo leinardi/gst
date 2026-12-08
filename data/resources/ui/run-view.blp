@@ -368,5 +368,34 @@ template $StressRunView: Adw.Bin {
     $StressGraphCard graph_card {
       visible: false;
     }
+
+    // The errors on the left, the events in the narrower right column, as the columns above
+    // (ui.md 1583 to 1584); in a narrow window they stack.
+    Grid lower_columns {
+      column-spacing: 18;
+      row-spacing: 18;
+
+      $StressErrorsSection errors_section {
+        layout {
+          column: 0;
+          row: 0;
+        }
+
+        hexpand: true;
+        valign: start;
+        visible: false;
+      }
+
+      $StressEventsSection events_section {
+        layout {
+          column: 1;
+          row: 0;
+        }
+
+        width-request: 340;
+        valign: start;
+        visible: false;
+      }
+    }
   };
 }

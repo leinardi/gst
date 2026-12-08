@@ -41,6 +41,23 @@ use crate::{
 /// What a verdict card was made for: the run's number, the temperature unit and the day.
 pub(super) type VerdictKey = (u64, TemperatureUnit, jiff::civil::Date);
 
+/// What the errors and the events were made from: the run's number, the errors kept, whether the
+/// run is done, the temperature unit, and the lines of the log kept and dropped.
+pub(crate) type ListsKey = (u64, usize, bool, TemperatureUnit, usize, u64);
+
+/// Where a shot scrolls the run view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ScrollTo {
+    /// Its top.
+    Top,
+    /// Its graph card.
+    Graph,
+    /// Its errors section.
+    Errors,
+    /// Its end.
+    End,
+}
+
 impl TestView {
     /// Follows the application's run.
     pub(super) fn follow_run(&self, app: &Application) {
@@ -250,6 +267,48 @@ impl TestView {
             })
         });
         imp.run_view.set_graph(graph);
+        self.update_lists(run, unit);
+    }
+
+    /// Shows the errors and the events of `run`, made again only when they can have changed.
+    fn update_lists(&self, run: &StressRun, unit: TemperatureUnit) {
+        let imp = self.imp();
+        let number = run.number();
+        let key = run.with_state(|state| {
+            state.map(|state| {
+                let (log, dropped) = state.log();
+                (
+                    number,
+                    state.errors().0.len(),
+                    state.phase() == Phase::Done,
+                    unit,
+                    log.count(),
+                    dropped,
+                )
+            })
+        });
+        if key.is_some() && imp.lists_key.get() == key {
+            return;
+        }
+        imp.lists_key.set(key);
+        let title = run.title();
+        let lists = run.with_outline(|outline| {
+            run.with_state(|state| {
+                let state = state?;
+                let errors = run_view_model::errors::errors(&run_view_model::errors::ErrorsInput {
+                    state,
+                    outline,
+                    unit,
+                });
+                Some((
+                    errors,
+                    run_view_model::events::events(state, outline, &title),
+                ))
+            })
+        });
+        let (errors, events) = lists.unzip();
+        imp.run_view.set_errors(number, errors.as_ref());
+        imp.run_view.set_events(number, events.as_ref());
     }
 
     /// The user chose `value` in the CPU map's switch: "Temperature" only on a processor with a
@@ -291,11 +350,10 @@ impl TestView {
         }
     }
 
-    /// Scrolls the run view to its top, or to its graph card when `graph`, for a shot; true once
-    /// it is there and was there at the last call too, so that the layout has settled. The
-    /// scrollbar is left out of a shot scrolled to the graph: its indicator fades on a timer of its
-    /// own, whatever the animations setting.
-    pub(crate) fn scroll_run_view(&self, graph: bool) -> bool {
+    /// Scrolls the run view to `to`, for a shot; true once it is there and was there at the last
+    /// call too, so that the layout has settled. The scrollbar is left out of a shot scrolled down:
+    /// its indicator fades on a timer of its own, whatever the animations setting.
+    pub(crate) fn scroll_run_view(&self, to: ScrollTo) -> bool {
         let run_view = &self.imp().run_view;
         let Some(scrolled) = run_view
             .ancestor(gtk::ScrolledWindow::static_type())
@@ -303,28 +361,34 @@ impl TestView {
         else {
             return false;
         };
-        scrolled.set_vscrollbar_policy(if graph {
-            gtk::PolicyType::External
-        } else {
+        scrolled.set_vscrollbar_policy(if to == ScrollTo::Top {
             gtk::PolicyType::Automatic
+        } else {
+            gtk::PolicyType::External
         });
         let adjustment = scrolled.vadjustment();
-        let target = if graph {
-            let card = run_view.graph_card();
-            let Some(content) = run_view.parent() else {
-                return false;
-            };
-            if !card.is_visible() || card.height() == 0 {
-                return false;
-            }
-            let Some(point) = card.compute_point(&content, &gtk::graphene::Point::zero()) else {
-                return false;
-            };
-            let end = (adjustment.upper() - adjustment.page_size()).max(0.0);
-            (f64::from(point.y()) - 24.0).clamp(0.0, end)
-        } else {
-            0.0
+        let end = (adjustment.upper() - adjustment.page_size()).max(0.0);
+        let card: gtk::Widget = match to {
+            ScrollTo::Top => return self.settle_scroll(&adjustment, 0.0),
+            ScrollTo::End => return self.settle_scroll(&adjustment, end),
+            ScrollTo::Graph => run_view.graph_card().upcast(),
+            ScrollTo::Errors => run_view.errors_section().upcast(),
         };
+        let Some(content) = run_view.parent() else {
+            return false;
+        };
+        if !card.is_visible() || card.height() == 0 {
+            return false;
+        }
+        let Some(point) = card.compute_point(&content, &gtk::graphene::Point::zero()) else {
+            return false;
+        };
+        self.settle_scroll(&adjustment, (f64::from(point.y()) - 24.0).clamp(0.0, end))
+    }
+
+    /// Scrolls `adjustment` to `target`; true once it is there and was there at the last call
+    /// too.
+    fn settle_scroll(&self, adjustment: &gtk::Adjustment, target: f64) -> bool {
         let settled = self
             .imp()
             .scrolled_to
@@ -374,8 +438,7 @@ impl TestView {
         }
     }
 
-    /// The run view, for the checks.
-    #[cfg(test)]
+    /// The run view, for the checks and the captures.
     pub(crate) fn run_view(&self) -> crate::widgets::RunView {
         self.imp().run_view.get()
     }

@@ -2106,7 +2106,10 @@ other finished run "None before the run ended."
 
 With errors, each error, oldest first, is its own boxed list with one row that expands
 (AdwExpanderRow: error icon, title, subtitle, an arrow down or up) into property rows. Activating
-the row opens or closes it. All are collapsed at first; a new run collapses them.
+the row opens or closes it. All are collapsed at first; a new run collapses them. (Settled in M4b:
+the wrong words of one pattern test and round that come one after another share one row, whose
+title counts them, whose subtitle names the bits of all of them, whose rows are the first word's
+and whose histogram counts all of them; a row that grows keeps whether it is open.)
 
 **Processor errors** (wrong result, crash, hang, diagnostic failure).
 
@@ -2133,7 +2136,12 @@ the row opens or closes it. All are collapsed at first; a new run collapses them
   core, "{T}, package" otherwise, or the placeholder "Not measured: no temperature sensor"); "Clock"
   ("3.70 GHz", or the placeholder "Not known: no clock information"); for a crash "Signal"
   ("segmentation fault"); for a hang "No progress for" ("30 s"). A placeholder is drawn in the style
-  .gs-placeholder, dimmed and of normal weight, not like a value.
+  .gs-placeholder, dimmed and of normal weight, not like a value. (Settled in M4b: an error carries
+  the processor's temperature the supervisor read last, not its core's, so the row reads "{T},
+  package" on every machine; the size is the FFT length the CPU's Mlucas started with; the hang's
+  silence is the watchdog of the step's largest length, or the diagnostic's bound; the engine takes
+  only the failed test from OpenDCDiag's report, so a diagnostic failure's subtitle is "{test}."
+  and the rows "Expected", "Actual" and "Bits that differ" are left out.)
 
 **Memory errors.**
 
@@ -2145,7 +2153,7 @@ the row opens or closes it. All are collapsed at first; a new run collapses them
   ("0xffffffffffffbfff"), "Bits that differ" ("bit 14"), "Second read" ("Correct: the error did not
   repeat", "Wrong again", or "Wrong again, with another value" when the second read gave neither
   the expected nor the first value; settled in M4b), "Pattern test" ("Moving inversions, round
-  2"), "Thread" ("Memory thread 3").
+  2"), "Thread" ("Memory thread 3", counted from 1; settled in M4b).
 - Below the rows, while expanded, the bit histogram.
 
 **Errors reported by the kernel.** Title "Reported by the kernel: {n} {kind in lower case}"

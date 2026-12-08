@@ -35,7 +35,7 @@ use crate::{
     conditions::{Conditions, Tickets},
     config,
     demo::{
-        self, Capture, Machine, State,
+        self, Capture, Case, Machine, State,
         capture::{self, manifest::Width},
         controls::Demo,
         seed,
@@ -68,6 +68,8 @@ pub(crate) struct DemoMode {
     reseeding: Arc<Mutex<()>>,
     /// The machine and the state applied last; `None` while one is being applied.
     applied: Cell<Option<(Machine, State)>>,
+    /// The case of the state applied last.
+    applied_case: Cell<Case>,
     /// The capture asked for, if any.
     capture: Option<Capture>,
     /// The scripted run that plays, once it started.
@@ -221,6 +223,7 @@ impl Application {
                 latest: Arc::default(),
                 reseeding: Arc::default(),
                 applied: Cell::new(None),
+                applied_case: Cell::new(Case::Plain),
                 capture,
                 playing: std::cell::RefCell::new(None),
                 switching_battery: Cell::new(false),
@@ -241,6 +244,13 @@ impl Application {
     /// outside the demo mode.
     pub(crate) fn demo_applied(&self) -> Option<(Machine, State)> {
         self.imp().demo.get().and_then(|demo| demo.applied.get())
+    }
+
+    /// The case of the state the demo applied last; `None` while one is being applied, and
+    /// outside the demo mode.
+    pub(crate) fn demo_case(&self) -> Option<Case> {
+        let demo = self.imp().demo.get()?;
+        demo.applied.get().map(|_| demo.applied_case.get())
     }
 
     /// The capture asked for, in the demo mode.
@@ -309,7 +319,7 @@ impl Application {
             self.add_action(&action);
         }
         let controls = &demo.controls;
-        for property in ["machine", "state"] {
+        for property in ["machine", "state", "case"] {
             controls.connect_notify_local(
                 Some(property),
                 clone!(

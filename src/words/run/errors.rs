@@ -174,16 +174,18 @@ pub(crate) fn signal_name(signal: i32) -> String {
 /// size is left out in the Processor Diagnostic test.
 pub(crate) fn processor_subtitle(
     size: Option<&str>,
-    instruction_set: &str,
+    instruction_set: Option<&str>,
     temperature: Option<&str>,
     clock_khz: Option<u64>,
 ) -> String {
-    let what = match size {
-        Some(size) => gettext_f(
+    let what = match (size, instruction_set) {
+        (Some(size), Some(set)) => Some(gettext_f(
             "Size {size}, {set}.",
-            &[("size", size), ("set", instruction_set)],
-        ),
-        None => gettext_f("{set}.", &[("set", instruction_set)]),
+            &[("size", size), ("set", set)],
+        )),
+        (None, Some(set)) => Some(gettext_f("{set}.", &[("set", set)])),
+        (Some(size), None) => Some(gettext_f("Size {size}.", &[("size", size)])),
+        (None, None) => None,
     };
     let clock = clock_khz.map(|khz| gettext_f("{value} GHz", &[("value", &ghz(khz))]));
     let readings = match (temperature, clock) {
@@ -195,12 +197,13 @@ pub(crate) fn processor_subtitle(
         (None, Some(reading)) => Some(gettext_f("{reading}.", &[("reading", &reading)])),
         (None, None) => None,
     };
-    match readings {
-        Some(readings) => gettext_f(
+    match (what, readings) {
+        (Some(what), Some(readings)) => gettext_f(
             "{what} {readings}",
             &[("what", &what), ("readings", &readings)],
         ),
-        None => what,
+        (Some(part), None) | (None, Some(part)) => part,
+        (None, None) => String::new(),
     }
 }
 
@@ -747,14 +750,22 @@ mod tests {
             assert_eq!(signal_name(number), name);
         }
         assert_eq!(
-            processor_subtitle(Some("128K"), "AVX2", Some("90.3 °C"), Some(3_700_000)),
+            processor_subtitle(Some("128K"), Some("AVX2"), Some("90.3 °C"), Some(3_700_000)),
             "Size 128K, AVX2. 90.3 °C, 3.70 GHz."
         );
         assert_eq!(
-            processor_subtitle(None, "AVX2", Some("90.3 °C"), Some(3_700_000)),
+            processor_subtitle(Some("128K"), None, None, None),
+            "Size 128K."
+        );
+        assert_eq!(
+            processor_subtitle(None, None, Some("90.3 °C"), None),
+            "90.3 °C."
+        );
+        assert_eq!(
+            processor_subtitle(None, Some("AVX2"), Some("90.3 °C"), Some(3_700_000)),
             "AVX2. 90.3 °C, 3.70 GHz."
         );
-        assert_eq!(processor_subtitle(None, "SSE2", None, None), "SSE2.");
+        assert_eq!(processor_subtitle(None, Some("SSE2"), None, None), "SSE2.");
         assert_eq!(
             diagnostic_subtitle(
                 "FMA3, double precision, 256-bit",

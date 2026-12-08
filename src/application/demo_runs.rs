@@ -115,6 +115,7 @@ impl Application {
             return;
         };
         let state = demo.controls.state_value();
+        let case = demo.controls.case_value();
         demo.applied.set(None);
         if state.milestone() == Milestone::M7 {
             tracing::info!("Demo: the state “{}” arrives with M7", state.title());
@@ -167,18 +168,19 @@ impl Application {
                     seed::write_runs(&runs, &snapshot, &seeded)
                         .map_err(|error| format!("the history could not be written: {error}"))?;
                     let safety = preferences.resolve_on(&snapshot.sensors);
-                    let player = Scenario::of_state(state, machine, &snapshot, safety, now_ms).map(
-                        |scenario| {
-                            let clock = DemoClock::new(scenario.moment, speed, paused);
-                            Player::new(
-                                scenario,
-                                machine,
-                                &snapshot,
-                                runs,
-                                Arc::new(Control::new(clock)),
-                            )
-                        },
-                    );
+                    let player = Scenario::of_state(
+                        state, machine, case, &snapshot, safety, now_ms,
+                    )
+                    .map(|scenario| {
+                        let clock = DemoClock::new(scenario.moment, speed, paused);
+                        Player::new(
+                            scenario,
+                            machine,
+                            &snapshot,
+                            runs,
+                            Arc::new(Control::new(clock)),
+                        )
+                    });
                     Ok::<_, String>(Some((root, player)))
                 })
                 .await;
@@ -202,6 +204,7 @@ impl Application {
                             app.play(player);
                         }
                         demo.applied.set(Some((machine, state)));
+                        demo.applied_case.set(case);
                         app.open_state_page(state, machine);
                         tracing::debug!("Demo: “{}” applied on {}", state.title(), machine.title());
                         demo.controls.emit_by_name::<()>("applied", &[]);

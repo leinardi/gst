@@ -644,6 +644,46 @@ fn an_error_keeps_its_moment_and_throttling_is_an_event() {
 }
 
 #[test]
+fn an_error_keeps_the_size_its_cpu_runs() {
+    let mut feed = Feed::new(all_cores());
+    feed.at(EventKind::Started)
+        .at(EventKind::EngineStarted {
+            unit: Unit::Cpu(0),
+            pid: 100,
+            fft_kilo: Some(6_144),
+        })
+        .at(EventKind::EngineStarted {
+            unit: Unit::Cpu(1),
+            pid: 101,
+            fft_kilo: None,
+        })
+        .then(error(0))
+        .then(error(1));
+    let (errors, _dropped) = feed.state.errors();
+    assert_eq!(errors[0].fft_kilo, Some(6_144));
+    assert_eq!(errors[1].fft_kilo, None);
+}
+
+#[test]
+fn an_error_counts_its_time_into_its_step_from_the_steps_start() {
+    let steps = vec![
+        selected(Kind::AllCores, &[0, 1]),
+        selected(Kind::AllCores, &[0, 1]),
+    ];
+    let mut feed = Feed::new(setup(steps, OnFailure::GoOn));
+    feed.at(EventKind::Started)
+        .then(ended(0, UnitResult::Passed))
+        .at(ended(1, UnitResult::Passed))
+        .at(EventKind::Finished)
+        .then(EventKind::Started)
+        .then(error(0));
+    let (errors, _dropped) = feed.state.errors();
+    assert_eq!(errors[0].step, 1);
+    assert_eq!(errors[0].at, Duration::from_secs(3));
+    assert_eq!(errors[0].into_step, Duration::from_secs(1));
+}
+
+#[test]
 fn memory_prepares_then_runs_on_its_threads() {
     let steps = vec![StepSetup {
         kind: Kind::Memory,

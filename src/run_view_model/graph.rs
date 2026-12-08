@@ -19,14 +19,10 @@
 
 use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
-use engine::{
-    safety::Limit,
-    state::{ErrorEntry, RunState},
-    supervisor::{ErrorDetail, ErrorKind},
-};
+use engine::{safety::Limit, state::RunState};
 use machine::sensors::ChannelKind;
 
-use super::{cards::CardsFrame, map::MapFrame};
+use super::{cards::CardsFrame, errors, map::MapFrame};
 pub(crate) use crate::run::Band;
 use crate::{
     run::{BandLabel, Line, Series, Snapshot},
@@ -34,7 +30,6 @@ use crate::{
         self,
         format::TemperatureUnit,
         run::{
-            errors::{self as error_words, KernelKind},
             graph::{self as graph_words, ClockLines, Range},
             steps as step_words,
         },
@@ -463,7 +458,7 @@ pub(crate) fn marks(state: &RunState, snapshot: &Snapshot) -> Vec<Mark> {
         .map(|entry| Mark {
             at: entry.at,
             kind: MarkKind::Error,
-            tooltip: graph_words::error_mark(&short_error(entry, state), entry.at),
+            tooltip: graph_words::error_mark(&errors::short(entry, state), entry.at),
         })
         .collect();
     marks.extend(snapshot.throttles.iter().map(|(at, duration)| Mark {
@@ -473,28 +468,6 @@ pub(crate) fn marks(state: &RunState, snapshot: &Snapshot) -> Vec<Mark> {
     }));
     marks.sort_by_key(|mark| mark.at);
     marks
-}
-
-/// The short text of an error: "CPU 19 (core 3): wrong result".
-fn short_error(entry: &ErrorEntry, state: &RunState) -> String {
-    match &entry.error.detail {
-        ErrorDetail::Memory(memory) => error_words::memory_short(1, memory.test),
-        ErrorDetail::Kernel { counter, .. } => error_words::kernel_short(KernelKind::of(counter)),
-        ErrorDetail::None
-        | ErrorDetail::Code(_)
-        | ErrorDetail::Signal(_)
-        | ErrorDetail::Exit(_)
-        | ErrorDetail::Diagnostic { .. } => {
-            let cpu = entry.cpus.first().copied().unwrap_or_default();
-            let core = state.setup().cores.get(&cpu).map_or(cpu, |core| core.core);
-            let kind = if entry.error.kind == ErrorKind::Memory {
-                ErrorKind::WrongResult
-            } else {
-                entry.error.kind
-            };
-            error_words::processor_short(cpu, core, kind)
-        }
-    }
 }
 
 /// A row of the readout: a line's name and its value at the moment pointed at, or none.

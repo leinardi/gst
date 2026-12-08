@@ -24,6 +24,8 @@ use crate::{
     run_view_model::{
         Action, Header, StepPill, VerdictCard,
         cards::{MemoryCard, PackageCard, Pinned},
+        errors::Errors,
+        events::Events,
         map::{MapFrame, MapView},
     },
     widgets::CpuMap,
@@ -88,6 +90,12 @@ mod imp {
         #[template_child]
         pub graph_card: TemplateChild<crate::widgets::GraphCard>,
         #[template_child]
+        pub lower_columns: TemplateChild<gtk::Grid>,
+        #[template_child]
+        pub errors_section: TemplateChild<crate::widgets::ErrorsSection>,
+        #[template_child]
+        pub events_section: TemplateChild<crate::widgets::EventsSection>,
+        #[template_child]
         pub left_column: TemplateChild<gtk::Box>,
         #[template_child]
         pub map: TemplateChild<crate::widgets::CpuMap>,
@@ -130,6 +138,8 @@ mod imp {
             <crate::widgets::MemoryCard as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::PackageCard as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::GraphCard as gtk::prelude::StaticTypeExt>::ensure_type();
+            <crate::widgets::ErrorsSection as gtk::prelude::StaticTypeExt>::ensure_type();
+            <crate::widgets::EventsSection as gtk::prelude::StaticTypeExt>::ensure_type();
             klass.bind_template();
         }
 
@@ -285,6 +295,11 @@ impl RunView {
         imp.columns.attach(&*imp.right_column, column, row, 1, 1);
         imp.right_column
             .set_width_request(if narrow { -1 } else { RIGHT_COLUMN });
+        imp.lower_columns.remove(&*imp.events_section);
+        imp.lower_columns
+            .attach(&*imp.events_section, column, row, 1, 1);
+        imp.events_section
+            .set_width_request(if narrow { -1 } else { RIGHT_COLUMN });
         imp.map.set_narrow(narrow);
         imp.graph_card.set_narrow(narrow);
         imp.verdict_card.set_orientation(orientation);
@@ -336,6 +351,27 @@ impl RunView {
     /// The graph card.
     pub(crate) fn graph_card(&self) -> crate::widgets::GraphCard {
         self.imp().graph_card.get()
+    }
+
+    /// Shows the errors of run number `run`; none hides the section.
+    pub(crate) fn set_errors(&self, run: u64, errors: Option<&Errors>) {
+        self.imp().errors_section.set_errors(run, errors);
+    }
+
+    /// Shows the lines of run number `run`; none hides the section.
+    pub(crate) fn set_events(&self, run: u64, events: Option<&Events>) {
+        self.imp().events_section.set_events(run, events);
+    }
+
+    /// The errors section.
+    pub(crate) fn errors_section(&self) -> crate::widgets::ErrorsSection {
+        self.imp().errors_section.get()
+    }
+
+    /// The events section, for the checks.
+    #[cfg(test)]
+    pub(crate) fn events_section(&self) -> crate::widgets::EventsSection {
+        self.imp().events_section.get()
     }
 
     /// The package card, for the checks.
@@ -412,7 +448,7 @@ fn step_pill(pill: &StepPill) -> gtk::Box {
 }
 
 /// Gives `widget` the style class of `tone`, and no other tone's.
-fn set_tone(widget: &gtk::Widget, tone: Tone) {
+pub(crate) fn set_tone(widget: &gtk::Widget, tone: Tone) {
     let class = match tone {
         Tone::Neutral => TONES[0],
         Tone::Accent => TONES[1],

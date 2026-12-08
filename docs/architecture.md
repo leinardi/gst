@@ -1128,6 +1128,25 @@ window each frame) drew an 8-hour run with 4,800 phases in 7.1 ms from layout to
 whole run, 11.4 ms for the last hour, 8.0 ms for 5 minutes, and moved the readout in 11.5 ms; with
 nothing changing, no frame was drawn in 2 s. Derived power and pinned panels wait for M6.
 
+The errors and the events are two sections under the graph, made by models without GTK. The
+errors' (`src/run_view_model/errors.rs`) make a row per error the state kept, oldest first, but
+the wrong words of one pattern test and round that come one after another share a row with the
+bit histogram of all of them. A processor error's row takes its CPU's core, thread and kind of
+core from the outline's map, the size from the start of its CPU's engine (`ErrorEntry::fft_kilo`),
+the instruction set from its step's Mlucas build (for the Processor Diagnostic the processor's
+widest) and a hang's silence from the step's watchdog; its time into the test counts from the
+step's start, which the state keeps (`ErrorEntry::into_step`). `StressErrorsSection` gives each
+row its own boxed list with an `AdwExpanderRow`, updates a row that changes (a memory row that
+grows) in place, open or closed as it was, and closes them all for a new run;
+`StressBitHistogram` is a small drawn widget, one image to assistive technology labelled with the
+wrong bits, its colours from hidden children. The
+events' model (`src/run_view_model/events.rs`) orders the log's lines newest first by the second
+and, within one second, "Ended: …" first and "Started …" last, and gives each line its step for
+"in round {r}" even when the log's cap dropped the line that began it; `StressEventsSection`
+shows the eight newest or, with "Show All {n} Events", up to 400 in a `GtkListView` on its card,
+and a new run goes back to eight. The Test view makes both again only when the errors kept, the
+run's end, the temperature unit or the log change.
+
 ### The sequence file
 
 `engine::sequence::file`, format 1. A file is read up to 64 KiB; a larger one, one that is not
@@ -1407,14 +1426,20 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   "Narrow Window" and the style change the window's width and libadwaita's colour scheme. A second
   test plays the scripted runs: an injection taken and one refused, the speed, a stop whose record
   replays the verdict, quick changes of machine during a run and during its stop and save, a writer
-  slower than the save bound that the reseed waits for, and the freeze.
+  slower than the save bound that the reseed waits for, and the freeze. A third injects eight
+  wrong words into the memory run of state 6 on A: one row with its bit histogram, the rows closed
+  at first, the eight newest events and "Show All {n} Events"; with `GST_CHECK_SHOTS` it saves the
+  shot `memory-error-a`.
 - **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
   E's only, as ui.md forces it), a state of M7 and a state listed twice under one scenario. An entry
-  may name a scenario of its state (a memory-error histogram, a data case), so that two shots of
-  one state and machine are distinct. Each entry makes four shots a machine, wide and narrow, light
-  and dark, saved as `<state>-<machine>-<width>-<style>.png` or
+  may name a scenario of its state (the graph or the errors scrolled into view, a data case), so
+  that two shots of one state and machine are distinct. A scenario can also be a case of the
+  state's run (`demo::Case`), which the capture asks for through the action `demo-case`, not in
+  the menu: `memory-error` plays state 8 on A as a Memory run with six wrong words scripted into
+  it, its row open and its bit histogram in view. Each entry makes four shots a machine, wide
+  and narrow, light and dark, saved as `<state>-<machine>-<width>-<style>.png` or
   `<state>-<scenario>-<machine>-<width>-<style>.png`, the state's number in the review control's
   list on two digits. In a capture the scripted run's clock stands still at the state's moment, so
   a run never moves on between the shots of its state (a stopping run stays stopping), and a shot of

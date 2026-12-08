@@ -23,6 +23,7 @@ use std::{collections::BTreeMap, time::Duration};
 
 use engine::{
     cooling::Settled,
+    driver::ramtest::{MemoryError, Reread},
     estimate,
     inventory::{CpuMask, Engine, Inventory},
     plan::{Memory, Plan, Span, Work},
@@ -33,8 +34,8 @@ use engine::{
         ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
     },
     test::{
-        CoolingMaximum, CoreByCoreOptions, CoreTime, Kind, Length, Minutes, Options, Rounds,
-        SettleSensor, Test,
+        CoolingMaximum, CoreByCoreOptions, CoreTime, Kind, Length, Minutes, Options, Pattern,
+        Rounds, SettleSensor, Test,
     },
 };
 use machine::{
@@ -44,7 +45,7 @@ use machine::{
     sensors::{ChannelKind, SensorId},
 };
 
-use super::{Machine, State};
+use super::{Case, Machine, State};
 use crate::start::{SafetySettings, StartInput};
 
 /// A second.
@@ -210,11 +211,15 @@ impl Scenario {
     pub(crate) fn of_state(
         state: State,
         machine: Machine,
+        case: Case,
         snapshot: &Snapshot,
         safety: SafetySettings,
         now_unix_ms: u64,
     ) -> Option<Self> {
-        let (test, script) = state_script(state, machine, snapshot)?;
+        let (test, script) = match case {
+            Case::MemoryErrors if state == State::FAILING => memory_errors(snapshot)?,
+            Case::MemoryErrors | Case::Plain => state_script(state, machine, snapshot)?,
+        };
         let mut safety = safety;
         if state.number() == 13 && machine == Machine::Desktop {
             // "the preference for the temperature stop is set to on at 90 for this state"
@@ -742,6 +747,56 @@ fn state_errors(machine: Machine) -> Vec<(Duration, RunError)> {
         ],
         Machine::Virtual => vec![(first, wrong(1))],
     }
+}
+
+/// The case `Case::MemoryErrors` of state 8: a Memory run 20 s after its preparation, with six
+/// wrong words of its first pattern test in its first round, a second apart, in bits 14, 3 and 41.
+fn memory_errors(snapshot: &Snapshot) -> Option<(Test, Script)> {
+    let prepared = memory_preparation(snapshot)?;
+    let moment = prepared + Duration::from_secs(20);
+    if memory_length(snapshot)? <= moment {
+        return None;
+    }
+    let expected = u64::MAX;
+    let errors = [14_u32, 14, 3, 14, 41, 3]
+        .into_iter()
+        .zip(0_u64..)
+        .map(|(bit, index)| {
+            let actual = expected ^ (1 << bit);
+            let error = MemoryError {
+                test: Pattern::OwnAddress,
+                thread: u32::try_from(index % 2).unwrap_or_default(),
+                round: 0,
+                address: 0x7f3a_5c2e_1040 + index * 0x1_0040,
+                source: None,
+                expected,
+                actual,
+                difference: expected ^ actual,
+                reread: if index == 0 { actual } else { expected },
+                reread_kind: if index == 0 {
+                    Reread::Same
+                } else {
+                    Reread::Correct
+                },
+            };
+            (
+                prepared + Duration::from_secs(5 + index),
+                self::error(
+                    ErrorKind::Memory,
+                    Unit::Memory,
+                    ErrorDetail::Memory(Box::new(error)),
+                ),
+            )
+        })
+        .collect();
+    Some((
+        memory(),
+        Script {
+            moment: Some(moment),
+            errors,
+            ..Script::default()
+        },
+    ))
 }
 
 /// The memory test's scheduled length on the machine of `snapshot`.

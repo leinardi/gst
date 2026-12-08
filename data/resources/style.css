@@ -251,6 +251,39 @@ graph > .graph-readout {
   color: var(--popover-bg-color);
 }
 
+/* The bit histogram's colours, read from hidden children of the drawing: the error colour of a
+ * wrong position's bar, and the dimmed stub of a position never wrong and the base line. */
+bit-histogram > .histogram-error {
+  color: var(--error-color);
+}
+
+bit-histogram > .histogram-stub {
+  color: var(--dimmed-fg-color);
+}
+
+/* A glyph in a tone: the events' glyphs, the errors' icons and the check of the card without
+ * errors. */
+image.tone-accent {
+  color: var(--accent-color);
+}
+
+image.tone-success {
+  color: var(--success-color);
+}
+
+image.tone-warning {
+  color: var(--warning-color);
+}
+
+image.tone-error {
+  color: var(--error-color);
+}
+
+/* The events: the list view on its card has no background of its own. */
+.events-list {
+  background: none;
+}
+
 temperature-bar {
   min-height: 8px;
   color: var(--accent-color);

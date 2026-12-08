@@ -61,6 +61,8 @@ fn outline(steps: &[(&str, Option<Duration>)]) -> Outline {
         steps: steps
             .iter()
             .map(|(title, expected)| StepOutline {
+                build: None,
+                silence: None,
                 kind: Kind::AllCores,
                 title: (*title).to_owned(),
                 summary: "1 hour".to_owned(),
