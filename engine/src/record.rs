@@ -798,6 +798,36 @@ impl Recorder {
         Finished { saved, writer }
     }
 
+    /// Leaves the record as a machine that froze leaves it, for the demo's "Freeze the Machine":
+    /// every line taken so far is handed to the writer and the journal synced after them, the live
+    /// lock is released, and no `result.json` is written, so the record loads as
+    /// [`Status::WithoutResult`] with the state of its journal ended as interrupted. A session
+    /// never calls it. The returned [`WriterDone`] resolves once the writer has written them: whoever
+    /// reuses or deletes the record's directory waits for it.
+    #[cfg(feature = "demo")]
+    #[must_use]
+    pub fn abandon(mut self) -> WriterDone {
+        // An empty line that only syncs the journal, after everything kept.
+        self.keep(
+            Message::Journal {
+                line: Vec::new(),
+                sync: true,
+            },
+            Keep::Always,
+        );
+        while let Some((message, _)) = self.pending.pop_front() {
+            // The writer's end is its failure, logged by it; nothing is left to hand it then.
+            if self.sender.send(message).is_err() {
+                break;
+            }
+        }
+        drop(self.lock.take());
+        let writer = WriterDone(self.writer.take());
+        // Dropping the recorder closes the writer's channel: it ends once it has written them.
+        drop(self);
+        writer
+    }
+
     fn save(&mut self, bound: Duration) -> Result<Outcome, SaveError> {
         let Some(outcome) = self.state.outcome().cloned() else {
             return Err(SaveError::NotOver);

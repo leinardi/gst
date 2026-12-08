@@ -598,6 +598,43 @@ fn a_locked_record_loads_as_live_and_an_ended_one_with_its_verdict() {
     ));
 }
 
+#[test]
+fn an_abandoned_record_loads_as_interrupted_with_no_result() {
+    let bench = Bench::new();
+    let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, None);
+    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let event = |at: u64, kind| RunEvent {
+        generation: 1,
+        at: Duration::from_secs(at),
+        kind,
+    };
+    recorder.record(&event(0, EventKind::Started));
+    recorder.record(&event(1, EventKind::Sample(Box::new(sample(60_000, 0, 2)))));
+    recorder.record(&event(40, error(1)));
+    recorder.record(&event(
+        70,
+        EventKind::Sample(Box::new(sample(70_000, 0, 2))),
+    ));
+    let directory = recorder.directory().to_path_buf();
+    let writer = recorder.abandon();
+    writer.wait();
+    assert!(!directory.join(RESULT).exists());
+    // A process another test starts holds a copy of the lock until its exec, as above.
+    let mut loaded = record::load(&directory).must();
+    for _ in 0..100 {
+        if loaded.status != Status::Live {
+            break;
+        }
+        thread::sleep(Duration::from_millis(10));
+        loaded = record::load(&directory).must();
+    }
+    assert_eq!(loaded.status, Status::WithoutResult);
+    let outcome = loaded.state.outcome().must();
+    assert_eq!(outcome.verdict, Verdict::Failed);
+    assert!(matches!(outcome.then, Some(Then::Interrupted(_))));
+    assert_eq!(loaded.state.counts().processor, 1);
+}
+
 /// A writer that never returns from anything.
 struct Stuck;
 
