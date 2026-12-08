@@ -1,0 +1,229 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! The run on display in the Test view (ui.md 1566 to 1572): from the moment a run goes live until
+//! "Done" the view shows the run view instead of the chooser, filled from the application's run
+//! whenever it changes.
+
+use std::time::Duration;
+
+use adw::{prelude::*, subclass::prelude::*};
+use engine::state::Phase;
+use gtk::{
+    gio,
+    glib::{self, clone},
+};
+
+use super::TestView;
+use crate::{
+    application::Application,
+    run::{End, Lifecycle, StressRun},
+    run_view_model, settings, time,
+    words::format::TemperatureUnit,
+};
+
+/// What a verdict card was made for: the run's number, the temperature unit and the day.
+pub(super) type VerdictKey = (u64, TemperatureUnit, jiff::civil::Date);
+
+impl TestView {
+    /// Follows the application's run.
+    pub(super) fn follow_run(&self, app: &Application) {
+        let run = app.stress_run();
+        let changed = run.connect_changed(clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_| view.update_run()
+        ));
+        let lifecycle = run.connect_lifecycle_notify(clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_| view.update_run()
+        ));
+        let ended = run.connect_ended(clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |_| view.update_run()
+        ));
+        self.imp()
+            .run_handlers
+            .replace(Some((run.downgrade(), vec![changed, lifecycle, ended])));
+        // The local time zone may read a file: read off the main thread, once.
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = view)]
+            self,
+            async move {
+                let zone = gio::spawn_blocking(time::local_zone)
+                    .await
+                    .unwrap_or_else(|_| {
+                        tracing::error!("Reading the local time zone panicked; dating in UTC");
+                        jiff::tz::TimeZone::UTC
+                    });
+                view.imp().zone.replace(Some(zone));
+                view.update_run();
+            }
+        ));
+        self.update_run();
+    }
+
+    /// Whether the run is on display: live, or done with a verdict, and not dismissed.
+    fn run_on_display(&self, run: &StressRun) -> bool {
+        run.number() != self.imp().dismissed.get()
+            && match run.lifecycle() {
+                Lifecycle::Live | Lifecycle::Ending => true,
+                Lifecycle::Ended => {
+                    run.with_state(|state| state.is_some_and(|state| state.outcome().is_some()))
+                }
+                Lifecycle::Idle | Lifecycle::Starting => false,
+            }
+    }
+
+    /// Shows the run, or the chooser when no run is on display.
+    pub(crate) fn update_run(&self) {
+        let Some(app) = self.app() else {
+            return;
+        };
+        let run = app.stress_run();
+        let imp = self.imp();
+        if !self.run_on_display(run) {
+            self.show_page("chooser");
+            // Nothing of this run stays for the next.
+            imp.run_view.set_header(None);
+            imp.run_view.set_verdict(None);
+            return;
+        }
+        let title = run.title();
+        let snapshot = Duration::from_secs(run.elapsed());
+        let (header, pills, done) = run.with_outline(|outline| {
+            run.with_state(|state| {
+                state.map_or((None, Vec::new(), false), |state| {
+                    let elapsed = run_view_model::elapsed(state, snapshot);
+                    (
+                        run_view_model::header(&title, state, outline, elapsed),
+                        run_view_model::step_pills(state, outline),
+                        state.phase() == Phase::Done,
+                    )
+                })
+            })
+        });
+        imp.run_view.set_header(header.as_ref());
+        imp.run_view.set_steps(&pills);
+        if done {
+            self.update_verdict(run);
+        } else {
+            imp.run_view.set_verdict(None);
+        }
+        self.show_page("run");
+    }
+
+    /// Shows the verdict of `run`, made again for a new run, a new temperature unit or a new day. Its caption
+    /// dates the run in the local time zone, which the view reads off the main thread once
+    /// (`follow_run`): until then no verdict is shown.
+    fn update_verdict(&self, run: &StressRun) {
+        let imp = self.imp();
+        let number = run.number();
+        let unit = imp
+            .settings
+            .get()
+            .map(settings::temperature_unit)
+            .unwrap_or_default();
+        let saved = match run.end() {
+            Some(End::Finished { not_saved, .. }) => not_saved,
+            Some(End::Refused(_) | End::Failed(_) | End::Lost | End::Frozen { .. }) | None => None,
+        };
+        let Some(zone) = imp.zone.borrow().clone() else {
+            imp.run_view.set_verdict(None);
+            return;
+        };
+        // Made again on another day too, so that "Today" stays true when the view is updated.
+        let now = time::now().to_zoned_datetime(zone);
+        let key = (number, unit, now.date());
+        let made = imp
+            .verdict
+            .borrow()
+            .as_ref()
+            .filter(|(made_for, _)| *made_for == key)
+            .map(|(_, card)| card.clone());
+        let card = made.or_else(|| {
+            let card = run.with_outline(|outline| {
+                run.with_state(|state| {
+                    run_view_model::verdict_card(&run.title(), state?, outline, unit, &now)
+                })
+            })?;
+            imp.verdict.replace(Some((key, card.clone())));
+            Some(card)
+        });
+        imp.run_view
+            .set_verdict(card.as_ref().map(|card| (card, saved.as_deref())));
+    }
+
+    /// "Done": the run leaves the view, the chooser comes back; the result stays in the history.
+    pub(crate) fn dismiss_run(&self) {
+        if let Some(app) = self.app() {
+            self.imp().dismissed.set(app.stress_run().number());
+        }
+        self.update_run();
+    }
+
+    /// "Run Again": the run's test or sequence again.
+    pub(crate) fn run_again(&self) {
+        let request = self.app().and_then(|app| {
+            app.stress_run()
+                .with_outline(|outline| outline.request.clone())
+        });
+        if let Some(request) = request {
+            self.start_again(&request);
+        }
+    }
+
+    /// Whether the run view is shown.
+    pub(crate) fn shows_run(&self) -> bool {
+        self.imp().pages.visible_child_name().as_deref() == Some("run")
+    }
+
+    /// Whether the run view shows the run completely: its header while it lives, its verdict once
+    /// it is done (the capture's readiness).
+    pub(crate) fn shows_run_completely(&self) -> bool {
+        let Some(app) = self.app() else {
+            return false;
+        };
+        let done = app
+            .stress_run()
+            .with_state(|state| state.is_some_and(|state| state.phase() == Phase::Done));
+        let (header, verdict) = self.imp().run_view.shown();
+        self.shows_run() && header != done && verdict == done
+    }
+
+    /// Shows the page named `name`, the chooser or the run, unless it is shown: a page shown again
+    /// redraws nothing.
+    fn show_page(&self, name: &str) {
+        let pages = &self.imp().pages;
+        let shown = pages.visible_child_name();
+        if shown.as_deref() == Some(name) {
+            return;
+        }
+        pages.set_visible_child_name(name);
+        // The chooser comes back: what it shows is read again, the run's record in the history
+        // with it. While the run is shown nothing changes behind it.
+        if shown.is_some() && name == "chooser" {
+            self.refresh();
+        }
+    }
+
+    /// The run view, for the checks.
+    #[cfg(test)]
+    pub(crate) fn run_view(&self) -> crate::widgets::RunView {
+        self.imp().run_view.get()
+    }
+}

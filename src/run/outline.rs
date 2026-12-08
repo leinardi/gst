@@ -1,0 +1,137 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! What the window tells about a run beyond its setup (ui.md, "Run header card" and "Verdict
+//! card"): each step's title, summary and expected time, from the request and its plans, kept with
+//! the run so the header, the verdict and the steps strip read it without the engines.
+
+use std::time::Duration;
+
+use engine::{
+    estimate,
+    plan::{Plan, Span, Unavailable, Work},
+    record::Origin,
+    session::{Planned, Request},
+    state::Setup,
+    test::Kind,
+};
+
+use crate::words::{kinds, sequences};
+
+/// One step of a run as the window tells it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct StepOutline {
+    /// Its test.
+    pub(crate) kind: Kind,
+    /// The test's title: "Core by Core".
+    pub(crate) title: String,
+    /// What it runs: "2 rounds, 3 min per core"; the steps strip's tooltip.
+    pub(crate) summary: String,
+    /// How long it runs here; none when it is skipped, and when it runs until stopped.
+    pub(crate) expected: Option<Duration>,
+    /// Whether it runs until stopped.
+    pub(crate) until_stopped: bool,
+    /// The most a Cooling test runs.
+    pub(crate) cooling_maximum: Option<Duration>,
+}
+
+/// A run as the window tells it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Outline {
+    /// The steps, a sequence's repeats spelled out.
+    pub(crate) steps: Vec<StepOutline>,
+    /// Whether the run is a sequence's: the caption names its step, the verdict its steps.
+    pub(crate) sequence: bool,
+    /// The start, in milliseconds since the Unix epoch.
+    pub(crate) started_unix_ms: u64,
+    /// What it ran, for "Run Again"; none for a run that no request made.
+    pub(crate) request: Option<Request>,
+}
+
+impl Outline {
+    /// The outline of `request`, planned as `planned`.
+    pub(crate) fn new(request: &Request, planned: &Planned) -> Self {
+        let steps = request
+            .tests
+            .iter()
+            .zip(&planned.plans)
+            .map(|(test, plan)| step(test, plan))
+            .collect();
+        Self {
+            steps,
+            sequence: !matches!(request.origin, Origin::Test(_)),
+            started_unix_ms: planned.info.started_unix_ms,
+            request: Some(request.clone()),
+        }
+    }
+
+    /// The outline of a run known by its setup alone: its steps' titles.
+    pub(crate) fn of_setup(setup: &Setup, started_unix_ms: u64) -> Self {
+        let steps = setup
+            .steps
+            .iter()
+            .map(|step| StepOutline {
+                kind: step.kind,
+                title: kinds::title(step.kind),
+                summary: String::new(),
+                expected: None,
+                until_stopped: false,
+                cooling_maximum: None,
+            })
+            .collect::<Vec<_>>();
+        Self {
+            sequence: steps.len() > 1,
+            steps,
+            started_unix_ms,
+            request: None,
+        }
+    }
+
+    /// How long the whole run is expected to take; none when a step runs until stopped, or no
+    /// step tells.
+    pub(crate) fn expected(&self) -> Option<Duration> {
+        if self.steps.iter().any(|step| step.until_stopped) {
+            return None;
+        }
+        self.steps
+            .iter()
+            .filter_map(|step| step.expected)
+            .reduce(|total, expected| total + expected)
+    }
+}
+
+/// A step from its test and its plan.
+fn step(test: &engine::test::Test, plan: &Result<Plan, Unavailable>) -> StepOutline {
+    let kind = test.kind();
+    let plan = plan.as_ref().ok();
+    let planned_memory = plan.and_then(|plan| match &plan.work {
+        Work::Memory(memory) | Work::ProcessorAndMemory { memory, .. } => Some(memory.size_bytes),
+        Work::Mlucas { .. } | Work::CoreByCore { .. } | Work::Diagnostic { .. } => None,
+    });
+    StepOutline {
+        kind,
+        title: kinds::title(kind),
+        summary: sequences::step_summary(test, planned_memory),
+        expected: plan.and_then(estimate::estimate),
+        until_stopped: plan.is_some_and(|plan| plan.span == Span::UntilStopped),
+        cooling_maximum: plan.and_then(|plan| match plan.span {
+            Span::Settle { maximum, .. } => Some(maximum),
+            Span::Time(_) | Span::Rounds(_) | Span::UntilStopped => None,
+        }),
+    }
+}
+
+#[cfg(test)]
+mod tests;

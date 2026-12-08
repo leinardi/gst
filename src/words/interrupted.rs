@@ -305,7 +305,13 @@ pub(crate) fn card(loaded: &Loaded, now: &ZonedDateTime, unit: TemperatureUnit) 
 
 /// Where the run was, from the record's setup and the place of its interruption.
 fn place(loaded: &Loaded, interruption: &Interruption) -> Option<Place> {
-    let steps = &loaded.info.setup.steps;
+    place_in(&loaded.info.setup, interruption)
+}
+
+/// Where a run of `setup` was when `interruption` cut it: the verdict of a run that froze tells
+/// it too.
+pub(crate) fn place_in(setup: &engine::state::Setup, interruption: &Interruption) -> Option<Place> {
+    let steps = &setup.steps;
     let step = interruption.place.step.unwrap_or(0);
     let title = kinds::title(steps.get(step)?.kind);
     let within = match &interruption.place.turn {

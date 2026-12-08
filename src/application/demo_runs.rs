@@ -241,6 +241,8 @@ impl Application {
         for window in self.windows() {
             if let Some(window) = window.downcast_ref::<Window>() {
                 window.show_base();
+                // The run of the state before leaves the view; the state's own run shows.
+                window.test_view().dismiss_run();
             }
         }
         settings::preferences(&settings)

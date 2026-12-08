@@ -192,6 +192,22 @@ impl State {
     pub(crate) const CONFIGURING: Self = Self(3);
     /// "3 · Editing a sequence": the page of the user's "Undervolt Check".
     pub(crate) const EDITING: Self = Self(4);
+    /// "5 · Preparing (memory test)".
+    pub(crate) const PREPARING: Self = Self(6);
+    /// "6 · Running, no errors".
+    pub(crate) const RUNNING: Self = Self(7);
+    /// "7 · Running, errors found".
+    pub(crate) const FAILING: Self = Self(8);
+    /// "8 · Stopping".
+    pub(crate) const STOPPING: Self = Self(9);
+    /// "9 · Passed".
+    pub(crate) const PASSED: Self = Self(10);
+    /// "10 · Failed".
+    pub(crate) const FAILED: Self = Self(11);
+    /// "11 · Stopped by the user".
+    pub(crate) const STOPPED: Self = Self(12);
+    /// "12 · Aborted by a safety stop".
+    pub(crate) const ABORTED: Self = Self(13);
     /// "4 · Warnings before the start": the setup page of All Cores with Power Saver on, and on
     /// battery on a laptop or other programs loading a desktop.
     pub(crate) const WARNINGS: Self = Self(5);

@@ -149,6 +149,8 @@ pub(crate) struct Scenario {
     pub(crate) units: BTreeMap<u64, Vec<Unit>>,
     /// How the processor warms up.
     pub(crate) heat: Heat,
+    /// What the window tells about the run.
+    pub(crate) outline: crate::run::Outline,
 }
 
 /// The engines the demo plans with: every one, installed beside the application.
@@ -222,6 +224,7 @@ impl Scenario {
         let mut scenario = Self::build(&request, snapshot, script, Some(machine));
         let moment = u64::try_from(scenario.moment.as_millis()).unwrap_or(u64::MAX);
         scenario.planned.info.started_unix_ms = now_unix_ms.saturating_sub(moment);
+        scenario.outline.started_unix_ms = scenario.planned.info.started_unix_ms;
         // A test unavailable here never runs: the state shows another page.
         scenario
             .planned
@@ -238,6 +241,7 @@ impl Scenario {
         machine: Option<Machine>,
     ) -> Self {
         let planned = Planned::new(request, snapshot, &inventory(), &mask(snapshot));
+        let outline = crate::run::Outline::new(request, &planned);
         let mut schedule = Vec::new();
         let mut units = BTreeMap::new();
         let mut start = Duration::ZERO;
@@ -308,6 +312,7 @@ impl Scenario {
             schedule,
             units,
             heat,
+            outline,
         }
     }
 }

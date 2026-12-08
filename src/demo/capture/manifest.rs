@@ -39,7 +39,8 @@ pub(crate) struct Entry {
 /// interrupted run, on each machine; the setup page (task 9) shows Core by Core on each machine
 /// and, on E only, the Processor Diagnostic it cannot run; the sequence page (task 10) shows
 /// "Undervolt Check" on each machine; the warnings (task 11) show All Cores on each machine with
-/// Power Saver on and the laptops on battery or the others loaded.
+/// Power Saver on and the laptops on battery or the others loaded. The run view (M4b, task 5)
+/// shows the run states, 5 to 12, on each machine.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -63,6 +64,46 @@ pub(crate) const MANIFEST: &[Entry] = &[
     },
     Entry {
         state: State::WARNINGS,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::PREPARING,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::RUNNING,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::FAILING,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::STOPPING,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::PASSED,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::FAILED,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::STOPPED,
+        machines: &Machine::ALL,
+        scenario: None,
+    },
+    Entry {
+        state: State::ABORTED,
         machines: &Machine::ALL,
         scenario: None,
     },

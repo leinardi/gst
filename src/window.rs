@@ -26,6 +26,8 @@ use crate::{
     application::Application, config, widgets::TestView, words::run::verdict as verdict_words,
 };
 
+mod run;
+
 /// The views, by the names of their pages, in the order of the switcher and of Alt+1 to Alt+4.
 pub(crate) const VIEWS: [&str; 4] = ["test", "sensors", "hardware", "history"];
 
@@ -52,6 +54,17 @@ mod imp {
         pub toast_overlay: TemplateChild<adw::ToastOverlay>,
         #[template_child]
         pub test_view: TemplateChild<TestView>,
+        #[template_child]
+        pub banner: TemplateChild<adw::Banner>,
+        /// The handlers on the application's run.
+        pub run_handlers: std::cell::RefCell<
+            Option<(
+                glib::WeakRef<crate::run::StressRun>,
+                Vec<glib::SignalHandlerId>,
+            )>,
+        >,
+        /// The alert "Stop the Test?", while it is open.
+        pub stop_alert: std::cell::RefCell<Option<adw::AlertDialog>>,
         pub settings: OnceCell<gio::Settings>,
         /// The window was closed during a run: it is hidden until the session has returned.
         pub closing: std::cell::Cell<bool>,
@@ -86,6 +99,8 @@ mod imp {
                         .start_sequence(engine::sequence::Sequence::quick_check());
                 }
             });
+            // Rule 7: Ctrl+. also acts while a dialog is open.
+            klass.install_action("win.stop-test", None, |window, _, _| window.ask_stop());
             klass.install_action("win.close", None, |window, _, _| {
                 // Rule 7: no shortcut acts while a dialog is open.
                 if !window.dialog_open() {
@@ -100,6 +115,16 @@ mod imp {
     }
 
     impl ObjectImpl for Window {
+        fn dispose(&self) {
+            if let Some((run, handlers)) = self.run_handlers.take()
+                && let Some(run) = run.upgrade()
+            {
+                for handler in handlers {
+                    run.disconnect(handler);
+                }
+            }
+        }
+
         fn constructed(&self) {
             self.parent_constructed();
             let obj = self.obj();
@@ -210,6 +235,7 @@ impl Window {
     pub fn new(app: &Application) -> Self {
         let window: Self = glib::Object::builder().property("application", app).build();
         window.imp().test_view.bind(app);
+        window.follow_run(app);
         // The demo mode's review controls lead the primary menu. Here and not in constructed():
         // GtkWindow:application is set only after construction.
         if app.demo_controls().is_some() {

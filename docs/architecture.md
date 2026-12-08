@@ -925,6 +925,20 @@ readers), so that the demo mode can fix both before anything reads them; the tim
 run is `machine::time::Clock`. The local zone may read `/etc/localtime`, so it is read off the
 main thread.
 
+The run view (`src/widgets/run_view.rs`) replaces the chooser in the Test view from the moment
+the run goes live until "Done", or until the next run; a refused start, one that fails before it
+goes live, and the demo's freeze leave the chooser, which reads the history again whenever it comes
+back. What it shows is made without a display by `src/run_view_model.rs` from the run's
+`RunState` and its `Outline` (`src/run/outline.rs`: each step's title, summary and expected time,
+from the request and its plans, kept with the run so the window needs no engine to tell what is
+left), and the view changes a widget only when its text or value changes. The verdict's caption
+dates the run in the local time zone, which the view reads off the main thread once, since it may
+read a file. The window follows the run for the banner on the other views, the needs-attention mark
+on the Test page, and `win.stop-test`, enabled while the run is preparing or running, which opens
+"Stop the Test?" from the header's "Stop" and from Ctrl+. also over another dialog (rule 7). "Run
+Again" starts the request's test or sequence again through the warnings; a sequence of the user's
+is rebuilt from the request's steps, its repeats folded back.
+
 The complete specification of every view is [internal/ui.md](internal/ui.md).
 
 ## Persistence
@@ -1360,7 +1374,8 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   M4a adds the states it builds to the manifest, with the readiness of each: the Test view (task 7)
   adds states 1, 2 and 13 on every machine, each ready once the view shows what it read last of the
   shot's machine, with the first-start wording for state 1 and the interrupted card for state 13
-  alone. The captures become M5's screenshots.
+  alone. M4b's run view (task 5) adds the run states 5 to 12 on every machine, each ready once its
+  scripted run stands at its moment. The captures become M5's screenshots.
 
 ## Decided during implementation
 

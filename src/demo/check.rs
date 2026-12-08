@@ -871,11 +871,41 @@ fn a_run_plays_takes_an_injection_speeds_up_and_stops(app: &Application, window:
             && run.lifecycle() == Lifecycle::Live
             && run.elapsed() >= 28 * 60 + 15
     });
-    // An injection; one the run refuses.
+    // The run view shows its header; another view shows the banner.
+    let view = window.test_view();
+    until(Duration::from_secs(10), "the run's header", || {
+        view.shows_run()
+            && view
+                .run_view()
+                .header()
+                .is_some_and(|header| header.pill.0 == "Running")
+    });
+    gtk::prelude::WidgetExt::activate_action(
+        window,
+        "win.show-view",
+        Some(&"sensors".to_variant()),
+    )
+    .expect("the action");
+    let banner = window.banner().expect("the banner");
+    assert!(
+        banner.starts_with("Core by Core is running, ") && banner.ends_with(", no errors so far"),
+        "{banner}"
+    );
+    assert!(!window.test_needs_attention());
+    // An injection, the Test page marked; one the run refuses.
     app.activate_action("demo-simulate", Some(&"wrong-result".to_variant()));
     until(Duration::from_secs(10), "the injected error", || {
-        run.errors() == 1
+        run.errors() == 1 && window.test_needs_attention()
     });
+    gtk::prelude::WidgetExt::activate_action(window, "win.show-view", Some(&"test".to_variant()))
+        .expect("the action");
+    assert!(window.banner().is_none() && !window.test_needs_attention());
+    // Ctrl+. opens "Stop the Test?"; "Keep Testing" keeps it running.
+    gtk::prelude::WidgetExt::activate_action(window, "win.stop-test", None).expect("the action");
+    until(Duration::from_secs(5), "the alert", || window.dialog_open());
+    window.close_dialog();
+    pass(Duration::from_millis(300));
+    assert_eq!(run.lifecycle(), Lifecycle::Live);
     app.activate_action("demo-simulate", Some(&"memory-error".to_variant()));
     let toast = window.last_toast().and_then(|toast| toast.title());
     assert_eq!(
@@ -888,8 +918,16 @@ fn a_run_plays_takes_an_injection_speeds_up_and_stops(app: &Application, window:
     until(Duration::from_secs(10), "the faster clock", || {
         run.elapsed() >= before + 60
     });
-    // The stop: failed, then stopped; the record replays it.
+    // The stop: failed, then stopped; the record replays it. An alert left open closes once the
+    // run can no longer be stopped.
+    gtk::prelude::WidgetExt::activate_action(window, "win.stop-test", None).expect("the action");
+    until(Duration::from_secs(5), "the alert", || window.dialog_open());
     run.stop(StopRequest::User);
+    until(
+        Duration::from_secs(5),
+        "the alert closed by the stop",
+        || !window.dialog_open(),
+    );
     until(Duration::from_secs(20), "the end", || {
         run.lifecycle() == Lifecycle::Ended
     });
@@ -908,6 +946,16 @@ fn a_run_plays_takes_an_injection_speeds_up_and_stops(app: &Application, window:
     ));
     let loaded = engine::record::load(&directory).expect("the record loads");
     assert_eq!(loaded.state.outcome(), Some(outcome.as_ref()));
+    // The verdict card, then "Done" brings the chooser back.
+    until(Duration::from_secs(10), "the verdict card", || {
+        view.run_view()
+            .verdict()
+            .is_some_and(|card| card.title == "Failed")
+            && view.run_view().header().is_none()
+    });
+    view.activate_action("test.dismiss-run", None)
+        .expect("the action");
+    assert!(!view.shows_run());
     app.activate_action("demo-speed", Some(&1_u32.to_variant()));
 }
 

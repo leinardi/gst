@@ -1,0 +1,340 @@
+// Copyright 2026 Roberto Leinardi.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+//! `StressRunView`: the run view in the Test view (ui.md 1562 to 1793): the run header card while
+//! the run lives, the verdict card once it is done, and the steps strip. It lays out what
+//! `run_view_model` made, and changes a widget only when its text or value changes.
+
+use adw::{prelude::*, subclass::prelude::*};
+use gtk::glib;
+
+use crate::{
+    run_view_model::{Action, Header, StepPill, VerdictCard},
+    words::run::{Glyph, Tone},
+};
+
+mod imp {
+    use std::cell::{Cell, RefCell};
+
+    use adw::subclass::prelude::*;
+    use gtk::glib;
+
+    use crate::run_view_model::{Header, StepPill, VerdictCard};
+
+    #[derive(Debug, Default, gtk::CompositeTemplate)]
+    #[template(resource = "/com/leinardi/gst/ui/run-view.ui")]
+    pub struct RunView {
+        #[template_child]
+        pub header_card: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub title: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub pill: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub pill_glyph: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub pill_label: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub caption: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub status: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub elapsed: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub remaining: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub progress: TemplateChild<gtk::ProgressBar>,
+        #[template_child]
+        pub stop_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub stopping_spinner: TemplateChild<gtk::Spinner>,
+        #[template_child]
+        pub stopping_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub verdict_card: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub badge: TemplateChild<gtk::Image>,
+        #[template_child]
+        pub verdict_caption: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub verdict_title: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub sentence: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub note: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub saved: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub steps: TemplateChild<adw::WrapBox>,
+        /// The header shown, if any.
+        pub(crate) header: RefCell<Option<Header>>,
+        /// The verdict shown, if any, and the line of a record not saved.
+        pub(crate) verdict: RefCell<Option<(VerdictCard, Option<String>)>>,
+        /// The pills of the steps strip shown.
+        pub(crate) pills: RefCell<Vec<StepPill>>,
+        /// Whether the window is narrow.
+        pub(crate) narrow: Cell<bool>,
+    }
+
+    #[glib::object_subclass]
+    impl ObjectSubclass for RunView {
+        const NAME: &'static str = "StressRunView";
+        type Type = super::RunView;
+        type ParentType = adw::Bin;
+
+        fn class_init(klass: &mut Self::Class) {
+            klass.bind_template();
+        }
+
+        fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
+            obj.init_template();
+        }
+    }
+
+    impl ObjectImpl for RunView {
+        fn constructed(&self) {
+            self.parent_constructed();
+            // The spinner follows the animations setting, also while the run stops.
+            if let Some(settings) = gtk::Settings::default() {
+                let view = self.obj().downgrade();
+                settings.connect_gtk_enable_animations_notify(move |_| {
+                    if let Some(view) = view.upgrade() {
+                        view.sync_spinner();
+                    }
+                });
+            }
+        }
+    }
+    impl WidgetImpl for RunView {}
+    impl BinImpl for RunView {}
+}
+
+glib::wrapper! {
+    pub struct RunView(ObjectSubclass<imp::RunView>)
+        @extends adw::Bin, gtk::Widget,
+        @implements gtk::Accessible, gtk::Buildable, gtk::ConstraintTarget;
+}
+
+impl Default for RunView {
+    fn default() -> Self {
+        glib::Object::new()
+    }
+}
+
+/// The style classes of the tones, one at a time on a widget.
+const TONES: [&str; 5] = [
+    "tone-neutral",
+    "tone-accent",
+    "tone-success",
+    "tone-warning",
+    "tone-error",
+];
+
+impl RunView {
+    /// Shows `header` while the run lives; none hides the card.
+    pub(crate) fn set_header(&self, header: Option<&Header>) {
+        let imp = self.imp();
+        if imp.header.borrow().as_ref() == header {
+            return;
+        }
+        imp.header_card.set_visible(header.is_some());
+        if let Some(header) = header {
+            imp.title.set_label(&header.title);
+            let (word, glyph, tone) = &header.pill;
+            imp.pill_label.set_label(word);
+            imp.pill_glyph.set_icon_name(Some(icon(*glyph)));
+            set_tone(imp.pill.upcast_ref(), *tone);
+            imp.caption.set_label(&header.caption);
+            imp.caption.set_visible(!header.caption.is_empty());
+            imp.status.set_label(&header.sentence);
+            imp.elapsed.set_label(&header.elapsed);
+            imp.remaining.set_label(&header.remaining);
+            imp.progress.set_visible(header.fraction.is_some());
+            imp.progress
+                .set_fraction(header.fraction.unwrap_or_default());
+            let stopping = header.action == Action::Stopping;
+            imp.stop_button.set_visible(!stopping);
+            imp.stopping_button.set_visible(stopping);
+        }
+        imp.header.replace(header.cloned());
+        self.sync_spinner();
+    }
+
+    /// Shows the spinner while the run stops and animations are on. Without animations (reduced
+    /// motion, the demo's capture) it is left out rather than shown still: the disabled
+    /// "Stopping…" beside it tells the same.
+    fn sync_spinner(&self) {
+        let imp = self.imp();
+        let stopping = imp
+            .header
+            .borrow()
+            .as_ref()
+            .is_some_and(|header| header.action == Action::Stopping);
+        let animations =
+            gtk::Settings::default().is_some_and(|settings| settings.is_gtk_enable_animations());
+        let spinner = &imp.stopping_spinner;
+        spinner.set_spinning(stopping && animations);
+        spinner.set_visible(stopping && animations);
+    }
+
+    /// Shows `verdict` once the run is done, with the line of a record that was not saved; none
+    /// hides the card.
+    pub(crate) fn set_verdict(&self, verdict: Option<(&VerdictCard, Option<&str>)>) {
+        let imp = self.imp();
+        let next = verdict.map(|(card, saved)| (card.clone(), saved.map(str::to_owned)));
+        if *imp.verdict.borrow() == next {
+            return;
+        }
+        imp.verdict_card.set_visible(next.is_some());
+        if let Some((card, saved)) = &next {
+            let (glyph, tone) = card.badge;
+            imp.badge.set_icon_name(Some(icon(glyph)));
+            set_tone(imp.badge.upcast_ref(), tone);
+            imp.verdict_caption.set_label(&card.caption);
+            imp.verdict_title.set_label(&card.title);
+            imp.sentence.set_label(&card.sentence);
+            imp.note.set_label(&card.note);
+            imp.saved.set_label(saved.as_deref().unwrap_or_default());
+            imp.saved.set_visible(saved.is_some());
+        }
+        imp.verdict.replace(next);
+    }
+
+    /// Shows the steps strip's `pills`; none hides it.
+    pub(crate) fn set_steps(&self, pills: &[StepPill]) {
+        let imp = self.imp();
+        if imp.pills.borrow().as_slice() == pills {
+            return;
+        }
+        let steps = &imp.steps;
+        while let Some(child) = steps.first_child() {
+            steps.remove(&child);
+        }
+        for pill in pills {
+            steps.append(&step_pill(pill));
+        }
+        steps.set_visible(!pills.is_empty());
+        imp.pills.replace(pills.to_vec());
+    }
+
+    /// Lays the cards out for a narrow window or a wide one (ui.md 1592 to 1599).
+    pub(crate) fn set_narrow(&self, narrow: bool) {
+        let imp = self.imp();
+        if imp.narrow.replace(narrow) == narrow {
+            return;
+        }
+        let orientation = if narrow {
+            gtk::Orientation::Vertical
+        } else {
+            gtk::Orientation::Horizontal
+        };
+        imp.header_card.set_orientation(orientation);
+        imp.verdict_card.set_orientation(orientation);
+        imp.badge.set_halign(if narrow {
+            gtk::Align::Start
+        } else {
+            gtk::Align::Center
+        });
+    }
+
+    /// Whether the header card and the verdict card are shown.
+    pub(crate) fn shown(&self) -> (bool, bool) {
+        let imp = self.imp();
+        (
+            imp.header.borrow().is_some(),
+            imp.verdict.borrow().is_some(),
+        )
+    }
+
+    /// The verdict shown, for the checks.
+    #[cfg(test)]
+    pub(crate) fn verdict(&self) -> Option<VerdictCard> {
+        self.imp()
+            .verdict
+            .borrow()
+            .as_ref()
+            .map(|(card, _)| card.clone())
+    }
+
+    /// The header shown, for the checks.
+    #[cfg(test)]
+    pub(crate) fn header(&self) -> Option<Header> {
+        self.imp().header.borrow().clone()
+    }
+}
+
+/// One pill of the steps strip: its glyph and its bold label, the step's summary as tooltip.
+fn step_pill(pill: &StepPill) -> gtk::Box {
+    let glyph = gtk::Image::builder()
+        .icon_name(icon(pill.look.glyph))
+        .pixel_size(12)
+        .accessible_role(gtk::AccessibleRole::Presentation)
+        .build();
+    let label = gtk::Label::builder()
+        .label(&pill.label)
+        .wrap(true)
+        .xalign(0.0)
+        .css_classes(["step-label"])
+        .build();
+    let step = gtk::Box::builder()
+        .spacing(6)
+        .tooltip_text(&pill.tooltip)
+        .css_classes(["step-pill"])
+        .build();
+    set_tone(step.upcast_ref(), pill.look.tone);
+    if pill.look.current {
+        step.add_css_class("current");
+    }
+    if pill.skipped {
+        step.add_css_class("skipped");
+    }
+    step.append(&glyph);
+    step.append(&label);
+    step
+}
+
+/// Gives `widget` the style class of `tone`, and no other tone's.
+fn set_tone(widget: &gtk::Widget, tone: Tone) {
+    let class = match tone {
+        Tone::Neutral => TONES[0],
+        Tone::Accent => TONES[1],
+        Tone::Success => TONES[2],
+        Tone::Warning => TONES[3],
+        Tone::Error => TONES[4],
+    };
+    for other in TONES {
+        if other != class {
+            widget.remove_css_class(other);
+        }
+    }
+    widget.add_css_class(class);
+}
+
+/// The icon of a glyph.
+pub(crate) const fn icon(glyph: Glyph) -> &'static str {
+    match glyph {
+        Glyph::Clock => "gst-state-clock-symbolic",
+        Glyph::Ring => "gst-state-waiting-symbolic",
+        Glyph::Triangle => "gst-state-running-symbolic",
+        Glyph::Check => "gst-state-passed-symbolic",
+        Glyph::Cross => "gst-state-failed-symbolic",
+        Glyph::Dash => "gst-state-skipped-symbolic",
+        Glyph::Square => "gst-state-stopped-symbolic",
+        Glyph::Exclamation => "gst-state-aborted-symbolic",
+        Glyph::BrokenLine => "gst-state-interrupted-symbolic",
+        Glyph::Information => "gst-state-info-symbolic",
+        Glyph::Throttle => "gst-state-throttled-symbolic",
+    }
+}

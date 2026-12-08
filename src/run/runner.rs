@@ -94,6 +94,9 @@ pub(crate) trait Play: Send {
     /// once, before it plays.
     fn take_cooling(&mut self) -> Option<LastStepCooling>;
 
+    /// What the window tells about the run beyond its setup.
+    fn outline(&self) -> super::Outline;
+
     /// Plays the run until its end, a stop of `stop`, or a freeze, handing every event to
     /// `on_event` in order.
     fn play(self: Box<Self>, stop: &Stop, on_event: &mut dyn FnMut(&RunEvent)) -> Returned;
@@ -109,6 +112,8 @@ pub(crate) enum Runner {
         environment: Environment,
         /// The processor's reported temperature limit, for the cooling analysis.
         temperature_limit: Option<i64>,
+        /// What the window tells about it.
+        outline: Box<super::Outline>,
     },
     /// A script.
     Script(Script),
@@ -195,6 +200,7 @@ pub(crate) fn start(
             planned,
             environment,
             temperature_limit,
+            ..
         } => (
             Reducer::new(
                 planned.info.setup.clone(),

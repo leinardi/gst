@@ -541,6 +541,7 @@ fn an_unwritable_lock_directory_is_an_alert_not_the_busy_toast() {
                 sources: Box::new(Vec::new),
             },
             temperature_limit: None,
+            outline: Box::default(),
         };
         let run = StressRun::new();
         assert!(run.start_runner("Cooling", runner));

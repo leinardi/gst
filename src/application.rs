@@ -504,7 +504,10 @@ impl Application {
             Some(End::Lost) => window.alert_start_failed(&verdict_words::run_lost()),
             Some(End::Finished { .. } | End::Frozen { .. }) | None => {}
         }
-        window.test_view().refresh();
+        // The run view, when it shows the run, reads the history again once it is dismissed.
+        if !window.test_view().shows_run() {
+            window.test_view().refresh();
+        }
     }
 
     fn setup_actions(&self) {
@@ -542,6 +545,7 @@ impl Application {
         self.set_accels_for_action("app.quit", &["<Control>q"]);
         self.set_accels_for_action("win.close", &["<Control>w"]);
         self.set_accels_for_action("win.start-quick-check", &["<Control>Return"]);
+        self.set_accels_for_action("win.stop-test", &["<Control>period"]);
         for (index, view) in window::VIEWS.iter().enumerate() {
             let accel = format!("<Alt>{}", index + 1);
             self.set_accels_for_action(&format!("win.show-view::{view}"), &[accel.as_str()]);

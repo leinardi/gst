@@ -36,6 +36,7 @@ mod paths;
 mod run;
 #[cfg(test)]
 mod run_check;
+mod run_view_model;
 mod sequence_model;
 mod sequences;
 mod settings;

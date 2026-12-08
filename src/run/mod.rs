@@ -22,6 +22,7 @@
 //! not at its last event.
 
 mod end;
+mod outline;
 mod reduce;
 mod runner;
 #[cfg(test)]
@@ -46,6 +47,7 @@ use gtk::{
 use machine::time::SystemClock;
 
 pub(crate) use end::End;
+pub(crate) use outline::{Outline, StepOutline};
 pub(crate) use reduce::Snapshot;
 pub(crate) use runner::{Play, Returned, Runner};
 
@@ -132,6 +134,8 @@ mod imp {
         pub(super) logged: Cell<(usize, u64)>,
         /// The step a live sequence is in, for a start that fails after it went live.
         pub(super) titles: RefCell<Vec<String>>,
+        /// What the window tells about the current run beyond its setup.
+        pub(super) outline: RefCell<super::Outline>,
     }
 
     #[glib::object_subclass]
@@ -227,6 +231,11 @@ impl StressRun {
         self.imp().snapshot.borrow().clone()
     }
 
+    /// Reads what the window tells about the current run.
+    pub(crate) fn with_outline<T>(&self, read: impl FnOnce(&Outline) -> T) -> T {
+        read(&self.imp().outline.borrow())
+    }
+
     /// How the last run ended.
     pub(crate) fn end(&self) -> Option<End> {
         self.imp().end.borrow().clone()
@@ -290,6 +299,7 @@ impl StressRun {
         imp.end.replace(None);
         imp.title.replace(title.to_owned());
         imp.titles.replace(Vec::new());
+        imp.outline.replace(Outline::default());
         imp.logged.set((0, 0));
         imp.elapsed.set(0);
         imp.errors.set(0);
@@ -306,6 +316,7 @@ impl StressRun {
         let imp = self.imp();
         let number = self.number();
         let setup = runner.setup();
+        imp.outline.replace(runner.outline());
         imp.titles.replace(
             setup
                 .steps
@@ -539,6 +550,15 @@ impl Runner {
             Self::Player(player) => player.setup(),
         }
     }
+
+    /// What the window tells about what runs.
+    fn outline(&self) -> Outline {
+        match self {
+            Self::Session { outline, .. } => (**outline).clone(),
+            Self::Script(script) => Outline::of_setup(&script.setup, 0),
+            Self::Player(player) => player.outline(),
+        }
+    }
 }
 
 /// The session's runner for `request` on the machine of `source`: blocking, it reads the machine
@@ -559,6 +579,7 @@ fn session_runner(
         .clone()
         .ok_or_else(|| verdict::start_failed_body(None, &verdict::no_runtime_dir()))?;
     let sources = Arc::clone(source);
+    let outline = Box::new(Outline::new(request, &planned));
     Ok(Runner::Session {
         planned: Box::new(planned),
         environment: Environment {
@@ -570,5 +591,6 @@ fn session_runner(
             sources: Box::new(move || sources.sampler_sources()),
         },
         temperature_limit,
+        outline,
     })
 }

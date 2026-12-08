@@ -505,6 +505,10 @@ impl Play for Player {
         self.cooling.take()
     }
 
+    fn outline(&self) -> crate::run::Outline {
+        self.scenario.outline.clone()
+    }
+
     fn play(self: Box<Self>, stop: &Stop, on_event: &mut dyn FnMut(&RunEvent)) -> Returned {
         let recorder = match self.recorder() {
             Ok(recorder) => recorder,

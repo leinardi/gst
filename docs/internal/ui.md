@@ -1664,8 +1664,10 @@ A card (accessible label "Run") with three parts. (RunView 29-48; Main 1432-1454
    - Cooling: "Ends when settled, at most {maxMin} min", with the bar filled against the maximum
      time (settled in M4b; the "Questions" this pointed to were never written).
 3. Action. A pill GtkButton "Stop", shown while live and not stopping (also while preparing). While
-   stopping it is replaced by an AdwSpinner (accessible label "Stopping") and a disabled pill button
-   "Stopping…".
+   stopping it is replaced by a spinner (accessible label "Stopping") and a disabled pill button
+   "Stopping…". The spinner is shown only while animations are on: with reduced motion, and
+   in the demo's capture, it is left out and the disabled "Stopping…" tells the state alone. It is a
+   GtkSpinner, since AdwSpinner turns whatever the setting (settled in M4b).
 
 The summary of a test is: Cooling "Until the temperatures settle, at most {maxMin} min"; otherwise
 "Until stopped", "{n} round" or "{n} rounds", or the duration in words ("10 minutes", "15 minutes",

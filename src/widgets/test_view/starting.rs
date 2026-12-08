@@ -20,7 +20,9 @@
 
 use adw::prelude::*;
 use engine::{
-    sequence::{BuiltIn, Sequence},
+    record::Origin,
+    sequence::{BuiltIn, Repeat, Sequence},
+    session::Request,
     test::Test,
 };
 use gtk::{
@@ -45,21 +47,70 @@ enum Start {
     Sequence(Sequence),
 }
 
+impl Start {
+    /// What `request` started: its test, its built-in sequence, or a sequence of the user's
+    /// rebuilt from its steps, the repeats folded back into "Repeat".
+    fn again(request: &Request) -> Option<Self> {
+        match request.origin {
+            Origin::Test(_) => request.tests.first().cloned().map(Self::Test),
+            Origin::BuiltIn(BuiltIn::QuickCheck) => Some(Self::Sequence(Sequence::quick_check())),
+            Origin::BuiltIn(BuiltIn::Overnight) => Some(Self::Sequence(Sequence::overnight())),
+            Origin::Sequence => {
+                let (steps, repeat) = folded(&request.tests);
+                Sequence::new(
+                    &request.title,
+                    steps.to_vec(),
+                    Repeat::new(repeat).ok()?,
+                    request.on_failure,
+                )
+                .ok()
+                .map(Self::Sequence)
+            }
+        }
+    }
+}
+
+/// `tests` as the steps of a sequence repeated: the shortest run of steps that, repeated, makes
+/// them all, and how many times.
+fn folded(tests: &[Test]) -> (&[Test], u64) {
+    let count = tests.len();
+    (1..=count)
+        .filter(|length| count.is_multiple_of(*length))
+        .find(|length| {
+            tests
+                .chunks(*length)
+                .all(|chunk| chunk == &tests[..*length])
+        })
+        .map_or((tests, 1), |length| {
+            (&tests[..length], (count / length) as u64)
+        })
+}
+
 impl TestView {
     /// "Start" of a setup page: at once, unless a run began meanwhile.
     pub(crate) fn start_test(&self, test: Test) {
-        self.begin(Start::Test(test));
+        self.begin(Start::Test(test), false);
     }
 
     /// Starts `sequence`: the quick-check card, Ctrl+Return, a sequence's menu and its page.
     pub(crate) fn start_sequence(&self, sequence: Sequence) {
-        self.begin(Start::Sequence(sequence));
+        self.begin(Start::Sequence(sequence), true);
     }
 
-    /// Prepares `start` off the main thread, then starts it, or asks first. A start asked for
-    /// while another is prepared or waits in its alert is ignored, and one prepared for a machine
-    /// the view no longer shows is dropped.
-    fn begin(&self, start: Start) {
+    /// "Run Again" of the verdict card: `request`'s test or sequence again, through the same
+    /// warnings as any start (ui.md 1745 to 1749).
+    pub(crate) fn start_again(&self, request: &Request) {
+        if let Some(start) = Start::again(request) {
+            self.begin(start, true);
+        } else {
+            tracing::error!("Run Again: “{}” cannot be made again", request.title);
+        }
+    }
+
+    /// Prepares `start` off the main thread, then starts it, or first asks when `asks` and a
+    /// warning applies. A start asked for while another is prepared or waits in its alert is
+    /// ignored, and one prepared for a machine the view no longer shows is dropped.
+    fn begin(&self, start: Start, asks: bool) {
         let (Some(source), Some(app)) = (self.source(), self.app()) else {
             return;
         };
@@ -79,7 +130,6 @@ impl TestView {
         let preferences = settings::preferences(&gio::Settings::new(config::APP_ID));
         let started_unix_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
         let cache = std::sync::Arc::clone(&self.imp().facts);
-        let asks = matches!(start, Start::Sequence(_));
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
             self,

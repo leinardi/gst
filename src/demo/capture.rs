@@ -195,7 +195,17 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
             app.demo_run_at_moment(),
             "the state's run stands at its moment",
         )?;
-        return Ok(());
+        let source = app
+            .conditions()
+            .and_then(crate::conditions::Conditions::source);
+        check(
+            source.is_some_and(|source| window.test_view().shows(&source)),
+            "the Test view shows what it read last of the shot's machine",
+        )?;
+        return check(
+            window.test_view().shows_run_completely(),
+            "the run view shows the run's header while it lives, its verdict once it is done",
+        );
     }
     match shot.state.setup_kind_on(shot.machine) {
         None if shot.state.shows_sequence() => check(

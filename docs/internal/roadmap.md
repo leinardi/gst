@@ -951,7 +951,8 @@ application has to be taken before this milestone, since the name is in the meta
 - Hardware: processor, memory with slots and SPD, machine, versions; copy as text.
 - History: the list, opening a past run, interrupted runs, deleting, retention. The result page
   brings "Open Result" to the Test view's card for an interrupted run (ui.md 961).
-- Export as text and JSON. Preferences. The shortcuts and About dialogs.
+- Export as text and JSON. Preferences. The shortcuts and About dialogs. The share dialog, with
+  the button "Share…" of the verdict card, which M4b's card leaves out.
 - The command line for users, in every build, handled before GTK starts as the harness is:
   `gst run` (a test or a sequence, with the options of the Test view, progress on the terminal,
   Ctrl+C as the Stop button), `gst sensors` (once, or `--watch` with the statistics),

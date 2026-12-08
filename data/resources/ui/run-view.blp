@@ -1,0 +1,258 @@
+using Gtk 4.0;
+using Adw 1;
+// The run view (ui.md 1562 to 1793): live, the run header card; done, the verdict card; then the
+// steps strip of a run of more than one step. The view fills them from the run's state; in a
+// narrow window the header's parts and the verdict's badge go above each other.
+template $StressRunView: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    spacing: 18;
+
+    Box header_card {
+      spacing: 20;
+
+      styles [
+        "card",
+        "run-header",
+      ]
+
+      accessibility {
+        label: _("Run");
+      }
+
+      Box {
+        orientation: vertical;
+        spacing: 6;
+        hexpand: true;
+
+        Adw.WrapBox {
+          child-spacing: 10;
+          line-spacing: 6;
+
+          Label title {
+            xalign: 0;
+            wrap: true;
+
+            styles [
+              "title-3",
+            ]
+          }
+
+          Box pill {
+            spacing: 6;
+            valign: center;
+
+            styles [
+              "state-pill",
+            ]
+
+            Image pill_glyph {
+              pixel-size: 12;
+              accessible-role: presentation;
+            }
+
+            Label pill_label {}
+          }
+        }
+
+        Label caption {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+
+        Label status {
+          xalign: 0;
+          wrap: true;
+          accessible-role: status;
+        }
+      }
+
+      Box {
+        orientation: vertical;
+        spacing: 8;
+        hexpand: true;
+        valign: center;
+
+        Box {
+          spacing: 12;
+
+          Label elapsed {
+            xalign: 0;
+            hexpand: true;
+
+            styles [
+              "caption",
+              "numeric",
+            ]
+          }
+
+          Label remaining {
+            xalign: 1;
+            wrap: true;
+
+            styles [
+              "caption",
+              "numeric",
+              "dim-label",
+            ]
+          }
+        }
+
+        ProgressBar progress {
+          accessibility {
+            label: _("Progress of the run");
+          }
+        }
+      }
+
+      Box {
+        spacing: 10;
+        valign: center;
+
+        Button stop_button {
+          label: _("Stop");
+          action-name: "win.stop-test";
+
+          styles [
+            "pill",
+          ]
+        }
+
+        // A GtkSpinner, not an AdwSpinner, which turns whatever the animations setting: the view
+        // shows it only while animations are on.
+        Spinner stopping_spinner {
+          visible: false;
+
+          accessibility {
+            label: _("Stopping");
+          }
+        }
+
+        Button stopping_button {
+          label: _("Stopping…");
+          sensitive: false;
+          visible: false;
+
+          styles [
+            "pill",
+          ]
+        }
+      }
+    }
+
+    Box verdict_card {
+      spacing: 18;
+      visible: false;
+
+      styles [
+        "card",
+        "verdict-card",
+      ]
+
+      accessibility {
+        label: _("Verdict");
+      }
+
+      Image badge {
+        pixel-size: 26;
+        halign: center;
+        valign: start;
+        accessible-role: presentation;
+
+        styles [
+          "verdict-badge",
+        ]
+      }
+
+      Box {
+        orientation: vertical;
+        spacing: 8;
+        hexpand: true;
+
+        Label verdict_caption {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+
+        Label verdict_title {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "title-1",
+          ]
+        }
+
+        Label sentence {
+          xalign: 0;
+          wrap: true;
+        }
+
+        Label note {
+          xalign: 0;
+          wrap: true;
+
+          styles [
+            "caption",
+            "dim-label",
+          ]
+        }
+
+        Label saved {
+          xalign: 0;
+          wrap: true;
+          visible: false;
+
+          styles [
+            "caption",
+            "warning",
+          ]
+        }
+
+        Box {
+          spacing: 10;
+          margin-top: 6;
+
+          Button {
+            label: _("Done");
+            action-name: "test.dismiss-run";
+
+            styles [
+              "pill",
+              "suggested-action",
+            ]
+          }
+
+          Button {
+            label: _("Run Again");
+            action-name: "test.run-again";
+
+            styles [
+              "pill",
+            ]
+          }
+        }
+      }
+    }
+
+    Adw.WrapBox steps {
+      child-spacing: 6;
+      line-spacing: 6;
+      visible: false;
+
+      accessibility {
+        label: _("Steps of the sequence");
+      }
+    }
+  };
+}
