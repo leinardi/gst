@@ -522,14 +522,13 @@ fn a_later_step_that_cannot_start_names_the_step() {
 
 #[test]
 fn an_unwritable_lock_directory_is_an_alert_not_the_busy_toast() {
-    use std::os::unix::fs::PermissionsExt;
-
     with_context(|context| {
         let directory = tempfile::tempdir().expect("a temporary directory");
+        // A file where the runtime directory should be: the lock directory cannot be made under
+        // it even by root, as the Flatpak builder runs the tests, where a read-only mode would not
+        // stop a write.
         let runtime = directory.path().join("runtime");
-        std::fs::create_dir(&runtime).expect("the runtime directory");
-        std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o500))
-            .expect("read-only");
+        std::fs::write(&runtime, b"").expect("the runtime file");
         let runner = Runner::Session {
             planned: Box::new(cooling_planned()),
             environment: engine::session::Environment {
@@ -546,8 +545,6 @@ fn an_unwritable_lock_directory_is_an_alert_not_the_busy_toast() {
         let run = StressRun::new();
         assert!(run.start_runner("Cooling", runner));
         until(context, secs(10), "the end", || run.end().is_some());
-        std::fs::set_permissions(&runtime, std::fs::Permissions::from_mode(0o700))
-            .expect("writable again");
         assert!(matches!(run.end(), Some(End::Failed(_))), "{:?}", run.end());
         assert_eq!(run.lifecycle(), Lifecycle::Ended);
     });
