@@ -1,0 +1,97 @@
+using Gtk 4.0;
+using Adw 1;
+// The package card (ui.md 1913 to 1976): the temperature with its bar to a real limit and the
+// limit's sentence, then the clock, the clock against its peak, the power and the throttling,
+// which the view adds as values. The bar and its scale are hidden from assistive technology: the
+// value and the sentence say the same.
+template $StressPackageCard: Adw.Bin {
+  child: Box card {
+    orientation: vertical;
+    spacing: 14;
+
+    styles [
+      "card",
+      "run-card",
+    ]
+
+    Label heading {
+      xalign: 0;
+
+      styles [
+        "heading",
+      ]
+    }
+
+    Box temperature {
+      orientation: vertical;
+      spacing: 6;
+
+      Box scale {
+        orientation: vertical;
+        spacing: 4;
+        visible: false;
+
+        Box {
+          spacing: 3;
+
+          $StressTemperatureBar bar {
+            hexpand: true;
+            valign: center;
+          }
+
+          Box {
+            width-request: 3;
+            height-request: 14;
+            valign: center;
+            accessible-role: presentation;
+
+            styles [
+              "temperature-mark",
+            ]
+          }
+        }
+
+        Box {
+          Label scale_low {
+            xalign: 0;
+            hexpand: true;
+            accessible-role: presentation;
+
+            styles [
+              "caption",
+              "dim-label",
+              "numeric",
+            ]
+          }
+
+          Label scale_high {
+            xalign: 1;
+            accessible-role: presentation;
+
+            styles [
+              "caption",
+              "dim-label",
+              "numeric",
+            ]
+          }
+        }
+      }
+
+      Label sentence {
+        xalign: 0;
+        wrap: true;
+        max-width-chars: 24;
+        visible: false;
+
+        styles [
+          "caption",
+        ]
+      }
+    }
+
+    Box parts {
+      orientation: vertical;
+      spacing: 14;
+    }
+  };
+}

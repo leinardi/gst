@@ -945,7 +945,10 @@ application has to be taken before this milestone, since the name is in the meta
 
 ## M6: Sensors, Hardware, History, and the command line
 
-- Sensors: devices and values, statistics, renaming, hiding, pinning, sparklines, derived power.
+- Sensors: devices and values, statistics, renaming, hiding, pinning, sparklines, derived power,
+  with the package card's part that M4b leaves out: the sentence " A current and a voltage sensor
+  of the board can give a derived value." on A, the buttons "Set Up Derived Power…" and
+  "Change…", the tag "Derived", and the pinned sensors' rows with their sparklines.
   Pinning adds the pinned sensors to the run record's checkpoint, as an optional field that older
   records lack, so the card for an interrupted run shows their last values (ui.md 944).
 - Hardware: processor, memory with slots and SPD, machine, versions; copy as text.

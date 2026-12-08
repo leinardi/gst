@@ -160,7 +160,7 @@ pub(crate) struct Statistic {
 
 impl Statistic {
     /// A statistic of one value.
-    const fn of(value: i64) -> Self {
+    pub(crate) const fn of(value: i64) -> Self {
         Self {
             min: value,
             max: value,
@@ -170,7 +170,7 @@ impl Statistic {
     }
 
     /// Takes one more value.
-    fn push(&mut self, value: i64) {
+    pub(crate) fn push(&mut self, value: i64) {
         self.min = self.min.min(value);
         self.max = self.max.max(value);
         self.sum += i128::from(value);
@@ -208,8 +208,22 @@ pub(crate) struct Snapshot {
     pub(crate) cpus: BTreeMap<u32, CpuLatest>,
     /// The cooling result, once the last step, a Cooling test, has completed.
     pub(crate) cooling: Option<CoolingResult>,
+    /// The mean clock of the current step, or of the last one once the run is done.
+    pub(crate) step_clock: Option<Statistic>,
+    /// The throttling the processor counted since the run's first sample; none where it counts
+    /// none.
+    pub(crate) throttled: Option<Throttled>,
     /// The samples taken so far.
     pub(crate) samples: u64,
+}
+
+/// The throttling the processor counted during a run: summed over its cores.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Throttled {
+    /// The throttle events.
+    pub(crate) events: u64,
+    /// The time throttled.
+    pub(crate) time: Duration,
 }
 
 /// Keeps what results need from every event and sample of a run.
@@ -224,6 +238,11 @@ pub(crate) struct Reducer {
     times: BTreeMap<u32, CpuTimes>,
     started: Option<Duration>,
     samples: u64,
+    step_clock: Option<Statistic>,
+    /// Each core's throttle count and time in ms at the first sample that read it, by the core's
+    /// first logical CPU.
+    throttle_base: BTreeMap<u32, (u64, u64)>,
+    throttled: Option<Throttled>,
 }
 
 impl Reducer {
@@ -239,6 +258,9 @@ impl Reducer {
             times: BTreeMap::new(),
             started: None,
             samples: 0,
+            step_clock: None,
+            throttle_base: BTreeMap::new(),
+            throttled: None,
         }
     }
 
@@ -251,7 +273,9 @@ impl Reducer {
         if let EventKind::Sample(sample) = &event.kind {
             self.sample(event.at, sample);
         } else if event.kind == EventKind::Started {
+            // Each step starts with its own: its mean clock starts again.
             self.started.get_or_insert(event.at);
+            self.step_clock = None;
         }
     }
 
@@ -286,8 +310,20 @@ impl Reducer {
                 }
             }
             if let Some(mean) = sum.checked_div(count) {
-                self.push(Line::MeanClock, at, i64::try_from(mean).unwrap_or(i64::MAX));
+                let mean = i64::try_from(mean).unwrap_or(i64::MAX);
+                self.push(Line::MeanClock, at, mean);
+                if self.state.phase() == Phase::Running {
+                    match &mut self.step_clock {
+                        Some(statistic) => statistic.push(mean),
+                        None => self.step_clock = Some(Statistic::of(mean)),
+                    }
+                }
             }
+        }
+        if let Reading::Value(counters) = &sample.counters
+            && let Reading::Value(throttle) = &counters.throttle
+        {
+            self.throttle(throttle);
         }
         if let Reading::Value(load) = &sample.load
             && let Reading::Value(cpus) = &load.cpus
@@ -303,6 +339,36 @@ impl Reducer {
                 self.cpus.entry(*cpu).or_default().load = utilisation;
             }
         }
+    }
+
+    /// Takes the throttle counters of a sample: each core counted once, by its first logical CPU.
+    fn throttle(&mut self, throttle: &BTreeMap<u32, Reading<machine::counters::Throttle>>) {
+        let cores = &self.state.setup().cores;
+        let mut firsts: BTreeMap<engine::test::CoreRef, u32> = BTreeMap::new();
+        for cpu in throttle.keys() {
+            let core = cores.get(cpu).copied().unwrap_or(engine::test::CoreRef {
+                package: u32::MAX,
+                core: *cpu,
+            });
+            firsts
+                .entry(core)
+                .and_modify(|first| *first = (*first).min(*cpu))
+                .or_insert(*cpu);
+        }
+        let mut total = Throttled::default();
+        for cpu in firsts.values() {
+            let Some(Reading::Value(counted)) = throttle.get(cpu) else {
+                continue;
+            };
+            let now = (
+                counted.core_count,
+                counted.core_time_ms.value().copied().unwrap_or(0),
+            );
+            let base = *self.throttle_base.entry(*cpu).or_insert(now);
+            total.events += now.0.saturating_sub(base.0);
+            total.time += Duration::from_millis(now.1.saturating_sub(base.1));
+        }
+        self.throttled = Some(total);
     }
 
     /// Takes `value` of `line` at `at`.
@@ -337,6 +403,8 @@ impl Reducer {
             cpus: self.cpus.clone(),
             cooling: self.cooling.as_ref().and_then(LastStepCooling::result),
             samples: self.samples,
+            step_clock: self.step_clock,
+            throttled: self.throttled,
         }
     }
 }

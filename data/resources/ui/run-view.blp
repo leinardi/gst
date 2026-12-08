@@ -255,18 +255,111 @@ template $StressRunView: Adw.Bin {
       }
     }
 
-    // The two columns: the CPU map on the left; the right one, narrower, waits for the package
-    // card and the pinned sensors (ui.md 1579 to 1581). In a narrow window they stack.
-    Box columns {
-      spacing: 18;
+    // The two columns (ui.md 1579 to 1581): the CPU map and the memory card on the left; on the
+    // right, narrower, the package card and the pinned sensors card, or on a machine without
+    // sensors its note. In a narrow window they stack.
+    Grid columns {
+      column-spacing: 18;
+      row-spacing: 18;
 
       Box left_column {
+        layout {
+          column: 0;
+          row: 0;
+        }
+
         orientation: vertical;
         spacing: 18;
         hexpand: true;
 
         $StressCpuMap map {
           visible: false;
+        }
+
+        $StressMemoryCard memory_card {
+          visible: false;
+        }
+      }
+
+      // 340 px wide beside the map, as the prototype; the full width in a narrow window.
+      Box right_column {
+        layout {
+          column: 1;
+          row: 0;
+        }
+
+        orientation: vertical;
+        spacing: 18;
+        width-request: 340;
+
+        $StressPackageCard package_card {
+          visible: false;
+        }
+
+        Box pinned_card {
+          orientation: vertical;
+          spacing: 6;
+          visible: false;
+
+          styles [
+            "card",
+            "run-card",
+          ]
+
+          accessibility {
+            label: _("Pinned sensors");
+          }
+
+          Label pinned_heading {
+            xalign: 0;
+
+            styles [
+              "heading",
+            ]
+          }
+
+          Label pinned_caption {
+            xalign: 0;
+
+            styles [
+              "caption",
+              "dim-label",
+            ]
+          }
+
+          Label pinned_hint {
+            xalign: 0;
+            wrap: true;
+            max-width-chars: 24;
+            margin-top: 6;
+
+            styles [
+              "dim-label",
+            ]
+          }
+        }
+
+        Box no_sensors {
+          spacing: 12;
+          visible: false;
+
+          styles [
+            "card",
+            "run-card",
+          ]
+
+          Image {
+            icon-name: "gst-state-info-symbolic";
+            valign: start;
+            accessible-role: presentation;
+          }
+
+          Label no_sensors_note {
+            xalign: 0;
+            wrap: true;
+            max-width-chars: 24;
+            hexpand: true;
+          }
         }
       }
     }

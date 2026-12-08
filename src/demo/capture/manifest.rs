@@ -40,7 +40,8 @@ pub(crate) struct Entry {
 /// and, on E only, the Processor Diagnostic it cannot run; the sequence page (task 10) shows
 /// "Undervolt Check" on each machine; the warnings (task 11) show All Cores on each machine with
 /// Power Saver on and the laptops on battery or the others loaded. The run view (M4b, task 5)
-/// shows the run states, 5 to 12, on each machine.
+/// shows the run states, 5 to 12, on each machine; its cards (task 7) add the data cases "value
+/// missing" on E and "limit unknown" on A and D, as named scenarios of state 7 (`State::RUNNING`).
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -76,6 +77,18 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::RUNNING,
         machines: &Machine::ALL,
         scenario: None,
+    },
+    // The data cases of a run (task 7): a value missing, where E has no sensor and no clock; a
+    // limit unknown, where A and D report none and none is set.
+    Entry {
+        state: State::RUNNING,
+        machines: &[Machine::Virtual],
+        scenario: Some("value-missing"),
+    },
+    Entry {
+        state: State::RUNNING,
+        machines: &[Machine::Desktop, Machine::Workstation],
+        scenario: Some("limit-unknown"),
     },
     Entry {
         state: State::FAILING,

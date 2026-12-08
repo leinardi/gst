@@ -29,7 +29,7 @@ use engine::{
 };
 
 use crate::{
-    run_view_model::map::MapFrame,
+    run_view_model::{cards::CardsFrame, map::MapFrame},
     words::{kinds, sequences},
 };
 
@@ -51,6 +51,8 @@ pub(crate) struct StepOutline {
     /// Each core's rank, in Core by Core with "Preferred cores first" where the system ranks the
     /// cores: the core boxes show it (ui.md 1815 to 1818).
     pub(crate) ranks: Option<BTreeMap<CoreRef, u32>>,
+    /// The memory it tests, in bytes, in Memory and in Processor and Memory.
+    pub(crate) memory_bytes: Option<u64>,
 }
 
 /// A run as the window tells it.
@@ -66,6 +68,8 @@ pub(crate) struct Outline {
     pub(crate) request: Option<Request>,
     /// The machine the CPU map is drawn on; none for a run that no request made.
     pub(crate) map: Option<Arc<MapFrame>>,
+    /// The machine the package, memory and pinned cards are drawn on; none likewise.
+    pub(crate) cards: Option<Arc<CardsFrame>>,
 }
 
 impl Outline {
@@ -83,6 +87,7 @@ impl Outline {
             started_unix_ms: planned.info.started_unix_ms,
             request: Some(request.clone()),
             map: Some(Arc::new(MapFrame::new(snapshot))),
+            cards: Some(Arc::new(CardsFrame::new(snapshot, &planned.info.safety))),
         }
     }
 
@@ -99,6 +104,7 @@ impl Outline {
                 until_stopped: false,
                 cooling_maximum: None,
                 ranks: None,
+                memory_bytes: None,
             })
             .collect::<Vec<_>>();
         Self {
@@ -107,6 +113,7 @@ impl Outline {
             started_unix_ms,
             request: None,
             map: None,
+            cards: None,
         }
     }
 
@@ -141,6 +148,7 @@ fn step(test: &engine::test::Test, plan: &Result<Plan, Unavailable>) -> StepOutl
             Span::Settle { maximum, .. } => Some(maximum),
             Span::Time(_) | Span::Rounds(_) | Span::UntilStopped => None,
         }),
+        memory_bytes: planned_memory,
         ranks: plan.and_then(|plan| match &plan.work {
             Work::CoreByCore {
                 turns,

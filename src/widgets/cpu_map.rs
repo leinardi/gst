@@ -546,6 +546,8 @@ impl CpuMap {
         } else {
             gtk::Orientation::Horizontal
         });
+        // Beside the heading the switch keeps its words; in a narrow window it may shrink.
+        imp.switch.set_can_shrink(narrow);
         imp.switch.set_halign(if narrow {
             gtk::Align::Start
         } else {

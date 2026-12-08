@@ -30,7 +30,7 @@ use super::TestView;
 use crate::{
     application::Application,
     run::{End, Lifecycle, StressRun},
-    run_view_model::{self, map},
+    run_view_model::{self, cards, map},
     settings, time,
     words::{
         format::TemperatureUnit,
@@ -212,6 +212,36 @@ impl TestView {
         });
         imp.run_view
             .set_map(map.as_ref().map(|(frame, view)| (frame, view)));
+        let (package, memory, pinned) = run.with_outline(|outline| {
+            let (Some(frame), Some(map)) = (outline.cards.as_ref(), outline.map.as_ref()) else {
+                return (None, None, None);
+            };
+            run.with_state(|state| {
+                let Some(state) = state else {
+                    return (None, None, None);
+                };
+                let memory_bytes = state
+                    .step()
+                    .or_else(|| state.steps().len().checked_sub(1))
+                    .and_then(|step| outline.steps.get(step))
+                    .and_then(|step| step.memory_bytes);
+                run.with_snapshot(|snapshot| {
+                    let input = cards::CardsInput {
+                        state,
+                        snapshot,
+                        memory_bytes,
+                        unit,
+                    };
+                    (
+                        Some(cards::package_card(frame, map, &input)),
+                        cards::memory_card(frame, &input),
+                        Some(cards::pinned(frame, state.phase() == Phase::Done)),
+                    )
+                })
+            })
+        });
+        imp.run_view
+            .set_cards(package.as_ref(), memory.as_ref(), pinned.as_ref());
     }
 
     /// The user chose `value` in the CPU map's switch: "Temperature" only on a processor with a

@@ -218,6 +218,32 @@
   padding: 18px;
 }
 
+/* The cards of a run (gst.css 114 to 118, 271 to 273): their padding, a value that cannot be
+ * read shown as a placeholder (.gs-placeholder), and the package card's temperature bar with the
+ * mark of its limit. */
+.run-card {
+  padding: 18px;
+}
+
+.placeholder {
+  font-weight: normal;
+  color: var(--dimmed-fg-color);
+}
+
+temperature-bar {
+  min-height: 8px;
+  color: var(--accent-color);
+}
+
+temperature-bar.warning {
+  color: var(--warning-color);
+}
+
+.temperature-mark {
+  border-radius: 2px;
+  background-color: var(--error-color);
+}
+
 /* The sequence page: the card of a built-in sequence, and the number of a step in a circle
  * (.gs-step-num). */
 .built-in-card {

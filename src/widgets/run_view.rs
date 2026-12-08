@@ -23,10 +23,11 @@ use gtk::glib;
 use crate::{
     run_view_model::{
         Action, Header, StepPill, VerdictCard,
+        cards::{MemoryCard, PackageCard, Pinned},
         map::{MapFrame, MapView},
     },
     widgets::CpuMap,
-    words::run::{Glyph, Tone},
+    words::run::{Glyph, Tone, cards},
 };
 
 mod imp {
@@ -83,9 +84,29 @@ mod imp {
         #[template_child]
         pub steps: TemplateChild<adw::WrapBox>,
         #[template_child]
-        pub columns: TemplateChild<gtk::Box>,
+        pub columns: TemplateChild<gtk::Grid>,
+        #[template_child]
+        pub left_column: TemplateChild<gtk::Box>,
         #[template_child]
         pub map: TemplateChild<crate::widgets::CpuMap>,
+        #[template_child]
+        pub memory_card: TemplateChild<crate::widgets::MemoryCard>,
+        #[template_child]
+        pub right_column: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub package_card: TemplateChild<crate::widgets::PackageCard>,
+        #[template_child]
+        pub pinned_card: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub pinned_heading: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub pinned_caption: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub pinned_hint: TemplateChild<gtk::Label>,
+        #[template_child]
+        pub no_sensors: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub no_sensors_note: TemplateChild<gtk::Label>,
         /// The header shown, if any.
         pub(crate) header: RefCell<Option<Header>>,
         /// The verdict shown, if any, and the line of a record not saved.
@@ -104,6 +125,8 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             <crate::widgets::CpuMap as gtk::prelude::StaticTypeExt>::ensure_type();
+            <crate::widgets::MemoryCard as gtk::prelude::StaticTypeExt>::ensure_type();
+            <crate::widgets::PackageCard as gtk::prelude::StaticTypeExt>::ensure_type();
             klass.bind_template();
         }
 
@@ -141,6 +164,9 @@ impl Default for RunView {
         glib::Object::new()
     }
 }
+
+/// The width of the right column beside the CPU map, as the prototype's.
+const RIGHT_COLUMN: i32 = 340;
 
 /// The style classes of the tones, one at a time on a widget.
 const TONES: [&str; 5] = [
@@ -250,7 +276,12 @@ impl RunView {
             gtk::Orientation::Horizontal
         };
         imp.header_card.set_orientation(orientation);
-        imp.columns.set_orientation(orientation);
+        // In a narrow window the right column goes under the left one.
+        let (column, row) = if narrow { (0, 1) } else { (1, 0) };
+        imp.columns.remove(&*imp.right_column);
+        imp.columns.attach(&*imp.right_column, column, row, 1, 1);
+        imp.right_column
+            .set_width_request(if narrow { -1 } else { RIGHT_COLUMN });
         imp.map.set_narrow(narrow);
         imp.verdict_card.set_orientation(orientation);
         imp.badge.set_halign(if narrow {
@@ -263,6 +294,46 @@ impl RunView {
     /// Shows the CPU map card's `view` on the map of `frame`; none hides the card.
     pub(crate) fn set_map(&self, map: Option<(&std::sync::Arc<MapFrame>, &MapView)>) {
         self.imp().map.set_map(map);
+    }
+
+    /// Shows the package card, the memory card and the pinned sensors card or the note without
+    /// sensors; none hides each.
+    pub(crate) fn set_cards(
+        &self,
+        package: Option<&PackageCard>,
+        memory: Option<&MemoryCard>,
+        pinned: Option<&Pinned>,
+    ) {
+        let imp = self.imp();
+        imp.package_card.set_card(package);
+        imp.memory_card.set_card(memory);
+        let (card, note) = match pinned {
+            Some(Pinned::Card { caption, hint }) => {
+                imp.pinned_heading.set_label(&cards::pinned_heading());
+                imp.pinned_caption.set_label(caption);
+                imp.pinned_hint.set_label(hint);
+                (true, false)
+            }
+            Some(Pinned::NoSensors(note)) => {
+                imp.no_sensors_note.set_label(note);
+                (false, true)
+            }
+            None => (false, false),
+        };
+        imp.pinned_card.set_visible(card);
+        imp.no_sensors.set_visible(note);
+    }
+
+    /// The package card, for the checks.
+    #[cfg(test)]
+    pub(crate) fn package_card(&self) -> crate::widgets::PackageCard {
+        self.imp().package_card.get()
+    }
+
+    /// The memory card, for the checks.
+    #[cfg(test)]
+    pub(crate) fn memory_card(&self) -> crate::widgets::MemoryCard {
+        self.imp().memory_card.get()
     }
 
     /// The CPU map card.

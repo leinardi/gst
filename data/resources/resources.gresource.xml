@@ -9,6 +9,8 @@
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/test-view.ui">test-view.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/cpu-chooser.ui">cpu-chooser.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/cpu-map.ui">cpu-map.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/memory-card.ui">memory-card.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/package-card.ui">package-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/interrupted-card.ui">interrupted-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/quick-check-card.ui">quick-check-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/run-view.ui">run-view.ui</file>

@@ -4,6 +4,8 @@ blueprint_files = [
     'ui/cpu-chooser.blp',
     'ui/cpu-map.blp',
     'ui/interrupted-card.blp',
+    'ui/memory-card.blp',
+    'ui/package-card.blp',
     'ui/quick-check-card.blp',
     'ui/run-view.blp',
     'ui/sequence-page.blp',

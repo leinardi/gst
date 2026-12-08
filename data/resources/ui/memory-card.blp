@@ -1,0 +1,49 @@
+using Gtk 4.0;
+using Adw 1;
+// The memory card (ui.md 1885 to 1911): while the memory is taken, how much of it, then the six
+// values in two columns, which the view adds.
+template $StressMemoryCard: Adw.Bin {
+  child: Box card {
+    orientation: vertical;
+    spacing: 14;
+
+    styles [
+      "card",
+      "run-card",
+    ]
+
+    accessibility {
+      label: _("Memory test");
+    }
+
+    Label heading {
+      xalign: 0;
+
+      styles [
+        "heading",
+      ]
+    }
+
+    Box taking {
+      orientation: vertical;
+      spacing: 6;
+      visible: false;
+
+      Label taken {
+        xalign: 0;
+
+        styles [
+          "numeric",
+        ]
+      }
+
+      ProgressBar taken_bar {}
+    }
+
+    Grid values {
+      column-spacing: 18;
+      row-spacing: 14;
+      column-homogeneous: true;
+    }
+  };
+}

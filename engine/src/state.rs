@@ -435,6 +435,7 @@ struct Track {
     turns_in_round: (u64, usize),
     memory_progress: u64,
     preparing: Option<(u64, u64)>,
+    locked_bytes: Option<u64>,
     memory: Option<MemoryDetail>,
     rounds_finished: u64,
     self_tests: BTreeMap<u32, SelfTests>,
@@ -452,6 +453,7 @@ impl Track {
             turns_in_round: (0, 0),
             memory_progress: 0,
             preparing: None,
+            locked_bytes: None,
             memory: None,
             rounds_finished: 0,
             self_tests: BTreeMap::new(),
@@ -615,6 +617,13 @@ impl RunState {
             return None;
         }
         self.track().and_then(|track| track.preparing)
+    }
+
+    /// The bytes the memory test of the step that runs or last ran could lock in place; none
+    /// before it has taken its memory.
+    #[must_use]
+    pub fn locked_bytes(&self) -> Option<u64> {
+        self.track()?.locked_bytes
     }
 
     /// What the memory worker of the step that runs or last ran last reported; none before its
@@ -820,6 +829,9 @@ impl RunState {
             } => {
                 if self.phase == Phase::Preparing {
                     self.phase = Phase::Running;
+                }
+                if let Some(track) = self.track_mut() {
+                    track.locked_bytes = Some(*locked_bytes);
                 }
                 self.push_log(
                     at,

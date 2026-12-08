@@ -101,7 +101,7 @@ pub fn reported_limit(sensors: &Sensors, processor: &[SensorId]) -> Option<i64> 
 
 /// The labels of a package temperature, by preference: Intel's `coretemp` package, AMD's `Tdie`
 /// (without the offset some Ryzen add to `Tctl`), AMD's `Tctl`.
-const PACKAGE_LABELS: [&str; 3] = ["Package id", "Tdie", "Tctl"];
+pub const PACKAGE_LABELS: [&str; 3] = ["Package id", "Tdie", "Tctl"];
 
 /// The package temperature, in millidegrees Celsius: the hottest channel of the processor's
 /// sensors labelled as a package (several on a machine with several packages), else the hottest

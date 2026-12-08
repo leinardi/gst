@@ -50,7 +50,9 @@ pub(crate) use end::End;
 pub(crate) use outline::{Outline, StepOutline};
 #[cfg(test)]
 pub(crate) use reduce::CpuLatest;
-pub(crate) use reduce::{Line, Snapshot};
+#[cfg(test)]
+pub(crate) use reduce::Throttled;
+pub(crate) use reduce::{Line, Snapshot, Statistic};
 pub(crate) use runner::{Play, Returned, Runner};
 
 use crate::{machine_source::MachineSource, paths::Paths, start, words::run::verdict};

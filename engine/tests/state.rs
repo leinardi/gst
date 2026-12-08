@@ -24,8 +24,8 @@ use engine::plan::Turn;
 use engine::safety::{Limit, LimitSource};
 use engine::sequence::OnFailure;
 use engine::state::{
-    AbortReason, CpuState, Layout, LogKind, Phase, RunState, Setup, StepSetup, StepState, Then,
-    Verdict,
+    AbortReason, CpuState, LOG_CAP, Layout, LogKind, Phase, RunState, Setup, StepSetup, StepState,
+    Then, Verdict,
 };
 use engine::supervisor::{
     Abort, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
@@ -705,6 +705,51 @@ fn memory_prepares_then_runs_on_its_threads() {
     feed.then(EventKind::Finished);
     assert_eq!(feed.state.counts().memory, 3);
     assert_eq!(outcome(&feed.state).0, Verdict::Failed);
+}
+
+#[test]
+fn each_memory_step_keeps_its_locked_bytes_past_the_log() {
+    let memory = || StepSetup {
+        kind: Kind::Memory,
+        layout: Some(Layout::Memory {
+            threads: 2,
+            rounds: None,
+            patterns: Vec::new(),
+        }),
+    };
+    let mut feed = Feed::new(setup(vec![memory(), memory()], OnFailure::GoOn));
+    feed.at(EventKind::Started);
+    assert_eq!(feed.state.locked_bytes(), None);
+    feed.then(EventKind::MemoryTaken {
+        bytes: 4 << 30,
+        locked_bytes: 1 << 20,
+    });
+    // More lines than the log keeps: the MemoryTaken line drops out of it.
+    for round in 0..=u64::try_from(LOG_CAP).unwrap() {
+        feed.then(EventKind::MemoryRound {
+            first: round,
+            last: round,
+        });
+    }
+    assert!(
+        !last_log(&feed.state)
+            .iter()
+            .any(|kind| matches!(kind, LogKind::MemoryTaken { .. }))
+    );
+    assert_eq!(feed.state.locked_bytes(), Some(1 << 20));
+    // The next step locks nothing until it has taken its own memory.
+    feed.then(EventKind::Ended {
+        unit: Unit::Memory,
+        result: UnitResult::Passed,
+    })
+    .then(EventKind::Finished)
+    .then(EventKind::Started);
+    assert_eq!(feed.state.locked_bytes(), None);
+    feed.then(EventKind::MemoryTaken {
+        bytes: 4 << 30,
+        locked_bytes: 2 << 20,
+    });
+    assert_eq!(feed.state.locked_bytes(), Some(2 << 20));
 }
 
 #[test]

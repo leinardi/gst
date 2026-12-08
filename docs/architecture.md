@@ -865,7 +865,9 @@ machine's facts, the engines in the profile's `libexec`, the runs and runtime di
 window. The reducer applies them to a `RunState` of its own and keeps what results need: each
 sensor's series and the mean clock's, reduced to the lowest and highest value of time buckets
 (one second wide, doubled whenever there are more than 1,200) so peaks survive; the lowest, average
-and highest of each; each CPU's latest clock and load; the cooling analysis of a last Cooling step
+and highest of each; the mean clock of the current step alone, for "Clock against its peak" on a
+finished run; the throttling the processor counted since the first sample, each core once, by its
+first logical CPU; each CPU's latest clock and load; the cooling analysis of a last Cooling step
 (`LastStepCooling`); and the elapsed time, which advances with the run's clock between events
 while the run goes on. It sends the main loop, over one `async-channel`, every event that is not a
 sample at once and a snapshot of the reduced data at most once a second of real time. When the
@@ -1080,6 +1082,19 @@ temperature, the legend and the Memory test's note, without GTK. The widget buil
 package, group, core and cell, like the chooser, only when the machine changes, and an update
 changes only the cells whose state, value or tooltip changed. The tooltip is also the cell's
 accessible label.
+
+The package, memory and pinned sensors cards follow the same split. A `CardsFrame`
+(`src/run_view_model/cards.rs`), made with the outline, holds what the machine says once: the
+package temperature sensors (the processor's channels with the preferred label of
+`safety::PACKAGE_LABELS`), the limit the processor reports and the stop in force, a real power
+sensor (a power channel of any driver but a graphics card's), what a laptop reports of its power
+limits (the package powercap zone, the short limit first), whether the processor counts its
+throttling, and the memory free at the start. `package_card`, `memory_card` and `pinned` make
+each card's sentences from it, the run's state and the samples; `StressPackageCard` (with its
+drawn `StressTemperatureBar`) and `StressMemoryCard` lay them out and change a value only when
+its text changes. Derived power, its sentence on A and its button wait for M6's dialog, so the
+power of a machine without a sensor reads only the machine's sentence; pinning waits for M6 too,
+so the pinned sensors card shows its hint.
 
 ### The sequence file
 

@@ -564,3 +564,105 @@ fn a_series_widens_without_losing_a_peak() {
     assert_eq!(series.highest(), Some(7));
     assert_eq!(series.buckets().first().map(|bucket| bucket.min), Some(1));
 }
+
+/// A sample at `at` with each CPU's clock in kHz and each CPU's throttle count and time in ms.
+fn counted(at: Duration, khz: u64, throttle: &[(u32, u64, u64)]) -> RunEvent {
+    use machine::{
+        clock::{ClockSource, Clocks, CpuClock, Frequency},
+        counters::{Counters, Interrupts, Throttle},
+    };
+    const fn none<T>() -> Reading<T> {
+        Reading::NoValue(Reason::NotSampled)
+    }
+    let cpus = [0, 1]
+        .into_iter()
+        .map(|id| CpuClock {
+            id,
+            current: Reading::Value(Frequency {
+                khz,
+                source: ClockSource::Momentary,
+            }),
+            driver: none(),
+            governor: none(),
+            min_khz: none(),
+            max_khz: none(),
+            base_khz: none(),
+        })
+        .collect();
+    let throttle = throttle
+        .iter()
+        .map(|(cpu, count, ms)| {
+            (
+                *cpu,
+                Reading::Value(Throttle {
+                    core_count: *count,
+                    core_time_ms: Reading::Value(*ms),
+                    package_count: none(),
+                    package_time_ms: none(),
+                }),
+            )
+        })
+        .collect();
+    event(
+        at,
+        EventKind::Sample(Box::new(Sample {
+            tick: at.as_secs(),
+            at,
+            clocks: Reading::Value(Clocks {
+                cpus: Reading::Value(cpus),
+            }),
+            load: none(),
+            sensors: none(),
+            counters: Reading::Value(Counters {
+                throttle: Reading::Value(throttle),
+                interrupts: Interrupts {
+                    machine_check: none(),
+                    thermal: none(),
+                    deferred_error: none(),
+                },
+                edac: none(),
+                machine_check_banks: none(),
+            }),
+            pressure: none(),
+            power: none(),
+        })),
+    )
+}
+
+#[test]
+fn the_reducer_counts_throttling_once_a_core_and_each_steps_mean_clock() {
+    // CPUs 0 and 1 are the two threads of one core: its count is taken once.
+    let mut setup = setup();
+    let core = engine::test::CoreRef {
+        package: 0,
+        core: 0,
+    };
+    setup.cores = BTreeMap::from([(0, core), (1, core)]);
+    let mut reducer = reduce::Reducer::new(setup, None);
+    for event in [
+        counted(secs(0), 4_000_000, &[(0, 10, 1000), (1, 10, 1000)]),
+        event(secs(1), EventKind::Started),
+        counted(secs(2), 3_000_000, &[(0, 12, 4000), (1, 12, 4000)]),
+        counted(secs(3), 3_600_000, &[(0, 13, 15_000), (1, 13, 15_000)]),
+    ] {
+        reducer.take(&event);
+    }
+    let snapshot = reducer.snapshot(secs(3));
+    assert_eq!(
+        snapshot.throttled,
+        Some(reduce::Throttled {
+            events: 3,
+            time: secs(14),
+        })
+    );
+    // The step's mean clock leaves out the sample before its start; the run's keeps it.
+    let step = snapshot.step_clock.unwrap();
+    assert_eq!(
+        (step.min, step.max, step.average()),
+        (3_000_000, 3_600_000, 3_300_000)
+    );
+    assert_eq!(snapshot.statistics[&Line::MeanClock].max, 4_000_000);
+    // The next step starts its own.
+    reducer.take(&event(secs(4), EventKind::Started));
+    assert_eq!(reducer.snapshot(secs(4)).step_clock, None);
+}

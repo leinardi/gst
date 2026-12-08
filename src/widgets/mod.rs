@@ -15,20 +15,27 @@
 
 //! The views and cards of the window, each a widget of its own with its own template.
 
+mod card_part;
 mod cpu_chooser;
 mod cpu_map;
 mod interrupted_card;
+mod memory_card;
+mod package_card;
 mod quick_check_card;
 mod run_view;
 mod sequence_page;
 mod setup_page;
+mod temperature_bar;
 mod test_view;
 
 pub(crate) use cpu_chooser::CpuChooser;
 pub(crate) use cpu_map::CpuMap;
 pub(crate) use interrupted_card::InterruptedCard;
+pub(crate) use memory_card::MemoryCard;
+pub(crate) use package_card::PackageCard;
 pub(crate) use quick_check_card::QuickCheckCard;
 pub(crate) use run_view::RunView;
 pub(crate) use sequence_page::SequencePage;
 pub(crate) use setup_page::SetupPage;
+pub(crate) use temperature_bar::TemperatureBar;
 pub(crate) use test_view::TestView;

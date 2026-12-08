@@ -867,6 +867,19 @@ fn the_cpu_map_follows_the_run_and_draws_in_time() {
         "{tooltip}"
     );
     shoot(&window, "map-d-running");
+    // D's package card: no limit reported or set, its power meter; no memory card in All Cores.
+    let package = view
+        .run_view()
+        .package_card()
+        .card()
+        .expect("the package card");
+    assert_eq!(
+        package.sentence.as_deref(),
+        Some("This processor reports no limit, and none is set: only its own protection applies.")
+    );
+    assert_eq!(package.bar, None);
+    assert_eq!(package.power.line, "Processors · Power meter");
+    assert!(view.run_view().memory_card().card().is_none());
 
     // How long the map takes: an update of every cell on D, then a map of 512 CPUs built and
     // updated, each until the frame after it is painted.

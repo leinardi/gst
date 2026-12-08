@@ -385,6 +385,7 @@ pub(crate) fn device_title(driver: &str) -> String {
         "nvme" => gettextrs::gettext("Drive"),
         "amdgpu" | "nouveau" | "i915" | "xe" | "radeon" => gettextrs::gettext("Graphics card"),
         "acpitz" => gettextrs::gettext("System"),
+        "acpi_power_meter" | "power_meter" => gettextrs::gettext("Power meter"),
         "iwlwifi_1" | "iwlwifi" | "mt7921_phy0" => gettextrs::gettext("Wireless"),
         other => other.to_owned(),
     }
