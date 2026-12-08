@@ -583,6 +583,13 @@ impl RunState {
             .collect()
     }
 
+    /// The errors of each step, counted without the cap of [`Self::errors`]: the steps strip
+    /// marks every step that had one.
+    #[must_use]
+    pub fn step_errors(&self) -> Vec<u64> {
+        self.tracks.iter().map(|track| track.errors).collect()
+    }
+
     /// The step that runs or last ran, from 0.
     #[must_use]
     pub const fn step(&self) -> Option<usize> {
