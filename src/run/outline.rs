@@ -31,7 +31,7 @@ use engine::{
 use machine::features::MlucasBuild;
 
 use crate::{
-    run_view_model::{cards::CardsFrame, graph::GraphFrame, map::MapFrame},
+    run_view_model::{cards::CardsFrame, graph::GraphFrame, map::MapFrame, result::ResultFrame},
     words::{kinds, sequences},
 };
 
@@ -80,17 +80,20 @@ pub(crate) struct Outline {
     pub(crate) cards: Option<Arc<CardsFrame>>,
     /// The machine the graph is drawn on; none likewise.
     pub(crate) graph: Option<Arc<GraphFrame>>,
+    /// What the sections of the finished run are made from; none likewise.
+    pub(crate) result: Option<Arc<ResultFrame>>,
 }
 
 impl Outline {
     /// The outline of `request`, planned as `planned` on the machine `snapshot` describes.
     pub(crate) fn new(request: &Request, planned: &Planned, snapshot: &machine::Snapshot) -> Self {
-        let steps = request
+        let steps: Vec<StepOutline> = request
             .tests
             .iter()
             .zip(&planned.plans)
             .map(|(test, plan)| step(test, plan, snapshot.features.mlucas))
             .collect();
+        let result = ResultFrame::new(request, planned, snapshot, &steps);
         let map = MapFrame::new(snapshot);
         let cards = CardsFrame::new(snapshot, &planned.info.safety);
         Self {
@@ -101,6 +104,7 @@ impl Outline {
             graph: Some(Arc::new(GraphFrame::new(&cards, &map))),
             map: Some(Arc::new(map)),
             cards: Some(Arc::new(cards)),
+            result: Some(Arc::new(result)),
         }
     }
 
@@ -130,6 +134,7 @@ impl Outline {
             map: None,
             cards: None,
             graph: None,
+            result: None,
         }
     }
 

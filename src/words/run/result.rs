@@ -18,7 +18,7 @@
 //! other, with "Skipped: not available on this machine." in place of its engine (settled in M4b:
 //! it never ran).
 
-use engine::test::{ComputationSize, CoreOrder, InstructionSet, Kind};
+use engine::test::{ComputationSize, CoreOrder, Kind};
 
 use crate::{
     i18n::{gettext_f, ngettext_f},
@@ -79,8 +79,8 @@ pub(crate) enum Parameter {
     Sizes(ComputationSize),
     /// The instruction set; "AVX2 (automatic)" when not chosen.
     InstructionSet {
-        /// The set used.
-        set: InstructionSet,
+        /// The name of the set used: "AVX2".
+        name: String,
         /// It was the processor's choice.
         automatic: bool,
     },
@@ -112,12 +112,11 @@ pub(crate) fn parameter(parameter: &Parameter) -> String {
             ComputationSize::Medium => gettextrs::gettext("medium sizes"),
             ComputationSize::Large => gettextrs::gettext("large sizes"),
         },
-        Parameter::InstructionSet { set, automatic } => {
-            let name = kinds::instruction_set(*set);
+        Parameter::InstructionSet { name, automatic } => {
             if *automatic {
-                gettext_f("{set} (automatic)", &[("set", &name)])
+                gettext_f("{set} (automatic)", &[("set", name)])
             } else {
-                name
+                name.clone()
             }
         }
         Parameter::Order(order) => match order {
@@ -216,17 +215,30 @@ pub(crate) fn hardware_rows() -> [String; 5] {
 }
 
 /// "Memory" with module information: "4 × 16 GiB DDR4-3600 (Crucial Technology
-/// BL16G36C16U4B.M16FE1)".
-pub(crate) fn modules(count: usize, size: u64, kind: &str, part: &str) -> String {
-    gettext_f(
-        "{count} × {size} {kind} ({part})",
-        &[
-            ("count", &count.to_string()),
-            ("size", &module_size(size)),
-            ("kind", kind),
-            ("part", part),
-        ],
-    )
+/// BL16G36C16U4B.M16FE1)"; without the kind or the maker and part where the firmware gives none.
+pub(crate) fn modules(count: usize, size: u64, kind: Option<&str>, part: Option<&str>) -> String {
+    let count = count.to_string();
+    let size = module_size(size);
+    match (kind, part) {
+        (Some(kind), Some(part)) => gettext_f(
+            "{count} × {size} {kind} ({part})",
+            &[
+                ("count", &count),
+                ("size", &size),
+                ("kind", kind),
+                ("part", part),
+            ],
+        ),
+        (Some(kind), None) => gettext_f(
+            "{count} × {size} {kind}",
+            &[("count", &count), ("size", &size), ("kind", kind)],
+        ),
+        (None, Some(part)) => gettext_f(
+            "{count} × {size} ({part})",
+            &[("count", &count), ("size", &size), ("part", part)],
+        ),
+        (None, None) => gettext_f("{count} × {size}", &[("count", &count), ("size", &size)]),
+    }
 }
 
 /// A module's size: whole GiB as modules come, "16 GiB", else the size format.
@@ -255,6 +267,43 @@ pub(crate) fn system(os: &str, kernel: &str) -> String {
 /// Parts joined by " · ", as "Board and firmware" and "Versions" join them.
 pub(crate) fn dotted(parts: &[String]) -> String {
     parts.join(&gettextrs::pgettext("joins parts of a line", " · "))
+}
+
+/// "Processor": its name, "2 × AMD EPYC 7543 32-Core Processor" for several packages.
+pub(crate) fn processor(name: &str, packages: usize) -> String {
+    if packages > 1 {
+        gettext_f(
+            "{count} × {name}",
+            &[("count", &packages.to_string()), ("name", name)],
+        )
+    } else {
+        name.to_owned()
+    }
+}
+
+/// The name of an Arm processor, which `/proc/cpuinfo` gives by numbers: "Implementer 0x41,
+/// part 0xd0c".
+pub(crate) fn arm_processor(implementer: u32, part: u32) -> String {
+    gettext_f(
+        "Implementer {implementer}, part {part}",
+        &[
+            ("implementer", &format!("{implementer:#x}")),
+            ("part", &format!("{part:#x}")),
+        ],
+    )
+}
+
+/// A hardware value the machine did not give.
+pub(crate) fn unknown() -> String {
+    gettextrs::gettext("Unknown")
+}
+
+/// One of several devices of one kind, by its number: "Processor 1" (ui.md 2807).
+pub(crate) fn numbered_device(device: &str, number: usize) -> String {
+    gettext_f(
+        "{device} {number}",
+        &[("device", device), ("number", &number.to_string())],
+    )
 }
 
 /// "GST 1.0.0", first of "Versions".
@@ -300,7 +349,7 @@ mod tests {
                 &[
                     Parameter::Sizes(ComputationSize::All),
                     Parameter::InstructionSet {
-                        set: InstructionSet::Avx2,
+                        name: "AVX2".to_owned(),
                         automatic: true
                     },
                     Parameter::Order(CoreOrder::InSequence),
@@ -320,7 +369,7 @@ mod tests {
             Parameter::Sizes(ComputationSize::Medium),
             Parameter::Sizes(ComputationSize::Large),
             Parameter::InstructionSet {
-                set: InstructionSet::Sse2,
+                name: "SSE2".to_owned(),
                 automatic: false,
             },
             Parameter::Order(CoreOrder::Alternating),
@@ -393,11 +442,17 @@ mod tests {
             modules(
                 4,
                 16 * gib,
-                "DDR4-3600",
-                "Crucial Technology BL16G36C16U4B.M16FE1"
+                Some("DDR4-3600"),
+                Some("Crucial Technology BL16G36C16U4B.M16FE1")
             ),
             "4 × 16 GiB DDR4-3600 (Crucial Technology BL16G36C16U4B.M16FE1)"
         );
+        assert_eq!(modules(2, 8 * gib, Some("DDR5"), None), "2 × 8 GiB DDR5");
+        assert_eq!(
+            modules(1, 8 * gib, None, Some("Samsung M425R4GA3BB0")),
+            "1 × 8 GiB (Samsung M425R4GA3BB0)"
+        );
+        assert_eq!(modules(1, 8 * gib, None, None), "1 × 8 GiB");
         assert_eq!(no_modules(4 * gib), "4.0 GiB · no module information");
         assert_eq!(
             system("Arch Linux", "6.17.8-arch1-1"),
@@ -414,5 +469,15 @@ mod tests {
             "ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO · American Megatrends Inc. · 4603 · 2021-09-14"
         );
         assert_eq!(gst("1.0.0"), "GST 1.0.0");
+        assert_eq!(
+            processor("AMD EPYC 7543 32-Core Processor", 2),
+            "2 × AMD EPYC 7543 32-Core Processor"
+        );
+        assert_eq!(
+            processor("Intel(R) Core(TM) i7-6600U", 1),
+            "Intel(R) Core(TM) i7-6600U"
+        );
+        assert_eq!(arm_processor(0x41, 0xd0c), "Implementer 0x41, part 0xd0c");
+        assert_eq!(numbered_device("Processor", 1), "Processor 1");
     }
 }

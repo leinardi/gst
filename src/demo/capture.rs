@@ -174,6 +174,7 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
 fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
     match shot.scenario {
         Some(manifest::GRAPH) => ScrollTo::Graph,
+        Some(manifest::INFERRED) => ScrollTo::Cooling,
         Some(scenario @ (manifest::ERRORS | manifest::MEMORY_ERROR)) => {
             // The first error open, as a reviewer would open it; a memory error's histogram,
             // under its rows, at the end of the view.
@@ -192,6 +193,8 @@ fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
                 ScrollTo::Errors
             }
         }
+        // The sections at the end of a finished run: the hardware whole, the statistics above it.
+        Some(manifest::RESULT) => ScrollTo::End,
         Some(_) | None => ScrollTo::Top,
     }
 }
@@ -225,43 +228,7 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
     check(!window.dialog_open(), "no dialog is open")?;
     if shot.state.milestone() == Milestone::M4b && shot.state.setup_kind_on(shot.machine).is_none()
     {
-        // The view of a run shows it at the state's moment (the run view's own conditions come
-        // with it).
-        check(
-            app.demo_run_at_moment(),
-            "the state's run stands at its moment",
-        )?;
-        let source = app
-            .conditions()
-            .and_then(crate::conditions::Conditions::source);
-        check(
-            source.is_some_and(|source| window.test_view().shows(&source)),
-            "the Test view shows what it read last of the shot's machine",
-        )?;
-        check(
-            window.test_view().shows_run_completely(),
-            "the run view shows the run's header while it lives, its verdict once it is done",
-        )?;
-        let to = scroll_target(shot, window);
-        if matches!(
-            shot.scenario,
-            Some(manifest::ERRORS | manifest::MEMORY_ERROR)
-        ) {
-            check(
-                window
-                    .test_view()
-                    .run_view()
-                    .errors_section()
-                    .expanders()
-                    .first()
-                    .is_some_and(adw::prelude::ExpanderRowExt::is_expanded),
-                "the first error is open",
-            )?;
-        }
-        return check(
-            window.test_view().scroll_run_view(to),
-            "the run view is scrolled to its top, its graph, its errors or its end, as the shot asks",
-        );
+        return run_view_ready(shot, app, window);
     }
     match shot.state.setup_kind_on(shot.machine) {
         None if shot.state.shows_sequence() => check(
@@ -300,6 +267,60 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         "the Test view shows what it read last of the shot's machine",
     )?;
     state_ready(shot.state, &view)
+}
+
+/// The run view's conditions of a shot of a run's state: the run at the state's moment, shown
+/// completely and scrolled as the shot asks.
+fn run_view_ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
+    // The view of a run shows it at the state's moment (the run view's own conditions come
+    // with it).
+    check(
+        app.demo_run_at_moment(),
+        "the state's run stands at its moment",
+    )?;
+    let source = app
+        .conditions()
+        .and_then(crate::conditions::Conditions::source);
+    check(
+        source.is_some_and(|source| window.test_view().shows(&source)),
+        "the Test view shows what it read last of the shot's machine",
+    )?;
+    check(
+        window.test_view().shows_run_completely(),
+        "the run view shows the run's header while it lives, its verdict once it is done",
+    )?;
+    if shot.scenario == Some(manifest::RESULT) {
+        check(
+            window.test_view().run_view().result_sections().is_visible(),
+            "the finished run shows its sections",
+        )?;
+    }
+    if matches!(shot.state, State::COOLING | State::NOT_SETTLED) {
+        check(
+            window.test_view().run_view().cooling_card().is_visible(),
+            "the Cooling result shows its card",
+        )?;
+    }
+    let to = scroll_target(shot, window);
+    if matches!(
+        shot.scenario,
+        Some(manifest::ERRORS | manifest::MEMORY_ERROR)
+    ) {
+        check(
+            window
+                .test_view()
+                .run_view()
+                .errors_section()
+                .expanders()
+                .first()
+                .is_some_and(adw::prelude::ExpanderRowExt::is_expanded),
+            "the first error is open",
+        )?;
+    }
+    check(
+        window.test_view().scroll_run_view(to),
+        "the run view is scrolled to its top, a card, a section or its end, as the shot asks",
+    )
 }
 
 /// The conditions of `state` itself, on the Test view.

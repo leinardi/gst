@@ -119,35 +119,18 @@ pub(crate) fn built_versions(version: &str) -> EngineVersions {
 
 /// The engine line of the setup page: "Run by OpenDCDiag (snapshot bb5eb89)." (ui.md 1044 to 1051).
 pub(crate) fn engine_line(kind: Kind, versions: &EngineVersions) -> String {
-    let mlucas = || {
-        gettext_f(
-            // Translators: an engine and its version; "GST’s patches" are the changes GST makes.
-            "Mlucas {version} (development snapshot {snapshot}, with GST’s patches)",
-            &[
-                ("version", &versions.mlucas),
-                ("snapshot", &versions.mlucas_snapshot),
-            ],
-        )
-    };
-    let memory = || {
-        gettext_f(
-            // Translators: the memory test engine GST brings, and its version.
-            "GST memory engine {version}",
-            &[("version", &versions.memory)],
-        )
-    };
     let engine = match kind {
-        Kind::AllCores | Kind::CoreByCore | Kind::Cooling => mlucas(),
-        Kind::ProcessorDiagnostic => gettext_f(
-            "OpenDCDiag (snapshot {snapshot})",
-            &[("snapshot", &versions.opendcdiag_snapshot)],
-        ),
-        Kind::Memory => memory(),
+        Kind::AllCores | Kind::CoreByCore | Kind::Cooling => mlucas_name(versions),
+        Kind::ProcessorDiagnostic => opendcdiag_name(versions),
+        Kind::Memory => memory_name(versions),
         Kind::ProcessorAndMemory => {
             return gettext_f(
                 // Translators: the engine line of a test two engines run.
                 "Run by {first} and {second}.",
-                &[("first", &mlucas()), ("second", &memory())],
+                &[
+                    ("first", &mlucas_name(versions)),
+                    ("second", &memory_name(versions)),
+                ],
             );
         }
     };
@@ -155,6 +138,35 @@ pub(crate) fn engine_line(kind: Kind, versions: &EngineVersions) -> String {
         // Translators: the engine line of a test; {engine} is a name and a version.
         "Run by {engine}.",
         &[("engine", &engine)],
+    )
+}
+
+/// Mlucas by its version: "Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)".
+pub(crate) fn mlucas_name(versions: &EngineVersions) -> String {
+    gettext_f(
+        // Translators: an engine and its version; "GST’s patches" are the changes GST makes.
+        "Mlucas {version} (development snapshot {snapshot}, with GST’s patches)",
+        &[
+            ("version", &versions.mlucas),
+            ("snapshot", &versions.mlucas_snapshot),
+        ],
+    )
+}
+
+/// OpenDCDiag by its version: "OpenDCDiag (snapshot bb5eb89)".
+pub(crate) fn opendcdiag_name(versions: &EngineVersions) -> String {
+    gettext_f(
+        "OpenDCDiag (snapshot {snapshot})",
+        &[("snapshot", &versions.opendcdiag_snapshot)],
+    )
+}
+
+/// The memory engine by its version: "GST memory engine 1.0.0".
+pub(crate) fn memory_name(versions: &EngineVersions) -> String {
+    gettext_f(
+        // Translators: the memory test engine GST brings, and its version.
+        "GST memory engine {version}",
+        &[("version", &versions.memory)],
     )
 }
 

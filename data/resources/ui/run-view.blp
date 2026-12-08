@@ -255,6 +255,11 @@ template $StressRunView: Adw.Bin {
       }
     }
 
+    // The cooling result card, of a finished run whose Cooling test completed (ui.md 1577).
+    $StressCoolingCard cooling_card {
+      visible: false;
+    }
+
     // The two columns (ui.md 1579 to 1581): the CPU map and the memory card on the left; on the
     // right, narrower, the package card and the pinned sensors card, or on a machine without
     // sensors its note. In a narrow window they stack.
@@ -396,6 +401,11 @@ template $StressRunView: Adw.Bin {
         valign: start;
         visible: false;
       }
+    }
+
+    // A finished run's statistics, parameters and hardware, full width (ui.md 1585 to 1586).
+    $StressResultSections result_sections {
+      visible: false;
     }
   };
 }

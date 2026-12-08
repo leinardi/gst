@@ -27,6 +27,7 @@ use crate::{
         errors::Errors,
         events::Events,
         map::{MapFrame, MapView},
+        result::{CoolingCard, Sections},
     },
     widgets::CpuMap,
     words::run::{Glyph, Tone, cards},
@@ -86,6 +87,8 @@ mod imp {
         #[template_child]
         pub steps: TemplateChild<adw::WrapBox>,
         #[template_child]
+        pub cooling_card: TemplateChild<crate::widgets::CoolingCard>,
+        #[template_child]
         pub columns: TemplateChild<gtk::Grid>,
         #[template_child]
         pub graph_card: TemplateChild<crate::widgets::GraphCard>,
@@ -95,6 +98,8 @@ mod imp {
         pub errors_section: TemplateChild<crate::widgets::ErrorsSection>,
         #[template_child]
         pub events_section: TemplateChild<crate::widgets::EventsSection>,
+        #[template_child]
+        pub result_sections: TemplateChild<crate::widgets::ResultSections>,
         #[template_child]
         pub left_column: TemplateChild<gtk::Box>,
         #[template_child]
@@ -140,6 +145,8 @@ mod imp {
             <crate::widgets::GraphCard as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::ErrorsSection as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::EventsSection as gtk::prelude::StaticTypeExt>::ensure_type();
+            <crate::widgets::CoolingCard as gtk::prelude::StaticTypeExt>::ensure_type();
+            <crate::widgets::ResultSections as gtk::prelude::StaticTypeExt>::ensure_type();
             klass.bind_template();
         }
 
@@ -302,6 +309,8 @@ impl RunView {
             .set_width_request(if narrow { -1 } else { RIGHT_COLUMN });
         imp.map.set_narrow(narrow);
         imp.graph_card.set_narrow(narrow);
+        imp.cooling_card.set_narrow(narrow);
+        imp.result_sections.set_narrow(narrow);
         imp.verdict_card.set_orientation(orientation);
         imp.badge.set_halign(if narrow {
             gtk::Align::Start
@@ -361,6 +370,26 @@ impl RunView {
     /// Shows the lines of run number `run`; none hides the section.
     pub(crate) fn set_events(&self, run: u64, events: Option<&Events>) {
         self.imp().events_section.set_events(run, events);
+    }
+
+    /// Shows the cooling result card; none hides it.
+    pub(crate) fn set_cooling(&self, card: Option<&CoolingCard>) {
+        self.imp().cooling_card.set_card(card);
+    }
+
+    /// Shows the sections of a finished run; none hides them.
+    pub(crate) fn set_sections(&self, sections: Option<&Sections>) {
+        self.imp().result_sections.set_sections(sections);
+    }
+
+    /// The sections of a finished run.
+    pub(crate) fn result_sections(&self) -> crate::widgets::ResultSections {
+        self.imp().result_sections.get()
+    }
+
+    /// The cooling result card.
+    pub(crate) fn cooling_card(&self) -> crate::widgets::CoolingCard {
+        self.imp().cooling_card.get()
     }
 
     /// The errors section.

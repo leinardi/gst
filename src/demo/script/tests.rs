@@ -385,6 +385,62 @@ fn aborted_by_each_safety_stop() {
     }
 }
 
+/// The cooling result of `played`, a Cooling run on `machine`, as the window's reducer analyses it.
+fn cooling_result(played: &Played, machine: Machine) -> engine::cooling::CoolingResult {
+    let snapshot = machine.snapshot();
+    let processor = &played.scenario.planned.info.safety.temperatures;
+    let mut analysis = engine::session::LastStepCooling::of(
+        &played.scenario.planned,
+        safety::reported_limit(&snapshot.sensors, processor),
+    )
+    .expect("a Cooling run");
+    for event in &played.events {
+        analysis.observe(event);
+    }
+    analysis.result().expect("a Cooling run that completed")
+}
+
+#[test]
+fn each_machine_is_held_as_its_cooling_result_tells() {
+    // ui.md 2236 to 2243: A at its temperature, inferred, settled by the water; B by one power
+    // limit and C by two; D by nothing, and cool.
+    use engine::cooling::{Limit as Held, Settle};
+    for (machine, held, inferred) in [
+        (Machine::Desktop, Held::Temperature, true),
+        (Machine::HybridLaptop, Held::Power, false),
+        (Machine::OlderLaptop, Held::Power, false),
+        (Machine::Workstation, Held::Clock, false),
+    ] {
+        let played = play_state(18, machine).unwrap();
+        let result = cooling_result(&played, machine);
+        assert_eq!(
+            (result.classification.limit, result.classification.inferred),
+            (held, inferred),
+            "{machine:?}: {result:?}"
+        );
+        let Settle::Settled(settled) = result.settle else {
+            panic!("{machine:?} settles");
+        };
+        let processor = played
+            .scenario
+            .planned
+            .info
+            .safety
+            .temperatures
+            .contains(&settled.sensor);
+        assert_eq!(processor, machine != Machine::Desktop, "{machine:?}");
+    }
+    // A's clock falls as it warms up: the highest early, the sustained one lower.
+    let played = play_state(18, Machine::Desktop).unwrap();
+    let classification = cooling_result(&played, Machine::Desktop).classification;
+    let (highest, _) = classification.highest.unwrap();
+    assert!(classification.clock_khz.unwrap() < highest * 9 / 10);
+    // D stays cool, below the floor of an inferred limit.
+    let played = play_state(18, Machine::Workstation).unwrap();
+    let classification = cooling_result(&played, Machine::Workstation).classification;
+    assert!(classification.temperature.unwrap() < engine::cooling::INFERRED_FLOOR);
+}
+
 #[test]
 fn the_cooling_results_settle_or_run_their_maximum() {
     // The Cooling result, settled; on E its setup page instead. Not settled in time on A.

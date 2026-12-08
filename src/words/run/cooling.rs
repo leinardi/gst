@@ -99,6 +99,12 @@ pub(crate) enum Paragraph {
         /// The processor's temperature limit.
         maximum: i64,
     },
+    /// Limited by a power limit the machine does not report, or below a temperature limit it does
+    /// not report (settled in M4b: the prototype's machines all told both).
+    PowerUnreported {
+        /// The settled temperature.
+        settled: i64,
+    },
     /// Limited by clock: the temperature it stays at, for one processor or more.
     Clock {
         /// The sustained temperature.
@@ -141,6 +147,10 @@ pub(crate) fn paragraph(paragraph: Paragraph, unit: TemperatureUnit) -> String {
                 ("steady", &whole(then.1)),
                 ("maximum", &whole(maximum)),
             ],
+        ),
+        Paragraph::PowerUnreported { settled } => gettext_f(
+            "The clock stays below its highest to keep within a power limit, with the temperature settled at {settled}, below its limit.",
+            &[("settled", &temperature(settled, unit))],
         ),
         Paragraph::Clock { at, several: true } => gettext_f(
             "Both processors run at their highest all-core clock and stay cool, at {temperature}. The cooling is not what limits them.",
@@ -190,7 +200,7 @@ pub(crate) fn rows() -> [String; 4] {
 }
 
 /// A clock with its unit: "3.70 GHz".
-fn clock(khz: u64) -> String {
+pub(crate) fn clock(khz: u64) -> String {
     gettext_f("{value} GHz", &[("value", &ghz(khz))])
 }
 
@@ -322,6 +332,15 @@ pub(crate) fn sensor_row(sensor: &str, device: &str, settled: bool) -> String {
     } else {
         gettext_f("{sensor} ({device}) at the end", &args)
     }
+}
+
+/// Several sensors of one name on as many devices of one kind, in the place of a sensor's name:
+/// "temp1 × 4", as in "Memory modules (temp1 × 4) settled at".
+pub(crate) fn group(sensor: &str, count: usize) -> String {
+    gettext_f(
+        "{sensor} × {count}",
+        &[("sensor", sensor), ("count", &count.to_string())],
+    )
 }
 
 /// A row's value for several sensors: "45.2 °C to 47.6 °C".
@@ -498,5 +517,13 @@ mod tests {
             "Water In (Motherboard) at the end"
         );
         assert_eq!(range("45.2 °C", "47.6 °C"), "45.2 °C to 47.6 °C");
+        assert_eq!(group("temp1", 4), "temp1 × 4");
+        assert_eq!(
+            paragraph(
+                Paragraph::PowerUnreported { settled: 81_500 },
+                TemperatureUnit::Celsius
+            ),
+            "The clock stays below its highest to keep within a power limit, with the temperature settled at 81.5 °C, below its limit."
+        );
     }
 }

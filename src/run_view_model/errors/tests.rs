@@ -94,6 +94,7 @@ fn outline(build: Option<MlucasBuild>, silence: Option<Duration>) -> Outline {
         map: Some(Arc::new(MapFrame::synthetic(1, 8))),
         cards: None,
         graph: None,
+        result: None,
     }
 }
 

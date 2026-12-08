@@ -2244,8 +2244,8 @@ Diagnostic; the order, the threads per core and the skipped cores for Core by Co
 logical CPUs for any test but Core by Core in which not all are selected; the threads and the
 pattern tests for Memory. A step that was skipped has its row like any other, its value ending in
 "Skipped: not available on this machine." in place of "Run by {engine}.", since it never ran
-(settled in M4b). The temperature stop
-is read from the current preferences, not from the run. The engine is "OpenDCDiag
+(settled in M4b). The temperature stop is the one the run had in force, read from the run as rule
+4 asks (settled in M4b: the prototype read the current preferences). The engine is "OpenDCDiag
 (snapshot bb5eb89)" for Processor Diagnostic, "GST memory engine 1.0.0" for Memory, "Mlucas 21.0.2
 (development snapshot 9a4faa9, with GST’s patches) and GST memory engine 1.0.0" for Processor and
 Memory, and "Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)" for the others.
@@ -2262,7 +2262,12 @@ name, or the product's name where the firmware describes no board, then the firm
 COMPUTER INC. ROG CROSSHAIR VII HERO · American Megatrends Inc. · 4603 · 2021-09-14"), "System"
 ("Arch Linux, kernel 6.17.8-arch1-1") and "Versions" ("GST 1.0.0 · Mlucas 21.0.2 (development
 snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0").
-(Main 1630, 1664-1668)
+(Main 1630, 1664-1668) Settled in M4b: several packages read "2 × {name}"; an Arm processor, which
+`/proc/cpuinfo` names by numbers, "Implementer 0x41, part 0xd0c"; modules of different kinds are
+counted by kind and joined by " · ", a module the firmware gives no maker and part, or no type and
+speed, without them ("4 × 16 GiB DDR4-3600"); the firmware's date is written as ISO
+("2021-09-14"); a value the machine does not give reads "Unknown" ("Unknown, kernel 6.17.8");
+"Versions" leaves out OpenDCDiag where it is not built (aarch64).
 
 ### Cooling result card
 
@@ -2331,8 +2336,20 @@ settled at" "72.4 °C", "temp1 (ACPI thermal zone) settled at" "70.1 °C"; on D:
 (Motherboard) settled at" "2,100 RPM", "CPUTIN (Motherboard) settled at" "52.0 °C", "Tctl
 (Processor 1) settled at" "69.6 °C". Not settled in time on A, the first reads "Water In
 (Motherboard) at the end" "40.1 °C". Example with derived power on A: "162 W, derived: CPU VRM
-Output
-Current (curr1) × CPU Core Voltage (in0)".
+Output Current (curr1) × CPU Core Voltage (in0)".
+
+Settled in M4b, where the prototype listed a few sensors per machine: the other rows are every
+temperature and fan with a value at the end, in the machine's order, but the package sensor's
+device (the processor's own), the graphics cards (which the settling leaves out too) and fans that
+stood still the whole run; sensors of one name on several devices of one title share a row titled
+"{device title} ({sensor name} × {n})" with the range of their values. A device whose title several
+devices share is numbered from 0, as the sensors page numbers them ("Processor 1"); the device
+titles are those of the sensor choice ("Drive", "Wireless", "System") until M6 names the devices.
+"Sustained clock" under two power limits is the range of the mean clock over the last half of the
+run, and the paragraph's first temperature the package's hottest in its first half minute. Limited
+by power where the machine reports no power limit or no temperature limit, the paragraph reads
+"The clock stays below its highest to keep within a power limit, with the temperature settled at
+{T}, below its limit."
 
 ### Safety stops
 

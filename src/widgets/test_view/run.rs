@@ -30,7 +30,7 @@ use super::TestView;
 use crate::{
     application::Application,
     run::{End, Lifecycle, StressRun},
-    run_view_model::{self, cards, graph, map},
+    run_view_model::{self, cards, graph, map, result},
     settings, time,
     words::{
         format::TemperatureUnit,
@@ -45,6 +45,10 @@ pub(super) type VerdictKey = (u64, TemperatureUnit, jiff::civil::Date);
 /// run is done, the temperature unit, and the lines of the log kept and dropped.
 pub(crate) type ListsKey = (u64, usize, bool, TemperatureUnit, usize, u64);
 
+/// How many frames in a row must find a shot's scroll target where it was before it counts as
+/// settled.
+const SETTLED_FRAMES: u32 = 4;
+
 /// Where a shot scrolls the run view.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum ScrollTo {
@@ -54,6 +58,8 @@ pub(crate) enum ScrollTo {
     Graph,
     /// Its errors section.
     Errors,
+    /// Its cooling result card.
+    Cooling,
     /// Its end.
     End,
 }
@@ -127,6 +133,7 @@ impl TestView {
             // Nothing of this run stays for the next.
             imp.run_view.set_header(None);
             imp.run_view.set_verdict(None);
+            self.update_result(run, false);
             return;
         }
         let title = run.title();
@@ -151,6 +158,7 @@ impl TestView {
         } else {
             imp.run_view.set_verdict(None);
         }
+        self.update_result(run, done);
         self.show_page("run");
     }
 
@@ -270,6 +278,41 @@ impl TestView {
         self.update_lists(run, unit);
     }
 
+    /// Shows the cooling result card and the sections of `run` once it is done (`done`); hides them
+    /// otherwise.
+    fn update_result(&self, run: &StressRun, done: bool) {
+        let imp = self.imp();
+        if !done {
+            imp.run_view.set_cooling(None);
+            imp.run_view.set_sections(None);
+            return;
+        }
+        let unit = imp
+            .settings
+            .get()
+            .map(settings::temperature_unit)
+            .unwrap_or_default();
+        let (cooling, sections) = run.with_outline(|outline| {
+            let (Some(frame), Some(cards)) = (outline.result.as_ref(), outline.cards.as_ref())
+            else {
+                return (None, None);
+            };
+            run.with_snapshot(|snapshot| {
+                (
+                    result::cooling_card(&result::CoolingInput {
+                        frame,
+                        cards,
+                        snapshot,
+                        unit,
+                    }),
+                    Some(result::sections(frame, cards, snapshot, unit)),
+                )
+            })
+        });
+        imp.run_view.set_cooling(cooling.as_ref());
+        imp.run_view.set_sections(sections.as_ref());
+    }
+
     /// Shows the errors and the events of `run`, made again only when they can have changed.
     fn update_lists(&self, run: &StressRun, unit: TemperatureUnit) {
         let imp = self.imp();
@@ -350,8 +393,8 @@ impl TestView {
         }
     }
 
-    /// Scrolls the run view to `to`, for a shot; true once it is there and was there at the last
-    /// call too, so that the layout has settled. The scrollbar is left out of a shot scrolled down:
+    /// Scrolls the run view to `to`, for a shot; true once it is there and stayed there over the
+    /// last calls, so that the layout has settled. The scrollbar is left out of a shot scrolled down:
     /// its indicator fades on a timer of its own, whatever the animations setting.
     pub(crate) fn scroll_run_view(&self, to: ScrollTo) -> bool {
         let run_view = &self.imp().run_view;
@@ -373,6 +416,7 @@ impl TestView {
             ScrollTo::End => return self.settle_scroll(&adjustment, end),
             ScrollTo::Graph => run_view.graph_card().upcast(),
             ScrollTo::Errors => run_view.errors_section().upcast(),
+            ScrollTo::Cooling => run_view.cooling_card().upcast(),
         };
         let Some(content) = run_view.parent() else {
             return false;
@@ -386,19 +430,30 @@ impl TestView {
         self.settle_scroll(&adjustment, (f64::from(point.y()) - 24.0).clamp(0.0, end))
     }
 
-    /// Scrolls `adjustment` to `target`; true once it is there and was there at the last call
-    /// too.
+    /// Scrolls `adjustment` to `target`; true once it is there and the last [`SETTLED_FRAMES`]
+    /// frames found the same target. A call between two frames sees the layout of the last one,
+    /// which a change of the window's width may not have finished: it counts only when a new
+    /// frame came, and asks for one.
     fn settle_scroll(&self, adjustment: &gtk::Adjustment, target: f64) -> bool {
-        let settled = self
-            .imp()
-            .scrolled_to
-            .replace(Some(target))
-            .is_some_and(|last| (last - target).abs() <= 0.5);
+        let frame = self.frame_clock().map_or(0, |clock| clock.frame_counter());
+        let scrolled_to = &self.imp().scrolled_to;
+        let frames = match scrolled_to.get() {
+            Some((last, frames, last_frame)) if (last - target).abs() <= 0.5 => {
+                if frame == last_frame {
+                    frames
+                } else {
+                    frames + 1
+                }
+            }
+            Some(_) | None => 1,
+        };
+        scrolled_to.set(Some((target, frames, frame)));
+        self.queue_draw();
         if (adjustment.value() - target).abs() > 0.5 {
             adjustment.set_value(target);
             return false;
         }
-        settled
+        frames >= SETTLED_FRAMES
     }
 
     /// Whether the run view is shown.

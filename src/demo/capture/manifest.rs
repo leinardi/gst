@@ -33,6 +33,14 @@ pub(crate) const ERRORS: &str = "errors";
 /// is.
 pub(crate) const MEMORY_ERROR: &str = Case::MemoryErrors.id();
 
+/// The scenario of a finished run's sections: the run view scrolled to its end, "Hardware and
+/// Versions" whole, "Parameters" and "Sensors During the Run" above it.
+pub(crate) const RESULT: &str = "result";
+
+/// The scenario of the inferred limit: the Cooling result on A, which reports no temperature
+/// limit, scrolled to its card with the note "Inferred from behaviour".
+pub(crate) const INFERRED: &str = "inferred";
+
 /// One state of the manifest and the machines it is captured on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Entry {
@@ -56,7 +64,10 @@ pub(crate) struct Entry {
 /// graph (task 8) adds the run view scrolled to its graph in states 7, 8 and 10 on each machine and
 /// in state 19 on A; the errors and events (task 9) add the run view scrolled to its errors, the
 /// first one open, in states 8 and 11 on each machine, and state 8 on A as a memory run with its
-/// wrong words and their bit histogram.
+/// wrong words and their bit histogram; the finished run's sections and the Cooling result (task
+/// 10) add the run view scrolled to its end, where its sections are, in states 10 and 13 on each
+/// machine, state 18 on A to D at its top and at its end, its cooling card on A scrolled into view
+/// with its inferred limit, and state 19 on A at its top and at its end.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -144,6 +155,12 @@ pub(crate) const MANIFEST: &[Entry] = &[
         machines: &Machine::ALL,
         scenario: Some(GRAPH),
     },
+    // The sections of a finished run (task 10), scrolled into view.
+    Entry {
+        state: State::PASSED,
+        machines: &Machine::ALL,
+        scenario: Some(RESULT),
+    },
     Entry {
         state: State::FAILED,
         machines: &Machine::ALL,
@@ -171,6 +188,11 @@ pub(crate) const MANIFEST: &[Entry] = &[
         scenario: None,
     },
     Entry {
+        state: State::ABORTED,
+        machines: &Machine::ALL,
+        scenario: Some(RESULT),
+    },
+    Entry {
         state: State::INTERRUPTED,
         machines: &Machine::ALL,
         scenario: None,
@@ -180,10 +202,47 @@ pub(crate) const MANIFEST: &[Entry] = &[
         machines: &[Machine::Virtual],
         scenario: None,
     },
+    // The Cooling result (task 10): on A to D, where the test exists, at the top and with its
+    // sections; on A its card with the inferred limit.
+    Entry {
+        state: State::COOLING,
+        machines: &[
+            Machine::Desktop,
+            Machine::HybridLaptop,
+            Machine::OlderLaptop,
+            Machine::Workstation,
+        ],
+        scenario: None,
+    },
+    Entry {
+        state: State::COOLING,
+        machines: &[
+            Machine::Desktop,
+            Machine::HybridLaptop,
+            Machine::OlderLaptop,
+            Machine::Workstation,
+        ],
+        scenario: Some(RESULT),
+    },
+    Entry {
+        state: State::COOLING,
+        machines: &[Machine::Desktop],
+        scenario: Some(INFERRED),
+    },
+    Entry {
+        state: State::NOT_SETTLED,
+        machines: &[Machine::Desktop],
+        scenario: None,
+    },
     Entry {
         state: State::NOT_SETTLED,
         machines: &[Machine::Desktop],
         scenario: Some(GRAPH),
+    },
+    Entry {
+        state: State::NOT_SETTLED,
+        machines: &[Machine::Desktop],
+        scenario: Some(RESULT),
     },
 ];
 

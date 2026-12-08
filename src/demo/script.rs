@@ -137,6 +137,36 @@ pub(crate) enum Heat {
     },
 }
 
+/// How the clocks of the busy CPUs move under load, in thousandths of each CPU's highest clock.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum Clocking {
+    /// Near the highest, at 930: nothing holds them back (D's Cooling result).
+    #[default]
+    Steady,
+    /// From 930 down to `to` as the processor warms up: held at its temperature (A).
+    Falls {
+        /// Where they end.
+        to: u64,
+    },
+    /// At `share` from the second second: held at once by one power limit (B).
+    Held {
+        /// Where they stay.
+        share: u64,
+    },
+    /// At `first` for `until`, then between `then` and `then` plus `swing`: two power limits
+    /// (C).
+    Two {
+        /// Under the first limit.
+        first: u64,
+        /// How long the first limit holds.
+        until: Duration,
+        /// The lower end under the second.
+        then: u64,
+        /// How far they swing above it, every other sample.
+        swing: u64,
+    },
+}
+
 /// A run of the demo: what it runs, planned on the machine, and what happens when.
 #[derive(Clone, Debug)]
 pub(crate) struct Scenario {
@@ -150,6 +180,8 @@ pub(crate) struct Scenario {
     pub(crate) units: BTreeMap<u64, Vec<Unit>>,
     /// How the processor warms up.
     pub(crate) heat: Heat,
+    /// How its clocks move under load.
+    pub(crate) clocking: Clocking,
     /// What the window tells about the run.
     pub(crate) outline: crate::run::Outline,
 }
@@ -179,6 +211,10 @@ struct Script {
     tau: Option<Duration>,
     /// The temperature the processor climbs to, and when.
     climb: Option<(i64, Duration)>,
+    /// How the clocks move under load.
+    clocking: Clocking,
+    /// The label of the sensor a Cooling test settles on, where it is not the processor's.
+    settles_on: Option<&'static str>,
 }
 
 /// Minutes and seconds.
@@ -265,17 +301,11 @@ impl Scenario {
             units.insert(generation, step_units);
             end = start + length;
             let settled = match (&plan.span, script.settles) {
-                (Span::Settle { .. }, Some(after)) => {
-                    planned
-                        .info
-                        .safety
-                        .temperatures
-                        .first()
-                        .map(|sensor| Settled {
-                            sensor: sensor.clone(),
-                            after,
-                        })
-                }
+                (Span::Settle { .. }, Some(after)) => script
+                    .settles_on
+                    .and_then(|label| labelled(snapshot, label))
+                    .or_else(|| planned.info.safety.temperatures.first().cloned())
+                    .map(|sensor| Settled { sensor, after }),
                 (Span::Time(_) | Span::Rounds(_) | Span::UntilStopped | Span::Settle { .. }, _) => {
                     None
                 }
@@ -317,9 +347,23 @@ impl Scenario {
             schedule,
             units,
             heat,
+            clocking: script.clocking,
             outline,
         }
     }
+}
+
+/// The sensor of `snapshot` labelled `label`.
+fn labelled(snapshot: &Snapshot, label: &str) -> Option<SensorId> {
+    snapshot
+        .sensors
+        .devices
+        .value()
+        .into_iter()
+        .flatten()
+        .flat_map(|device| device.channels.value().into_iter().flatten())
+        .find(|channel| channel.label.value().is_some_and(|name| name == label))
+        .and_then(|channel| channel.id.clone())
 }
 
 /// The heat of a machine, its rise and its time constant: the processor reaches 15 °C below the
@@ -907,11 +951,7 @@ fn state_script(state: State, machine: Machine, snapshot: &Snapshot) -> Option<(
             };
             Some((
                 cooling(u64::from(CoolingMaximum::DEFAULT.get())),
-                Script {
-                    settles: Some(settles),
-                    tau: Some(settles / 6),
-                    ..Script::default()
-                },
+                cooling_script(machine, settles),
             ))
         }
         // Cooling test, not settled in time: 20 min on A.
@@ -919,10 +959,51 @@ fn state_script(state: State, machine: Machine, snapshot: &Snapshot) -> Option<(
             cooling(20),
             Script {
                 tau: Some(at(30, 0)),
+                clocking: Clocking::Falls { to: 780 },
                 ..Script::default()
             },
         )),
         _ => None,
+    }
+}
+
+/// State 18 on `machine`, settling at `settles`: how its processor is held, and by which sensor
+/// it settles.
+fn cooling_script(machine: Machine, settles: Duration) -> Script {
+    // How each machine's processor is held (ui.md 2236 to 2243): A at its temperature,
+    // settled by its slowest sensor, the water; B by one power limit; C by two; D by
+    // nothing, and cool.
+    let script = match machine {
+        Machine::Desktop => Script {
+            clocking: Clocking::Falls { to: 780 },
+            settles_on: Some("Water In"),
+            ..Script::default()
+        },
+        Machine::HybridLaptop => Script {
+            clocking: Clocking::Held { share: 600 },
+            ..Script::default()
+        },
+        // Hot under the first limit, which it reaches within its half minute; cooler under the
+        // second.
+        Machine::OlderLaptop => Script {
+            tau: Some(Duration::from_secs(10)),
+            clocking: Clocking::Two {
+                first: 853,
+                until: Duration::from_secs(30),
+                then: 706,
+                swing: 88,
+            },
+            ..Script::default()
+        },
+        Machine::Workstation | Machine::Virtual => Script {
+            climb: Some((71_000, settles / 2)),
+            ..Script::default()
+        },
+    };
+    Script {
+        settles: Some(settles),
+        tau: script.tau.or(Some(settles / 6)),
+        ..script
     }
 }
 
@@ -998,6 +1079,7 @@ pub(crate) struct Samples {
     base: Sample,
     processor: Vec<SensorId>,
     heat: Heat,
+    clocking: Clocking,
     /// The hottest processor temperature of the recording.
     idle: i64,
     times: BTreeMap<u32, CpuTimes>,
@@ -1041,6 +1123,7 @@ impl Samples {
             },
             processor,
             heat: scenario.heat,
+            clocking: scenario.clocking,
             idle,
             times,
             last: Duration::ZERO,
@@ -1068,7 +1151,7 @@ impl Samples {
             Heat::Climb { by, .. } => fraction(at, by).min(1.0),
         };
         let rise = match self.heat {
-            Heat::Approach { rise, .. } => scaled(rise, warmth * load),
+            Heat::Approach { rise, .. } => scaled(rise, warmth * load * self.power_share(at)),
             Heat::Climb { to, .. } => scaled(to - self.idle, warmth),
         };
         let seconds = at.saturating_sub(self.last).as_secs();
@@ -1093,7 +1176,7 @@ impl Samples {
                 if let (true, Some(max), Reading::Value(current)) =
                     (busy.contains(&clock.id), max, &mut clock.current)
                 {
-                    current.khz = max * 93 / 100;
+                    current.khz = max * self.share(at, warmth) / 1000;
                 }
             }
         }
@@ -1107,6 +1190,54 @@ impl Samples {
             }
         }
         sample
+    }
+
+    /// The share of the heat the processor makes at `at` into the run: less under the second of two
+    /// power limits.
+    fn power_share(&self, at: Duration) -> f64 {
+        match self.clocking {
+            Clocking::Two { until, .. } if at >= until => 0.8,
+            Clocking::Two { .. }
+            | Clocking::Steady
+            | Clocking::Falls { .. }
+            | Clocking::Held { .. } => 1.0,
+        }
+    }
+
+    /// The share of its highest clock a busy CPU runs at, at `at` into the run with the processor
+    /// `warmth` of the way to its heat, in thousandths.
+    fn share(&self, at: Duration, warmth: f64) -> u64 {
+        const STEADY: u64 = 930;
+        match self.clocking {
+            Clocking::Steady => STEADY,
+            Clocking::Falls { to } => {
+                let fall = i64::try_from(STEADY.saturating_sub(to)).unwrap_or_default();
+                let down = u64::try_from(scaled(fall, warmth.clamp(0.0, 1.0))).unwrap_or_default();
+                STEADY - down
+            }
+            // At its highest in the first second, then held at once.
+            Clocking::Held { share } => {
+                if self.tick <= 1 {
+                    STEADY
+                } else {
+                    share
+                }
+            }
+            Clocking::Two {
+                first,
+                until,
+                then,
+                swing,
+            } => {
+                if at < until {
+                    first
+                } else if self.tick.is_multiple_of(2) {
+                    then + swing
+                } else {
+                    then
+                }
+            }
+        }
     }
 
     /// Moves the temperatures by `rise` (a quarter of it off the processor), the fans by

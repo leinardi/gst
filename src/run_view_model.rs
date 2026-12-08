@@ -318,5 +318,6 @@ pub(crate) mod errors;
 pub(crate) mod events;
 pub(crate) mod graph;
 pub(crate) mod map;
+pub(crate) mod result;
 #[cfg(test)]
 mod tests;

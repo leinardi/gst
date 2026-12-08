@@ -1147,6 +1147,23 @@ shows the eight newest or, with "Show All {n} Events", up to 400 in a `GtkListVi
 and a new run goes back to eight. The Test view makes both again only when the errors kept, the
 run's end, the temperature unit or the log change.
 
+A finished run adds the cooling result card under its verdict and three sections at the end,
+made by `src/run_view_model/result.rs` without GTK from a `ResultFrame` the outline keeps (rule
+4: what applied during the run): the machine's temperature, fan and power sensors by name and
+device, a device numbered where several share a title ("Processor 1"); each step's parameter row,
+from the request and its plan (the instruction set the plan resolved, the memory threads it
+planned); and the hardware and versions as the run started. "Sensors During the Run" takes the
+statistics of the reducer; "Temperature stop" is the stop the run had in force, from the cards'
+frame. The cooling card reads the engine's `CoolingResult` with the series: the package's hottest
+in the first half minute under two power limits, the last half's clock for each kind of core or
+its range, the power sensor's average over the last two minutes, the other sensors' last values.
+`StressCoolingCard` lays out the three limits (stacked in a narrow window) and its rows;
+`StressResultSections` shows the statistics in a `GtkColumnView` on a card, in two columns with a
+dimmed line under each sensor in a narrow window, and the two groups of property rows. The
+demo's Cooling runs hold their clocks as each machine's limit would (`demo::script::Clocking`):
+A's fall as it warms up and it settles on its water sensor, B's and C's are held by one or two
+power limits, and D stays cool at its highest.
+
 ### The sequence file
 
 `engine::sequence::file`, format 1. A file is read up to 64 KiB; a larger one, one that is not

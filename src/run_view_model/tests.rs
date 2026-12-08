@@ -79,6 +79,7 @@ fn outline(steps: &[(&str, Option<Duration>)]) -> Outline {
         map: None,
         cards: None,
         graph: None,
+        result: None,
     }
 }
 

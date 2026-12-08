@@ -65,8 +65,9 @@ mod imp {
         pub pages: TemplateChild<gtk::Stack>,
         #[template_child]
         pub run_view: TemplateChild<RunView>,
-        /// Where a shot last scrolled the run view.
-        pub(super) scrolled_to: Cell<Option<f64>>,
+        /// Where a shot last scrolled the run view, how many frames in a row found it there, and
+        /// the last of them.
+        pub(super) scrolled_to: Cell<Option<(f64, u32, i64)>>,
         /// What the errors and the events shown were made from, so that they are made again
         /// only when it changes.
         pub(super) lists_key: Cell<Option<super::run::ListsKey>>,

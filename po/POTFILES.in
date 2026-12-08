@@ -2,6 +2,7 @@
 data/com.leinardi.gst.desktop.in.in
 data/com.leinardi.gst.gschema.xml.in
 data/com.leinardi.gst.metainfo.xml.in.in
+data/resources/ui/cooling-card.blp
 data/resources/ui/cpu-chooser.blp
 data/resources/ui/cpu-map.blp
 data/resources/ui/errors-section.blp
@@ -10,6 +11,7 @@ data/resources/ui/interrupted-card.blp
 data/resources/ui/memory-card.blp
 data/resources/ui/package-card.blp
 data/resources/ui/quick-check-card.blp
+data/resources/ui/result-sections.blp
 data/resources/ui/run-view.blp
 data/resources/ui/sequence-page.blp
 data/resources/ui/setup-page.blp

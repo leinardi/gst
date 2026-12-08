@@ -1,0 +1,54 @@
+using Gtk 4.0;
+using Adw 1;
+// The sections only a finished run shows (ui.md 2170 to 2213): "Sensors During the Run", a column
+// view of the run's statistics in a card, then the groups "Parameters" and "Hardware and
+// Versions". The view makes the columns and the rows.
+template $StressResultSections: Adw.Bin {
+  child: Box {
+    orientation: vertical;
+    spacing: 24;
+
+    Box statistics {
+      orientation: vertical;
+      spacing: 12;
+      visible: false;
+
+      accessibility {
+        label: _("Sensors during the run");
+      }
+
+      Label statistics_heading {
+        xalign: 0;
+
+        styles [
+          "heading",
+        ]
+      }
+
+      Box {
+        overflow: hidden;
+
+        styles [
+          "card",
+        ]
+
+        ColumnView table {
+          hexpand: true;
+          reorderable: false;
+
+          styles [
+            "statistics-table",
+          ]
+
+          accessibility {
+            label: _("Sensors during the run");
+          }
+        }
+      }
+    }
+
+    Adw.PreferencesGroup parameters {}
+
+    Adw.PreferencesGroup hardware {}
+  };
+}

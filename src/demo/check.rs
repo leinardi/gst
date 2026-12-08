@@ -28,7 +28,10 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 
-use engine::{session::StopRequest, state::Verdict};
+use engine::{
+    session::StopRequest,
+    state::{Phase, Verdict},
+};
 
 use super::{Args, Machine, State, capture::manifest::Width};
 use crate::{
@@ -998,6 +1001,62 @@ fn the_graph_follows_its_view_and_draws_in_time() {
     clock.disconnect(counting);
     assert_eq!(paints.get(), 0, "frames drawn while nothing changed");
     measure_eight_hours(&window, &card, &graph);
+    window.destroy();
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_cooling_result_and_the_sections_of_a_finished_run() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::COOLING,
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    let run = app.stress_run().clone();
+    let view = window.test_view();
+    let run_view = view.run_view();
+    let (card, sections) = (run_view.cooling_card(), run_view.result_sections());
+    // The Cooling test on A settles, the run passes: its card and its sections under the verdict.
+    until(Duration::from_secs(60), "the Cooling result on A", || {
+        app.demo_applied() == Some((Machine::Desktop, State::COOLING))
+            && app.demo_run_at_moment()
+            && run.with_state(|state| state.is_some_and(|state| state.phase() == Phase::Done))
+            && view.shows_run_completely()
+            && window.is_mapped()
+    });
+    let shown = card.card().expect("the Cooling result shows its card");
+    assert_eq!(shown.limit, engine::cooling::Limit::Temperature);
+    assert_eq!(shown.tag, "This machine · inferred");
+    assert!(shown.inferred.is_some() && shown.not_settled.is_none());
+    assert!(sections.is_visible());
+    assert!(
+        sections.statistics_rows() >= 2,
+        "the package sensor and the mean clock at least"
+    );
+    // In a narrow window the limits stack and the table keeps "Sensor" and "Maximum".
+    run_view.set_narrow(true);
+    assert!(!sections.shows_all_columns());
+    run_view.set_narrow(false);
+    assert!(sections.shows_all_columns());
+    until(
+        Duration::from_secs(10),
+        "the run view scrolled to the cooling card",
+        || view.scroll_run_view(crate::widgets::ScrollTo::Cooling),
+    );
+    pass(Duration::from_millis(300));
+    shoot(&window, "cooling-a");
+    // "Done": the run leaves the view, and its card and sections with it.
+    view.dismiss_run();
+    assert!(!card.is_visible() && !sections.is_visible());
     window.destroy();
 }
 
