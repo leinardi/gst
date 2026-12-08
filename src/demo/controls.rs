@@ -14,9 +14,11 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The review controls of the demo: a `GObject` whose properties are the machine, the state, the
-//! four "Before the Start" switches, the narrow window and the style, each changed by a property
-//! action of the same name in the primary menu's "Demo" section (ui.md, "The states of the review
-//! controls"). The application reacts to their changes.
+//! simulation's speed, the four "Before the Start" switches, the narrow window and the style, each
+//! changed by a property action of the same name in the primary menu's "Demo" section (ui.md, "The
+//! states of the review controls"). The application reacts to their changes; what the controls
+//! inject into the running test and the safety stops are the application's action
+//! `demo-simulate`, whose items are here too.
 
 use std::sync::Arc;
 
@@ -26,7 +28,10 @@ use gtk::{
     subclass::prelude::*,
 };
 
-use super::{Args, Machine, State, Switch, Switches};
+use super::{Args, Machine, State, Switch, Switches, simulate::Simulated};
+
+/// The speeds of the simulation (ui.md, "Simulation": "1×", "10×", "60×", "600×").
+pub(crate) const SPEEDS: [u32; 4] = [1, 10, 60, 600];
 
 /// The style of the demo.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -91,9 +96,10 @@ pub(crate) const fn switch_property(switch: Switch) -> &'static str {
 
 /// The properties of the review controls, in the menu's order; each has the action
 /// `demo-<property>`.
-pub(crate) const PROPERTIES: [&str; 8] = [
+pub(crate) const PROPERTIES: [&str; 9] = [
     "machine",
     "state",
+    "speed",
     "power-saver",
     "on-battery",
     "busy",
@@ -126,6 +132,9 @@ mod imp {
         /// The state's number, 1 to 19.
         #[property(get, set, minimum = 1, maximum = 19, default = 2)]
         pub(super) state: Cell<u32>,
+        /// How many times faster than real time the simulated time runs.
+        #[property(get, set, minimum = 1, maximum = 600, default = 1)]
+        pub(super) speed: Cell<u32>,
         #[property(name = "power-saver", get, set)]
         pub(super) power_saver: Cell<bool>,
         #[property(name = "on-battery", get, set)]
@@ -148,6 +157,7 @@ mod imp {
             Self {
                 machine: RefCell::new("a".to_owned()),
                 state: Cell::new(2),
+                speed: Cell::new(1),
                 power_saver: Cell::default(),
                 on_battery: Cell::default(),
                 busy: Cell::default(),
@@ -267,6 +277,25 @@ impl Demo {
                 state.number().to_variant(),
             ));
         }
+        let speeds = gio::Menu::new();
+        for speed in SPEEDS {
+            speeds.append_item(&radio(
+                &format!("{speed}×"),
+                "app.demo-speed",
+                speed.to_variant(),
+            ));
+        }
+        let simulated = |items: &[Simulated]| {
+            let menu = gio::Menu::new();
+            for item in items {
+                menu.append_item(&radio(
+                    item.title(),
+                    "app.demo-simulate",
+                    item.id().to_variant(),
+                ));
+            }
+            menu
+        };
         let conditions = gio::Menu::new();
         for switch in Switch::ALL {
             conditions.append(
@@ -285,6 +314,15 @@ impl Demo {
         let demo = gio::Menu::new();
         demo.append_submenu(Some("Machine"), &machines);
         demo.append_submenu(Some("Show"), &states);
+        demo.append_submenu(Some("Simulation Speed"), &speeds);
+        demo.append_submenu(
+            Some("Inject Into the Running Test"),
+            &simulated(&Simulated::INJECTIONS),
+        );
+        demo.append_submenu(
+            Some("Safety Stops and Failures"),
+            &simulated(&Simulated::STOPS),
+        );
         demo.append_submenu(Some("Before the Start"), &conditions);
         demo.append(Some("Narrow Window"), Some("app.demo-narrow"));
         demo.append_submenu(Some("Style"), &styles);
@@ -329,6 +367,8 @@ mod tests {
         demo.clear_switches();
         assert!(Switch::ALL.iter().all(|switch| !switches.get(*switch)));
 
+        group.activate_action("demo-speed", Some(&600_u32.to_variant()));
+        assert_eq!(demo.speed(), 600);
         group.activate_action("demo-narrow", None);
         assert!(demo.narrow());
         group.activate_action("demo-style", Some(&"dark".to_variant()));
@@ -342,8 +382,9 @@ mod tests {
     #[test]
     fn the_menu_has_an_item_for_every_control() {
         let menu = Demo::menu();
-        // Machine, Show, Before the Start, Narrow Window, Style.
-        assert_eq!(menu.n_items(), 5);
+        // Machine, Show, Simulation Speed, Inject, Safety Stops, Before the Start, Narrow Window,
+        // Style.
+        assert_eq!(menu.n_items(), 8);
         let submenu = |index: i32| {
             menu.item_link(index, gio::MENU_LINK_SUBMENU)
                 .expect("a submenu")
@@ -351,6 +392,9 @@ mod tests {
         assert_eq!(submenu(0).n_items(), 5);
         assert_eq!(submenu(1).n_items(), 19);
         assert_eq!(submenu(2).n_items(), 4);
-        assert_eq!(submenu(4).n_items(), 3);
+        assert_eq!(submenu(3).n_items(), 7);
+        assert_eq!(submenu(4).n_items(), 4);
+        assert_eq!(submenu(5).n_items(), 4);
+        assert_eq!(submenu(7).n_items(), 3);
     }
 }

@@ -93,6 +93,16 @@ WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	demo::check::the_demo_actions_change_the_menu_the_window_the_style_and_the_machine
 echo "demo-check: the demo's menu, window, style and machine follow its actions, and so does the Test view"
 
+# The demo's scripted runs: speed, an injection, a stop, quick switches during a run and its save,
+# a writer slower than the save bound, and a freeze.
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
+	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+	GST_DEMO_DIR="$PWD/machine/tests/testdata" \
+	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 \
+	demo::check::the_scripted_runs_play_take_injections_stop_and_switch
+echo "demo-check: the scripted runs play, take injections, stop, switch and freeze"
+
 # The window's starts against the harness's dry run, on this machine: a process of their own.
 WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \

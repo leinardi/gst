@@ -18,6 +18,8 @@
 
 //! `StressApplication`: the single-instance application object and its actions.
 
+mod demo_runs;
+
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{
     gio,
@@ -26,17 +28,14 @@ use gtk::{
 
 use std::{
     cell::Cell,
-    sync::{
-        Arc, Mutex, PoisonError,
-        atomic::{AtomicU64, Ordering},
-    },
+    sync::{Arc, Mutex, atomic::AtomicU64},
 };
 
 use crate::{
     conditions::{Conditions, Tickets},
     config,
     demo::{
-        self, Capture, Machine, Milestone, State,
+        self, Capture, Machine, State,
         capture::{self, manifest::Width},
         controls::Demo,
         seed,
@@ -45,7 +44,6 @@ use crate::{
     paths::Paths,
     run::{End, StressRun},
     sequences::Queue,
-    settings, time,
     window::{self, Window},
     words::run::verdict as verdict_words,
 };
@@ -72,6 +70,13 @@ pub(crate) struct DemoMode {
     applied: Cell<Option<(Machine, State)>>,
     /// The capture asked for, if any.
     capture: Option<Capture>,
+    /// The scripted run that plays, once it started.
+    playing: std::cell::RefCell<Option<demo::player::Playing>>,
+    /// Set while the demo itself turns "On Battery" on, so that it is not taken as a switch.
+    switching_battery: Cell<bool>,
+    /// The writers of the runs let go, waited for by the next reseeding under its lock before it
+    /// removes the history's directory.
+    writers: Arc<Mutex<Vec<engine::record::WriterDone>>>,
     /// Whether the capture has started: it starts once, with the first window.
     capture_started: Cell<bool>,
     /// Whether the capture failed, so that the process exits with 1.
@@ -217,6 +222,9 @@ impl Application {
                 reseeding: Arc::default(),
                 applied: Cell::new(None),
                 capture,
+                playing: std::cell::RefCell::new(None),
+                switching_battery: Cell::new(false),
+                writers: Arc::default(),
                 capture_started: Cell::new(false),
                 capture_failed: Cell::new(false),
             })
@@ -321,10 +329,33 @@ impl Application {
                         if let Some(conditions) = app.conditions() {
                             conditions.switches_changed();
                         }
+                        if switch == demo::Switch::OnBattery {
+                            app.demo_on_battery_changed();
+                        }
                     }
                 ),
             );
         }
+        controls.connect_notify_local(
+            Some("speed"),
+            clone!(
+                #[weak(rename_to = app)]
+                self,
+                move |_, _| app.demo_speed_changed()
+            ),
+        );
+        let simulate = gio::ActionEntry::builder("demo-simulate")
+            .parameter_type(Some(glib::VariantTy::STRING))
+            .activate(|app: &Self, _, parameter| {
+                let simulated = parameter
+                    .and_then(glib::Variant::str)
+                    .and_then(demo::simulate::Simulated::from_id);
+                if let Some(simulated) = simulated {
+                    app.simulate(simulated);
+                }
+            })
+            .build();
+        self.add_action_entries([simulate]);
         controls.connect_notify_local(
             Some("narrow"),
             clone!(
@@ -358,126 +389,6 @@ impl Application {
             }
         });
         self.apply_demo_state();
-    }
-
-    /// Applies the state of the review controls on their machine (ui.md, "The states of the review
-    /// controls"): the base every state starts from, then its history, written off the main thread.
-    fn apply_demo_state(&self) {
-        let Some(demo) = self.imp().demo.get() else {
-            return;
-        };
-        let state = demo.controls.state_value();
-        demo.applied.set(None);
-        match state.milestone() {
-            Milestone::M4a => {}
-            Milestone::M4b | Milestone::M7 => {
-                let milestone = if state.milestone() == Milestone::M7 {
-                    "M7"
-                } else {
-                    "M4b"
-                };
-                tracing::info!(
-                    "Demo: the state “{}” arrives with {milestone}",
-                    state.title()
-                );
-                return;
-            }
-        }
-        let machine = state.machine(demo.controls.machine_value());
-        // The base: the Test view's main page, no warning condition, no card dismissed, the
-        // temperature stop at the machine's default.
-        demo.controls.clear_switches();
-        for switch in state.switches(machine) {
-            demo.controls.turn_on(switch);
-        }
-        let settings = gio::Settings::new(config::APP_ID);
-        settings.reset(settings::DISMISSED_INTERRUPTED_RUN);
-        settings.reset(settings::TEMPERATURE_STOP);
-        for window in self.windows() {
-            if let Some(window) = window.downcast_ref::<Window>() {
-                window.show_base();
-            }
-        }
-        let ticket = demo.tickets.issue();
-        demo.latest.store(ticket, Ordering::Release);
-        let latest = Arc::clone(&demo.latest);
-        let reseeding = Arc::clone(&demo.reseeding);
-        let recording = demo.session.recording(machine);
-        let runs = self.paths().runs.clone();
-        let now_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
-        let switches = demo.session.switches();
-        glib::spawn_future_local(clone!(
-            #[weak(rename_to = app)]
-            self,
-            async move {
-                let seeded = gio::spawn_blocking(move || {
-                    // One job at a time, and only the last chosen: an older one never removes or
-                    // writes what a newer one wrote.
-                    let _writing = reseeding.lock().unwrap_or_else(PoisonError::into_inner);
-                    if latest.load(Ordering::Acquire) != ticket {
-                        return Ok(None);
-                    }
-                    let root = demo::load(&recording)?;
-                    let snapshot = machine::Snapshot::read(&root);
-                    let mut seeded = if state == State::FIRST_START {
-                        Vec::new()
-                    } else {
-                        seed::history(machine, now_ms)
-                    };
-                    if state == State::INTERRUPTED {
-                        seeded.insert(0, seed::interrupted(machine, now_ms));
-                    }
-                    seed::write_runs(&runs, &snapshot, &seeded)
-                        .map_err(|error| format!("the history could not be written: {error}"))?;
-                    Ok::<_, String>(Some(root))
-                })
-                .await;
-                let Some(demo) = app.imp().demo.get() else {
-                    return;
-                };
-                if !demo.tickets.accept(ticket) {
-                    return;
-                }
-                match seeded {
-                    Ok(Ok(None)) => {}
-                    Ok(Ok(Some(root))) => {
-                        if let Some(conditions) = app.conditions() {
-                            conditions
-                                .set_source(Arc::new(MachineSource::demo(root, machine, switches)));
-                        }
-                        demo.applied.set(Some((machine, state)));
-                        app.open_state_page(state);
-                        tracing::debug!("Demo: “{}” applied on {}", state.title(), machine.title());
-                        demo.controls.emit_by_name::<()>("applied", &[]);
-                    }
-                    Ok(Err(error)) => tracing::error!("Demo: {error}"),
-                    Err(_) => tracing::error!("Demo: applying the state panicked"),
-                }
-            }
-        ));
-    }
-
-    /// Opens the page a demo state shows over the main page: a setup page, or the page of the
-    /// user's "Undervolt Check".
-    fn open_state_page(&self, state: crate::demo::State) {
-        let sequence = state.shows_sequence().then(|| {
-            crate::test_view_model::SequenceId::File(
-                self.paths()
-                    .sequences
-                    .join(crate::demo::seed::UNDERVOLT_CHECK_FILE),
-            )
-            .to_target()
-        });
-        for window in self.windows() {
-            if let Some(window) = window.downcast_ref::<Window>() {
-                if let Some(kind) = state.setup_kind() {
-                    window.test_view().open_test(kind);
-                }
-                if let Some(target) = &sequence {
-                    window.test_view().open_sequence(target);
-                }
-            }
-        }
     }
 
     /// The conditions of the warnings; `None` before `startup`.
@@ -591,7 +502,7 @@ impl Application {
             Some(End::Refused(text)) => window.toast(&text),
             Some(End::Failed(body)) => window.alert_start_failed(&body),
             Some(End::Lost) => window.alert_start_failed(&verdict_words::run_lost()),
-            Some(End::Finished { .. }) | None => {}
+            Some(End::Finished { .. } | End::Frozen { .. }) | None => {}
         }
         window.test_view().refresh();
     }

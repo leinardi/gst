@@ -709,7 +709,9 @@ machines D and E.
    load the processor.
 6. **"5 · Preparing (memory test)"**: a Memory run with default options (4 rounds) in the preparing
    phase, half way through taking its memory: 9 s in on A, 16 s on B, 6 s on C, 69 s on D, 1 s on E.
-   State pill "Preparing".
+   State pill "Preparing". (Settled in M4b: the demo's run is half way through the preparation GST
+   itself estimates for the machine's memory, 1 s on A, C and E, 2 s on B and 8 s on D; the times
+   above were the prototype's model of the memory.)
 7. **"6 · Running, no errors"**: on A, B and C a Core by Core run with 180 s per core, one round
    (three rounds on C), at 28 min 15 s on A (the tenth core), 22 min 2 s on B (the eighth core), 6
    min 40 s on C. On D All Cores, 1 hour, at 25 min; on E at 5 min. State pill "Running". Tray icon
@@ -728,16 +730,19 @@ machines D and E.
     icon error.
 12. **"11 · Stopped by the user"**: a Memory run of 4 rounds stopped after 12 min, with the event
     "Stop requested by you" at 11 min 57 s and "Ended: stopped" at 12 min, verdict Stopped. Tray
-    icon stopped, status "Last run: stopped, Memory". On every machine but D, 12 min is longer
-    than the whole test lasts; there the demo stops the run at half its estimate instead (settled in
-    M4b: the "Questions" this pointed to were never written).
+    icon stopped, status "Last run: stopped, Memory". Where 12 min is longer than the whole test
+    lasts, the demo stops the run at half its estimate instead (settled in M4b: the "Questions" this
+    pointed to were never written); by GST's own estimates that is on A and E, while B, C and D stop
+    at 12 min. The stop is asked for 3 s before the end.
 13. **"12 · Aborted by a safety stop"**: a finished run, verdict Aborted, with the event "Safety
     stop: <reason in lower case>". On A the preference for the temperature stop is set to on at 90
     for this state, and All Cores was aborted after 7 s: "Temperature Limit", "The processor reached
     90.1 °C, the limit set in Preferences." On B and C All Cores was aborted after 23 min: "Switched
     to Battery", "The laptop switched to battery 23 min into the run." On D and E a Memory run of 4
     rounds was aborted after 4 min 48 s (D) or 2 min 32 s (E): "Short of Memory", "The system ran
-    short of memory during the memory test: it started swapping." Tray icon aborted.
+    short of memory during the memory test: it started swapping." Tray icon aborted. (Settled in
+    M4b: where the memory test lasts less than that, as on E by GST's estimate, it is aborted at
+    half its estimate, as in state 11.)
 14. **"13 · Start after an interrupted run"**: the chooser with the card "The Last Test Did Not
     Finish" on top. On every machine an interrupted run started three hours ago is added on top of
     the history, and the card refers to it, the most recent run: Core by Core on A (17 min 40 s

@@ -71,7 +71,11 @@ impl Preferences {
     /// The settings in force on the machine of `facts`: a temperature stop never set is on where
     /// the processor reports a limit and off where it does not (ui.md 1337 to 1346).
     pub(crate) fn resolve(&self, facts: &Facts) -> SafetySettings {
-        let sensors = &facts.snapshot.sensors;
+        self.resolve_on(&facts.snapshot.sensors)
+    }
+
+    /// The same on a machine whose sensors are `sensors`.
+    pub(crate) fn resolve_on(&self, sensors: &machine::sensors::Sensors) -> SafetySettings {
         let reported = safety::reported_limit(sensors, &plan::processor_temperatures(sensors));
         #[expect(
             clippy::cast_possible_truncation,

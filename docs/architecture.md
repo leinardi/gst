@@ -1300,39 +1300,67 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   13, and the user's sequence "Undervolt Check".
 - **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
   property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
-  machine, state, the four "Before the Start" switches, "Narrow Window" (400 × 820, the wide window
-  1220 × 856) and the style.
+  machine, state, the simulation's speed (1×, 10×, 60×, 600×), the four "Before the Start"
+  switches, "Narrow Window" (400 × 820, the wide window 1220 × 856) and the style; what the panel
+  injects into the running test and its safety stops and freeze are the application's action
+  `app.demo-simulate` (`demo::simulate`), each checked against the run of the shown machine and
+  refused with the panel's line of ui.md, shown as a toast.
   Choosing a state or a machine resets the base of ui.md (the Test view's main page, the switches
   off, no card dismissed, the temperature stop at the machine's default) and writes the machine's
   history again off the main thread, the last choice winning: the jobs run one at a time, and one
-  that is no longer the last stops before it touches the files. The states of M4a are 1 to 5, 14 and
-  15; the others log the milestone that shows them and change nothing. The menu is a development
+  that is no longer the last stops before it touches the files. A run that plays goes first: the
+  demo lets it go at once (its record left without a result) and waits until its session returned;
+  its record's writer (`WriterDone`) goes to a slot the reseed drains under its lock, waiting for
+  each writer to exit, even past the save bound, before it removes the directory, whichever choice
+  took the writer. Choices made meanwhile collapse to the last, and a start in the Test view is a
+  choice too: it takes a ticket, is prepared under the same lock, and plays only if no later choice
+  was made. States 6 to 13, 18 and 19 then play the state's run; 16 and 17 log that they come with
+  M7 and change nothing. The switches a state turns on are not simulations in the run let go.
+- **The scripted runs** (`demo::script`, `demo::player`) go through the run's bridge as a
+  `Runner::Player`, so the window cannot tell them from a session. A scenario plans the state's
+  test on the machine's recording as a real start does, and schedules its events (a turn, a worker,
+  a self-test, the memory worker's progress and rounds, the errors and the stops of the state);
+  samples, one a second, are the recording's values moved by the load of the run's state, never
+  random, so the same scenario gives the same events. The play starts at the state's moment: what
+  comes before is played at once, then the run goes on live on the demo's clock, which the speed
+  control makes faster. Every event goes through `Recorder` into the demo's history, so the run's
+  record replays; "Freeze the Machine" ends it with `Recorder::abandon` (the engine's feature
+  `demo`, never called by a session): the journal synced, the lock released, no `result.json`,
+  so the history shows the card of the interrupted run. A start made in the Test view in the demo
+  plays a script of its test from its beginning. The menu is a development
   tool and, like the harness, speaks English only.
 - **The check** `make demo-check` (`scripts/demo-check.sh`) runs the ignored test
   `demo::check` on the real application and window, on a private headless weston in a private
   D-Bus session that activates nothing: the "Demo" section leads the primary menu, a machine
   chosen twice quickly ends on the second with its history alone, state 1 leaves no history, and
-  "Narrow Window" and the style change the window's width and libadwaita's colour scheme.
+  "Narrow Window" and the style change the window's width and libadwaita's colour scheme. A second
+  test plays the scripted runs: an injection taken and one refused, the speed, a stop whose record
+  replays the verdict, quick changes of machine during a run and during its stop and save, a writer
+  slower than the save bound that the reseed waits for, and the freeze.
 - **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
-  E's only, as ui.md forces it), a state of a later milestone and a state listed twice. Each entry
-  makes four shots a machine, wide and narrow, light and dark, saved as
-  `<state>-<machine>-<width>-<style>.png`, the state's number in the review control's list on two
-  digits. A pure driver orders the run: set a shot up through the review controls' actions, poll
-  its readiness by named conditions, which always check the machine and the state the shot names
-  so that none can pass on another, wait two frames, and save the window through its own renderer
-  with the rounded corners and the shadow; a shot not ready in 20 s, or a run past its deadline,
-  fails naming the shot and the condition, and the process exits with 1. The animations are off
-  and the fonts pinned. `--list-shots` prints the file names, and `--never-ready` adds a last shot
-  that never becomes ready, the check of that failure. `make demo-capture`
-  (`scripts/demo-capture.sh`) runs the installed Devel Flatpak on a private headless weston, in a
-  private D-Bus session and an environment built from scratch, into `_demo/captures/` (not kept in
-  git), and fails unless every listed shot was saved. Each task of M4a adds the states it builds
-  to the manifest, with the readiness of each: the Test view (task 7) adds states 1, 2 and 13 on
-  every machine, each ready once the view shows what it read last of the shot's machine, with the
-  first-start wording for state 1 and the interrupted card for state 13 alone. The captures become
-  M5's screenshots.
+  E's only, as ui.md forces it), a state of M7 and a state listed twice under one scenario. An entry
+  may name a scenario of its state (a memory-error histogram, a data case), so that two shots of
+  one state and machine are distinct. Each entry makes four shots a machine, wide and narrow, light
+  and dark, saved as `<state>-<machine>-<width>-<style>.png` or
+  `<state>-<scenario>-<machine>-<width>-<style>.png`, the state's number in the review control's
+  list on two digits. In a capture the scripted run's clock stands still at the state's moment, so
+  a run never moves on between the shots of its state (a stopping run stays stopping), and a shot of
+  a run is ready only once the run of the state stands at its moment. A pure driver orders the run:
+  set a shot up through the review controls' actions, poll its readiness by named conditions, which
+  always check the machine and the state the shot names so that none can pass on another, wait two
+  frames, and save the window through its own renderer with the rounded corners and the shadow; a
+  shot not ready in 20 s, or a run past its deadline, fails naming the shot and the condition, and
+  the process exits with 1. The animations are off and the fonts pinned. `--list-shots` prints the
+  file names, and `--never-ready` adds a last shot that never becomes ready, the check of that
+  failure. `make demo-capture` (`scripts/demo-capture.sh`) runs the installed Devel Flatpak on a
+  private headless weston, in a private D-Bus session and an environment built from scratch, into
+  `_demo/captures/` (not kept in git), and fails unless every listed shot was saved. Each task of
+  M4a adds the states it builds to the manifest, with the readiness of each: the Test view (task 7)
+  adds states 1, 2 and 13 on every machine, each ready once the view shows what it read last of the
+  shot's machine, with the first-start wording for state 1 and the interrupted card for state 13
+  alone. The captures become M5's screenshots.
 
 ## Decided during implementation
 

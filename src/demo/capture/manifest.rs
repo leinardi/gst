@@ -14,7 +14,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The shot manifest, without GTK: the states the demo can show by now, each with the machines it
-//! applies to, and the shots they make: every state on each of its machines, wide and narrow,
+//! applies to and, for a named scenario of a state (the memory-error histogram, a data case), its
+//! identifier; and the shots they make: every entry on each of its machines, wide and narrow,
 //! light and dark (docs/architecture.md, "The demo mode").
 
 use std::fmt;
@@ -28,9 +29,12 @@ pub(crate) struct Entry {
     pub(crate) state: State,
     /// The machines, in the order they are captured.
     pub(crate) machines: &'static [Machine],
+    /// A named scenario of the state, apart from the state and the machine: none for the state as
+    /// it is.
+    pub(crate) scenario: Option<&'static str>,
 }
 
-/// The manifest: each task of M4a adds the states it builds (docs/internal/roadmap.md). The Test
+/// The manifest: each task of M4a and M4b adds the states it builds (docs/internal/roadmap.md). The Test
 /// view (task 7) shows the first start, the idle view with a history, and the start after an
 /// interrupted run, on each machine; the setup page (task 9) shows Core by Core on each machine
 /// and, on E only, the Processor Diagnostic it cannot run; the sequence page (task 10) shows
@@ -40,30 +44,37 @@ pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::IDLE,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::CONFIGURING,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::EDITING,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::WARNINGS,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::INTERRUPTED,
         machines: &Machine::ALL,
+        scenario: None,
     },
     Entry {
         state: State::UNAVAILABLE,
         machines: &[Machine::Virtual],
+        scenario: None,
     },
 ];
 
@@ -142,6 +153,8 @@ impl Look {
 pub(crate) struct Shot {
     /// The state.
     pub(crate) state: State,
+    /// The named scenario of the state, if any.
+    pub(crate) scenario: Option<&'static str>,
     /// The machine.
     pub(crate) machine: Machine,
     /// The width.
@@ -151,11 +164,16 @@ pub(crate) struct Shot {
 }
 
 impl Shot {
-    /// Its PNG's name without the extension: `<state>-<machine>-<width>-<style>`, the state's
-    /// number in the review control's list on two digits.
+    /// Its PNG's name without the extension: `<state>-<machine>-<width>-<style>`, or
+    /// `<state>-<scenario>-<machine>-<width>-<style>` for a named scenario, the state's number in the
+    /// review control's list on two digits.
     pub(crate) fn name(self) -> String {
+        let scenario = self
+            .scenario
+            .map(|scenario| format!("-{scenario}"))
+            .unwrap_or_default();
         format!(
-            "{:02}-{}-{}-{}",
+            "{:02}{scenario}-{}-{}-{}",
             self.state.number(),
             self.machine.letter(),
             self.width.name(),
@@ -171,8 +189,8 @@ pub(crate) enum ManifestError {
     Excluded(State, Machine),
     /// The state arrives with a later milestone, so its shot could never be ready.
     NotYet(State),
-    /// The state, or one of its machines, is listed twice.
-    Twice(State, Machine),
+    /// The state, or one of its machines, is listed twice under the same scenario.
+    Twice(State, Machine, Option<&'static str>),
 }
 
 impl fmt::Display for ManifestError {
@@ -192,10 +210,13 @@ impl fmt::Display for ManifestError {
                     state.title()
                 )
             }
-            Self::Twice(state, machine) => write!(
+            Self::Twice(state, machine, scenario) => write!(
                 formatter,
-                "“{}” on {} is listed twice",
+                "“{}”{} on {} is listed twice",
                 state.title(),
+                scenario
+                    .map(|scenario| format!(" ({scenario})"))
+                    .unwrap_or_default(),
                 machine.title()
             ),
         }
@@ -208,26 +229,28 @@ impl fmt::Display for ManifestError {
 /// # Errors
 ///
 /// [`ManifestError`] for an entry whose state never shows on one of its machines, arrives with a
-/// later milestone, or comes twice.
+/// later milestone (M7), or comes twice under the same scenario.
 pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
     let mut shots = Vec::new();
     let mut seen = Vec::new();
     for entry in manifest {
-        if entry.state.milestone() != Milestone::M4a {
+        if entry.state.milestone() == Milestone::M7 {
             return Err(ManifestError::NotYet(entry.state));
         }
         for &machine in entry.machines {
             if entry.state.machine(machine) != machine {
                 return Err(ManifestError::Excluded(entry.state, machine));
             }
-            if seen.contains(&(entry.state, machine)) {
-                return Err(ManifestError::Twice(entry.state, machine));
+            let key = (entry.state, machine, entry.scenario);
+            if seen.contains(&key) {
+                return Err(ManifestError::Twice(entry.state, machine, entry.scenario));
             }
-            seen.push((entry.state, machine));
+            seen.push(key);
             for width in Width::ALL {
                 for look in Look::ALL {
                     shots.push(Shot {
                         state: entry.state,
+                        scenario: entry.scenario,
                         machine,
                         width,
                         look,

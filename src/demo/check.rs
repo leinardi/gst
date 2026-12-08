@@ -27,12 +27,15 @@ use std::{
 use adw::prelude::*;
 use gtk::{gio, glib};
 
+use engine::{session::StopRequest, state::Verdict};
+
 use super::{Args, Machine, State, capture::manifest::Width};
 use crate::{
     application::Application,
     config,
     cpu_choice::{Choice, Chooser},
     cpu_map::Layout,
+    run::{End, Lifecycle},
     settings,
     widgets::{CpuChooser, TestView},
     window::Window,
@@ -481,7 +484,7 @@ fn the_setup_page_follows_its_rows(app: &Application, window: &Window) {
         ]
     );
     assert!(page.can_start(), "the warnings do not stop a start");
-    // A start in the demo never runs this host's engines: no session starts.
+    // A start in the demo never runs this host's engines: it plays a script of the test.
     WidgetExt::activate_action(&page, "setup.start", None).expect("Start");
     let view = window.test_view();
     let prepared = std::cell::RefCell::new(None);
@@ -489,8 +492,11 @@ fn the_setup_page_follows_its_rows(app: &Application, window: &Window) {
         prepared.replace(view.take_prepared());
         prepared.borrow().is_some()
     });
-    assert_eq!(app.stress_run().number(), 0, "a demo start ran a session");
-    assert!(!app.stress_run().busy());
+    until(Duration::from_secs(20), "the scripted run", || {
+        app.stress_run().lifecycle() == crate::run::Lifecycle::Live
+    });
+    assert_eq!(app.stress_run().title(), "All Cores");
+    assert!(app.demo_playing().is_some(), "a demo start ran a session");
 
     app.activate_action("demo-state", Some(&15_u32.to_variant()));
     until(
@@ -786,4 +792,231 @@ fn a_built_in_sequence_is_read_only_and_a_page_deletes(window: &Window, file: &s
         std::thread::sleep(Duration::from_millis(10));
     }
     assert!(!file.exists(), "the deleted sequence stays deleted");
+}
+
+/// Iterates the default context for `time`.
+#[expect(
+    clippy::disallowed_methods,
+    reason = "a test's own wait, not the code's time"
+)]
+fn pass(time: Duration) {
+    let context = glib::MainContext::default();
+    let deadline = Instant::now() + time;
+    while Instant::now() < deadline {
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// The records in the demo's history, loaded: each must load.
+fn records(app: &Application) -> Vec<(std::path::PathBuf, engine::record::Loaded)> {
+    std::fs::read_dir(&app.paths().runs)
+        .expect("the runs")
+        .map(|entry| {
+            let directory = entry.expect("an entry").path();
+            let loaded = engine::record::load(&directory)
+                .unwrap_or_else(|error| panic!("{}: {error}", directory.display()));
+            (directory, loaded)
+        })
+        .collect()
+}
+
+/// The history of `machine` and the run that plays, every record whole, the one of the run alone
+/// live.
+fn one_run_live(app: &Application, machine: Machine) {
+    let records = records(app);
+    let live = records
+        .iter()
+        .filter(|(_, loaded)| loaded.status == engine::record::Status::Live)
+        .count();
+    assert_eq!(live, 1, "one run live: {records:?}");
+    assert_eq!(
+        records.len(),
+        super::seed::history(machine, 1_796_116_500_000).len() + 1,
+        "{machine:?}'s history and the run"
+    );
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_scripted_runs_play_take_injections_stop_and_switch() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::new(7).expect("state 6"),
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+
+    a_run_plays_takes_an_injection_speeds_up_and_stops(&app, &window);
+    quick_switches_leave_one_run_and_whole_records(&app);
+    the_reseed_waits_for_a_slow_writer(&app);
+    a_freeze_shows_the_card_of_the_run(&app, &window);
+    window.destroy();
+}
+
+/// State 6 on A plays live, takes an injection, refuses another, runs faster and stops; its record replays the verdict.
+fn a_run_plays_takes_an_injection_speeds_up_and_stops(app: &Application, window: &Window) {
+    let run = app.stress_run().clone();
+    let at = |machine, number| at(app, machine, number);
+    // "6 · Running, no errors" on A goes on live from 28 min 15 s.
+    until(Duration::from_secs(30), "state 6 on A", || {
+        at(Machine::Desktop, 7)
+            && run.lifecycle() == Lifecycle::Live
+            && run.elapsed() >= 28 * 60 + 15
+    });
+    // An injection; one the run refuses.
+    app.activate_action("demo-simulate", Some(&"wrong-result".to_variant()));
+    until(Duration::from_secs(10), "the injected error", || {
+        run.errors() == 1
+    });
+    app.activate_action("demo-simulate", Some(&"memory-error".to_variant()));
+    let toast = window.last_toast().and_then(|toast| toast.title());
+    assert_eq!(
+        toast.as_deref(),
+        Some("Memory errors need a running memory test.")
+    );
+    // The speed: a minute a second.
+    let before = run.elapsed();
+    app.activate_action("demo-speed", Some(&60_u32.to_variant()));
+    until(Duration::from_secs(10), "the faster clock", || {
+        run.elapsed() >= before + 60
+    });
+    // The stop: failed, then stopped; the record replays it.
+    run.stop(StopRequest::User);
+    until(Duration::from_secs(20), "the end", || {
+        run.lifecycle() == Lifecycle::Ended
+    });
+    let Some(End::Finished {
+        directory,
+        outcome: Some(outcome),
+        not_saved: None,
+    }) = run.end()
+    else {
+        panic!("{:?}", run.end());
+    };
+    assert_eq!(outcome.verdict, Verdict::Failed);
+    assert!(matches!(
+        outcome.then,
+        Some(engine::state::Then::Stopped { .. })
+    ));
+    let loaded = engine::record::load(&directory).expect("the record loads");
+    assert_eq!(loaded.state.outcome(), Some(outcome.as_ref()));
+    app.activate_action("demo-speed", Some(&1_u32.to_variant()));
+}
+
+/// A, B, C, A within a second, during a run and during its stop and save: one run live, every record whole.
+fn quick_switches_leave_one_run_and_whole_records(app: &Application) {
+    let run = app.stress_run().clone();
+    let at = |machine, number| at(app, machine, number);
+    // A, B, C, A within a second during the play: A's run again, alone, every record whole.
+    app.activate_action("demo-state", Some(&8_u32.to_variant()));
+    until(Duration::from_secs(30), "state 7 on A", || {
+        at(Machine::Desktop, 8) && run.lifecycle() == Lifecycle::Live
+    });
+    for letter in ["b", "c", "a"] {
+        app.activate_action("demo-machine", Some(&letter.to_variant()));
+        pass(Duration::from_millis(150));
+    }
+    until(Duration::from_secs(30), "state 7 on A again", || {
+        at(Machine::Desktop, 8) && run.lifecycle() == Lifecycle::Live
+    });
+    one_run_live(app, Machine::Desktop);
+
+    // The same while a run stops and saves: "8 · Stopping" ends 8 s after its moment.
+    app.activate_action("demo-state", Some(&9_u32.to_variant()));
+    until(Duration::from_secs(30), "state 8 on A", || {
+        at(Machine::Desktop, 9) && run.lifecycle() == Lifecycle::Ending
+    });
+    app.activate_action("demo-speed", Some(&10_u32.to_variant()));
+    pass(Duration::from_millis(700));
+    for letter in ["b", "c", "a"] {
+        app.activate_action("demo-machine", Some(&letter.to_variant()));
+        pass(Duration::from_millis(150));
+    }
+    until(Duration::from_secs(30), "state 8 on A again", || {
+        at(Machine::Desktop, 9) && run.lifecycle() == Lifecycle::Ending
+    });
+    one_run_live(app, Machine::Desktop);
+    app.activate_action("demo-speed", Some(&1_u32.to_variant()));
+}
+
+/// A writer slower than the save bound, and quick switches after it: the reseed that applies waits
+/// for it whichever switch took it, and nothing of the old record comes back.
+fn the_reseed_waits_for_a_slow_writer(app: &Application) {
+    let run = app.stress_run().clone();
+    let at = |machine, number| at(app, machine, number);
+    // A writer slower than the save bound: the reseed waits for it, and nothing of the old
+    // record comes back.
+    super::player::SLOW_WRITER.store(true, std::sync::atomic::Ordering::Release);
+    app.activate_action("demo-state", Some(&10_u32.to_variant()));
+    until(Duration::from_secs(30), "state 9 on A", || {
+        at(Machine::Desktop, 10)
+    });
+    until(
+        Duration::from_secs(20),
+        "the end, not saved in time",
+        || run.lifecycle() == Lifecycle::Ended,
+    );
+    super::player::SLOW_WRITER.store(false, std::sync::atomic::Ordering::Release);
+    let Some(End::Finished {
+        directory,
+        not_saved: Some(_),
+        ..
+    }) = run.end()
+    else {
+        panic!("{:?}", run.end());
+    };
+    assert!(
+        !directory.join(engine::record::RESULT).exists(),
+        "the writer is still busy"
+    );
+    // Three choices in quick succession: the first takes the writer, the last reseeds.
+    for machine in ["c", "d", "b"] {
+        app.activate_action("demo-machine", Some(&machine.to_variant()));
+        pass(Duration::from_millis(150));
+    }
+    until(Duration::from_secs(30), "state 9 on B", || {
+        at(Machine::HybridLaptop, 10)
+    });
+    assert!(!directory.exists(), "the old record is gone");
+    pass(Duration::from_secs(3));
+    assert!(!directory.exists(), "nothing of the old record came back");
+    let names: Vec<_> = records(app)
+        .into_iter()
+        .map(|(directory, _)| directory)
+        .collect();
+    assert!(!names.contains(&directory));
+}
+
+/// The freeze: the run goes, and the chooser shows the card of the run that did not finish.
+fn a_freeze_shows_the_card_of_the_run(app: &Application, window: &Window) {
+    let run = app.stress_run().clone();
+    let at = |machine, number| at(app, machine, number);
+    // The freeze: the chooser's card for the run that did not finish.
+    app.activate_action("demo-state", Some(&7_u32.to_variant()));
+    until(Duration::from_secs(30), "state 6 on B", || {
+        at(Machine::HybridLaptop, 7) && run.lifecycle() == Lifecycle::Live
+    });
+    app.activate_action("demo-simulate", Some(&"freeze".to_variant()));
+    until(Duration::from_secs(10), "the freeze", || {
+        run.lifecycle() == Lifecycle::Idle
+            && window
+                .last_toast()
+                .and_then(|toast| toast.title())
+                .is_some_and(|title| title == super::simulate::FROZEN)
+    });
+    assert!(window.test_view().shows_interrupted());
+}
+
+/// Whether the demo applied state `number` on `machine` and its run plays.
+fn at(app: &Application, machine: Machine, number: u32) -> bool {
+    app.demo_applied() == Some((machine, State::new(number).expect("a state")))
+        && app.demo_playing().is_some()
 }

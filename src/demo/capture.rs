@@ -42,7 +42,7 @@ use self::{
     driver::{Action, Driver, Input, ShotPlan},
     manifest::{MANIFEST, ManifestError, Shot},
 };
-use super::{Capture, State};
+use super::{Capture, Milestone, State};
 use crate::{application::Application, window::Window, words::test_view as words};
 
 /// How long a shot may take to become ready.
@@ -187,7 +187,17 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         "the window has the shot's style",
     )?;
     check(!window.dialog_open(), "no dialog is open")?;
-    match shot.state.setup_kind() {
+    if shot.state.milestone() == Milestone::M4b && shot.state.setup_kind_on(shot.machine).is_none()
+    {
+        // The view of a run shows it at the state's moment (the run view's own conditions come
+        // with it).
+        check(
+            app.demo_run_at_moment(),
+            "the state's run stands at its moment",
+        )?;
+        return Ok(());
+    }
+    match shot.state.setup_kind_on(shot.machine) {
         None if shot.state.shows_sequence() => check(
             window
                 .sequence_page()
@@ -203,7 +213,7 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
             )?;
             check(
                 page.as_ref().is_some_and(|page| {
-                    page.shows_unavailable() == (shot.state == State::UNAVAILABLE)
+                    page.shows_unavailable() == shot.state.shows_unavailable(shot.machine)
                 }),
                 "the setup page shows the options, or that the test cannot run here",
             )?;

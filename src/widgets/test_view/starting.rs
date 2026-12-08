@@ -202,15 +202,15 @@ impl TestView {
         let (Some(source), Some(app)) = (self.source(), self.app()) else {
             return;
         };
-        // The demo's machines are recordings: a start there never runs the engines of this host.
-        // Its scripted runs come with M4b's task 4; until then the request is only logged.
-        if app.demo_controls().is_some() {
-            return;
-        }
-        if !app
-            .stress_run()
-            .start(prepared.request.clone(), source, app.paths().clone())
-        {
+        // The demo's machines are recordings: a start there never runs the engines of this host,
+        // but plays a script of the test on the machine (src/demo/script.rs).
+        let started = if app.demo_controls().is_some() {
+            app.start_demo_request(prepared.request.clone(), source)
+        } else {
+            app.stress_run()
+                .start(prepared.request.clone(), source, app.paths().clone())
+        };
+        if !started {
             self.toast(&words::already_running());
         }
     }

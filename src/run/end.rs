@@ -46,6 +46,12 @@ pub(crate) enum End {
     },
     /// The run's thread ended without returning: the alert with no reason but the log's.
     Lost,
+    /// The demo froze the machine: the run is gone, and its record, without a result, is in the
+    /// history as interrupted.
+    Frozen {
+        /// The record's directory.
+        directory: PathBuf,
+    },
 }
 
 /// The end of a run that returned `returned`; `step` is the step a live sequence was in (its
@@ -101,7 +107,7 @@ mod tests {
     fn not_saved(end: &End) -> Option<&str> {
         match end {
             End::Finished { not_saved, .. } => not_saved.as_deref(),
-            End::Refused(_) | End::Failed(_) | End::Lost => panic!("{end:?}"),
+            End::Refused(_) | End::Failed(_) | End::Lost | End::Frozen { .. } => panic!("{end:?}"),
         }
     }
 

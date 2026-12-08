@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 use engine::{
     inventory::Inventory,
+    record::WriterDone,
     safety,
     session::{Environment, Planned, Request, Stop, StopRequest},
     state::{RunState, Setup},
@@ -46,7 +47,7 @@ use machine::time::SystemClock;
 
 pub(crate) use end::End;
 pub(crate) use reduce::Snapshot;
-pub(crate) use runner::Runner;
+pub(crate) use runner::{Play, Returned, Runner};
 
 use crate::{machine_source::MachineSource, paths::Paths, start, words::run::verdict};
 
@@ -185,6 +186,12 @@ impl StressRun {
     /// Whether a run is starting, live or ending.
     pub(crate) fn busy(&self) -> bool {
         self.lifecycle().busy()
+    }
+
+    /// Takes the last record's writer, to wait for it before its directory is reused or deleted;
+    /// none when it was taken, or no run returned one.
+    pub(crate) fn take_writer(&self) -> Option<WriterDone> {
+        self.imp().writer.take()
     }
 
     /// The current run's number; 0 before the first.
@@ -362,14 +369,20 @@ impl StressRun {
             reduce::Body::Ended(snapshot, returned) => {
                 self.take_snapshot(*snapshot);
                 let end = if let Some(returned) = returned {
-                    {
-                        let step = self.live_step();
-                        let step = step.as_ref().map(|(i, n, title)| (*i, *n, title.as_str()));
-                        let end = end::of(returned.as_ref().as_ref(), step);
-                        if let Ok(ended) = *returned {
-                            self.imp().writer.replace(Some(ended.writer));
+                    match *returned {
+                        Returned::Session(returned) => {
+                            let step = self.live_step();
+                            let step = step.as_ref().map(|(i, n, title)| (*i, *n, title.as_str()));
+                            let end = end::of(returned.as_ref(), step);
+                            if let Ok(ended) = returned {
+                                self.imp().writer.replace(Some(ended.writer));
+                            }
+                            end
                         }
-                        end
+                        Returned::Frozen { directory, writer } => {
+                            self.imp().writer.replace(Some(writer));
+                            End::Frozen { directory }
+                        }
                     }
                 } else {
                     tracing::error!("The run's thread ended without returning");
@@ -473,10 +486,10 @@ impl StressRun {
         self.emit_by_name::<()>("changed", &[]);
     }
 
-    /// The run is over: `end` tells how.
+    /// The run is over: `end` tells how. A refused run, and a run the demo froze, leave no run.
     fn finish(&self, end: End) {
         let imp = self.imp();
-        let refused = matches!(end, End::Refused(_));
+        let refused = matches!(end, End::Refused(_) | End::Frozen { .. });
         imp.end.replace(Some(end));
         imp.stop.replace(None);
         if refused {
@@ -523,6 +536,7 @@ impl Runner {
         match self {
             Self::Session { planned, .. } => planned.info.setup.clone(),
             Self::Script(script) => script.setup.clone(),
+            Self::Player(player) => player.setup(),
         }
     }
 }

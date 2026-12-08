@@ -332,6 +332,13 @@ impl Window {
         }
     }
 
+    /// Closes the dialog open over the window, if any, as if it was dismissed.
+    pub(crate) fn close_dialog(&self) {
+        if let Some(dialog) = self.visible_dialog() {
+            dialog.force_close();
+        }
+    }
+
     /// Whether a dialog is open over the window: shortcuts do nothing then (rule 7).
     pub(crate) fn dialog_open(&self) -> bool {
         self.visible_dialog().is_some()

@@ -13,18 +13,20 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! What runs a run, behind the same messages: the engine's session on a thread "gst-run", or a
-//! script of events (the demo's runs, task 4, and the tests), so the window cannot tell one from
-//! the other.
+//! What runs a run, behind the same messages: the engine's session on a thread "gst-run", a script
+//! of events (the tests), or a player of its own (the demo's scripted runs, `crate::demo::player`),
+//! so the window cannot tell one from the other.
 
 use std::{
     io,
+    path::PathBuf,
     sync::{Arc, atomic::AtomicBool, mpsc},
     thread,
     time::Duration,
 };
 
 use engine::{
+    record::WriterDone,
     session::{self, Ended, Environment, LastStepCooling, Planned, StartError, Stop, StopRequest},
     state::Setup,
     supervisor::{EventKind, RunEvent},
@@ -61,6 +63,42 @@ impl std::fmt::Debug for Script {
     }
 }
 
+/// What a run's thread returned.
+#[derive(Debug)]
+#[expect(
+    clippy::large_enum_variant,
+    reason = "one value a run, moved once from its thread to the main loop: boxing saves nothing"
+)]
+pub(crate) enum Returned {
+    /// What the session returned, or a script in its stead.
+    Session(Result<Ended, StartError>),
+    /// The demo froze the machine: the run is gone, and its record was left as a machine that
+    /// froze leaves it, without a result (`Recorder::abandon`).
+    Frozen {
+        /// The record's directory.
+        directory: PathBuf,
+        /// Resolves once the record's writer has written its last lines.
+        writer: WriterDone,
+    },
+}
+
+/// A run that plays itself on its own clock: the demo's scripted runs.
+pub(crate) trait Play: Send {
+    /// The setup its events belong to.
+    fn setup(&self) -> Setup;
+
+    /// Its clock: every event's time, and the elapsed time the reducer reads.
+    fn clock(&self) -> Arc<dyn Clock>;
+
+    /// The cooling analysis of its last step, a Cooling test, as a session would make it; taken
+    /// once, before it plays.
+    fn take_cooling(&mut self) -> Option<LastStepCooling>;
+
+    /// Plays the run until its end, a stop of `stop`, or a freeze, handing every event to
+    /// `on_event` in order.
+    fn play(self: Box<Self>, stop: &Stop, on_event: &mut dyn FnMut(&RunEvent)) -> Returned;
+}
+
 /// What runs a run.
 pub(crate) enum Runner {
     /// The engine's session.
@@ -74,6 +112,8 @@ pub(crate) enum Runner {
     },
     /// A script.
     Script(Script),
+    /// A player of its own.
+    Player(Box<dyn Play>),
 }
 
 impl std::fmt::Debug for Runner {
@@ -84,6 +124,7 @@ impl std::fmt::Debug for Runner {
                 .field("title", &planned.info.title)
                 .finish_non_exhaustive(),
             Self::Script(script) => script.fmt(formatter),
+            Self::Player(_) => formatter.write_str("Player"),
         }
     }
 }
@@ -165,6 +206,10 @@ pub(crate) fn start(
             Reducer::new(script.setup.clone(), script.cooling.take()),
             Arc::new(ScaledClock::new(script.speed)),
         ),
+        Runner::Player(player) => (
+            Reducer::new(player.setup(), player.take_cooling()),
+            player.clock(),
+        ),
     };
     let reducer_clock = Arc::clone(&clock);
     let reducing = thread::Builder::new()
@@ -173,7 +218,7 @@ pub(crate) fn start(
     let running = thread::Builder::new()
         .name("gst-run".to_owned())
         .spawn(move || {
-            let on_event = |event: &RunEvent| {
+            let mut on_event = |event: &RunEvent| {
                 // The reducer outlives the run's thread; a send fails only once it has panicked.
                 drop(inputs.send(Input::Event(Box::new(event.clone()))));
             };
@@ -182,11 +227,12 @@ pub(crate) fn start(
                     planned,
                     environment,
                     ..
-                } => session::run(&planned, &environment, &stop, on_event),
+                } => Returned::Session(session::run(&planned, &environment, &stop, on_event)),
                 Runner::Script(script) => {
                     let speed = script.speed.max(1);
-                    play(script, clock.as_ref(), speed, &stop, on_event)
+                    Returned::Session(play(script, clock.as_ref(), speed, &stop, on_event))
                 }
+                Runner::Player(player) => player.play(&stop, &mut on_event),
             };
             drop(inputs.send(Input::Returned(Box::new(returned))));
         });
@@ -200,8 +246,8 @@ pub(crate) fn start(
     }
 }
 
-/// Plays `script` on `clock`, which runs `speed` times faster than real time, until its last event or a stop: a stop adds "Stopping" and
-/// "Finished" at the time it was seen.
+/// Plays `script` on `clock`, which runs `speed` times faster than real time, until its last event
+/// or a stop: a stop adds "Stopping" and "Finished" at the time it was seen.
 fn play(
     script: Script,
     clock: &dyn Clock,

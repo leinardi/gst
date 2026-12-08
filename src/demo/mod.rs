@@ -22,7 +22,10 @@
 
 pub(crate) mod capture;
 pub(crate) mod controls;
+pub(crate) mod player;
+pub(crate) mod script;
 pub(crate) mod seed;
+pub(crate) mod simulate;
 
 use std::{
     env,
@@ -196,6 +199,8 @@ impl State {
     pub(crate) const INTERRUPTED: Self = Self(14);
     /// "14 · A test unavailable here", always on machine E.
     pub(crate) const UNAVAILABLE: Self = Self(15);
+    /// "Cooling test result".
+    pub(crate) const COOLING: Self = Self(18);
     /// "Cooling test, not settled in time", always on machine A.
     pub(crate) const NOT_SETTLED: Self = Self(19);
 
@@ -210,6 +215,13 @@ impl State {
             .ok()
             .filter(|number| (1..=19).contains(number))
             .map(Self)
+    }
+
+    /// The state numbered `number`, 1 to 19, in a constant (tests).
+    #[cfg(test)]
+    pub(crate) const fn new_const(number: u8) -> Self {
+        assert!(number >= 1 && number <= 19, "a state is numbered 1 to 19");
+        Self(number)
     }
 
     /// Its number, from 1.
@@ -239,6 +251,21 @@ impl State {
             Self::UNAVAILABLE => Some(engine::test::Kind::ProcessorDiagnostic),
             _ => None,
         }
+    }
+
+    /// The test whose setup page the state shows over the main page on `machine`: the state's
+    /// own, and Cooling for the Cooling result on E, which has no temperature sensor (ui.md 755).
+    pub(crate) const fn setup_kind_on(self, machine: Machine) -> Option<engine::test::Kind> {
+        if self.0 == Self::COOLING.0 && matches!(machine, Machine::Virtual) {
+            return Some(engine::test::Kind::Cooling);
+        }
+        self.setup_kind()
+    }
+
+    /// Whether the setup page the state shows on `machine` says the test cannot run there.
+    pub(crate) const fn shows_unavailable(self, machine: Machine) -> bool {
+        self.0 == Self::UNAVAILABLE.0
+            || (self.0 == Self::COOLING.0 && matches!(machine, Machine::Virtual))
     }
 
     /// The switches of "Before the Start" the state turns on, on `machine` (ui.md 1183 to 1187).

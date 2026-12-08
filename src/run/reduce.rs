@@ -30,7 +30,7 @@ use std::{
 
 use engine::{
     cooling::CoolingResult,
-    session::{Ended, LastStepCooling, StartError},
+    session::LastStepCooling,
     state::{Phase, RunState, Setup},
     supervisor::{EventKind, RunEvent},
 };
@@ -41,6 +41,8 @@ use machine::{
     sensors::{ChannelKind, SensorId},
     time::{Clock, SystemClock},
 };
+
+use super::runner::Returned;
 
 /// How often the main loop gets a snapshot, at most.
 pub(crate) const SNAPSHOT_EVERY: Duration = Duration::from_secs(1);
@@ -344,8 +346,8 @@ impl Reducer {
 pub(crate) enum Input {
     /// An event of the run, a sample too.
     Event(Box<RunEvent>),
-    /// The session returned.
-    Returned(Box<Result<Ended, StartError>>),
+    /// The run's thread returned.
+    Returned(Box<Returned>),
 }
 
 /// A message to the main loop, with the application's number of its run.
@@ -366,7 +368,7 @@ pub(crate) enum Body {
     Snapshot(Box<Snapshot>),
     /// The session returned: the final snapshot, after every event before it, and what it
     /// returned; `None` when the run's thread ended without returning (it panicked).
-    Ended(Box<Snapshot>, Option<Box<Result<Ended, StartError>>>),
+    Ended(Box<Snapshot>, Option<Box<Returned>>),
 }
 
 /// The reducer's loop: takes `inputs` until the session returns or the sending side is gone,
