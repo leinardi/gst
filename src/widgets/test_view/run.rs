@@ -30,7 +30,7 @@ use super::TestView;
 use crate::{
     application::Application,
     run::{End, Lifecycle, StressRun},
-    run_view_model::{self, cards, map},
+    run_view_model::{self, cards, graph, map},
     settings, time,
     words::{
         format::TemperatureUnit,
@@ -242,6 +242,14 @@ impl TestView {
         });
         imp.run_view
             .set_cards(package.as_ref(), memory.as_ref(), pinned.as_ref());
+        let graph = run.with_outline(|outline| {
+            let frame = outline.graph.as_ref()?;
+            run.with_state(|state| {
+                let state = state?;
+                Some(run.with_snapshot(|snapshot| graph::graph_input(frame, state, snapshot, unit)))
+            })
+        });
+        imp.run_view.set_graph(graph);
     }
 
     /// The user chose `value` in the CPU map's switch: "Temperature" only on a processor with a
@@ -281,6 +289,52 @@ impl TestView {
         if let Some(request) = request {
             self.start_again(&request);
         }
+    }
+
+    /// Scrolls the run view to its top, or to its graph card when `graph`, for a shot; true once
+    /// it is there and was there at the last call too, so that the layout has settled. The
+    /// scrollbar is left out of a shot scrolled to the graph: its indicator fades on a timer of its
+    /// own, whatever the animations setting.
+    pub(crate) fn scroll_run_view(&self, graph: bool) -> bool {
+        let run_view = &self.imp().run_view;
+        let Some(scrolled) = run_view
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+        else {
+            return false;
+        };
+        scrolled.set_vscrollbar_policy(if graph {
+            gtk::PolicyType::External
+        } else {
+            gtk::PolicyType::Automatic
+        });
+        let adjustment = scrolled.vadjustment();
+        let target = if graph {
+            let card = run_view.graph_card();
+            let Some(content) = run_view.parent() else {
+                return false;
+            };
+            if !card.is_visible() || card.height() == 0 {
+                return false;
+            }
+            let Some(point) = card.compute_point(&content, &gtk::graphene::Point::zero()) else {
+                return false;
+            };
+            let end = (adjustment.upper() - adjustment.page_size()).max(0.0);
+            (f64::from(point.y()) - 24.0).clamp(0.0, end)
+        } else {
+            0.0
+        };
+        let settled = self
+            .imp()
+            .scrolled_to
+            .replace(Some(target))
+            .is_some_and(|last| (last - target).abs() <= 0.5);
+        if (adjustment.value() - target).abs() > 0.5 {
+            adjustment.set_value(target);
+            return false;
+        }
+        settled
     }
 
     /// Whether the run view is shown.

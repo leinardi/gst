@@ -202,9 +202,15 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
             source.is_some_and(|source| window.test_view().shows(&source)),
             "the Test view shows what it read last of the shot's machine",
         )?;
-        return check(
+        check(
             window.test_view().shows_run_completely(),
             "the run view shows the run's header while it lives, its verdict once it is done",
+        )?;
+        return check(
+            window
+                .test_view()
+                .scroll_run_view(shot.scenario == Some(manifest::GRAPH)),
+            "the run view is scrolled to its top, or to its graph for the graph's shots",
         );
     }
     match shot.state.setup_kind_on(shot.machine) {

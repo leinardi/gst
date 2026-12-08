@@ -948,7 +948,10 @@ application has to be taken before this milestone, since the name is in the meta
 - Sensors: devices and values, statistics, renaming, hiding, pinning, sparklines, derived power,
   with the package card's part that M4b leaves out: the sentence " A current and a voltage sensor
   of the board can give a derived value." on A, the buttons "Set Up Derived Power…" and
-  "Change…", the tag "Derived", and the pinned sensors' rows with their sparklines.
+  "Change…", the tag "Derived", and the pinned sensors' rows with their sparklines; and in the
+  graph, the derived power line, the panels of the first three pinned sensors, the note "Not
+  measured: no power sensor, and no derived power set up" on A and the caption's "Derived power:
+  {inputs}."
   Pinning adds the pinned sensors to the run record's checkpoint, as an optional field that older
   records lack, so the card for an interrupted run shows their last values (ui.md 944).
 - Hardware: processor, memory with slots and SPD, machine, versions; copy as text.

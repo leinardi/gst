@@ -31,6 +31,11 @@ pub(crate) fn heading() -> String {
     gettextrs::gettext("Over Time")
 }
 
+/// The card's accessible label.
+pub(crate) fn card() -> String {
+    gettextrs::gettext("Over time")
+}
+
 /// The button that makes the view follow the run again.
 pub(crate) fn back_to_now() -> String {
     gettextrs::gettext("Back to Now")
@@ -210,6 +215,16 @@ pub(crate) fn ghz_scale(khz: u64) -> String {
     gettext_f("{value} GHz", &[("value", &format::decimal(ghz, places))])
 }
 
+/// A clock in the readout: "3.7 GHz".
+pub(crate) fn ghz_value(khz: u64) -> String {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a readout clock is shown to a tenth of a GHz, far coarser than the loss"
+    )]
+    let ghz = khz as f64 / 1_000_000.0;
+    gettext_f("{value} GHz", &[("value", &format::decimal(ghz, 1))])
+}
+
 /// A voltage scale label: "1.25 V".
 pub(crate) fn volts_scale(millivolts: i64) -> String {
     #[expect(
@@ -347,6 +362,7 @@ mod tests {
     fn the_bar() {
         // ui.md 1993 to 2010.
         assert_eq!(heading(), "Over Time");
+        assert_eq!(card(), "Over time");
         assert_eq!(back_to_now(), "Back to Now");
         assert_eq!(range_switch(), "Time shown");
         assert_eq!(drawing(), "Temperature, clock and power over the run");
@@ -411,6 +427,7 @@ mod tests {
         assert_eq!(no_value_in_time(), "No value in this time");
         assert_eq!(ghz_scale(0), "0 GHz");
         assert_eq!(ghz_scale(3_500_000), "3.5 GHz");
+        assert_eq!(ghz_value(3_712_000), "3.7 GHz");
         assert_eq!(volts_scale(1250), "1.25 V");
         assert_eq!(amperes_scale(140), "140 A");
         assert_eq!(watts_scale(0), "0 W");

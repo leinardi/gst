@@ -863,8 +863,15 @@ machine's facts, the engines in the profile's `libexec`, the runs and runtime di
 `session::run`. The session's callback hands every event, samples too, to a reducer thread
 "gst-run-reduce" over an unbounded `std::sync::mpsc` channel, so the session never waits on the
 window. The reducer applies them to a `RunState` of its own and keeps what results need: each
-sensor's series and the mean clock's, reduced to the lowest and highest value of time buckets
-(one second wide, doubled whenever there are more than 1,200) so peaks survive; the lowest, average
+sensor's series and the mean clock's (with the highest clock, and the mean of each kind of core on a
+processor with two), in time buckets of their lowest and highest value so peaks survive. Every
+line keeps the whole run in at most 1,200 buckets, one second wide at first and doubled whenever
+there are more; the lines the graph draws (temperatures, power and the clocks) keep, besides,
+every second of the last two hours, in shared chunks of 600 buckets so a snapshot copies the
+chunks' handles, not their values, the older chunks dropped. A line so takes at most about 9,000
+buckets of 24 bytes, about 210 KiB, however long the run. The phases of the run for the graph
+(each Core by Core turn, each memory round, or in a sequence each step) and each episode of
+throttling are shared with the snapshots until the next one is added; then the lowest, average
 and highest of each; the mean clock of the current step alone, for "Clock against its peak" on a
 finished run; the throttling the processor counted since the first sample, each core once, by its
 first logical CPU; each CPU's latest clock and load; the cooling analysis of a last Cooling step
@@ -1095,6 +1102,31 @@ drawn `StressTemperatureBar`) and `StressMemoryCard` lay them out and change a v
 its text changes. Derived power, its sentence on A and its button wait for M6's dialog, so the
 power of a machine without a sensor reads only the machine's sentence; pinning waits for M6 too,
 so the pinned sensors card shows its hint.
+
+The graph over time is one drawn widget, `StressGraph` (`src/widgets/graph.rs`), in
+`StressGraphCard` with its bar and caption. A `GraphFrame` (`src/run_view_model/graph.rs`), made
+with the outline, holds its panels: the package temperature, the clock (the mean and the highest,
+dashed, or each kind's mean) and a real power sensor, each with its note where the machine has
+none, and the stop in force for the limit line. For each draw the model reduces every line to the
+plot's pixel columns, each column the lowest and highest value of the buckets that overlap it, so a
+one-second peak survives eight hours on 800 pixels. The widget draws a line through the middle of
+each column and fills the envelope between the lowest and highest values, which costs less than
+stroking a line up and down every column (what the first measurements drew). A time shown older
+than the last two hours is drawn from the whole run's buckets, coarser on a long run: "5 Minutes"
+moved back there shows the envelope of those buckets. Only the phases in the time shown are looked
+at, one narrower than a pixel is not shaded, and a label is laid out only for a band wide enough
+for one. The scales, the limit line (drawn when the temperature comes within 16 degrees of it), the
+axis steps, the ranges and their view, the readout and the caption are the model's, tested without
+GTK. The widget keeps the view (the range,
+and its end while the user has moved it back with a click on the overview strip) and draws again
+only when its input changes (a new snapshot, at most once a second while the run goes on, none
+after it), when the view, the pointer or its size change, or when the style manager's accent,
+dark style or contrast change; its colours come from hidden children styled by the CSS. The
+drawing is one image to assistive technology, labelled; the readout is part of the drawing. A
+check on A's 32 CPUs (`make demo-check`, Cairo on a headless weston, which paints the whole
+window each frame) drew an 8-hour run with 4,800 phases in 7.1 ms from layout to paint for the
+whole run, 11.4 ms for the last hour, 8.0 ms for 5 minutes, and moved the readout in 11.5 ms; with
+nothing changing, no frame was drawn in 2 s. Derived power and pinned panels wait for M6.
 
 ### The sequence file
 

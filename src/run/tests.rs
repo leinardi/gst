@@ -554,15 +554,66 @@ fn an_unwritable_lock_directory_is_an_alert_not_the_busy_toast() {
 }
 
 #[test]
-fn a_series_widens_without_losing_a_peak() {
-    let mut series = Series::default();
+fn a_series_keeps_the_whole_run_bounded_and_the_recent_seconds_whole() {
+    // A line the graph does not draw: the whole run's tier alone, widened without losing a peak.
+    let mut other = Series::default();
     for second in 0..5000 {
-        series.push(secs(second), if second == 4321 { 7 } else { 1 });
+        other.push(secs(second), if second == 4321 { 7 } else { 1 });
     }
-    assert!(series.buckets().len() <= reduce::BUCKETS);
-    assert!(series.width() > secs(1));
-    assert_eq!(series.highest(), Some(7));
-    assert_eq!(series.buckets().first().map(|bucket| bucket.min), Some(1));
+    assert!(other.len() <= reduce::BUCKETS);
+    assert!(other.width() > secs(1));
+    assert_eq!(other.highest(), Some(7));
+    assert_eq!(other.whole().first().map(|bucket| bucket.min), Some(1));
+    // A line of the graph: every second of the recent tier, two samples of one second in one
+    // bucket, across the edge of a chunk.
+    let mut drawn = Series::with_recent();
+    for second in 0..5000 {
+        drawn.push(secs(second), if second == 4321 { 7 } else { 1 });
+    }
+    drawn.push(Duration::from_millis(4_999_500), 9);
+    assert_eq!(drawn.highest(), Some(9));
+    let window: Vec<_> = drawn.between(secs(4320), secs(4322)).collect();
+    assert_eq!(window.len(), 3);
+    assert_eq!((window[1].0.max, window[1].1), (7, secs(1)));
+    assert_eq!(drawn.between(secs(598), secs(601)).count(), 4);
+    assert_eq!(drawn.at(secs(4321)).map(|(bucket, _)| bucket.max), Some(7));
+    assert_eq!(
+        drawn
+            .at(Duration::from_millis(4_321_500))
+            .map(|(bucket, _)| bucket.start),
+        Some(secs(4321))
+    );
+    let (last, _) = drawn.at(secs(9999)).unwrap();
+    assert_eq!((last.min, last.max), (1, 9));
+    assert!(Series::default().at(secs(1)).is_none());
+    // Three days: both tiers stay within their bounds, the oldest seconds in the whole run's tier.
+    let mut days = Series::with_recent();
+    for second in 0..3 * 24 * 3600 {
+        days.push(secs(second), i64::try_from(second % 977).unwrap());
+    }
+    let recent = usize::try_from(reduce::RECENT.as_secs()).unwrap();
+    assert!(
+        days.len() <= reduce::BUCKETS + recent + 600,
+        "{} buckets",
+        days.len()
+    );
+    let (old, width) = days.at(secs(3600)).unwrap();
+    assert!(
+        width > secs(60),
+        "an hour in, the whole run's tier: {width:?}"
+    );
+    let peak = (old.start.as_secs()..old.start.as_secs() + width.as_secs())
+        .map(|second| i64::try_from(second % 977).unwrap())
+        .max();
+    assert_eq!(Some(old.max), peak, "its peak kept");
+    let (now, width) = days.at(secs(3 * 24 * 3600 - 10)).unwrap();
+    assert_eq!((now.start, width), (secs(3 * 24 * 3600 - 10), secs(1)));
+    let spans: Vec<_> = days.between(secs(0), secs(3 * 24 * 3600)).collect();
+    assert!(
+        spans
+            .windows(2)
+            .all(|pair| pair[0].0.start < pair[1].0.start)
+    );
 }
 
 /// A sample at `at` with each CPU's clock in kHz and each CPU's throttle count and time in ms.
@@ -665,4 +716,164 @@ fn the_reducer_counts_throttling_once_a_core_and_each_steps_mean_clock() {
     // The next step starts its own.
     reducer.take(&event(secs(4), EventKind::Started));
     assert_eq!(reducer.snapshot(secs(4)).step_clock, None);
+}
+
+#[test]
+fn the_reducer_keeps_the_clock_of_each_kind() {
+    // CPU 1 is an efficiency core: the highest clock and each kind's mean.
+    let mut reducer =
+        reduce::Reducer::new(setup(), None).with_efficiency(std::collections::BTreeSet::from([1]));
+    reducer.take(&counted(secs(0), 4_000_000, &[]));
+    let snapshot = reducer.snapshot(secs(0));
+    for line in [
+        Line::HighestClock,
+        Line::PerformanceClock,
+        Line::EfficiencyClock,
+    ] {
+        assert_eq!(snapshot.latest.get(&line), Some(&4_000_000), "{line:?}");
+    }
+}
+
+/// The core `core` of the first package.
+const fn core(core: u32) -> engine::test::CoreRef {
+    engine::test::CoreRef { package: 0, core }
+}
+
+#[test]
+fn the_reducer_keeps_a_band_for_each_turn_and_round_and_the_throttling() {
+    // Core by Core: a band for each turn, the last open while it runs; throttling from its start.
+    let mut reducer = reduce::Reducer::new(setup(), None);
+    for event in [
+        event(secs(0), EventKind::Started),
+        event(
+            secs(1),
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(0),
+                cpus: vec![0],
+            },
+        ),
+        event(
+            secs(5),
+            EventKind::TurnEnded {
+                round: 0,
+                core: core(0),
+                cpus: vec![0],
+                completed: true,
+            },
+        ),
+        event(
+            secs(5),
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(1),
+                cpus: vec![1],
+            },
+        ),
+        event(secs(20), EventKind::Throttled { duration: secs(14) }),
+    ] {
+        reducer.take(&event);
+    }
+    let snapshot = reducer.snapshot(secs(20));
+    assert_eq!(
+        *snapshot.bands,
+        [
+            reduce::Band {
+                start: secs(1),
+                end: Some(secs(5)),
+                label: reduce::BandLabel::Turn(core(0)),
+            },
+            reduce::Band {
+                start: secs(5),
+                end: None,
+                label: reduce::BandLabel::Turn(core(1)),
+            },
+        ]
+    );
+    assert_eq!(*snapshot.throttles, [(secs(6), secs(14))]);
+    // The memory test: a band for each round, rounds of one report sharing its time, until the
+    // last of four.
+    let mut memory = setup();
+    memory.steps[0].layout = Some(engine::state::Layout::Memory {
+        threads: 2,
+        rounds: Some(4),
+        patterns: Vec::new(),
+    });
+    let mut reducer = reduce::Reducer::new(memory, None);
+    for event in [
+        event(secs(0), EventKind::Started),
+        event(
+            secs(10),
+            EventKind::MemoryTaken {
+                bytes: 1,
+                locked_bytes: 0,
+            },
+        ),
+        event(secs(30), EventKind::MemoryRound { first: 1, last: 1 }),
+        event(secs(70), EventKind::MemoryRound { first: 2, last: 3 }),
+    ] {
+        reducer.take(&event);
+    }
+    let rounds: Vec<_> = reducer
+        .snapshot(secs(70))
+        .bands
+        .iter()
+        .map(|band| {
+            (
+                band.start.as_secs(),
+                band.end.map(|end| end.as_secs()),
+                band.label,
+            )
+        })
+        .collect();
+    assert_eq!(
+        rounds,
+        [
+            (10, Some(30), reduce::BandLabel::Round(1)),
+            (30, Some(50), reduce::BandLabel::Round(2)),
+            (50, Some(70), reduce::BandLabel::Round(3)),
+            (70, None, reduce::BandLabel::Round(4)),
+        ]
+    );
+    reducer.take(&event(
+        secs(90),
+        EventKind::MemoryRound { first: 4, last: 4 },
+    ));
+    assert_eq!(
+        reducer.snapshot(secs(90)).bands.last().map(|band| band.end),
+        Some(Some(secs(90))),
+        "no fifth round"
+    );
+}
+
+#[test]
+fn the_bands_of_a_sequence_are_its_steps() {
+    let mut sequence = setup();
+    sequence.steps.push(sequence.steps[0].clone());
+    let mut reducer = reduce::Reducer::new(sequence, None);
+    for event in [
+        event(secs(0), EventKind::Started),
+        event(
+            secs(1),
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(0),
+                cpus: vec![0],
+            },
+        ),
+        event(secs(60), EventKind::Finished),
+        event(secs(61), EventKind::Started),
+    ] {
+        reducer.take(&event);
+    }
+    let steps: Vec<_> = reducer
+        .snapshot(secs(61))
+        .bands
+        .iter()
+        .map(|band| band.label)
+        .collect();
+    assert_eq!(
+        steps,
+        [reduce::BandLabel::Step(0), reduce::BandLabel::Step(1)]
+    );
 }

@@ -18,6 +18,8 @@
 mod card_part;
 mod cpu_chooser;
 mod cpu_map;
+pub(crate) mod graph;
+mod graph_card;
 mod interrupted_card;
 mod memory_card;
 mod package_card;
@@ -30,6 +32,7 @@ mod test_view;
 
 pub(crate) use cpu_chooser::CpuChooser;
 pub(crate) use cpu_map::CpuMap;
+pub(crate) use graph_card::GraphCard;
 pub(crate) use interrupted_card::InterruptedCard;
 pub(crate) use memory_card::MemoryCard;
 pub(crate) use package_card::PackageCard;

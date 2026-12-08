@@ -23,7 +23,7 @@
 //! every event and sample before it.
 
 use std::{
-    collections::BTreeMap,
+    collections::{BTreeMap, BTreeSet, VecDeque},
     sync::{Arc, mpsc},
     time::Duration,
 };
@@ -47,8 +47,15 @@ use super::runner::Returned;
 /// How often the main loop gets a snapshot, at most.
 pub(crate) const SNAPSHOT_EVERY: Duration = Duration::from_secs(1);
 
-/// How many buckets a series keeps before it merges them two by two.
+/// How many buckets of a series' recent tier one shared chunk holds: a snapshot copies the chunks'
+/// handles, not their buckets.
+const CHUNK: usize = 600;
+
+/// How many buckets the whole run's tier of a series keeps before it merges them two by two.
 pub(crate) const BUCKETS: usize = 1200;
+
+/// How long the recent tier of a series keeps every second.
+pub(crate) const RECENT: Duration = Duration::from_hours(2);
 
 /// What a series follows.
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -57,6 +64,26 @@ pub(crate) enum Line {
     Sensor(ChannelKind, SensorId),
     /// The mean clock of every logical CPU, in kHz.
     MeanClock,
+    /// The highest clock of a logical CPU, in kHz.
+    HighestClock,
+    /// The mean clock of the performance cores of a processor with two kinds, in kHz.
+    PerformanceClock,
+    /// The mean clock of its efficiency cores, in kHz.
+    EfficiencyClock,
+}
+
+impl Line {
+    /// Whether the graph may draw it: the temperatures, the power and the clocks keep every second
+    /// of the recent tier; the other sensors only the whole run's.
+    pub(crate) const fn drawn(&self) -> bool {
+        match self {
+            Self::Sensor(kind, _) => matches!(kind, ChannelKind::Temperature | ChannelKind::Power),
+            Self::MeanClock
+            | Self::HighestClock
+            | Self::PerformanceClock
+            | Self::EfficiencyClock => true,
+        }
+    }
 }
 
 /// The lowest and the highest value within one time bucket.
@@ -70,63 +97,214 @@ pub(crate) struct Bucket {
     pub(crate) max: i64,
 }
 
-/// A series over the whole run: buckets one second wide at first, twice as wide each time there
-/// are more than [`BUCKETS`], so the whole run fits and no peak is lost.
+/// A series over the whole run, in two tiers. The whole run's: buckets one second wide at first,
+/// twice as wide each time there are more than [`BUCKETS`], so the whole run fits in a bounded
+/// size and no peak is lost. For the lines the graph draws, the recent one too: every second of
+/// the last [`RECENT`], in shared chunks of [`CHUNK`] buckets so a snapshot copies the chunks'
+/// handles, not their buckets; older chunks are dropped.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Series {
     width: Duration,
-    buckets: Vec<Bucket>,
+    whole: Vec<Bucket>,
+    recent: Option<Recent>,
+    highest: Option<i64>,
+}
+
+/// The recent tier of a series: every second of the last [`RECENT`].
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+struct Recent {
+    sealed: VecDeque<Arc<[Bucket]>>,
+    open: Vec<Bucket>,
+}
+
+impl Recent {
+    /// The chunks, oldest first.
+    fn chunks(&self) -> impl Iterator<Item = &[Bucket]> {
+        self.sealed
+            .iter()
+            .map(|chunk| &chunk[..])
+            .chain(std::iter::once(&self.open[..]))
+    }
+
+    /// The start of its first bucket.
+    fn start(&self) -> Option<Duration> {
+        self.chunks()
+            .find_map(|chunk| chunk.first())
+            .map(|bucket| bucket.start)
+    }
+
+    /// Takes `value` in the second `start`, and drops the chunks older than [`RECENT`].
+    fn push(&mut self, start: Duration, value: i64) {
+        // A chunk is sealed only when a new second begins: the open one holds the last bucket.
+        if let Some(last) = self.open.last_mut()
+            && last.start == start
+        {
+            last.min = last.min.min(value);
+            last.max = last.max.max(value);
+            return;
+        }
+        if self.open.len() == CHUNK {
+            self.sealed
+                .push_back(Arc::from(std::mem::take(&mut self.open)));
+        }
+        self.open.push(Bucket {
+            start,
+            min: value,
+            max: value,
+        });
+        while self
+            .sealed
+            .front()
+            .and_then(|chunk| chunk.last())
+            .is_some_and(|last| last.start + RECENT < start)
+        {
+            self.sealed.pop_front();
+        }
+    }
+
+    /// The buckets that start from `from` to `to`, both included, oldest first.
+    fn between(&self, from: Duration, to: Duration) -> impl Iterator<Item = &Bucket> {
+        self.chunks()
+            .filter(move |chunk| {
+                chunk.first().is_some_and(|first| first.start <= to)
+                    && chunk.last().is_some_and(|last| last.start >= from)
+            })
+            .flat_map(move |chunk| {
+                let low = chunk.partition_point(|bucket| bucket.start < from);
+                let high = chunk.partition_point(|bucket| bucket.start <= to);
+                &chunk[low..high]
+            })
+    }
+
+    /// The last bucket that starts at or before `at`.
+    fn at(&self, at: Duration) -> Option<&Bucket> {
+        let chunk = self
+            .chunks()
+            .filter(|chunk| chunk.first().is_some_and(|first| first.start <= at))
+            .last()?;
+        let index = chunk.partition_point(|bucket| bucket.start <= at);
+        index.checked_sub(1).map(|index| &chunk[index])
+    }
+
+    /// How many buckets.
+    fn len(&self) -> usize {
+        self.chunks().map(<[Bucket]>::len).sum()
+    }
 }
 
 impl Default for Series {
     fn default() -> Self {
         Self {
             width: Duration::from_secs(1),
-            buckets: Vec::new(),
+            whole: Vec::new(),
+            recent: None,
+            highest: None,
         }
     }
 }
 
+/// A bucket and how long it lasts.
+pub(crate) type Span = (Bucket, Duration);
+
 impl Series {
-    /// The buckets, oldest first.
-    pub(crate) fn buckets(&self) -> &[Bucket] {
-        &self.buckets
+    /// A series of a line the graph draws: with its recent tier.
+    pub(crate) fn with_recent() -> Self {
+        Self {
+            recent: Some(Recent::default()),
+            ..Self::default()
+        }
     }
 
-    /// The width of a bucket.
+    /// Where the recent tier starts; none without one.
+    fn recent_start(&self) -> Option<Duration> {
+        self.recent.as_ref().and_then(Recent::start)
+    }
+
+    /// The buckets that overlap `from` to `to`, oldest first, each with how long it lasts: the
+    /// whole run's before the recent tier, the recent tier's after.
+    pub(crate) fn between(&self, from: Duration, to: Duration) -> impl Iterator<Item = Span> {
+        let cut = self.recent_start();
+        let width = self.width;
+        let whole = self
+            .whole
+            .iter()
+            .filter(move |bucket| {
+                cut.is_none_or(|cut| bucket.start < cut)
+                    && bucket.start <= to
+                    && bucket.start + width > from
+            })
+            .map(move |bucket| (*bucket, width));
+        let recent = self
+            .recent
+            .iter()
+            .flat_map(move |recent| recent.between(from, to))
+            .map(|bucket| (*bucket, Duration::from_secs(1)));
+        whole.chain(recent)
+    }
+
+    /// The bucket that holds `at`, or the last one before it, with how long it lasts.
+    pub(crate) fn at(&self, at: Duration) -> Option<Span> {
+        if let Some(recent) = &self.recent
+            && recent.start().is_some_and(|start| start <= at)
+        {
+            return recent
+                .at(at)
+                .map(|bucket| (*bucket, Duration::from_secs(1)));
+        }
+        let index = self.whole.partition_point(|bucket| bucket.start <= at);
+        index
+            .checked_sub(1)
+            .map(|index| (self.whole[index], self.width))
+    }
+
+    /// The whole run's buckets, oldest first.
+    pub(crate) fn whole(&self) -> &[Bucket] {
+        &self.whole
+    }
+
+    /// The width of a bucket of the whole run's tier.
     pub(crate) const fn width(&self) -> Duration {
         self.width
     }
 
+    /// How many buckets it keeps, in both tiers.
+    pub(crate) fn len(&self) -> usize {
+        self.whole.len() + self.recent.as_ref().map_or(0, Recent::len)
+    }
+
     /// The highest value of the series.
-    pub(crate) fn highest(&self) -> Option<i64> {
-        self.buckets.iter().map(|bucket| bucket.max).max()
+    pub(crate) const fn highest(&self) -> Option<i64> {
+        self.highest
     }
 
     /// Takes `value` at `at`.
     pub(crate) fn push(&mut self, at: Duration, value: i64) {
+        self.highest = Some(self.highest.map_or(value, |highest| highest.max(value)));
+        if let Some(recent) = &mut self.recent {
+            recent.push(Duration::from_secs(at.as_secs()), value);
+        }
         let start = bucket_start(at, self.width);
-        match self.buckets.last_mut() {
+        match self.whole.last_mut() {
             Some(last) if last.start == start => {
                 last.min = last.min.min(value);
                 last.max = last.max.max(value);
             }
-            Some(_) | None => self.buckets.push(Bucket {
+            Some(_) | None => self.whole.push(Bucket {
                 start,
                 min: value,
                 max: value,
             }),
         }
-        if self.buckets.len() > BUCKETS {
+        if self.whole.len() > BUCKETS {
             self.widen();
         }
     }
 
-    /// Doubles the width: the buckets that fall into one wider bucket are merged.
+    /// Doubles the whole run's width: the buckets that fall into one wider bucket are merged.
     fn widen(&mut self) {
         self.width *= 2;
-        let mut merged: Vec<Bucket> = Vec::with_capacity(self.buckets.len() / 2 + 1);
-        for bucket in self.buckets.drain(..) {
+        let mut merged: Vec<Bucket> = Vec::with_capacity(self.whole.len() / 2 + 1);
+        for bucket in self.whole.drain(..) {
             let start = bucket_start(bucket.start, self.width);
             match merged.last_mut() {
                 Some(last) if last.start == start => {
@@ -136,7 +314,7 @@ impl Series {
                 Some(_) | None => merged.push(Bucket { start, ..bucket }),
             }
         }
-        self.buckets = merged;
+        self.whole = merged;
     }
 }
 
@@ -213,6 +391,10 @@ pub(crate) struct Snapshot {
     /// The throttling the processor counted since the run's first sample; none where it counts
     /// none.
     pub(crate) throttled: Option<Throttled>,
+    /// The phases of the run, oldest first, shared with the reducer until it adds one.
+    pub(crate) bands: Arc<Vec<Band>>,
+    /// Each episode of throttling: its start and how long, shared likewise.
+    pub(crate) throttles: Arc<Vec<(Duration, Duration)>>,
     /// The samples taken so far.
     pub(crate) samples: u64,
 }
@@ -224,6 +406,28 @@ pub(crate) struct Throttled {
     pub(crate) events: u64,
     /// The time throttled.
     pub(crate) time: Duration,
+}
+
+/// What a phase band of the graph is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum BandLabel {
+    /// A Core by Core turn of this core.
+    Turn(engine::test::CoreRef),
+    /// A memory round, from 1.
+    Round(u64),
+    /// A step of a sequence, from 0.
+    Step(usize),
+}
+
+/// A phase of the run, shaded in the graph: a turn, a memory round, or a sequence's step.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Band {
+    /// Its start, into the run.
+    pub(crate) start: Duration,
+    /// Its end; none while it goes on.
+    pub(crate) end: Option<Duration>,
+    /// What.
+    pub(crate) label: BandLabel,
 }
 
 /// Keeps what results need from every event and sample of a run.
@@ -243,6 +447,11 @@ pub(crate) struct Reducer {
     /// first logical CPU.
     throttle_base: BTreeMap<u32, (u64, u64)>,
     throttled: Option<Throttled>,
+    /// The logical CPUs of the efficiency cores, on a processor with two kinds.
+    efficiency: BTreeSet<u32>,
+    bands: Arc<Vec<Band>>,
+    /// Each episode of throttling: its start and how long.
+    throttles: Arc<Vec<(Duration, Duration)>>,
 }
 
 impl Reducer {
@@ -261,7 +470,18 @@ impl Reducer {
             step_clock: None,
             throttle_base: BTreeMap::new(),
             throttled: None,
+            efficiency: BTreeSet::new(),
+            bands: Arc::default(),
+            throttles: Arc::default(),
         }
+    }
+
+    /// The same, on a processor whose efficiency cores are the logical CPUs `efficiency`: it
+    /// keeps the mean clock of each kind.
+    #[must_use]
+    pub(crate) fn with_efficiency(mut self, efficiency: BTreeSet<u32>) -> Self {
+        self.efficiency = efficiency;
+        self
     }
 
     /// Takes one event of the run.
@@ -276,6 +496,105 @@ impl Reducer {
             // Each step starts with its own: its mean clock starts again.
             self.started.get_or_insert(event.at);
             self.step_clock = None;
+        }
+        self.phases(event);
+    }
+
+    /// Takes the phases and the throttling of `event`, for the graph: in a sequence only its
+    /// steps, else the turns of Core by Core or the rounds of the memory test.
+    fn phases(&mut self, event: &RunEvent) {
+        let at = event.at;
+        let sequence = self.state.setup().steps.len() > 1;
+        match &event.kind {
+            EventKind::Started if sequence => {
+                if let Some(step) = self.state.step() {
+                    self.open_band(at, BandLabel::Step(step));
+                }
+            }
+            EventKind::TurnStarted { core, .. } if !sequence => {
+                self.open_band(at, BandLabel::Turn(*core));
+            }
+            EventKind::TurnEnded { .. } if !sequence => self.close_band(at),
+            EventKind::MemoryTaken { .. } if !sequence => self.open_band(at, BandLabel::Round(1)),
+            EventKind::MemoryRound { first, last } if !sequence => self.rounds(at, *first, *last),
+            EventKind::Throttled { duration } => {
+                Arc::make_mut(&mut self.throttles).push((at.saturating_sub(*duration), *duration));
+            }
+            EventKind::Finished | EventKind::Interrupted => self.close_band(at),
+            EventKind::Started
+            | EventKind::Sample(_)
+            | EventKind::EngineStarted { .. }
+            | EventKind::Verified { .. }
+            | EventKind::TurnStarted { .. }
+            | EventKind::TurnEnded { .. }
+            | EventKind::MemoryPreparing { .. }
+            | EventKind::MemoryTaken { .. }
+            | EventKind::MemoryProgress { .. }
+            | EventKind::MemoryRound { .. }
+            | EventKind::Error(_)
+            | EventKind::Ended { .. }
+            | EventKind::Stopping(_)
+            | EventKind::Aborted(_)
+            | EventKind::Settled(_)
+            | EventKind::SwitchedToBattery
+            | EventKind::SelfTests(_) => {}
+        }
+    }
+
+    /// Opens a band at `at`, closing the one before.
+    fn open_band(&mut self, at: Duration, label: BandLabel) {
+        self.close_band(at);
+        Arc::make_mut(&mut self.bands).push(Band {
+            start: at,
+            end: None,
+            label,
+        });
+    }
+
+    /// Closes the band that goes on, at `at`.
+    fn close_band(&mut self, at: Duration) {
+        if self.bands.last().is_some_and(|band| band.end.is_none())
+            && let Some(band) = Arc::make_mut(&mut self.bands).last_mut()
+        {
+            band.end = Some(at.max(band.start));
+        }
+    }
+
+    /// Memory rounds `first` to `last` ended at `at`: one report can cover several, which share
+    /// its time evenly; the next round opens unless the last one is done.
+    fn rounds(&mut self, at: Duration, first: u64, last: u64) {
+        let start = match self.bands.last() {
+            Some(band) => band.end.unwrap_or(band.start),
+            None => at,
+        };
+        if self.bands.last().is_some_and(|band| band.end.is_none()) {
+            Arc::make_mut(&mut self.bands).pop();
+        }
+        let count = u32::try_from(last.saturating_sub(first) + 1).unwrap_or(u32::MAX);
+        let share = at.saturating_sub(start) / count;
+        let mut from = start;
+        for round in first..=last {
+            let to = if round == last { at } else { from + share };
+            Arc::make_mut(&mut self.bands).push(Band {
+                start: from,
+                end: Some(to),
+                label: BandLabel::Round(round),
+            });
+            from = to;
+        }
+        let rounds = self.state.setup().steps.first().and_then(|step| {
+            if let Some(engine::state::Layout::Memory { rounds, .. }) = &step.layout {
+                *rounds
+            } else {
+                None
+            }
+        });
+        if rounds.is_none_or(|rounds| last < rounds) {
+            Arc::make_mut(&mut self.bands).push(Band {
+                start: at,
+                end: None,
+                label: BandLabel::Round(last + 1),
+            });
         }
     }
 
@@ -301,12 +620,36 @@ impl Reducer {
         {
             let mut sum: u64 = 0;
             let mut count: u64 = 0;
+            let mut highest: Option<u64> = None;
+            // The sum and the count of the performance cores, then of the efficiency cores.
+            let mut kinds = [(0_u64, 0_u64); 2];
             for clock in cpus {
                 let khz = clock.current.value().map(|current| current.khz);
                 self.cpus.entry(clock.id).or_default().clock_khz = khz;
                 if let Some(khz) = khz {
                     sum += khz;
                     count += 1;
+                    highest = Some(highest.map_or(khz, |highest| highest.max(khz)));
+                    let kind = &mut kinds[usize::from(self.efficiency.contains(&clock.id))];
+                    kind.0 += khz;
+                    kind.1 += 1;
+                }
+            }
+            if let Some(highest) = highest {
+                self.push(
+                    Line::HighestClock,
+                    at,
+                    i64::try_from(highest).unwrap_or(i64::MAX),
+                );
+            }
+            if !self.efficiency.is_empty() {
+                for (line, (sum, count)) in [Line::PerformanceClock, Line::EfficiencyClock]
+                    .into_iter()
+                    .zip(kinds)
+                {
+                    if let Some(mean) = sum.checked_div(count) {
+                        self.push(line, at, i64::try_from(mean).unwrap_or(i64::MAX));
+                    }
                 }
             }
             if let Some(mean) = sum.checked_div(count) {
@@ -373,7 +716,16 @@ impl Reducer {
 
     /// Takes `value` of `line` at `at`.
     fn push(&mut self, line: Line, at: Duration, value: i64) {
-        self.lines.entry(line.clone()).or_default().push(at, value);
+        self.lines
+            .entry(line.clone())
+            .or_insert_with(|| {
+                if line.drawn() {
+                    Series::with_recent()
+                } else {
+                    Series::default()
+                }
+            })
+            .push(at, value);
         self.statistics
             .entry(line.clone())
             .and_modify(|statistic| statistic.push(value))
@@ -405,6 +757,8 @@ impl Reducer {
             samples: self.samples,
             step_clock: self.step_clock,
             throttled: self.throttled,
+            bands: Arc::clone(&self.bands),
+            throttles: Arc::clone(&self.throttles),
         }
     }
 }

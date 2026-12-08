@@ -86,6 +86,8 @@ mod imp {
         #[template_child]
         pub columns: TemplateChild<gtk::Grid>,
         #[template_child]
+        pub graph_card: TemplateChild<crate::widgets::GraphCard>,
+        #[template_child]
         pub left_column: TemplateChild<gtk::Box>,
         #[template_child]
         pub map: TemplateChild<crate::widgets::CpuMap>,
@@ -127,6 +129,7 @@ mod imp {
             <crate::widgets::CpuMap as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::MemoryCard as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::PackageCard as gtk::prelude::StaticTypeExt>::ensure_type();
+            <crate::widgets::GraphCard as gtk::prelude::StaticTypeExt>::ensure_type();
             klass.bind_template();
         }
 
@@ -283,6 +286,7 @@ impl RunView {
         imp.right_column
             .set_width_request(if narrow { -1 } else { RIGHT_COLUMN });
         imp.map.set_narrow(narrow);
+        imp.graph_card.set_narrow(narrow);
         imp.verdict_card.set_orientation(orientation);
         imp.badge.set_halign(if narrow {
             gtk::Align::Start
@@ -322,6 +326,16 @@ impl RunView {
         };
         imp.pinned_card.set_visible(card);
         imp.no_sensors.set_visible(note);
+    }
+
+    /// Shows the graph's `input`; none hides the card.
+    pub(crate) fn set_graph(&self, input: Option<crate::run_view_model::graph::GraphInput>) {
+        self.imp().graph_card.set_input(input);
+    }
+
+    /// The graph card.
+    pub(crate) fn graph_card(&self) -> crate::widgets::GraphCard {
+        self.imp().graph_card.get()
     }
 
     /// The package card, for the checks.

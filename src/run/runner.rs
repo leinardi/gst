@@ -18,6 +18,7 @@
 //! so the window cannot tell one from the other.
 
 use std::{
+    collections::BTreeSet,
     io,
     path::PathBuf,
     sync::{Arc, atomic::AtomicBool, mpsc},
@@ -181,8 +182,9 @@ impl Clock for ScaledClock {
 }
 
 /// Starts `runner` as the application's run `run`: the run's thread and the reducer's, which
-/// hands every message to `send` until it says the main loop no longer listens. `stop` is the
-/// run's stop.
+/// hands every message to `send` until it says the main loop no longer listens. `efficiency` are
+/// the logical CPUs of the efficiency cores, on a processor with two kinds; `stop` is the run's
+/// stop.
 ///
 /// # Errors
 ///
@@ -190,6 +192,7 @@ impl Clock for ScaledClock {
 pub(crate) fn start(
     run: u64,
     runner: Runner,
+    efficiency: BTreeSet<u32>,
     stop: Arc<Stop>,
     send: impl Fn(Message) -> bool + Send + 'static,
 ) -> io::Result<()> {
@@ -217,6 +220,7 @@ pub(crate) fn start(
             player.clock(),
         ),
     };
+    let reducer = reducer.with_efficiency(efficiency);
     let reducer_clock = Arc::clone(&clock);
     let reducing = thread::Builder::new()
         .name("gst-run-reduce".to_owned())

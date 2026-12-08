@@ -29,7 +29,7 @@ use engine::{
 };
 
 use crate::{
-    run_view_model::{cards::CardsFrame, map::MapFrame},
+    run_view_model::{cards::CardsFrame, graph::GraphFrame, map::MapFrame},
     words::{kinds, sequences},
 };
 
@@ -70,6 +70,8 @@ pub(crate) struct Outline {
     pub(crate) map: Option<Arc<MapFrame>>,
     /// The machine the package, memory and pinned cards are drawn on; none likewise.
     pub(crate) cards: Option<Arc<CardsFrame>>,
+    /// The machine the graph is drawn on; none likewise.
+    pub(crate) graph: Option<Arc<GraphFrame>>,
 }
 
 impl Outline {
@@ -81,13 +83,16 @@ impl Outline {
             .zip(&planned.plans)
             .map(|(test, plan)| step(test, plan))
             .collect();
+        let map = MapFrame::new(snapshot);
+        let cards = CardsFrame::new(snapshot, &planned.info.safety);
         Self {
             steps,
             sequence: !matches!(request.origin, Origin::Test(_)),
             started_unix_ms: planned.info.started_unix_ms,
             request: Some(request.clone()),
-            map: Some(Arc::new(MapFrame::new(snapshot))),
-            cards: Some(Arc::new(CardsFrame::new(snapshot, &planned.info.safety))),
+            graph: Some(Arc::new(GraphFrame::new(&cards, &map))),
+            map: Some(Arc::new(map)),
+            cards: Some(Arc::new(cards)),
         }
     }
 
@@ -114,6 +119,7 @@ impl Outline {
             request: None,
             map: None,
             cards: None,
+            graph: None,
         }
     }
 

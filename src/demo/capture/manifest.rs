@@ -22,6 +22,9 @@ use std::fmt;
 
 use crate::demo::{Machine, Milestone, State, controls::Style};
 
+/// The scenario of the graph's shots: the run view scrolled to its graph card.
+pub(crate) const GRAPH: &str = "graph";
+
 /// One state of the manifest and the machines it is captured on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Entry {
@@ -41,7 +44,9 @@ pub(crate) struct Entry {
 /// "Undervolt Check" on each machine; the warnings (task 11) show All Cores on each machine with
 /// Power Saver on and the laptops on battery or the others loaded. The run view (M4b, task 5)
 /// shows the run states, 5 to 12, on each machine; its cards (task 7) add the data cases "value
-/// missing" on E and "limit unknown" on A and D, as named scenarios of state 7 (`State::RUNNING`).
+/// missing" on E and "limit unknown" on A and D, as named scenarios of state 7 (`State::RUNNING`); the
+/// graph (task 8) adds the run view scrolled to its graph in states 7, 8 and 10 on each machine and
+/// in state 19 on A.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -90,10 +95,22 @@ pub(crate) const MANIFEST: &[Entry] = &[
         machines: &[Machine::Desktop, Machine::Workstation],
         scenario: Some("limit-unknown"),
     },
+    // The graph (task 8), scrolled into view: running, running with errors, passed, and the
+    // Cooling run that did not settle (always on A).
+    Entry {
+        state: State::RUNNING,
+        machines: &Machine::ALL,
+        scenario: Some(GRAPH),
+    },
     Entry {
         state: State::FAILING,
         machines: &Machine::ALL,
         scenario: None,
+    },
+    Entry {
+        state: State::FAILING,
+        machines: &Machine::ALL,
+        scenario: Some(GRAPH),
     },
     Entry {
         state: State::STOPPING,
@@ -104,6 +121,11 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::PASSED,
         machines: &Machine::ALL,
         scenario: None,
+    },
+    Entry {
+        state: State::PASSED,
+        machines: &Machine::ALL,
+        scenario: Some(GRAPH),
     },
     Entry {
         state: State::FAILED,
@@ -129,6 +151,11 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::UNAVAILABLE,
         machines: &[Machine::Virtual],
         scenario: None,
+    },
+    Entry {
+        state: State::NOT_SETTLED,
+        machines: &[Machine::Desktop],
+        scenario: Some(GRAPH),
     },
 ];
 

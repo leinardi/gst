@@ -50,6 +50,15 @@ pub(crate) struct MapFrame {
 }
 
 impl MapFrame {
+    /// The logical CPUs of the efficiency cores, on a processor with two kinds; else none.
+    pub(crate) fn efficiency(&self) -> std::collections::BTreeSet<u32> {
+        self.layout
+            .cells()
+            .filter(|(core, _)| core.kind == Some(CoreKind::Efficiency))
+            .map(|(_, cell)| cell.cpu)
+            .collect()
+    }
+
     /// The frame of the machine `snapshot` describes.
     pub(crate) fn new(snapshot: &machine::Snapshot) -> Self {
         let has_clock = snapshot

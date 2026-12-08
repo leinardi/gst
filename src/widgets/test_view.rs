@@ -63,6 +63,8 @@ mod imp {
         pub pages: TemplateChild<gtk::Stack>,
         #[template_child]
         pub run_view: TemplateChild<RunView>,
+        /// Where a shot last scrolled the run view.
+        pub(super) scrolled_to: Cell<Option<f64>>,
         #[template_child]
         pub content: TemplateChild<gtk::Box>,
         #[template_child]

@@ -3,6 +3,7 @@
 blueprint_files = [
     'ui/cpu-chooser.blp',
     'ui/cpu-map.blp',
+    'ui/graph-card.blp',
     'ui/interrupted-card.blp',
     'ui/memory-card.blp',
     'ui/package-card.blp',

@@ -909,6 +909,150 @@ fn the_cpu_map_follows_the_run_and_draws_in_time() {
     window.destroy();
 }
 
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_graph_follows_its_view_and_draws_in_time() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::new(7).expect("state 7, “6 · Running”"),
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    let run = app.stress_run().clone();
+    let view = window.test_view();
+    let card = view.run_view().graph_card();
+    let graph = card.graph().clone();
+    until(
+        Duration::from_secs(30),
+        "the graph of state 7, “6 · Running”, on A",
+        || {
+            at(&app, Machine::Desktop, 7)
+                && app.demo_run_at_moment()
+                && run.lifecycle() == Lifecycle::Live
+                && view.shows_run_completely()
+                && graph.input().is_some()
+                && window.is_mapped()
+        },
+    );
+    until(
+        Duration::from_secs(10),
+        "the run view scrolled to its graph",
+        || view.scroll_run_view(true),
+    );
+    // 28 min in: the whole run and the last 5 minutes, no strip, the run's turns, no mark.
+    let (names, back, caption) = card.bar();
+    assert_eq!(names, ["whole-run", "five-minutes"]);
+    assert!(!back);
+    assert_eq!(caption, "Point at the graph for the values at a moment.");
+    let bands = graph.input().as_ref().map_or(0, |input| input.bands.len());
+    assert!(bands >= 10, "a band for each turn so far: {bands}");
+    // 5 minutes: the strip, then a click on it moves the view back and brings "Back to Now".
+    card.choose_range("five-minutes");
+    let (_, back, caption) = card.bar();
+    assert!(!back);
+    assert!(
+        caption.starts_with("The strip above shows the whole run"),
+        "{caption}"
+    );
+    graph.click_strip(0.2);
+    assert!(graph.view().end.is_some(), "the view moved back");
+    assert!(card.bar().1, "Back to Now is shown");
+    graph.point_at(Some(0.5));
+    assert!(graph.reads_out());
+    shoot(&window, "graph-a-moved-back");
+    card.click_back_to_now();
+    assert_eq!(graph.view().end, None);
+    assert!(!card.bar().1, "Back to Now is gone");
+    graph.point_at(None);
+    // Once the run is done "Back to Now" never shows, and the strip and the readout still work.
+    run.stop(StopRequest::User);
+    until(Duration::from_secs(30), "the run's verdict", || {
+        run.lifecycle() == Lifecycle::Ended
+            && view.shows_run_completely()
+            && graph.input().as_ref().is_some_and(|input| !input.live)
+    });
+    graph.click_strip(0.3);
+    assert!(graph.view().end.is_some());
+    assert!(!card.bar().1, "no Back to Now on a finished run");
+    graph.point_at(Some(0.7));
+    assert!(graph.reads_out());
+    shoot(&window, "graph-a-done");
+    graph.point_at(None);
+    // Nothing changes: no frame is drawn.
+    pass(Duration::from_millis(500));
+    let paints = Rc::new(Cell::new(0_u32));
+    let clock = window.frame_clock().expect("the window's frame clock");
+    let counting = clock.connect_after_paint({
+        let paints = paints.clone();
+        move |_| paints.set(paints.get() + 1)
+    });
+    pass(Duration::from_secs(2));
+    clock.disconnect(counting);
+    assert_eq!(paints.get(), 0, "frames drawn while nothing changed");
+    measure_eight_hours(&window, &card, &graph);
+    window.destroy();
+}
+
+/// How long an 8-hour run on A's 32 CPUs, with 4,800 phases, takes to draw in `card`, in each
+/// range and with the readout.
+fn measure_eight_hours(
+    window: &Window,
+    card: &crate::widgets::GraphCard,
+    graph: &crate::widgets::graph::Graph,
+) {
+    let mut long = graph.input().clone().expect("the graph's input");
+    long.length = Duration::from_hours(8);
+    long.samples += 1;
+    for (line, series) in &mut long.lines {
+        let base = series.whole().first().map_or(50_000, |bucket| bucket.max);
+        let mut eight = crate::run::Series::with_recent();
+        for second in 0..8 * 3600_u64 {
+            let wave = i64::try_from(second % 600).unwrap_or(0) * 10;
+            eight.push(Duration::from_secs(second), base + wave);
+        }
+        *series = eight;
+        let _ = line;
+    }
+    // A memory round every 6 s: 4,800 bands, as a long run of short rounds or turns has.
+    long.bands = std::sync::Arc::new(
+        (0..4800_u64)
+            .map(|round| crate::run::Band {
+                start: Duration::from_secs(round * 6),
+                end: Some(Duration::from_secs(round * 6 + 6)),
+                label: crate::run::BandLabel::Round(round + 1),
+            })
+            .collect(),
+    );
+    measure(window, "an 8-hour graph drawn, the whole run", &|| {
+        card.set_input(Some(long.clone()));
+    });
+    measure(window, "an 8-hour graph drawn, the last hour", &|| {
+        card.choose_range("last-hour");
+    });
+    measure(window, "an 8-hour graph drawn, the last 5 minutes", &|| {
+        card.choose_range("five-minutes");
+    });
+    measure(
+        window,
+        "an 8-hour graph drawn, the whole run again",
+        &|| {
+            card.choose_range("whole-run");
+        },
+    );
+    measure(window, "an 8-hour graph's readout moved", &|| {
+        graph.point_at(Some(0.4));
+    });
+    shoot(window, "graph-8-hours");
+}
+
 /// Prints how long `change` takes, and how long the window's next frame works from its layout
 /// to its paint: the change and that frame are what one update costs, the wait for the frame
 /// left out.
@@ -917,6 +1061,15 @@ fn measure(window: &Window, what: &str, change: &dyn Fn()) {
     let painted = Rc::new(Cell::new(None));
     let clock = window.frame_clock().expect("the window's frame clock");
     let layout = clock.connect_layout({
+        let laid_out = laid_out.clone();
+        move |_| {
+            if laid_out.get().is_none() {
+                laid_out.set(Some(glib::monotonic_time()));
+            }
+        }
+    });
+    // A frame that only draws, as the graph's readout, has no layout: it starts at its paint.
+    let painting = clock.connect_paint({
         let laid_out = laid_out.clone();
         move |_| {
             if laid_out.get().is_none() {
@@ -940,6 +1093,7 @@ fn measure(window: &Window, what: &str, change: &dyn Fn()) {
         painted.get().is_some()
     });
     clock.disconnect(layout);
+    clock.disconnect(painting);
     clock.disconnect(paint);
     let span = |from: i64, to: i64| Duration::from_micros(u64::try_from(to - from).unwrap_or(0));
     let (laid_out, painted) = (

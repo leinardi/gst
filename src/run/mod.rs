@@ -52,10 +52,13 @@ pub(crate) use outline::{Outline, StepOutline};
 pub(crate) use reduce::CpuLatest;
 #[cfg(test)]
 pub(crate) use reduce::Throttled;
-pub(crate) use reduce::{Line, Snapshot, Statistic};
+pub(crate) use reduce::{Band, BandLabel, Line, Series, Snapshot, Statistic};
 pub(crate) use runner::{Play, Returned, Runner};
 
-use crate::{machine_source::MachineSource, paths::Paths, start, words::run::verdict};
+use crate::{
+    machine_source::MachineSource, paths::Paths, run_view_model::map::MapFrame, start,
+    words::run::verdict,
+};
 
 /// Where a run is in its life, apart from its phase.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, glib::Enum)]
@@ -325,7 +328,13 @@ impl StressRun {
         let imp = self.imp();
         let number = self.number();
         let setup = runner.setup();
-        imp.outline.replace(runner.outline());
+        let outline = runner.outline();
+        let efficiency = outline
+            .map
+            .as_deref()
+            .map(MapFrame::efficiency)
+            .unwrap_or_default();
+        imp.outline.replace(outline);
         imp.titles.replace(
             setup
                 .steps
@@ -338,7 +347,7 @@ impl StressRun {
             return;
         };
         let (sender, receiver) = async_channel::unbounded();
-        let started = runner::start(number, runner, stop, move |message| {
+        let started = runner::start(number, runner, efficiency, stop, move |message| {
             sender.send_blocking(message).is_ok()
         });
         if let Err(error) = started {

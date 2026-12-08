@@ -230,6 +230,27 @@
   color: var(--dimmed-fg-color);
 }
 
+/* The graph's colours, read from hidden children of the drawing. */
+graph > .graph-accent {
+  color: var(--accent-color);
+}
+
+graph > .graph-second {
+  color: var(--purple-3);
+}
+
+graph > .graph-error {
+  color: var(--error-color);
+}
+
+graph > .graph-warning {
+  color: var(--warning-color);
+}
+
+graph > .graph-readout {
+  color: var(--popover-bg-color);
+}
+
 temperature-bar {
   min-height: 8px;
   color: var(--accent-color);
