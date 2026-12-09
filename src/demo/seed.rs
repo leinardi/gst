@@ -299,6 +299,7 @@ fn write_run(
         started_unix_ms: run.started_unix_ms,
         versions: BTreeMap::from([("gst".to_owned(), config::VERSION.to_owned())]),
         origin: run.origin,
+        sensors: engine::session::SensorChoice::default(),
     };
     let planned = Planned::new(&request, snapshot, inventory, mask);
     let mut recorder = Recorder::create(runs, &planned.info)?;

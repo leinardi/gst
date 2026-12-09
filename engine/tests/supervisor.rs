@@ -1761,6 +1761,8 @@ fn laptop(mains: bool) -> Power {
         current_ua: none(),
         voltage_uv: none(),
         power_uw: none(),
+        capacity: none(),
+        path: none(),
     };
     Power {
         supplies: Reading::Value(vec![supply("AC", "Mains"), supply("BAT0", "Battery")]),

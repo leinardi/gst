@@ -226,6 +226,8 @@ fn demo_conditions(machine: Machine, switches: &Switches, polled: Polled) -> saf
         current_ua: Reading::NoValue(Reason::NoSuchFile),
         voltage_uv: Reading::NoValue(Reason::NoSuchFile),
         power_uw: Reading::NoValue(Reason::NoSuchFile),
+        capacity: Reading::NoValue(Reason::NoSuchFile),
+        path: Reading::NoValue(Reason::NoSuchFile),
     };
     // "On Battery" works on the laptops B and C only (ui.md 849).
     let power = machine.laptop().then(|| {

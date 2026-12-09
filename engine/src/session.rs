@@ -43,7 +43,7 @@ use crate::{
     inventory::{CpuMask, Inventory},
     lock::{self, AcquireError, ActiveRun},
     plan::{self, Plan, Span, Unavailable},
-    record::{self, Origin, Recorder, RunInfo, SaveError, WriterDone},
+    record::{self, Origin, Recorder, RunInfo, RunSensors, SaveError, WriterDone},
     safety::{self, Safety, TemperaturePreference},
     sequence::OnFailure,
     state::{Layout, Outcome, Setup, StepSetup},
@@ -81,6 +81,28 @@ pub struct Request {
     pub versions: BTreeMap<String, String>,
     /// Where the run came from, kept in its record.
     pub origin: Origin,
+    /// The user's pinned sensors and derived pair; the run's sensors are decided from them on
+    /// the snapshot it is planned on ([`RunSensors::decide`]) and kept in its record. Left out of
+    /// the serialised request when empty.
+    #[serde(skip_serializing_if = "SensorChoice::is_empty")]
+    pub sensors: SensorChoice,
+}
+
+/// The sensor settings a run starts with: the user's pins and derived pair.
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct SensorChoice {
+    /// The pinned sensors, in the order they were pinned.
+    pub pinned: Vec<SensorId>,
+    /// The derived power pair, while derived power is set up.
+    pub derived: Option<machine::derived::Pair>,
+}
+
+impl SensorChoice {
+    /// Whether nothing is pinned and no pair is set up.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.pinned.is_empty() && self.derived.is_none()
+    }
 }
 
 /// A run planned on this machine.
@@ -152,6 +174,11 @@ impl Planned {
             started_unix_ms: request.started_unix_ms,
             versions: request.versions.clone(),
             origin: Some(request.origin),
+            sensors: Some(RunSensors::decide(
+                snapshot,
+                &request.sensors.pinned,
+                request.sensors.derived.as_ref(),
+            )),
             snapshot: serde_json::to_value(snapshot).unwrap_or_else(|error| {
                 tracing::warn!(%error, "the snapshot could not be serialised for the record");
                 serde_json::Value::Null

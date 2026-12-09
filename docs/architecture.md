@@ -98,7 +98,8 @@ is as good as a live one. That is the seam for tests and for the demo mode.
 | `load` | `/proc/stat` | The time counters per logical CPU; utilisation is the difference of two readings |
 | `sensors` | `/sys/class/hwmon` | Every device and channel, with label, value and limits |
 | `counters` | `thermal_throttle`, `/proc/interrupts`, EDAC, machine-check | Throttling and hardware errors the kernel counted |
-| `power` | `power_supply`, powercap | On mains or battery; configured power limits where they are readable |
+| `power` | `power_supply`, powercap | On mains or battery, a battery's charge, each supply's directory; configured power limits where they are readable |
+| `derived` | `sensors`, `power` | What derived power is on the machine (`offer`), the one rule for the processor's power channel (`eligible_power`), and the product of the user's pair (`value`) |
 | `memory` | `/proc/meminfo`, `/proc/pressure`, the udev database, SPD EEPROM files | Totals, swap, pressure; one entry per slot; what a module declares about itself |
 | `spd` | bytes from `memory` | Decoder for DDR4 and DDR5 SPD, XMP and EXPO; pure functions over a byte slice |
 | `system` | `/sys/class/dmi/id`, `os-release`, `/proc/version`, `/sys` | Vendor, product, board, firmware, kernel, distribution; graphics cards and drives by name. In a Flatpak the distribution is read from `/run/host/os-release`, since `/etc/os-release` is the runtime's |
@@ -117,6 +118,18 @@ What the research settled for this crate:
 - **No tables of models.** Nothing in this crate maps a CPU or board to a property. Power is
   whatever a sensor reports as power; a product of current and voltage exists only as a sensor the
   user defined.
+- **Derived power** (`machine::derived`). The processor's power channel is the first power
+  channel, in the order of the devices, whose driver is not a graphics card's (`amdgpu`,
+  `nouveau`, `i915`, `xe`, `radeon`) and whose identity names it alone (`eligible_power`); the
+  run's package card, the setup's offer, a run's power source and the reader of older records all
+  use this one rule. Where there is none, the setup is offered (`Offer::Available`) with every
+  current and voltage channel but a power supply's (a hwmon device at or below a supply's
+  directory: a battery, a USB-C charger) and a graphics card's; with no candidate it is
+  `BatteryOnly` on a machine with a battery, else `NoInputs`. Only identities that name exactly
+  one channel (`Sensors::resolve`) count: an ambiguous input is no candidate, and a saved input
+  that has become ambiguous gives no value (`Reason::Ambiguous`), never one picked by `hwmonN`
+  order. A supply's charge (`capacity`) and directory are read but not serialised, so the
+  published snapshots of the captures stay as captured.
 - **Serial numbers** are read but marked as private; they leave the crate only through an explicit
   call.
 
@@ -621,6 +634,21 @@ sequence, `"sequence"` for one of the user's. The field is optional and format 1
 record written before it loads with no origin, and none is inferred from its title or steps, so it
 gives the Test view no "Last run" caption but can still be its interrupted card.
 
+`run.json` also carries the run's `sensors` (`RunSensors`), decided once when the run is planned
+(`RunSensors::decide`, from the request's `SensorChoice`: the user's pins and derived pair): the
+pinned sensors that named exactly one channel then, the derived power among them only while it is
+the source, and the power source, `{"measured": <identity>}`, `{"derived": {current, voltage}}`
+or `{"not_measured": "derivable" | "battery_only" | "no_inputs"}`. The record keeps that one
+decision so that everything about power in a run follows it and a sensor that disappears after the
+start cannot change a result's words: the samples' columns follow it now; the graph's panel and
+note, the package card and the result follow it from M6a task 5, and only the setup buttons and
+the names then follow the current settings. A record without the field has no pins,
+and its power source comes from `record::legacy_power`, which reads only the kinds, identities and
+drivers of its snapshot's sensors: a power channel `eligible_power` would take is `measured`,
+anything else `not_measured: "unknown"`, never `derivable` (whether its inputs were a battery's
+cannot be known); the machine the application runs on is never read for it. Format 1 is unchanged:
+every addition is optional.
+
 - **Who writes**: a `Recorder` belongs to whoever runs the test or the sequence (the harness, the
   application), since a sequence is several starts of the supervisor and one record. It takes each
   `RunEvent` without blocking and keeps the run's `RunState`; a writer thread owns the files and
@@ -638,12 +666,16 @@ gives the Test view no "Last run" caption but can still be its interrupted card.
   reset once its line is written: the window is the time the writer takes to reach it, a few
   milliseconds unless it is behind. A checkpoint every 10 s (`CHECKPOINT`), synced too, carries
   the last values (`lastValues` of ui.md: the package temperature, the clock of the running turn's
-  CPUs or the mean clock, the first voltage labelled "Core"); `samples.csv` (the seconds into the
-  run, the mean clock, then every temperature and power channel of the first sample by identity,
-  a second channel of one identity marked `#2` and on) is flushed every 10 lines and never
-  synced. A failure to write it is logged and does not hold up `result.json`. Eight simulated
-  hours on 32 CPUs, with a restart of each CPU every minute, write a journal of 2.4 MB and samples
-  of 2.6 MB.
+  CPUs or the mean clock, the first voltage labelled "Core", and `pinned`, the values of the first
+  two of the run's pinned sensors that are neither a package sensor nor the derived power, absent
+  in older records); `samples.csv` (the seconds into the run, the mean clock, then every
+  temperature and power channel of the first sample by identity, a second channel of one identity
+  marked `#2` and on, then each pinned sensor of another kind and the derived power,
+  `gst/derived/power1`; the run's pins and its measured power have one column each, by identity,
+  with a value only while the identity names one channel) is flushed every 10 lines and never
+  synced. A failure to write it is logged and does not hold up `result.json`.
+  Eight simulated hours on 32 CPUs, with a restart of each CPU every minute, write a journal of
+  2.4 MB and samples of 2.6 MB.
 - **Durability at the start**: before any engine runs the directory and `live.lock` are created,
   the lock taken at once so that the record never looks ended, then `run.json`, an empty journal
   and `samples.csv` are created and synced, then the directory and `runs/`.
@@ -1231,7 +1263,12 @@ driver = "nct6798"
 device = "/sys/devices/platform/nct6775.656"
 channel = "temp7"
 name = "Loop"                     # trimmed, never empty
-hidden = true                     # absent: shown
+
+[[sensor]]
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp1"
+hidden = true                     # absent: shown; a hidden sensor is never pinned
 ```
 
 - A rename is trimmed; an empty name, or one equal to the driver's label (or, without a label, to
@@ -1568,6 +1605,10 @@ Left open on purpose, each settled by the first task that needs it:
 - **The initial pins** (M6a). A real machine starts with no pins. The prototype's pins (A "Water
   In" and "CPU VRM Temperature", B "Composite", C "fan1") are the demo's seed; "Reset Names, Hidden
   Sensors and Pins" returns to that set, which is empty outside the demo.
+- **Rule 4 for sensors** (M6a). A run keeps its pins and its power source in its record: a
+  measured channel, a derived pair, or why power is not measured. The source is decided at the
+  start, so a result shows what was set up then. Names follow the current `sensors.toml`
+  everywhere (rule 5).
 - **A sensor file GST does not read** (M6a). `sensors.toml` holds every sensor setting in one
   file, so a file that cannot be read, is too large, does not parse or has a newer format is kept
   untouched for the session: the changes apply in memory only, and the file is reported once.

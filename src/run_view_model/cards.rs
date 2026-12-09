@@ -39,9 +39,6 @@ use crate::{
     },
 };
 
-/// Graphics drivers: their power is the card's, not the processor's.
-const GRAPHICS_DRIVERS: [&str; 5] = ["amdgpu", "nouveau", "i915", "xe", "radeon"];
-
 /// What the cards of a run are drawn on, made once a run with its outline.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CardsFrame {
@@ -124,10 +121,12 @@ impl CardsFrame {
                 .map(|(id, name, _)| (id.clone(), name.clone()))
                 .collect()
         });
-        let power = channels.iter().find_map(|(driver, channel)| {
-            let id = channel.id.as_ref()?;
-            (channel.kind == ChannelKind::Power && !GRAPHICS_DRIVERS.contains(&driver.as_str()))
-                .then(|| (id.clone(), name(channel), device_title(driver)))
+        // The one rule for the processor's power channel (machine::derived::eligible_power).
+        let power = machine::derived::eligible_power(&snapshot.sensors).and_then(|id| {
+            channels
+                .iter()
+                .find(|(_, channel)| channel.id.as_ref() == Some(id))
+                .map(|(driver, channel)| (id.clone(), name(channel), device_title(driver)))
         });
         let has_sensors = !channels.is_empty();
         Self {

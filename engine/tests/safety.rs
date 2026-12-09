@@ -326,6 +326,8 @@ fn supply(name: &str, kind: &str, online: Option<bool>, status: Option<&str>) ->
         current_ua: none(),
         voltage_uv: none(),
         power_uw: none(),
+        capacity: none(),
+        path: none(),
     }
 }
 

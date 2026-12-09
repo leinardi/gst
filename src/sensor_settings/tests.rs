@@ -301,13 +301,38 @@ driver = "nct6798"
 device = "/sys/devices/platform/nct6775.656"
 channel = "temp7"
 name = "Loop"
+
+[[sensor]]
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp1"
 hidden = true
 "#;
     let settings = from_toml(text).expect("parses");
     assert_eq!(settings.pins(), [id("temp7")]);
     assert_eq!(settings.derived(), Some(&pair()));
     assert_eq!(settings.name(&id("temp7")), Some("Loop"));
+    assert!(settings.is_hidden(&id("temp1")));
+}
+
+#[test]
+fn a_file_that_pins_a_hidden_sensor_loads_it_unpinned() {
+    let text = r#"format = 1
+
+[[pins]]
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp7"
+
+[[sensor]]
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp7"
+hidden = true
+"#;
+    let settings = from_toml(text).expect("parses");
     assert!(settings.is_hidden(&id("temp7")));
+    assert!(settings.pins().is_empty());
 }
 
 #[test]

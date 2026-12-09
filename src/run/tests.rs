@@ -362,6 +362,7 @@ fn cooling_planned() -> Planned {
             started_unix_ms: 0,
             versions: BTreeMap::new(),
             snapshot: serde_json::Value::Null,
+            sensors: None,
         },
         plans: vec![Ok(Plan {
             kind: Kind::Cooling,

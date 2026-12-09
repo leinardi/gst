@@ -54,10 +54,11 @@ pub const REPORTED_MARGIN: i64 = 5_000;
 /// upper half counts.
 pub const STEADY_SPREAD: i64 = 1_000;
 
-/// The drivers of graphics cards, whose temperatures Automatic does not follow: they follow the
-/// card's own load (the desktop's `amdgpu` rose 2.7 to 4.4 °C within two minutes at the end of
-/// its Cooling recording, while every sensor of the processor's heat held), not the processor's.
-pub const GRAPHICS_DRIVERS: [&str; 5] = ["amdgpu", "radeon", "nouveau", "i915", "xe"];
+/// The drivers of graphics cards ([`machine::derived::GRAPHICS_DRIVERS`], the one list), whose
+/// temperatures Automatic does not follow: they follow the card's own load (the desktop's `amdgpu`
+/// rose 2.7 to 4.4 °C within two minutes at the end of its Cooling recording, while every sensor of
+/// the processor's heat held), not the processor's.
+pub use machine::derived::GRAPHICS_DRIVERS;
 
 /// A temperature that settled: the sensor, and when, from the start of the run.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]

@@ -49,14 +49,11 @@ pub(crate) const FORMAT: i64 = 1;
 /// The largest file read or written. A thousand renamed sensors take about 150 bytes each.
 pub(crate) const MAX_BYTES: u64 = 64 * 1024;
 
-/// The identity of the derived power, reserved for GST: its name, hidden state and pin are kept
-/// like any sensor's, so they survive "Turn Off" and apply again when a pair is set up.
+/// The identity of the derived power ([`machine::derived::sensor_id`]): its name, hidden state
+/// and pin are kept like any sensor's, so they survive "Turn Off" and apply again when a pair is
+/// set up.
 pub(crate) fn derived_id() -> SensorId {
-    SensorId {
-        driver: "gst".to_owned(),
-        device: "derived".to_owned(),
-        channel: "power1".to_owned(),
-    }
+    machine::derived::sensor_id()
 }
 
 /// What the user set for one sensor.
@@ -423,6 +420,16 @@ pub(crate) fn from_toml(text: &str) -> Result<SensorSettings, LoadError> {
             stored.name = name.or_else(|| stored.name.take());
             stored.hidden |= entry.hidden;
         });
+    }
+    // A hand-edited file may pin a sensor it hides: hiding unpins, so the pin goes.
+    let hidden: Vec<SensorId> = settings
+        .pins
+        .iter()
+        .filter(|id| settings.is_hidden(id))
+        .cloned()
+        .collect();
+    for id in &hidden {
+        settings.unpin(id);
     }
     Ok(settings)
 }

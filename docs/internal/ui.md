@@ -2846,8 +2846,12 @@ named "Derived power", in a group "Derived". The setting is kept per machine.
 
 The setup is offered when the machine has no real power sensor and has at least one candidate
 current sensor and one candidate voltage sensor. Candidates are all current and all voltage sensors
-except those of the battery (the prototype recognises the battery by its device, and also leaves out
-sensors it simulates specially, which among currents and voltages is only the battery's current).
+except those of a power supply (the battery, a USB-C charger) and of a graphics card (the prototype
+recognises the battery by its device, and also leaves out sensors it simulates specially, which
+among currents and voltages is only the battery's current; GST recognises a supply's sensors as
+those of a hwmon device at or below a power supply's directory, and a graphics card by its driver,
+as for a power sensor). The battery sentence below is said where there is no candidate and the
+machine has a battery.
 When it is not offered, the reason is one of three sentences:
 
 - The machine has a real power sensor: "This machine measures power: {sensor name}.", where the name

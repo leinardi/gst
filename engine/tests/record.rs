@@ -179,6 +179,7 @@ fn info(steps: Vec<StepSetup>, cpus: u32, limit: Option<Limit>) -> RunInfo {
         started_unix_ms: 1_764_000_000_000,
         versions: BTreeMap::from([("gst".to_owned(), "1.0.0".to_owned())]),
         snapshot: serde_json::json!({"kept": "as written"}),
+        sensors: None,
     }
 }
 

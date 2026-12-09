@@ -34,11 +34,16 @@ use std::{
 
 use std::fmt::Write as _;
 
-use machine::{sampler::Sample, sensors::ChannelKind};
+use machine::{
+    Reading, Snapshot,
+    derived::{self, Offer, Pair},
+    sampler::Sample,
+    sensors::{Channel, ChannelKind, Resolution, SensorId, Sensors},
+};
 use rustix::{fs::FlockOperation, io::Errno};
 
 use crate::{
-    safety::{Safety, package_temperature},
+    safety::{Safety, package_sensors, package_temperature},
     sequence::BuiltIn,
     state::{Counts, ERROR_CAP, Outcome, RunState, Setup, StepState},
     supervisor::{EventKind, FirstError, RunEvent},
@@ -138,6 +143,129 @@ pub struct RunInfo {
     /// "Last run" caption.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub origin: Option<Origin>,
+    /// The pinned sensors and the power source, decided at the start; `None` in a record written
+    /// before they were kept: see [`RunInfo::sensors`].
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sensors: Option<RunSensors>,
+}
+
+impl RunInfo {
+    /// The run's sensors: those decided at its start, or for an older record no pins and the
+    /// power source [`legacy_power`] reads from its snapshot.
+    #[must_use]
+    pub fn sensors(&self) -> RunSensors {
+        self.sensors.clone().unwrap_or_else(|| RunSensors {
+            pinned: Vec::new(),
+            power: legacy_power(&self.snapshot),
+        })
+    }
+}
+
+/// The sensors of a run, decided once when it starts and kept in its record (rule 4), so that a
+/// sensor that disappears later cannot change what its result says.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct RunSensors {
+    /// The pinned sensors, in the order they were pinned: those that named exactly one channel,
+    /// and the derived power ([`derived::sensor_id`]) while it was set up.
+    #[serde(default)]
+    pub pinned: Vec<SensorId>,
+    /// Where the run's power comes from.
+    pub power: PowerSource,
+}
+
+/// Where a run's power comes from.
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PowerSource {
+    /// A power sensor that measures the processor ([`derived::eligible_power`]).
+    Measured(SensorId),
+    /// The product of the user's pair.
+    Derived(Pair),
+    /// Not measured, and why.
+    NotMeasured(Why),
+}
+
+/// Why a run's power is not measured.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Why {
+    /// Derived power could be set up and was not: "no power sensor, and no derived power set up".
+    Derivable,
+    /// The only currents and voltages are a battery's or a charger's.
+    BatteryOnly,
+    /// The machine has no current or voltage sensor.
+    NoInputs,
+    /// An older record does not say, and the machine it ran on cannot be asked.
+    Unknown,
+}
+
+impl RunSensors {
+    /// The sensors of a run starting on the machine of `snapshot`, with the user's `pinned`
+    /// sensors and derived `pair`. A pin that does not name exactly one channel is left out, and
+    /// so is the derived power unless it is the power source; the pair counts only where derived
+    /// power is offered.
+    #[must_use]
+    pub fn decide(snapshot: &Snapshot, pinned: &[SensorId], pair: Option<&Pair>) -> Self {
+        let power = match derived::offer(&snapshot.sensors, &snapshot.power) {
+            Offer::Measured(id) => PowerSource::Measured(id),
+            Offer::Available { .. } => pair
+                .map_or(PowerSource::NotMeasured(Why::Derivable), |pair| {
+                    PowerSource::Derived(pair.clone())
+                }),
+            Offer::BatteryOnly => PowerSource::NotMeasured(Why::BatteryOnly),
+            Offer::NoInputs => PowerSource::NotMeasured(Why::NoInputs),
+        };
+        let derived = derived::sensor_id();
+        let pinned = pinned
+            .iter()
+            .filter(|id| {
+                if **id == derived {
+                    matches!(power, PowerSource::Derived(_))
+                } else {
+                    matches!(snapshot.sensors.resolve(id), Resolution::Unique(_))
+                }
+            })
+            .fold(Vec::new(), |mut kept: Vec<SensorId>, id| {
+                if !kept.contains(id) {
+                    kept.push(id.clone());
+                }
+                kept
+            });
+        Self { pinned, power }
+    }
+}
+
+/// The power source of a record written before runs kept theirs, read from its snapshot alone:
+/// only the sensors' kinds, identities and drivers, since the typed snapshot only serialises and
+/// older power supplies lack what tells a battery's sensors apart. A power channel that
+/// [`derived::eligible_power`] would take (its identity unique, its driver not a graphics card's)
+/// is `Measured`; anything else is `NotMeasured(Unknown)`, never `Derivable`. The machine the
+/// application runs on now is never read for it.
+#[must_use]
+pub fn legacy_power(snapshot: &serde_json::Value) -> PowerSource {
+    let channels: Vec<(&str, &serde_json::Value)> = snapshot
+        .pointer("/sensors/devices/value")
+        .and_then(serde_json::Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|device| device.pointer("/channels/value")?.as_array())
+        .flatten()
+        .filter_map(|channel| Some((channel.get("kind")?.as_str()?, channel.get("id")?)))
+        .collect();
+    let identity = |id: &serde_json::Value| serde_json::from_value::<SensorId>(id.clone()).ok();
+    let ids: Vec<SensorId> = channels.iter().filter_map(|(_, id)| identity(id)).collect();
+    channels
+        .iter()
+        .filter(|(kind, _)| *kind == "power")
+        .filter_map(|(_, id)| identity(id))
+        .find(|id| {
+            derived::is_eligible_driver(&id.driver)
+                && ids.iter().filter(|other| *other == id).count() == 1
+        })
+        .map_or(
+            PowerSource::NotMeasured(Why::Unknown),
+            PowerSource::Measured,
+        )
 }
 
 /// Where a run came from: a test started on its own, a built-in sequence or one of the user's.
@@ -164,6 +292,10 @@ pub struct Checkpoint {
     pub clock_khz: Option<u64>,
     /// The first voltage sensor labelled "Core", in millivolts.
     pub core_voltage: Option<i64>,
+    /// The last values of the first two of the run's pinned sensors that are neither the
+    /// package sensor nor the derived power, in their units; absent in older records.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub pinned: Vec<(SensorId, i64)>,
 }
 
 /// A line of the journal.
@@ -376,6 +508,69 @@ pub enum SaveError {
     NotOver,
 }
 
+/// A column of `samples.csv`.
+#[derive(Clone, Debug)]
+enum Column {
+    /// A temperature or power channel of the first sample: its identity, and its position among
+    /// the channels of that identity.
+    Channel { id: SensorId, position: usize },
+    /// A pinned sensor, or the measured power source: a value only while its identity names one
+    /// channel, never one picked by `hwmonN` order.
+    Unique(SensorId),
+    /// The derived power of the pair.
+    Derived(Pair),
+}
+
+impl Column {
+    /// The sensor it is named by.
+    fn id(&self) -> SensorId {
+        match self {
+            Self::Channel { id, .. } | Self::Unique(id) => id.clone(),
+            Self::Derived(_) => derived::sensor_id(),
+        }
+    }
+
+    /// Its value in a sample whose channels are `channels` (by identity) and `sensors`.
+    fn value(
+        &self,
+        channels: &BTreeMap<&SensorId, Vec<&Channel>>,
+        sensors: Option<&Sensors>,
+    ) -> Option<i64> {
+        match self {
+            Self::Channel { id, position } => channels
+                .get(id)
+                .and_then(|channels| channels.get(*position))
+                .filter(|channel| {
+                    matches!(channel.kind, ChannelKind::Temperature | ChannelKind::Power)
+                })
+                .and_then(|channel| channel.value.value().copied()),
+            Self::Unique(id) => match sensors.map(|sensors| sensors.resolve(id)) {
+                Some(Resolution::Unique(channel)) => channel.value.value().copied(),
+                Some(Resolution::Ambiguous | Resolution::Missing) | None => None,
+            },
+            Self::Derived(pair) => {
+                sensors.and_then(|sensors| match derived::value(sensors, pair) {
+                    Reading::Value(microwatts) => Some(microwatts),
+                    Reading::NoValue(_) => None,
+                })
+            }
+        }
+    }
+
+    /// Its header: the identity, and for a second channel of one identity its position, `#2` on.
+    fn name(&self) -> String {
+        let id = self.id();
+        let mut name =
+            format!("{}/{}/{}", id.driver, id.device, id.channel).replace([',', '\n', '"'], "_");
+        if let Self::Channel { position, .. } = self
+            && *position > 0
+        {
+            let _infallible = write!(name, "#{}", position + 1);
+        }
+        name
+    }
+}
+
 /// The record of a live run.
 pub struct Recorder {
     directory: PathBuf,
@@ -397,9 +592,10 @@ pub struct Recorder {
     last_checkpoint: Option<Duration>,
     last_sample: Option<Sample>,
     progress: Option<RunEvent>,
-    /// The columns of `samples.csv`: a name, and the identity and the position among the
-    /// channels of that identity.
-    columns: Option<Vec<(String, machine::sensors::SensorId, usize)>>,
+    /// The columns of `samples.csv`, once the first sample named them.
+    columns: Option<Vec<Column>>,
+    /// The run's sensors, decided at its start.
+    sensors: RunSensors,
     samples_written: u32,
 }
 
@@ -473,6 +669,7 @@ impl Recorder {
             last_sample: None,
             progress: None,
             columns: None,
+            sensors: info.sensors(),
             samples_written: 0,
         })
     }
@@ -610,17 +807,94 @@ impl Recorder {
                 })
                 .and_then(|channel| channel.value.value().copied())
         });
+        let pinned = sensors
+            .map(|sensors| self.pinned_values(sensors))
+            .unwrap_or_default();
         Checkpoint {
             at,
             temperature,
             clock_khz,
             core_voltage,
+            pinned,
         }
+    }
+
+    /// The values of the first two pinned sensors that are neither a package sensor nor the
+    /// derived power, each only where its identity names one channel.
+    fn pinned_values(&self, sensors: &Sensors) -> Vec<(SensorId, i64)> {
+        let package = package_sensors(sensors, &self.safety.temperatures);
+        let derived = derived::sensor_id();
+        self.sensors
+            .pinned
+            .iter()
+            .filter(|id| **id != derived && !package.contains(id))
+            .take(2)
+            .filter_map(|id| match sensors.resolve(id) {
+                Resolution::Unique(channel) => {
+                    channel.value.value().map(|value| (id.clone(), *value))
+                }
+                Resolution::Ambiguous | Resolution::Missing => None,
+            })
+            .collect()
     }
 
     /// A line of `samples.csv`: the seconds into the run, the mean clock, then every temperature
     /// and power channel of the first sample, by identity and, for a second channel of one
-    /// identity (a driver that registers several hwmon devices), by its position: `#2` on.
+    /// identity (a driver that registers several hwmon devices), by its position: `#2` on; then
+    /// each pinned sensor of another kind and the derived power. The run's pins and its measured
+    /// power have one column each, by identity, with a value only while it names one channel.
+    /// The columns of `samples.csv` on the channels of the first sample.
+    fn columns_of(&self, channels: &BTreeMap<&SensorId, Vec<&Channel>>) -> Vec<Column> {
+        let channel_columns = channels
+            .iter()
+            .flat_map(|(id, channels)| {
+                channels
+                    .iter()
+                    .enumerate()
+                    .map(move |(position, channel)| (*id, position, channel))
+            })
+            .filter(|(_, _, channel)| {
+                matches!(channel.kind, ChannelKind::Temperature | ChannelKind::Power)
+            })
+            .map(|(id, position, _)| Column::Channel {
+                id: id.clone(),
+                position,
+            });
+        // The run's own sensors (its pins, its measured power) are read by identity alone: one
+        // column each, in place of their channels' columns.
+        let derived = derived::sensor_id();
+        let mut unique: Vec<SensorId> = self
+            .sensors
+            .pinned
+            .iter()
+            .filter(|id| **id != derived)
+            .cloned()
+            .collect();
+        if let PowerSource::Measured(id) = &self.sensors.power
+            && !unique.contains(id)
+        {
+            unique.push(id.clone());
+        }
+        let mut columns: Vec<Column> = Vec::new();
+        for column in channel_columns {
+            let id = column.id();
+            if !unique.contains(&id) {
+                columns.push(column);
+            } else if !columns.iter().any(|kept| kept.id() == id) {
+                columns.push(Column::Unique(id));
+            }
+        }
+        for id in unique {
+            if !columns.iter().any(|kept| kept.id() == id) {
+                columns.push(Column::Unique(id));
+            }
+        }
+        if let PowerSource::Derived(pair) = &self.sensors.power {
+            columns.push(Column::Derived(pair.clone()));
+        }
+        columns
+    }
+
     fn sample(&mut self, sample: &Sample, at: Duration) {
         let Some(started) = self.started else {
             return;
@@ -631,30 +905,11 @@ impl Recorder {
             .map(|sensors| sensors.by_id())
             .unwrap_or_default();
         if self.columns.is_none() {
-            let columns: Vec<_> = channels
-                .iter()
-                .flat_map(|(id, channels)| {
-                    channels
-                        .iter()
-                        .enumerate()
-                        .map(move |(position, channel)| (*id, position, channel))
-                })
-                .filter(|(_, _, channel)| {
-                    matches!(channel.kind, ChannelKind::Temperature | ChannelKind::Power)
-                })
-                .map(|(id, position, _)| {
-                    let mut name = format!("{}/{}/{}", id.driver, id.device, id.channel)
-                        .replace([',', '\n', '"'], "_");
-                    if position > 0 {
-                        let _infallible = write!(name, "#{}", position + 1);
-                    }
-                    (name, id.clone(), position)
-                })
-                .collect();
+            let columns = self.columns_of(&channels);
             let mut header = String::from("seconds,clock_mean_khz");
-            for (name, _, _) in &columns {
+            for column in &columns {
                 header.push(',');
-                header.push_str(name);
+                header.push_str(&column.name());
             }
             header.push('\n');
             self.columns = Some(columns);
@@ -679,15 +934,10 @@ impl Recorder {
             at.saturating_sub(started).as_secs(),
             mean.map(|mean| mean.to_string()).unwrap_or_default()
         );
-        for (_, id, position) in self.columns.iter().flatten() {
+        let sensors = sample.sensors.value();
+        for column in self.columns.iter().flatten() {
             row.push(',');
-            let value = channels
-                .get(id)
-                .and_then(|channels| channels.get(*position))
-                .filter(|channel| {
-                    matches!(channel.kind, ChannelKind::Temperature | ChannelKind::Power)
-                })
-                .and_then(|channel| channel.value.value().copied());
+            let value = column.value(&channels, sensors);
             if let Some(value) = value {
                 row.push_str(&value.to_string());
             }
