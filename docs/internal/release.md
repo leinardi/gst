@@ -1,8 +1,24 @@
 # Releases
 
-How a version of GST is chosen, written, built, published and listed on Flathub. M5 of the
-[roadmap](roadmap.md) builds it from GX52's pipeline; the Flathub steps and the recovery are added
-with their tasks.
+How a version of GST is chosen, written, built, published and listed on Flathub, taken over from
+GX52's pipeline in M5 of the [roadmap](roadmap.md). The short version, the commands only, is
+[RELEASING.md](../../RELEASING.md).
+
+## What a release produces
+
+- A merged pull request `chore(release): bump version to X.Y.Z` with one commit, which changes the
+  version in `Cargo.toml`, `Cargo.lock`, `meson.build` and the metainfo.
+- A `vX.Y.Z` tag on the merge commit, created only after the gate and the Flathub check passed.
+- A GitHub release with the notes (the merged pull requests) and three assets built from the merge
+  commit: two Flatpak bundles, `gst-x86_64.flatpak` and `gst-aarch64.flatpak`, and
+  `flathub-payload.tar` ([The Flathub payload](#the-flathub-payload)). A `0.x` release is a
+  pre-release.
+- A pull request on [flathub/com.leinardi.gst](https://github.com/flathub/com.leinardi.gst) into
+  each Flathub branch the release goes to ([Versions and channels](#versions-and-channels)), from
+  the branch `gst/vX.Y.Z-<branch>`, whose tree is the payload, `flathub.json` and the README.
+  `make release` opens it; the maintainer merges it with `make flathub-merge` once Flathub's bot
+  built it, and Flathub then builds and publishes. The first release, `0.99.0`, goes to Flathub
+  another way ([The first beta](#the-first-beta)).
 
 ## One version source
 
@@ -146,7 +162,11 @@ again and its tests would not run. Then `flatpak-builder-lint` checks the manife
 exported repository. Off the trunk (a dry run of a branch), the metainfo's screenshot URLs are
 pointed at the commit, so its own screenshots are mirrored.
 
-The job's timeout is 120 minutes until the first dry run measures it.
+The job's timeout is 120 minutes, and so is release-on-merge's wait for CI on the merge commit
+(`ci_timeout_minutes`), until the first dry run measures them on GitHub's runners; the times are
+recorded here then. On the development machine, the build of the stable manifest with the gate's
+switches spent 211 s in `gst:cargo-test` and 46 s in `gst:engine-selftest` (strict, passed),
+after the engine modules and the crates were built.
 
 ## The Flathub check
 
@@ -243,3 +263,139 @@ maintainer's, run by hand:
 From then on a `0.99.x` release is `make release VERSION=0.99.x` (into `beta`, the default)
 and `make flathub-merge`. `master` keeps the Python application until `1.0.0`, which goes to
 `master` with `make flathub-promote`.
+
+## How to release
+
+```bash
+make release-dry-run [VERSION=X.Y.Z]                # optional: the dry run of the current branch
+make release [VERSION=X.Y.Z]                        # beta (FLATHUB_BASE=master or "beta master")
+make flathub-merge                                  # after Flathub's test build of the beta PR
+make flathub-promote VERSION=X.Y.Z                  # 1.0.0 or later: the same release to stable
+make flathub-merge FLATHUB_BASE=master
+```
+
+`make release` (`scripts/release.sh`) drives the whole release with the maintainer's `gh` login.
+Before every step it reads back from GitHub what is already done, so **a run that stopped is
+resumed by running the same command again** once the cause is fixed; it never dispatches, merges
+or publishes twice. A release counts as done only once it is published: a draft left by a
+`release-publish.yaml` run that stopped while publishing makes `make release` re-run that run,
+not move on to Flathub. `FLATHUB=none` stops every run, the first and the resumed ones, at the
+published release, with no Flathub lookup or write ([The first beta](#the-first-beta)); any other
+value but empty is refused before GitHub is asked anything.
+
+`VERSION` is optional from `1.0.0` on: without it, the version is the one `release.yaml` derives
+with `svu` ([Versions and channels](#versions-and-channels)), so nothing is derived on the
+maintainer's machine and no local `svu` is needed. `make release` reads it back from GitHub: an
+open `release/vX.Y.Z` bump pull request into the trunk is resumed; otherwise the newest merged one
+whose release is not published yet is; otherwise `release.yaml` is dispatched with no version and
+the version is read from the pull request it opens. The merge confirmation, with the diff, is still
+the decision point. Once the release is published, a run without `VERSION` starts the next
+release, so a failed Flathub step is resumed with the `VERSION` the run prints. A version derived
+by an earlier run is kept when the bump pull request is refreshed. With or without `VERSION`, only
+a bump pull request opened by `github-actions[bot]` counts (the only one release-on-merge
+publishes): one a person opened from `release/vX.Y.Z` is never resumed or merged. The pull
+requests are read from the pulls API, every page, not GitHub's search, which can lag behind a pull
+request the workflow just opened. A dispatch goes through the REST API with `return_run_details`,
+so the run followed is the one GitHub started for it, never another run of the same workflow such
+as a dry run dispatched meanwhile.
+
+1. **Dispatch** `release.yaml` on the trunk with `dry_run=false` and wait for it: the policy job,
+   then version-bump-pr, which opens the pull request `chore(release): bump version to X.Y.Z` from
+   `release/vX.Y.Z` and dispatches CI on it. A failed run is offered one re-run of its failed jobs.
+2. **The bump pull request:** if the trunk moved on since it was opened (a fix landed), the release
+   is dispatched again, which refreshes it onto the new trunk. Then the state of its CI run is
+   shown but not waited for (a run that needs approval may never start, and the bump changes only
+   the version files): `release-publish.yaml` waits for CI on the merge commit before it tags
+   anything. Its diff is shown, and on confirmation it is approved and merged with a merge commit,
+   as an admin (`--admin`: the maintainer is the only reviewer, and their own approval does not
+   meet the trunk's review rules) and only at the commit shown (`--match-head-commit`). Do not
+   push to the branch or use "Update branch".
+3. **The merge push runs `release-publish.yaml`:** release-on-merge checks that the push is the
+   merge of exactly that one bump commit and waits for CI on the merge commit (up to 120 minutes),
+   the gate builds and tests the merge commit and the Flathub check writes, lints and builds the
+   payload, then simple-tag-and-release creates the tag by publishing the release with its three
+   assets. `make release` waits for it; a failed or cancelled run is offered one re-run.
+4. **The Flathub pull request** into each `FLATHUB_BASE` branch is opened, or updated if one is
+   open ([The Flathub pull requests](#the-flathub-pull-requests)).
+5. **`make flathub-merge`** waits for Flathub's bot to build the open pull request: its
+   `flathub/build` check must have passed on the head commit (`flathub/permissions` passes before
+   the build starts, so it does not count), a skipped build or any failed check stops it. It prints
+   the command that installs the test build, and on confirmation merges exactly that commit (`gh pr
+   merge --match-head-commit`), so a push meanwhile makes the merge fail instead.
+
+Every prompt is a `[y/N]` on the terminal; `ASSUME_YES=1` answers yes and `ASSUME_YES=0` no. The
+workflows can still be dispatched by hand (`gh workflow run release.yaml --ref rust-rewrite -f
+version=X.Y.Z -f dry_run=false`), and `make release` picks up from whatever state that leaves.
+
+Only one bump runs at a time (version-bump-pr's concurrency group). A newer dispatch of
+`release.yaml` that queues behind a running one replaces an older pending one, as GitHub keeps one
+pending run per group; dispatch it again if that was the real run.
+
+## Dry runs
+
+`dry_run` is the default of `release.yaml`, and a dry run may run from any ref:
+`make release-dry-run [VERSION=X.Y.Z]` dispatches it on the current branch, which has to be
+pushed. The policy job and version-bump-pr run exactly as in a real run: the version is resolved
+(`svu` included after `1.0.0`, so "nothing to bump" fails the same way), the bump command runs,
+and its patch is uploaded; nothing is pushed or opened. Then the gate runs on the dispatched commit
+with the patch applied, and the Flathub check on that same patched tree: its manifest and the
+`Cargo.lock` behind `cargo-sources.json` come from the bumped tree, and the manifest names the
+dispatched commit (no tag exists for it). The summary lists the version and both results.
+
+The diff of a dry run is against `beta` for a `0.x` version, `master` from `1.0.0` on; before the
+`beta` branch exists it is against `master`, and says so.
+
+## Recovering a failed run
+
+The recovery path is **`make release VERSION=X.Y.Z` again**, unchanged, once the cause is fixed
+(without `VERSION` if the run had none, until the release is published; with `FLATHUB=none` if
+the run had it): it resumes from the state GitHub shows, and offers a re-run of a failed run's
+jobs, which is the right answer to a transient failure. Every reusable workflow finishes what
+exists and fails with "needs a human" on anything that disagrees with it. By hand, the same is
+"Re-run failed jobs" on the run.
+
+| Failed at | State | What to do |
+| --- | --- | --- |
+| `release.yaml` policy or bump | Nothing changed | Fix the input or the history, dispatch again |
+| The bump pull request's CI | PR open, nothing released | `make release` does not wait for it; decline the merge, fix on the trunk, and run it again: the PR is refreshed onto the new trunk |
+| `release-publish.yaml` cancelled while pending | Bump merged, nothing tagged | A third push of a version file replaced it in release-on-merge's group: "Re-run all jobs" on it |
+| `release-publish.yaml` decide | Bump merged, nothing tagged | A transient failure (API, CI timeout): re-run. A refusal (not the one bump commit): revert the change and dispatch a release |
+| The gate | Bump merged, **no tag** | A transient failure (runner, network): re-run. If the code is wrong, fix it on the trunk and release the next patch version; the next bump drops the never-published `<release>` entry |
+| The Flathub check | Bump merged, **no tag** | As the gate: re-run a transient failure, release the next patch version for a wrong manifest or payload |
+| publish (tag, release, assets) | Gate and check passed | Re-run; a draft or a published release is finished, never replaced |
+| The Flathub pull request | GitHub release exists | `make release` again (or `make flathub-pr`): the branch is rebuilt and its open pull request updated, not duplicated |
+| `make flathub-pr` refuses the payload | GitHub release exists | The release's `flathub-payload.tar` is wrong, and it is never replaced: release the next patch version |
+| Flathub's build bot | Flathub PR open | A packaging-only fix lands here and ships with the next release; otherwise release the next patch version, whose Flathub pull request replaces this one (close it) |
+| The test build of the first beta | PR into `master` open, no `beta` | Release the next `0.99.x` with `FLATHUB=none`, run `make flathub-pr` and `make flathub-beta` for it, and close the old pull request |
+| `make flathub-beta` | `beta` pushed, PR still open | Run it again, unchanged: with `beta` at `TESTED` it only closes the pull request |
+
+A tag is created only after the gate and is never deleted or moved ("Immutable tags" ruleset), so
+a version number is never reused for different code.
+
+## One-time setup
+
+- **No bypass identity.** The bump lands through a pull request like any other change, so nothing
+  pushes to the protected trunk; tags are created by publishing the release with `GITHUB_TOKEN`.
+- **Repository settings**, in `gh-leinardi-iac`, before the first release: GitHub Actions may
+  create pull requests (the bump PR); a ruleset on `rust-rewrite` (pull request, review, no
+  deletion or force-push) with `ci-result` required; the "Immutable tags" ruleset on `v*`. No
+  environment and no secret.
+- **The stubs on `master`** ([Stubs on master](#stubs-on-master)), before the first dispatch.
+- **No Flathub token.** The Flathub pull requests are opened with the maintainer's own `gh` login,
+  a collaborator on `flathub/com.leinardi.gst` ([The Flathub pull
+  requests](#the-flathub-pull-requests)). A fine-grained personal access token cannot write to a
+  public repository of an organisation its owner is not a member of, and a classic one's
+  `public_repo` scope would reach every public repository the account can write to.
+- **The Flathub `beta` branch**, with the first release ([The first beta](#the-first-beta)).
+- **`1.0.0` to `master`:** `master` keeps the Python application until `1.0.0` (M8).
+  `make release VERSION=1.0.0 FLATHUB_BASE=master` (or `"beta master"`) opens the pull request
+  that replaces it, with the same tree as the `beta` migration; it is merged with
+  `make flathub-merge FLATHUB_BASE=master`.
+- **Private vulnerability reporting** on `leinardi/gst`, which [SECURITY.md](../../SECURITY.md)
+  links to: enabled, and checked once.
+- **Dependabot** (`.github/dependabot.yml`): from `1.0.0` on, production Cargo dependencies are
+  committed as `fix(deps)` and so trigger a patch release; dev dependencies, actions and
+  pre-commit hooks are `chore(deps)`. The GNOME runtime and the `rust-stable` extension have no
+  Dependabot ecosystem and are moved by hand.
+- **`CHANGELOG.md`** stays the legacy one until M8: a release's notes are its GitHub release and
+  the metainfo's `<release>`.

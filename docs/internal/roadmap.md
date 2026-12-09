@@ -1006,6 +1006,8 @@ to be stopped without one, on GNOME.
 - The documentation site and the pages for users, the command line included.
 - The README and the screenshots.
 - Removal of the Python tree, the `flatpak` submodule (completely), `.gitlab` and `.pycharm`.
+- `CHANGELOG.md`, the legacy one until then, retired: a release's notes are its GitHub release and
+  the metainfo's `<release>` (docs/internal/release.md).
 - The branch renamed to `main` and made the default; `master` deleted.
 - `1.0.0`, and the pull request that replaces the Python manifest on Flathub's `master`.
 
