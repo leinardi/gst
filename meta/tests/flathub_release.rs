@@ -51,7 +51,8 @@ const LEGACY_MANIFEST: &str = r#"{"id": "com.leinardi.gst", "modules": ["shared-
 /// `pr merge`: each call is a line of `GH_STATE/log` (`action|url|head|base|title`), an open pull
 /// request is `GH_STATE/open/N` (holding `head base`), its body `GH_STATE/body-N`, its checks
 /// `GH_STATE/checks-N` (`bucket name` lines), its comments `GH_STATE/comments-N` and its head commit
-/// `GH_STATE/head-N` (default a fixed one). `pr merge` logs the commit it is pinned to
+/// `GH_STATE/head-N` (default a fixed one; `GH_STATE/head-N-next` replaces it after one read).
+/// `pr merge` logs the commit it is pinned to
 /// (`--match-head-commit`) as `head`; `pr close` fails while `GH_STATE/close-fails` exists.
 const FAKE_GH: &str = r#"#!/usr/bin/env bash
 set -euo pipefail
@@ -110,6 +111,10 @@ case "$action" in
 "pr view")
 	if [[ "$json" == headRefOid ]]; then
 		cat "$state/head-$number" 2>/dev/null || echo 0123456789abcdef0123456789abcdef01234567
+		# A push after this read: the next one sees head-N-next.
+		if [[ -f "$state/head-$number-next" ]]; then
+			mv "$state/head-$number-next" "$state/head-$number"
+		fi
 	else
 		cat "$state/comments-$number" 2>/dev/null || true
 	fi
@@ -558,6 +563,9 @@ fn beta_is_created_once_at_the_tested_head() {
     setup.state("checks-1", "pass flathub/permissions\nfail flathub/build\n");
     setup.refused(&["beta", "0.99.0", &tested], "fail flathub/build");
     setup.state("checks-1", "pass flathub/permissions\npass flathub/build\n");
+    // A push between the read of the head and the read of its checks.
+    setup.state("head-1-next", unknown);
+    setup.refused(&["beta", "0.99.0", &tested], "while its checks were read");
     // A head that is not the branch's tip either.
     setup.state("head-1", unknown);
     setup.refused(&["beta", "0.99.0", unknown], "is at");

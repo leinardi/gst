@@ -365,6 +365,11 @@ beta() {
 ${failed}"
 		build="$(awk -v name="${BUILD_CHECK}" '$2 == name { print $1 }' <<<"${checks}")"
 		[[ "${build}" == pass ]] || die "${BUILD_CHECK} has not passed on ${url} (${build:-not reported}): wait for Flathub's test build"
+		# The checks just read are the head's: a push between the two reads would be a build of
+		# another commit.
+		head="$("${GH}" pr view "${url}" --repo "${FLATHUB_REPO}" --json headRefOid --jq .headRefOid)"
+		[[ "${head}" == "${tested}" ]] ||
+			die "the head of ${url} moved to ${head:-unknown} while its checks were read: run it again"
 		# Create-only: the empty lease fails the push if beta appeared meanwhile.
 		git push --quiet --force-with-lease=refs/heads/beta: origin "${tested}:refs/heads/beta"
 		echo "Created beta at ${tested:0:12}: its official build starts now."
