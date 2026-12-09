@@ -13,6 +13,7 @@ blueprint_files = [
     'ui/package-card.blp',
     'ui/quick-check-card.blp',
     'ui/run-view.blp',
+    'ui/sensors-view.blp',
     'ui/sequence-page.blp',
     'ui/setup-page.blp',
     'ui/test-view.blp',

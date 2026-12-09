@@ -605,3 +605,28 @@ fn the_locked_bytes_are_the_current_steps() {
     assert_eq!(card.values[1].value, "1.0 GiB");
     assert!(!card.values[1].placeholder);
 }
+
+#[test]
+fn the_user_s_names_reach_the_package_card() {
+    // Rule 5: the package sensor and the power sensor under the user's names.
+    let (frame, map) = frames(Machine::Desktop, Kind::AllCores);
+    let sensors = Machine::Desktop.snapshot().sensors;
+    let id = frame.package[0].0.clone();
+    let mut settings = crate::sensor_settings::SensorSettings::default();
+    let target = settings.target(&sensors, &id, "Tctl").expect("a target");
+    settings.rename(&target, "CPU");
+    let named = frame.named(&settings);
+    let state = running(&map, Kind::AllCores);
+    let snapshot = snapshot(&named, 71_400, 3_700_000, 4_050_000);
+    let card = package_card(&named, &map, &input(&state, &snapshot));
+    assert_eq!(card.temperature.line, "CPU, now");
+    let (frame, _) = frames(Machine::Workstation, Kind::AllCores);
+    let (id, _, _) = frame.power.clone().expect("D's power sensor");
+    let sensors = Machine::Workstation.snapshot().sensors;
+    let target = settings
+        .target(&sensors, &id, "Processors")
+        .expect("a target");
+    settings.rename(&target, "Wall");
+    let (_, name, device) = frame.named(&settings).power.expect("the power sensor");
+    assert_eq!((name.as_str(), device.as_str()), ("Wall", "Power meter"));
+}

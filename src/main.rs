@@ -39,6 +39,7 @@ mod run_check;
 mod run_view_model;
 mod sensor_feed;
 mod sensor_settings;
+mod sensors_view_model;
 mod sequence_model;
 mod sequences;
 mod settings;

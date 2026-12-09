@@ -538,6 +538,15 @@ impl CpuMap {
         container
     }
 
+    /// Draws the map inside another card, as the Sensors view's Processor card does: no card of
+    /// its own and no header.
+    pub(crate) fn set_bare(&self) {
+        let imp = self.imp();
+        imp.card.remove_css_class("card");
+        imp.card.remove_css_class("map-card");
+        imp.header.set_visible(false);
+    }
+
     /// Lays the header out for a narrow window: the title above the switch.
     pub(crate) fn set_narrow(&self, narrow: bool) {
         let imp = self.imp();

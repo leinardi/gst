@@ -94,6 +94,13 @@ mod imp {
         /// The handler of the machine's changes, on the application's conditions.
         pub(crate) source_handler:
             RefCell<Option<(glib::WeakRef<Conditions>, glib::SignalHandlerId)>>,
+        /// The handler on the application's sensor settings, whose names the run view shows.
+        pub(crate) names_handler: RefCell<
+            Option<(
+                glib::WeakRef<crate::application::Application>,
+                glib::SignalHandlerId,
+            )>,
+        >,
         /// The facts of the last machine read: the engines' probes run once a machine.
         pub(crate) facts: super::FactsCache,
         /// Whether the window is narrow.
@@ -148,6 +155,11 @@ mod imp {
                 && let Some(conditions) = conditions.upgrade()
             {
                 conditions.disconnect(handler);
+            }
+            if let Some((app, handler)) = self.names_handler.take()
+                && let Some(app) = app.upgrade()
+            {
+                app.disconnect(handler);
             }
             if let Some((run, handlers)) = self.run_handlers.take()
                 && let Some(run) = run.upgrade()
@@ -226,6 +238,15 @@ impl TestView {
                 .source_handler
                 .replace(Some((conditions.downgrade(), handler)));
         }
+        // A rename shows at once in the run view (rule 5).
+        let names = app.connect_sensor_settings_changed(clone!(
+            #[weak(rename_to = view)]
+            self,
+            move || view.update_run()
+        ));
+        self.imp()
+            .names_handler
+            .replace(Some((app.downgrade(), names)));
         let settings = gio::Settings::new(config::APP_ID);
         settings.connect_changed(
             Some(settings::TEMPERATURE_UNIT),

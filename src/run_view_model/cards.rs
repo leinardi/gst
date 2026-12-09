@@ -29,6 +29,7 @@ use crate::{
     cpu_map::CoreKind,
     run::{Line, Snapshot},
     run_view_model::map::MapFrame,
+    sensor_settings::SensorSettings,
     words::{
         format::TemperatureUnit,
         run::{
@@ -62,6 +63,23 @@ pub(crate) struct CardsFrame {
 }
 
 impl CardsFrame {
+    /// The frame with the user's names for its sensors (rule 5): the package's and the power
+    /// sensor's. A name is the user's at the time the card is drawn, so a rename shows at once.
+    pub(crate) fn named(&self, settings: &SensorSettings) -> Self {
+        let mut named = self.clone();
+        for (id, name) in &mut named.package {
+            if let Some(user) = settings.name(id) {
+                user.clone_into(name);
+            }
+        }
+        if let Some((id, name, _)) = &mut named.power
+            && let Some(user) = settings.name(id)
+        {
+            user.clone_into(name);
+        }
+        named
+    }
+
     /// The frame of the machine `snapshot` describes, for a run with the safety `safety`.
     pub(crate) fn new(snapshot: &machine::Snapshot, safety: &Safety) -> Self {
         let channels: Vec<(String, &machine::sensors::Channel)> = snapshot

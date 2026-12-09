@@ -1323,8 +1323,15 @@ As GX52, with what a test adds:
 - **Notifications**: `gio::Notification` for the end of a run, the first error, a safety stop, and
   once when the window hides and the test goes on, with buttons bound to application actions.
 - **Power saver**: the system bus is not reachable in the sandbox, so `power-profiles-daemon` cannot
-  be asked. `GPowerProfileMonitor` goes through a portal and should work; that is not verified yet.
-  The power source comes from `machine`.
+  be asked, and nothing else names the mode: `/sys/firmware/acpi/platform_profile` is absent on
+  the development machine and on the laptop checked. `GPowerProfileMonitor` goes through the
+  portal (`org.freedesktop.portal.PowerProfileMonitor`, `power-saver-enabled`); on 2026-12-09, on
+  the development machine in GNOME, the portal seen from the Flatpak turned true within a second of
+  Power Saver being chosen in the system menu and false when Balanced was chosen again. So the
+  Sensors and Hardware views show "Power Saver" while it is on and no mode otherwise (ui.md, rule
+  40). A profile cannot be switched from outside the desktop session (polkit refuses
+  `powerprofilesctl set` over SSH), so the check on a laptop is by hand. The power source comes
+  from `machine`.
 
 ## Untrusted input
 

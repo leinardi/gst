@@ -139,7 +139,261 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     the_cpu_chooser_follows_its_clicks_on_d(&app, &window);
     the_setup_page_follows_its_rows(&app, &window);
     the_sequence_page_follows_its_edits(&app, &window);
+    the_sensors_view_pins_hides_renames_and_resets(&app, &window);
     window.destroy();
+}
+
+/// The Sensors view of `window` once it shows the machine read now, with its last view.
+fn sensors_view_of(
+    app: &Application,
+    window: &Window,
+    machine: Machine,
+) -> crate::sensors_view_model::SensorsView {
+    let view = window.sensors_view();
+    // Applying the demo's machine shows the Test view's main page: the Sensors view again.
+    until(Duration::from_secs(30), "the machine", || {
+        app.conditions()
+            .is_some_and(|conditions| conditions.demo_machine() == Some(machine))
+            && app.demo_applied().is_some()
+    });
+    WidgetExt::activate_action(window, "win.show-view", Some(&"sensors".to_variant()))
+        .expect("the view is shown");
+    until(
+        Duration::from_secs(30),
+        "the Sensors view of the machine",
+        || {
+            app.conditions()
+                .is_some_and(|conditions| conditions.demo_machine() == Some(machine))
+                && view.view().is_some_and(|shown| {
+                    shown.has_sensors == (machine != Machine::Virtual)
+                        && (machine == Machine::Virtual || !shown.groups.is_empty())
+                })
+        },
+    );
+    view.view().expect("a view")
+}
+
+/// The Sensors view on A (ui.md, "Sensors view"): the default pins, pinning, hiding with Undo,
+/// renaming and restoring, the fans at zero, the hidden sensors shown, and the reset; then the
+/// machines without derived power and without sensors.
+fn the_sensors_view_pins_hides_renames_and_resets(app: &Application, window: &Window) {
+    app.activate_action("demo-machine", Some(&"a".to_variant()));
+    app.activate_action("demo-state", Some(&1_u32.to_variant()));
+    window.present();
+    WidgetExt::activate_action(window, "win.show-view", Some(&"sensors".to_variant()))
+        .expect("the view is shown");
+    let view = window.sensors_view();
+    let shown = sensors_view_of(app, window, Machine::Desktop);
+    let titles = |shown: &crate::sensors_view_model::SensorsView| -> Vec<String> {
+        shown
+            .pinned
+            .iter()
+            .map(|panel| panel.title.clone())
+            .collect()
+    };
+    // The default pins of A.
+    until(Duration::from_secs(10), "the default pins", || {
+        view.view().is_some_and(|shown| shown.pinned.len() == 2)
+    });
+    let shown = view.view().unwrap_or(shown);
+    assert!(
+        titles(&shown)[0].starts_with("Water In · Motherboard"),
+        "{:?}",
+        titles(&shown)
+    );
+    assert!(!shown.hint);
+    assert!(shown.processor.offer_derived, "A offers derived power");
+    shoot(window, "sensors-a");
+    // The groups, for the hands-on check.
+    let scrolled = view
+        .child()
+        .and_downcast::<gtk::ScrolledWindow>()
+        .expect("the view scrolls");
+    scrolled.vadjustment().set_value(1250.0);
+    shoot(window, "sensors-a-groups");
+    scrolled.vadjustment().set_value(2350.0);
+    shoot(window, "sensors-a-board");
+    scrolled.vadjustment().set_value(0.0);
+
+    // Pinning adds at the end; the toggle again removes it.
+    let index = |name: &str| {
+        view.row_index(name)
+            .unwrap_or_else(|| panic!("a row {name}"))
+    };
+    view.activate_action("sensors.pin", Some(&index("Tctl").to_variant()))
+        .expect("pinned");
+    let shown = view.view().expect("a view");
+    assert_eq!(shown.pinned.len(), 3);
+    assert!(titles(&shown)[2].starts_with("Tctl · Processor"));
+    view.activate_action("sensors.pin", Some(&index("Tctl").to_variant()))
+        .expect("unpinned");
+    assert_eq!(view.view().expect("a view").pinned.len(), 2);
+
+    hiding_and_renaming_on_a(window);
+
+    // The fans at zero, shown and hidden again.
+    let zero = |shown: &crate::sensors_view_model::SensorsView| {
+        shown
+            .groups
+            .iter()
+            .find_map(|group| group.zero.clone().map(|zero| (group.key.clone(), zero)))
+            .expect("fans at zero")
+    };
+    let (key, closed) = zero(&view.view().expect("a view"));
+    assert!(!closed.open && closed.rows.is_empty());
+    view.activate_action("sensors.toggle-fans", Some(&key.to_variant()))
+        .expect("shown");
+    let (_, open) = zero(&view.view().expect("a view"));
+    assert!(open.open && !open.rows.is_empty());
+    view.activate_action("sensors.toggle-fans", Some(&key.to_variant()))
+        .expect("hidden");
+
+    // The reset, once the demo's history is in the feed.
+    let feed = app.conditions().expect("the conditions").sensor_feed();
+    until(Duration::from_secs(30), "the demo's history", || {
+        feed.lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .latest()
+            .is_some()
+    });
+    WidgetExt::activate_action(window, "win.reset-statistics", None).expect("reset");
+    assert_eq!(
+        window.last_toast().expect("a toast").title().as_deref(),
+        Some("Statistics reset")
+    );
+    until(
+        Duration::from_secs(10),
+        "the caption after the reset",
+        || {
+            view.view()
+                .is_some_and(|shown| shown.statistics.contains("since you reset them"))
+        },
+    );
+
+    the_sensors_view_of_the_other_machines(app, window);
+}
+
+/// Hiding with Undo, the hidden sensors shown, renaming and restoring the name, on A.
+fn hiding_and_renaming_on_a(window: &Window) {
+    let view = window.sensors_view();
+    let index = |name: &str| {
+        view.row_index(name)
+            .unwrap_or_else(|| panic!("a row {name}"))
+    };
+    let titles = |shown: &crate::sensors_view_model::SensorsView| -> Vec<String> {
+        shown
+            .pinned
+            .iter()
+            .map(|panel| panel.title.clone())
+            .collect()
+    };
+    // Hiding a pinned sensor unpins it; Undo shows it again and pins it at the end.
+    view.activate_action("sensors.hide", Some(&index("Water In").to_variant()))
+        .expect("hidden");
+    let toast = window.last_toast().expect("a toast");
+    assert_eq!(toast.title().as_deref(), Some("Sensor hidden and unpinned"));
+    let shown = view.view().expect("a view");
+    assert_eq!(
+        shown.hidden.as_deref(),
+        Some("1 sensor is hidden. Show it with the button in the header bar.")
+    );
+    assert_eq!(shown.pinned.len(), 1);
+    assert!(view.row_index("Water In").is_none(), "the row is gone");
+    toast.emit_by_name::<()>("button-clicked", &[]);
+    let shown = view.view().expect("a view");
+    assert!(shown.hidden.is_none());
+    assert!(
+        titles(&shown)[1].starts_with("Water In"),
+        "{:?}",
+        titles(&shown)
+    );
+
+    // Shown hidden sensors are dimmed, and their menu shows them again without a toast.
+    view.activate_action("sensors.hide", Some(&index("Water Out").to_variant()))
+        .expect("hidden");
+    view.set_show_hidden(true);
+    let shown = view.view().expect("a view");
+    assert!(
+        shown.hidden.is_none(),
+        "no caption while hidden sensors are shown"
+    );
+    let row = shown
+        .groups
+        .iter()
+        .flat_map(|group| &group.rows)
+        .find(|row| row.name == "Water Out")
+        .expect("the hidden row, shown");
+    assert!(row.hidden);
+    view.activate_action("sensors.hide", Some(&index("Water Out").to_variant()))
+        .expect("shown");
+    view.set_show_hidden(false);
+    assert!(view.view().expect("a view").hidden.is_none());
+
+    // Renaming, then restoring the name.
+    view.activate_action("sensors.rename", Some(&index("Water In").to_variant()))
+        .expect("the dialog");
+    until(Duration::from_secs(10), "the rename dialog", || {
+        window.visible_dialog().is_some()
+    });
+    let dialog = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the rename dialog");
+    let entry = dialog
+        .extra_child()
+        .and_downcast::<gtk::Entry>()
+        .expect("the name's entry");
+    assert_eq!(entry.text().as_str(), "Water In");
+    entry.set_text("  Loop  ");
+    // A click on a response emits it and closes the alert.
+    dialog.emit_by_name::<()>("response", &[&"rename"]);
+    dialog.close();
+    until(Duration::from_secs(10), "the dialog to close", || {
+        window.visible_dialog().is_none()
+    });
+    let row = view
+        .view()
+        .expect("a view")
+        .groups
+        .iter()
+        .flat_map(|group| group.rows.clone())
+        .find(|row| row.name == "Loop")
+        .expect("the renamed row");
+    assert!(
+        row.subtitle.starts_with("Renamed from “Water In”"),
+        "{}",
+        row.subtitle
+    );
+    view.activate_action("sensors.restore-name", Some(&index("Loop").to_variant()))
+        .expect("restored");
+    assert!(view.row_index("Water In").is_some());
+}
+
+/// The Sensors view where derived power is not offered: D measures its power, E has no sensors
+/// (the empty state), B's currents are its battery's.
+fn the_sensors_view_of_the_other_machines(app: &Application, window: &Window) {
+    app.activate_action("demo-machine", Some(&"d".to_variant()));
+    let shown = sensors_view_of(app, window, Machine::Workstation);
+    assert!(
+        !shown.processor.offer_derived,
+        "{:?}",
+        shown
+            .groups
+            .iter()
+            .map(|group| &group.title)
+            .collect::<Vec<_>>()
+    );
+    assert!(shown.hint, "D has no default pin");
+    shoot(window, "sensors-d");
+    app.activate_action("demo-machine", Some(&"e".to_variant()));
+    let shown = sensors_view_of(app, window, Machine::Virtual);
+    assert!(shown.groups.is_empty() && shown.pinned.is_empty() && !shown.hint);
+    shoot(window, "sensors-e");
+    app.activate_action("demo-machine", Some(&"b".to_variant()));
+    sensors_view_of(app, window, Machine::HybridLaptop);
+    shoot(window, "sensors-b");
+    WidgetExt::activate_action(window, "win.show-view", Some(&"test".to_variant()))
+        .expect("the Test view");
 }
 
 /// Whether the Test view shows what it read last of the machine shown.

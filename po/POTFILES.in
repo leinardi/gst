@@ -13,16 +13,19 @@ data/resources/ui/package-card.blp
 data/resources/ui/quick-check-card.blp
 data/resources/ui/result-sections.blp
 data/resources/ui/run-view.blp
+data/resources/ui/sensors-view.blp
 data/resources/ui/sequence-page.blp
 data/resources/ui/setup-page.blp
 data/resources/ui/test-view.blp
 data/resources/ui/window.blp
 src/i18n.rs
+src/widgets/sensors_view.rs
 src/widgets/sequence_page.rs
 src/widgets/setup_page.rs
 src/widgets/test_view.rs
 src/widgets/test_view/actions.rs
 src/widgets/test_view/starting.rs
+src/window.rs
 src/words/cpu_map.rs
 src/words/format.rs
 src/words/interrupted.rs
@@ -38,6 +41,7 @@ src/words/run/mod.rs
 src/words/run/result.rs
 src/words/run/steps.rs
 src/words/run/verdict.rs
+src/words/sensors.rs
 src/words/sequences.rs
 src/words/setup.rs
 src/words/test_view.rs

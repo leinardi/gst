@@ -20,7 +20,7 @@
 //! page holds the four views, which keeps its size in `GSettings`.
 
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::{gio, glib};
+use gtk::{gio, glib, glib::clone};
 
 use crate::{
     application::Application, config, widgets::TestView, words::run::verdict as verdict_words,
@@ -37,7 +37,10 @@ mod imp {
     use adw::subclass::prelude::*;
     use gtk::{gio, glib, prelude::*};
 
-    use crate::{config, widgets::TestView};
+    use crate::{
+        config,
+        widgets::{SensorsView, TestView},
+    };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/com/leinardi/gst/ui/window.ui")]
@@ -56,6 +59,12 @@ mod imp {
         pub test_view: TemplateChild<TestView>,
         #[template_child]
         pub banner: TemplateChild<adw::Banner>,
+        #[template_child]
+        pub sensors_view: TemplateChild<SensorsView>,
+        #[template_child]
+        pub reset_statistics: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub show_hidden: TemplateChild<gtk::ToggleButton>,
         /// The handlers on the application's run.
         pub run_handlers: std::cell::RefCell<
             Option<(
@@ -81,7 +90,11 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             TestView::ensure_type();
+            SensorsView::ensure_type();
             klass.bind_template();
+            klass.install_action("win.reset-statistics", None, |window, _, _| {
+                window.imp().sensors_view.reset_statistics();
+            });
             klass.install_action(
                 "win.show-view",
                 Some(glib::VariantTy::STRING),
@@ -142,6 +155,7 @@ mod imp {
             });
             self.stack.set_visible_child_name(super::VIEWS[0]);
             self.stack.notify("visible-child");
+            obj.follow_sensors_view();
             // The conditions of the warnings are read again while a start is reachable: the Test
             // view, or a page pushed over it.
             let window = obj.downgrade();
@@ -235,6 +249,7 @@ impl Window {
     pub fn new(app: &Application) -> Self {
         let window: Self = glib::Object::builder().property("application", app).build();
         window.imp().test_view.bind(app);
+        window.imp().sensors_view.bind(app);
         window.follow_run(app);
         // The demo mode's review controls lead the primary menu. Here and not in constructed():
         // GtkWindow:application is set only after construction.
@@ -321,6 +336,57 @@ impl Window {
         #[cfg(test)]
         self.imp().last_toast.replace(Some(toast.clone()));
         self.imp().toast_overlay.add_toast(toast);
+    }
+
+    /// Shows `toast` over the window: a toast with a button, as "Undo" of a hidden sensor.
+    pub(crate) fn add_toast(&self, toast: adw::Toast) {
+        #[cfg(test)]
+        self.imp().last_toast.replace(Some(toast.clone()));
+        self.imp().toast_overlay.add_toast(toast);
+    }
+
+    /// The Sensors view.
+    #[cfg(test)]
+    pub(crate) fn sensors_view(&self) -> crate::widgets::SensorsView {
+        self.imp().sensors_view.get()
+    }
+
+    /// Shows the Sensors view's header buttons on that view of a machine with sensors, and
+    /// follows "Show Hidden Sensors" in the toggle's icon and tooltip.
+    fn follow_sensors_view(&self) {
+        let imp = self.imp();
+        let update = clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                let imp = window.imp();
+                let shown = imp.stack.visible_child_name().as_deref() == Some(VIEWS[1])
+                    && imp.sensors_view.has_sensors();
+                imp.reset_statistics.set_visible(shown);
+                imp.show_hidden.set_visible(shown);
+            }
+        );
+        let on_view = update.clone();
+        imp.stack
+            .connect_visible_child_name_notify(move |_| on_view());
+        imp.sensors_view
+            .connect_notify_local(Some("has-sensors"), move |_, _| update());
+        imp.show_hidden.connect_active_notify(|toggle| {
+            let (icon, tooltip) = if toggle.is_active() {
+                (
+                    "view-reveal-symbolic",
+                    gettextrs::gettext("Hide Hidden Sensors"),
+                )
+            } else {
+                (
+                    "view-conceal-symbolic",
+                    gettextrs::gettext("Show Hidden Sensors"),
+                )
+            };
+            toggle.set_icon_name(icon);
+            toggle.set_tooltip_text(Some(&tooltip));
+            toggle.update_property(&[gtk::accessible::Property::Label(&tooltip)]);
+        });
     }
 
     /// Whether the window was closed during a run and waits for its end to close.

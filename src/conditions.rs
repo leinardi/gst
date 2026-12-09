@@ -365,10 +365,6 @@ impl Conditions {
     }
 
     /// The sensors' statistics and recent values, for the views.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the Sensors view (M6a task 4) reads it")
-    )]
     pub(crate) fn sensor_feed(&self) -> Arc<Mutex<SensorFeed>> {
         Arc::clone(&self.imp().feed)
     }
@@ -391,7 +387,6 @@ impl Conditions {
     }
 
     /// "Reset Minimum, Average and Maximum".
-    #[expect(dead_code, reason = "the Sensors view's reset button (M6a task 4)")]
     pub(crate) fn reset_statistics(&self) {
         self.lock_feed().reset();
         self.emit_by_name::<()>("changed", &[]);

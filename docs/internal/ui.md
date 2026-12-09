@@ -172,7 +172,8 @@ original gaps is in the history of this file (commit 9e6e0d4).
 38. **Statistics "since GST started"** cover the whole session, as the words say.
 39. **Battery states** read "Charging, {n} %", "Discharging, {n} %", "Full" and "Not charging, {n}
     %", each followed by " · on mains power" where that applies.
-40. **Power mode rows** follow the system's current mode.
+40. **Power mode rows** show "Power Saver" while the system's power saver is on and nothing
+    otherwise: the sandbox tells GST whether power saving is on and no other mode.
 41. **Values that cannot be read** are drawn as such (dimmed, with the phrase that says why), not
     like a value.
 42. **The small form of the CPU map** is used from 24 cores up, as the design notes say; in it the
@@ -1239,11 +1240,12 @@ temperatures have settled." (Main 252-257, 1877-1880)
   reports a value, as "{name of the sensor} · {title of its device}", the name being the user's own
   name for the sensor, else the driver's label, else the input name. Settled in M4a: the title of
   the device follows its driver: "Processor" for the processor's drivers, "Motherboard" for the
-  board's (`nct…`, `it87`, `asus…`), "Memory modules" (`spd5118`, `jc42`, `ee1004`), "Drive"
-  (`nvme`), "Graphics card", "System" (`acpitz`), "Wireless", and the driver's own name for any
-  other. The user's own names come with M6a. Examples on A: "Tctl ·
-  Processor", "Water In · Motherboard", "temp1 · Memory modules". A offers 22 sensors, B 21, C 10, D
-  4.
+  board's (`nct…`, `it87`, `asus…`), "Memory modules" (`spd5118`, `jc42`, `ee1004`), "NVMe
+  drive" (`nvme`), "Graphics card", "ACPI thermal zone" (`acpitz`), "Wi-Fi", "Laptop"
+  (`thinkpad`, `dell_smm`), "Battery", "Network chip" (`r8169`), and the driver's own name for
+  any other: the titles of the Sensors view, from M6a, which also brings the user's own names.
+  Examples on A: "Tctl · Processor", "Water In · Motherboard", "temp1 · Memory modules". A offers
+  22 sensors, B 21, C 10, D 4.
 
 #### Estimates and duration formats
 
@@ -2344,7 +2346,7 @@ device (the processor's own), the graphics cards (which the settling leaves out 
 stood still the whole run; sensors of one name on several devices of one title share a row titled
 "{device title} ({sensor name} × {n})" with the range of their values. A device whose title several
 devices share is numbered from 0, as the sensors page numbers them ("Processor 1"); the device
-titles are those of the sensor choice ("Drive", "Wireless", "System") until M6a names the devices.
+titles are those of the Sensors view.
 "Sustained clock" under two power limits is the range of the mean clock over the last half of the
 run, and the paragraph's first temperature the package's hottest in its first half minute. Limited
 by power where the machine reports no power limit or no temperature limit, the paragraph reads
@@ -2627,9 +2629,12 @@ A card with the accessible label "Processor" and the heading "Processor". Conten
    under its label). A value that says why something cannot be read is in the placeholder style.
    Rows, in order:
    - "Frequency driver": the driver name, or "Not exposed in this virtual machine" (placeholder).
-   - "Power mode": the system's current mode, or "Not exposed in this virtual machine"
-     (placeholder). In the prototype the mode reads "Power Saver" while the review switch "Power
-     Saver Mode" is on, on every machine that has a mode.
+   - "Power mode", only while the system's power saver is on: "Power Saver". The prototype named
+     every mode ("Balanced", "Performance"); the application cannot. In the Flatpak the one thing
+     it can read is whether power saving is on, from the power profile monitor through the portal:
+     `power-profiles-daemon` is on the system bus, which the sandbox does not reach, and the
+     firmware's platform profile is absent from the machines checked (architecture.md, "Power
+     saver"). In the demo the row appears while the review switch "Power Saver Mode" is on.
    - "Battery", laptops only. On mains power: "Charging, {n} % · on mains power", "Not charging, {n}
      % · on mains power" or "Full · on mains power"; on battery: "Discharging, {n} %". B reads
      "Charging, 84 % · on mains power", C "Not charging, 80 % · on mains power"; with the review
@@ -2648,13 +2653,12 @@ A card with the accessible label "Processor" and the heading "Processor". Conten
    disappears; the power is then the first group of the sensor list. On a machine with a real power
    sensor (D) the row is never shown; that sensor is in the sensor list like any other.
 
-Per machine: A shows "amd-pstate-epp", "Balanced", "0 since boot", "Not reported by this machine",
-and the power row. B shows "intel_pstate", "Balanced", the Battery and Throttling rows, "0 since
-boot", "0 since boot". C is like B except "Memory errors" reads "Not reported by this machine". D
-shows "acpi-cpufreq", "Performance", "0 since boot", "0 since boot". E shows "Not exposed in this
-virtual machine" twice, "Not counted on this machine" and "Not reported by this machine", all four
-in
-the placeholder style.
+Per machine: A shows "amd-pstate-epp", "0 since boot", "Not reported by this machine", and the
+power row. B shows "intel_pstate", the Battery and Throttling rows, "0 since boot", "0 since boot".
+C is like B except "Memory errors" reads "Not reported by this machine". D shows "acpi-cpufreq",
+"Not counted on this machine" (its recording has no machine-check row in `/proc/interrupts`) and
+"0 since boot". E shows "Not exposed in this virtual machine", "Not counted on this
+machine" and "Not reported by this machine", all three in the placeholder style.
 
 (Main 86-96, 577, 899-904, 1261-1283, 1761, 1962-1969)
 
@@ -2682,7 +2686,9 @@ sensor is not shown. Each group has the title of its device as accessible label.
   "asus_wmi_sensors-virtual-0 · 32 values".
 - While a derived power is set up (and not hidden), a group "Derived" with the caption "Set up by
   you · 1 value" comes first; it holds the single sensor "Derived power".
-- Under the header, a table in a card (GtkColumnView). Column headers: "Sensor", "Now", "Minimum",
+- Under the header, a table in a card: a boxed GtkListBox whose rows line up in columns, one size
+  group a column (a GtkColumnView in the prototype's notes; the rows are few and their values are
+  set in place every second, so no list model is needed). Column headers: "Sensor", "Now", "Minimum",
   "Average", "Maximum", "Limit", and a last column without a header for the actions. All value
   columns are right aligned and monospace; minimum, average, maximum and limit are dimmed.
 
@@ -2996,7 +3002,7 @@ An AdwPreferencesGroup titled "Processor" with these property rows:
 | "Clock range, {kind in lower case}", one row per kind of core | "{low} to {high} GHz". A: "Clock range, all cores" = "0.58 to 5.09 GHz". B: "Clock range, performance cores" = "0.40 to 4.80 GHz" and "Clock range, efficiency cores" = "0.40 to 3.70 GHz". C: "0.40 to 3.40 GHz". D: "1.50 to 3.70 GHz" | A single row "Clock range" = "Not exposed in this virtual machine" (E) |
 | "Preference ranking of the cores" | A: "From 236 (cores 0 and 3) down to 166". B: "Performance cores first (70 to 66), efficiency cores 41" | "The system does not rank these cores" (C, D, E) |
 | "Microcode" | "0x0a201210" (A), "0x4123" (B), "0xf0" (C), "0x0a0011d5" (D) | "Not exposed in this virtual machine" (E) |
-| "Frequency driver and power mode" | "{driver} · {mode}", the mode being the system's current one ("Power Saver" while the review switch "Power Saver Mode" is on): "amd-pstate-epp · Balanced" (A), "intel_pstate · Balanced" (B, C), "acpi-cpufreq · Performance" (D) | "Not exposed in this virtual machine" (E) |
+| "Frequency driver and power mode" | "{driver}", followed by " · Power Saver" while the system's power saver is on (rule 40; in the demo, while the review switch "Power Saver Mode" is on): "amd-pstate-epp" (A), "intel_pstate" (B, C), "acpi-cpufreq" (D) | "Not exposed in this virtual machine" (E) |
 | "Configured power limits" | "Long term 45 W" (B); "15 W long term, 25 W for the first 28 s" (C) | "Not readable on AMD processors" (A, D); "Not available in this virtual machine" (E) |
 | "Test variant on this processor" | "AVX2 workers" (A to D); without AVX2: "SSE2 workers. The diagnostic test needs AVX2." (E) |  |
 

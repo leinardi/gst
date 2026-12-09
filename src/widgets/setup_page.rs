@@ -477,12 +477,14 @@ impl SetupPage {
                 setup.performance(core)
             }));
         let mut settle = vec![gettextrs::gettext("Automatic: the slowest sensor")];
-        settle.extend(
-            setup
-                .settle_sensors()
-                .iter()
-                .map(|(_, name, driver)| words::sensor_choice(name, &words::device_title(driver))),
-        );
+        // The user's names (rule 5): the Sensors view is not shown while this page is.
+        let names = gio::Application::default()
+            .and_downcast::<crate::application::Application>()
+            .and_then(|app| app.sensor_settings())
+            .unwrap_or_default();
+        settle.extend(setup.settle_sensors().iter().map(|(id, name, driver)| {
+            words::sensor_choice(names.name(id).unwrap_or(name), &words::device_title(driver))
+        }));
         imp.settle.set_model(Some(&strings(settle)));
         for (row, spin) in [
             (&*imp.rounds, Spin::Rounds),

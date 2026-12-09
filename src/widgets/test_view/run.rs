@@ -237,10 +237,16 @@ impl TestView {
         });
         imp.run_view
             .set_map(map.as_ref().map(|(frame, view)| (frame, view)));
+        // The user's names, as they are now (rule 5).
+        let names = self
+            .app()
+            .and_then(|app| app.sensor_settings())
+            .unwrap_or_default();
         let (package, memory, pinned) = run.with_outline(|outline| {
             let (Some(frame), Some(map)) = (outline.cards.as_ref(), outline.map.as_ref()) else {
                 return (None, None, None);
             };
+            let frame = &frame.named(&names);
             run.with_state(|state| {
                 let Some(state) = state else {
                     return (None, None, None);
@@ -292,11 +298,17 @@ impl TestView {
             .get()
             .map(settings::temperature_unit)
             .unwrap_or_default();
+        // The user's names, as they are now (rule 5).
+        let names = self
+            .app()
+            .and_then(|app| app.sensor_settings())
+            .unwrap_or_default();
         let (cooling, sections) = run.with_outline(|outline| {
             let (Some(frame), Some(cards)) = (outline.result.as_ref(), outline.cards.as_ref())
             else {
                 return (None, None);
             };
+            let (frame, cards) = (&frame.named(&names), &cards.named(&names));
             run.with_snapshot(|snapshot| {
                 (
                     result::cooling_card(&result::CoolingInput {

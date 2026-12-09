@@ -130,7 +130,15 @@ mod imp {
         type ParentType = adw::Application;
     }
 
-    impl ObjectImpl for Application {}
+    impl ObjectImpl for Application {
+        fn signals() -> &'static [glib::subclass::Signal] {
+            static SIGNALS: std::sync::LazyLock<Vec<glib::subclass::Signal>> =
+                std::sync::LazyLock::new(|| {
+                    vec![glib::subclass::Signal::builder("sensor-settings-changed").build()]
+                });
+            SIGNALS.as_ref()
+        }
+    }
 
     impl ApplicationImpl for Application {
         // Runs once per process: register actions and accelerators here.
@@ -431,18 +439,45 @@ impl Application {
     /// Reads the sensor settings off the main thread; until then there are none to show or edit.
     fn load_sensor_settings(&self) {
         let path = self.paths().sensors.clone();
+        // The demo's machines start with their default pins, read from their recordings; a real
+        // machine starts with none.
+        let recordings: Vec<(Machine, std::path::PathBuf)> = self
+            .imp()
+            .demo
+            .get()
+            .map(|demo| {
+                Machine::ALL
+                    .into_iter()
+                    .map(|machine| (machine, demo.session.recording(machine)))
+                    .collect()
+            })
+            .unwrap_or_default();
         glib::spawn_future_local(clone!(
             #[weak(rename_to = app)]
             self,
             async move {
-                // The demo's machines get their seed's pins in the demo's own directory (M6a
-                // task 8); a real machine starts with none.
-                if let Ok(store) = gio::spawn_blocking(move || Store::open(path, Vec::new())).await
-                {
+                let open = move || {
+                    let pins = recordings
+                        .iter()
+                        .filter_map(|(machine, dir)| {
+                            let root = demo::load(dir)
+                                .inspect_err(|error| tracing::warn!("Demo: {error}"))
+                                .ok()?;
+                            Some(demo::pins::pins_of(
+                                *machine,
+                                &machine::Snapshot::read(&root),
+                            ))
+                        })
+                        .flatten()
+                        .collect();
+                    Store::open(path, pins)
+                };
+                if let Ok(store) = gio::spawn_blocking(open).await {
                     if let Some(conditions) = app.conditions() {
                         conditions.set_derived_pair(store.settings().derived());
                     }
                     app.imp().sensor_settings.replace(Some(store));
+                    app.emit_by_name::<()>("sensor-settings-changed", &[]);
                 } else {
                     tracing::error!("Reading the sensor settings panicked");
                 }
@@ -451,7 +486,6 @@ impl Application {
     }
 
     /// The sensor settings of the session, once read.
-    #[expect(dead_code, reason = "the Sensors view (M6a task 4) reads them")]
     pub(crate) fn sensor_settings(&self) -> Option<SensorSettings> {
         self.imp()
             .sensor_settings
@@ -462,7 +496,6 @@ impl Application {
 
     /// Edits the sensor settings with `change` and saves them, holding the application until
     /// they are written; `None` before they are read.
-    #[expect(dead_code, reason = "the Sensors view (M6a task 4) edits them")]
     pub(crate) fn edit_sensor_settings<R>(
         &self,
         change: impl FnOnce(&mut SensorSettings) -> R,
@@ -478,7 +511,19 @@ impl Application {
             conditions.set_derived_pair(pair.as_ref());
         }
         self.hold_while_writing();
+        self.emit_by_name::<()>("sensor-settings-changed", &[]);
         Some(result)
+    }
+
+    /// Calls `changed` after each edit of the sensor settings, and once they are read.
+    pub(crate) fn connect_sensor_settings_changed<F: Fn() + 'static>(
+        &self,
+        changed: F,
+    ) -> glib::SignalHandlerId {
+        self.connect_local("sensor-settings-changed", false, move |_| {
+            changed();
+            None
+        })
     }
 
     /// The writes sent to the sequences' queue and the sensor settings' writer and not yet done.

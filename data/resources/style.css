@@ -483,3 +483,21 @@ row.property.placeholder-value > box.header > box.title > label.subtitle {
 .statistics-table {
   background: none;
 }
+
+/* The Sensors view: its cards, a pinned row's faint accent tint and a hidden row shown dimmed
+ * (gst.css 255-256, 289-296). */
+.sensors-card {
+  padding: 18px;
+}
+
+.sensors-table .sensor-row {
+  padding: 6px 12px;
+}
+
+.sensors-table .sensor-row.pinned {
+  background-color: color-mix(in srgb, var(--accent-bg-color) 8%, transparent);
+}
+
+.sensors-table .sensor-row.hidden-sensor {
+  opacity: 0.55;
+}

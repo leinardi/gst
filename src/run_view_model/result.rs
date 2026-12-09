@@ -35,6 +35,7 @@ use super::cards::CardsFrame;
 use crate::{
     config,
     run::{Line, Series, Snapshot, StepOutline},
+    sensor_settings::SensorSettings,
     words::{
         format::TemperatureUnit,
         kinds,
@@ -86,6 +87,17 @@ pub(crate) struct ResultFrame {
 }
 
 impl ResultFrame {
+    /// The frame with the user's names for its sensors (rule 5), at the time it is drawn.
+    pub(crate) fn named(&self, settings: &SensorSettings) -> Self {
+        let mut named = self.clone();
+        for sensor in &mut named.sensors {
+            if let Some(user) = settings.name(&sensor.id) {
+                user.clone_into(&mut sensor.name);
+            }
+        }
+        named
+    }
+
     /// The frame of `request`, planned as `planned` on the machine `snapshot` describes, whose
     /// steps the outline tells as `steps`.
     pub(crate) fn new(

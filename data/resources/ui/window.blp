@@ -14,6 +14,7 @@ template $StressWindow: Adw.ApplicationWindow {
       header_bar.title-widget: view_title;
       switcher_bar.reveal: true;
       test_view.narrow: true;
+      sensors_view.narrow: true;
     }
   }
 
@@ -27,6 +28,33 @@ template $StressWindow: Adw.ApplicationWindow {
         child: Adw.ToolbarView {
           [top]
           Adw.HeaderBar header_bar {
+            // The Sensors view's buttons, shown by the window on that view of a machine with
+            // sensors (ui.md, "Header bar buttons").
+
+            [start]
+            Button reset_statistics {
+              icon-name: "view-refresh-symbolic";
+              tooltip-text: _("Reset Minimum, Average and Maximum");
+              action-name: "win.reset-statistics";
+              visible: false;
+
+              accessibility {
+                label: _("Reset Minimum, Average and Maximum");
+              }
+            }
+
+            [start]
+            ToggleButton show_hidden {
+              icon-name: "view-conceal-symbolic";
+              tooltip-text: _("Show Hidden Sensors");
+              active: bind sensors_view.show-hidden bidirectional;
+              visible: false;
+
+              accessibility {
+                label: _("Show Hidden Sensors");
+              }
+            }
+
             title-widget: Adw.ViewSwitcher {
               stack: stack;
               policy: wide;
@@ -64,13 +92,7 @@ template $StressWindow: Adw.ApplicationWindow {
               title: _("Sensors");
               icon-name: "gst-thermometer-symbolic";
 
-              child: ScrolledWindow {
-                hscrollbar-policy: never;
-
-                child: Adw.Clamp {
-                  maximum-size: 1180;
-                };
-              };
+              child: $StressSensorsView sensors_view {};
             }
 
             Adw.ViewStackPage {
