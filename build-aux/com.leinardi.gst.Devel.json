@@ -14,7 +14,6 @@
         "--socket=wayland",
         "--device=dri",
         "--filesystem=/run/udev:ro",
-        "--talk-name=org.kde.StatusNotifierWatcher",
         "--env=RUST_LOG=gst=debug",
         "--env=RUST_BACKTRACE=1"
     ],

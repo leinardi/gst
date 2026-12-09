@@ -160,3 +160,86 @@ build uses a test copy of the manifest whose app source is a git source without 
 commit on GitHub in a release, and in a dry run a temporary repository holding exactly the bumped
 tree as one commit. A jq check proves that the copy differs from the payload's manifest only in that
 source, and that the published manifest names both the tag and the commit.
+
+## The Flathub payload
+
+The Flathub repository builds from what it holds, not from GST's tree: its manifest names its
+module files and patches by paths relative to itself, and Flathub's builder reads them there. So
+`scripts/flathub-manifest.sh` writes a payload, not only a manifest. The stable manifest's `dir`
+source of the `gst` module becomes a git source naming the tag and the commit the tag points at,
+with `disable-submodules` (the legacy `flatpak/` submodule is no part of the build), and nothing
+else in it changes. Then it copies, at the same relative paths, exactly the files the manifest
+refers to and, in turn, the files those refer to: the module files of the engines, their patches,
+`file` sources and `cargo-sources.json`. `scripts/flathub-refs.jq` lists the references of one
+file. It refuses a reference that is missing, absolute or leads above the manifest's directory, a
+local source left anywhere (a `dir` source, or any other source with a path: a local git repository
+or archive), a
+manifest without exactly one `gst` module with exactly one `dir` source, a malformed tag or
+commit, and a payload directory already in use; a refusal leaves no payload behind.
+
+`scripts/flathub-release.sh` trusts the payload no more than any other download. Before anything
+is extracted it reads the listing of `flathub-payload.tar`: regular files and directories only,
+relative paths whose components never start with a dot (no `..`, no `.git`), each listed once,
+the manifest and `cargo-sources.json` at the top and everything else under `modules/` and
+`patches/`. It reads the manifest out of the archive to check the tag and the commit, follows its
+references through the same jq filter, and wants the archive's files to be exactly those. It
+extracts into a fresh temporary directory, checks the tree there once more, and only then touches
+the clone. The `flathub_manifest` and `flathub_release` meta-tests drive both scripts, the
+refusals included.
+
+## The Flathub pull requests
+
+`scripts/flathub-release.sh` does what the maintainer pushes to `flathub/com.leinardi.gst`, with
+their own logins: it keeps a clone in `_flathub/com.leinardi.gst` (ignored, cloned on first use;
+`FLATHUB_DIR` moves it), builds a branch there, pushes it with git over SSH (`FLATHUB_URL`,
+default `git@github.com:flathub/com.leinardi.gst.git`; a clone of the same repository under its
+HTTPS URL is switched to it), and opens its pull request with `gh` (or updates the one already
+open). Nothing is downloaded by hand. `VERSION` defaults to the version the tree carries, which
+after a release's merge is the released one.
+
+| Target | Does |
+| --- | --- |
+| `make flathub-pr [FLATHUB_BASE=master]` | the pull request of `VERSION` into `beta` (or `master`, or each of `"beta master"`), from `gst/vX.Y.Z-<branch>`; `make release` runs it |
+| `make flathub-promote` | the same into `master`, for `1.0.0` or later: the promotion to stable |
+| `make flathub-merge [FLATHUB_BASE=master]` | waits for Flathub's test build of the open `gst/*` pull request (`flathub/build` passed on its head commit, no check failed), prints the test build's install command, merges that commit on confirmation; a `0.x` pull request into `master` is refused |
+| `make flathub-beta TESTED=<commit>` | once: creates `beta` at the tested head of `gst/vX.Y.Z-master`, and closes that pull request |
+
+A `flathub-pr` branch is one commit on the base whose tree is exactly the release: the files of
+its payload, and `flathub.json` and `README.md` from `build-aux/flathub/`. Everything else goes,
+which is what migrates the legacy tree (the Python modules, the PyPI dependencies, stress-ng,
+lm-sensors and the submodules), and a runtime bump or a finish-args change reaches Flathub the same
+way as a new tag. Its body links the release and carries `build-aux/flathub/permissions.md`, which
+explains each permission to Flathub's reviewers and lists the ones `0.7.x` had that are gone. A
+re-run rebuilds the branch from the base and force-pushes it with a lease, and updates the title
+and body of its open pull request instead of opening a second one; a release the base already has
+changes nothing and pushes nothing. The script never pushes to `master`, and pushes `beta` only
+to create it: after that first push Flathub protects it.
+
+`flathub.json` keeps `disable-external-data-checker`: Flathub's own checker would otherwise open
+pull requests of its own. It has no `only-arches`, so Flathub builds both `x86_64` and
+`aarch64`.
+
+## The first beta
+
+`flathub/com.leinardi.gst` has no `beta` branch yet, and only Flathub's bot builds what reaches
+it, so the first one is made from a test build that passed. `0.99.0` goes this way, each step the
+maintainer's, run by hand:
+
+1. `make release VERSION=0.99.0 FLATHUB=none`: the release on GitHub, with its
+   `flathub-payload.tar`, and nothing on Flathub. `FLATHUB=none` is the GitHub-only mode of
+   `scripts/release.sh`: no Flathub lookup and no write, on the first run and on every resumed
+   one. Without it the run would end opening a pull request into a `beta` that does not exist.
+2. `make flathub-pr VERSION=0.99.0 FLATHUB_BASE=master`: the test build. Its pull request into
+   `master` migrates the legacy tree; it is never merged, and `make flathub-merge` refuses it.
+   The script prints the next command with the head commit it pushed.
+3. Once Flathub's `flathub/build` check passed on that commit:
+   `make flathub-beta VERSION=0.99.0 TESTED=<the printed commit>`. It checks that the pull
+   request's head, the branch and `TESTED` are one commit based on the current `master`, and
+   that the build passed on it, then creates `beta` there with a create-only push and closes the
+   pull request. A head that moved needs its build to pass again. Run again after a push whose
+   close failed, it only closes; with `beta` at another commit, it stops.
+4. Flathub's official build of `beta` publishes it to the `flathub-beta` remote.
+
+From then on a `0.99.x` release is `make release VERSION=0.99.x` (into `beta`, the default)
+and `make flathub-merge`. `master` keeps the Python application until `1.0.0`, which goes to
+`master` with `make flathub-promote`.

@@ -991,7 +991,9 @@ replays to the snapshot it was taken with.
 ## M7: background, tray, notifications
 
 - Holding and inhibiting during a run; the Background portal; what closing the window does.
-- The tray from GX52, with GST's menu and state icons.
+- The tray from GX52, with GST's menu and state icons, and its permission,
+  `--talk-name=org.kde.StatusNotifierWatcher`, added back to both manifests (M5 left it out of
+  `0.99.0`, whose code has no tray, so that Flathub's review sees only what is used).
 - Notifications with their actions.
 
 **Done when** a test started in the Flatpak survives closing the window with a tray and is offered

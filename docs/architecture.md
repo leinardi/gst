@@ -1250,8 +1250,9 @@ input that can be wrong.
 ## Sandbox, modules and architectures
 
 - **Permissions**: the display sockets, `--device=dri` so that GTK draws with the GPU and not with
-  the processor under test, `--filesystem=/run/udev:ro`,
-  `--talk-name=org.kde.StatusNotifierWatcher`. Nothing else.
+  the processor under test, `--filesystem=/run/udev:ro`. Nothing else. The tray's
+  `--talk-name=org.kde.StatusNotifierWatcher` is added by M7 with the tray: a release asks Flathub's
+  review only for what its code uses.
 - **Licences**: the licence files of both engines are installed with the application.
 - **Modules**: `mlucas` (three builds on x86-64, one on aarch64) with the patch set, `opendcdiag`
   with its build dependencies (x86-64 only), then the application, all in `build-aux/`. The engines
