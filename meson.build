@@ -1,8 +1,8 @@
 project(
     'gst',
     'rust',
-    # Unversioned until the release workflow sets it, together with Cargo.toml's (M5 of
-    # docs/internal/roadmap.md); the version meta-test keeps the two equal.
+    # Set by the release workflow (scripts/release-bump.sh) together with Cargo.toml's, 0.0.0
+    # until the first release; the version meta-test keeps the two equal.
     version: '0.0.0',
     meson_version: '>= 1.1',
     license: 'GPL-3.0-or-later',

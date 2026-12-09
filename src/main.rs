@@ -86,10 +86,10 @@ fn main() -> glib::ExitCode {
             return glib::ExitCode::from(2);
         }
         Some(Ok(demo::Request {
-            mode: demo::Mode::ListShots,
+            mode: demo::Mode::ListShots(set),
             ..
         })) => {
-            return match demo::capture::list() {
+            return match demo::capture::list(set) {
                 Ok(list) => match io::Write::write_all(&mut io::stdout(), list.as_bytes()) {
                     Ok(()) => glib::ExitCode::SUCCESS,
                     Err(error) => {
@@ -109,7 +109,7 @@ fn main() -> glib::ExitCode {
         })) => {
             let capture = match mode {
                 demo::Mode::Capture(capture) => Some(capture),
-                demo::Mode::Window | demo::Mode::ListShots => None,
+                demo::Mode::Window | demo::Mode::ListShots(_) => None,
             };
             let backend = env::var_os("GSETTINGS_BACKEND");
             let prepared = demo::prepare(demo_args, backend.as_deref()).and_then(|session| {

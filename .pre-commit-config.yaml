@@ -24,8 +24,7 @@ exclude: |
     pylintrc$|
     flatpak$|
     README\.md$|
-    CHANGELOG\.md$|
-    RELEASING\.md$
+    CHANGELOG\.md$
   )
 
 repos:

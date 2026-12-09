@@ -59,6 +59,11 @@ Rules the compiler enforces through these boundaries:
   without any (see [Starting and ending processes](#starting-and-ending-processes)), and the
   `unsafe_items` meta-test keeps the exceptions in `ramtest`.
 
+The version is the root package's, set by the release workflow (`scripts/release-bump.sh`) in
+`Cargo.toml`, `Cargo.lock`, `meson.build` and a `<release>` of the metainfo. The other members
+keep `0.0.0`: none is published, and the version shown for `gst-ramtest` (the setup page, a
+run's result) is the application's, the worker being built with it.
+
 Mlucas and OpenDCDiag are not Cargo members. They are modules of the Flatpak manifest, built from
 pinned commits ([spike 5](internal/research/spikes/07-engine-modules.md)).
 
@@ -1245,8 +1250,9 @@ input that can be wrong.
 ## Sandbox, modules and architectures
 
 - **Permissions**: the display sockets, `--device=dri` so that GTK draws with the GPU and not with
-  the processor under test, `--filesystem=/run/udev:ro`,
-  `--talk-name=org.kde.StatusNotifierWatcher`. Nothing else.
+  the processor under test, `--filesystem=/run/udev:ro`. Nothing else. The tray's
+  `--talk-name=org.kde.StatusNotifierWatcher` is added by M7 with the tray: a release asks Flathub's
+  review only for what its code uses.
 - **Licences**: the licence files of both engines are installed with the application.
 - **Modules**: `mlucas` (three builds on x86-64, one on aarch64) with the patch set, `opendcdiag`
   with its build dependencies (x86-64 only), then the application, all in `build-aux/`. The engines
@@ -1474,7 +1480,14 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   adds states 1, 2 and 13 on every machine, each ready once the view shows what it read last of the
   shot's machine, with the first-start wording for state 1 and the interrupted card for state 13
   alone. M4b's run view (task 5) adds the run states 5 to 12 on every machine, each ready once its
-  scripted run stands at its moment. The captures become M5's screenshots.
+  scripted run stands at its moment.
+- **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
+  `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
+  states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality
+  guidelines accept), light, without the Devel stripes, each saved under the name the metainfo
+  gives its image in `data/screenshots/`. The script fails unless the list is the metainfo's
+  images, in order; the `screenshots` meta-test keeps every named image a committed PNG and no
+  other PNG there.
 
 ## Decided during implementation
 

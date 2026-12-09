@@ -17,8 +17,8 @@ use super::*;
 
 #[test]
 fn never_ready_adds_one_last_shot() {
-    let plain = planned(false).expect("the manifest is valid");
-    let checked = planned(true).expect("the manifest is valid");
+    let plain = planned(ShotSet::Review, false).expect("the manifest is valid");
+    let checked = planned(ShotSet::Review, true).expect("the manifest is valid");
     assert_eq!(checked.len(), plain.len() + 1);
     assert_eq!(checked.last(), Some(&Planned::NeverReady));
     assert_eq!(Planned::NeverReady.name(), "never-ready");
@@ -27,13 +27,31 @@ fn never_ready_adds_one_last_shot() {
 
 #[test]
 fn the_list_names_every_shot_s_png() {
-    let list = list().expect("the manifest is valid");
+    let list = list(ShotSet::Review).expect("the manifest is valid");
     let names: Vec<&str> = list.lines().collect();
-    assert_eq!(names.len(), planned(false).expect("valid").len());
+    assert_eq!(
+        names.len(),
+        planned(ShotSet::Review, false).expect("valid").len()
+    );
     assert!(names.iter().all(|name| {
         std::path::Path::new(name)
             .extension()
             .is_some_and(|extension| extension == "png")
     }));
     assert_eq!(names.first(), Some(&"01-a-wide-light.png"));
+}
+
+#[test]
+fn the_store_list_names_the_store_shots_in_order() {
+    let list = list(ShotSet::Store).expect("the manifest is valid");
+    let names: Vec<&str> = list.lines().collect();
+    let want: Vec<String> = STORE
+        .iter()
+        .map(|store| format!("{}.png", store.name))
+        .collect();
+    assert_eq!(names, want);
+    let planned = planned(ShotSet::Store, true).expect("valid");
+    assert_eq!(planned.len(), STORE.len() + 1);
+    assert_eq!(planned[0].shot(), Some(STORE[0].shot()));
+    assert_eq!(planned[0].timeout(), SHOT_TIMEOUT);
 }

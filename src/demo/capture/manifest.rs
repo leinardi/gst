@@ -246,6 +246,79 @@ pub(crate) const MANIFEST: &[Entry] = &[
     },
 ];
 
+/// Which shots a capture takes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum ShotSet {
+    /// The review's: every shot of [`MANIFEST`].
+    #[default]
+    Review,
+    /// The store listing's: [`STORE`], the screenshots the metainfo names (`--store`).
+    Store,
+}
+
+/// One screenshot of the store listing: a state of the manifest on one of its machines, in the
+/// listing's window and light, saved under the name the metainfo gives its image.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct StoreShot {
+    /// The PNG's name without the extension, as `data/screenshots/<name>.png` in the metainfo.
+    pub(crate) name: &'static str,
+    /// The state.
+    pub(crate) state: State,
+    /// The named scenario of the state, if any.
+    pub(crate) scenario: Option<&'static str>,
+    /// The machine.
+    pub(crate) machine: Machine,
+}
+
+impl StoreShot {
+    /// The shot it is: the listing's window, light, as Flathub's listing shows it.
+    pub(crate) const fn shot(self) -> Shot {
+        Shot {
+            state: self.state,
+            scenario: self.scenario,
+            machine: self.machine,
+            width: Width::Listing,
+            look: Look::Light,
+        }
+    }
+}
+
+/// The store listing's screenshots, in the metainfo's order (docs/internal/release.md,
+/// "Screenshots"): the Test view; a run with errors found; a passed run at its graph; the map of
+/// the workstation's 128 logical CPUs; a test's setup page.
+pub(crate) const STORE: &[StoreShot] = &[
+    StoreShot {
+        name: "test",
+        state: State::IDLE,
+        scenario: None,
+        machine: Machine::Desktop,
+    },
+    StoreShot {
+        name: "errors",
+        state: State::FAILING,
+        scenario: None,
+        machine: Machine::Desktop,
+    },
+    StoreShot {
+        name: "passed",
+        state: State::PASSED,
+        scenario: Some(GRAPH),
+        machine: Machine::Desktop,
+    },
+    StoreShot {
+        name: "cpu-map",
+        state: State::RUNNING,
+        scenario: None,
+        machine: Machine::Workstation,
+    },
+    StoreShot {
+        name: "setup",
+        state: State::CONFIGURING,
+        scenario: None,
+        machine: Machine::HybridLaptop,
+    },
+];
+
 /// The window's width class in a shot.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Width {
@@ -253,6 +326,9 @@ pub(crate) enum Width {
     Wide,
     /// Below the narrow breakpoint, 400 × 820 (ui.md 226).
     Narrow,
+    /// The store listing's window, 1000 × 700: the largest Flathub's quality guidelines accept for
+    /// a screenshot, as GX52's.
+    Listing,
 }
 
 impl Width {
@@ -264,6 +340,7 @@ impl Width {
         match self {
             Self::Wide => (1220, 856),
             Self::Narrow => (400, 820),
+            Self::Listing => (1000, 700),
         }
     }
 
@@ -272,6 +349,7 @@ impl Width {
         match self {
             Self::Wide => "wide",
             Self::Narrow => "narrow",
+            Self::Listing => "listing",
         }
     }
 

@@ -991,7 +991,9 @@ replays to the snapshot it was taken with.
 ## M7: background, tray, notifications
 
 - Holding and inhibiting during a run; the Background portal; what closing the window does.
-- The tray from GX52, with GST's menu and state icons.
+- The tray from GX52, with GST's menu and state icons, and its permission,
+  `--talk-name=org.kde.StatusNotifierWatcher`, added back to both manifests (M5 left it out of
+  `0.99.0`, whose code has no tray, so that Flathub's review sees only what is used).
 - Notifications with their actions.
 
 **Done when** a test started in the Flatpak survives closing the window with a tray and is offered
@@ -1004,6 +1006,8 @@ to be stopped without one, on GNOME.
 - The documentation site and the pages for users, the command line included.
 - The README and the screenshots.
 - Removal of the Python tree, the `flatpak` submodule (completely), `.gitlab` and `.pycharm`.
+- `CHANGELOG.md`, the legacy one until then, retired: a release's notes are its GitHub release and
+  the metainfo's `<release>` (docs/internal/release.md).
 - The branch renamed to `main` and made the default; `master` deleted.
 - `1.0.0`, and the pull request that replaces the Python manifest on Flathub's `master`.
 

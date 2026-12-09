@@ -1,0 +1,53 @@
+name: Beta check
+
+# What Flathub's beta branch publishes, checked on both architectures (docs/internal/release.md,
+# "The first beta"): scripts/smoke-test.sh --beta installs com.leinardi.gst//beta from flathub-beta
+# into an installation of its own, requires flatpak info to show origin flathub-beta, branch beta,
+# the runner's architecture and the version given, then launches that exact ref on a headless
+# weston and quits it. Dispatched by hand once Flathub has published a beta build; it changes
+# nothing. Until 1.0.0 the default branch is master, which carries a stub of this file.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version Flathub's beta branch should publish, X.Y.Z"
+        type: string
+        required: true
+
+concurrency:
+  group: "${{ github.workflow }} @ ${{ github.ref }}"
+  cancel-in-progress: true
+
+# Nothing by default: the job states the permissions it needs.
+permissions: {}
+
+jobs:
+  install:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-26.04
+          - arch: aarch64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    # The container of ci.yaml's flatpak job: flatpak, weston and the GNOME runtime in its system
+    # installation, which the user installation of the smoke test uses.
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged --volume /var/lib/flatpak
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install the beta from flathub-beta and launch it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: scripts/smoke-test.sh --beta "$VERSION"

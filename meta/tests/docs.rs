@@ -56,7 +56,6 @@ fn relative_links_resolve() {
 fn only_files_outside_the_hooks_are_skipped() {
     let excluded = excluded::pattern();
     for file in [
-        "RELEASING.md",
         "README.md",
         "spikes/ram-engine/README.md",
         "art/prototype/README.md",
@@ -66,6 +65,7 @@ fn only_files_outside_the_hooks_are_skipped() {
     for file in [
         "AGENTS.md",
         "CONTRIBUTING.md",
+        "RELEASING.md",
         "docs/architecture.md",
         "docs/internal/README.md",
         "docs/internal/research/spikes/07-engine-modules.md",

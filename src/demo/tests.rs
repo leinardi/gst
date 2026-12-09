@@ -91,6 +91,7 @@ fn the_arguments_ask_for_a_capture_or_its_list() {
             mode: Mode::Capture(Capture {
                 dir: PathBuf::from("out"),
                 never_ready: true,
+                set: ShotSet::Review,
             }),
         }))
     );
@@ -101,6 +102,18 @@ fn the_arguments_ask_for_a_capture_or_its_list() {
             mode: Mode::Capture(Capture {
                 dir: PathBuf::from("out"),
                 never_ready: false,
+                set: ShotSet::Review,
+            }),
+        }))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--store", "--capture", "out"]), true),
+        Some(Ok(Request {
+            args: Args::default(),
+            mode: Mode::Capture(Capture {
+                dir: PathBuf::from("out"),
+                never_ready: false,
+                set: ShotSet::Store,
             }),
         }))
     );
@@ -108,8 +121,19 @@ fn the_arguments_ask_for_a_capture_or_its_list() {
         arguments(&args(&["demo", "--list-shots"]), true),
         Some(Ok(Request {
             args: Args::default(),
-            mode: Mode::ListShots,
+            mode: Mode::ListShots(ShotSet::Review),
         }))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--list-shots", "--store"]), true),
+        Some(Ok(Request {
+            args: Args::default(),
+            mode: Mode::ListShots(ShotSet::Store),
+        }))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--store"]), true),
+        Some(Err(ArgsError::StoreAlone))
     );
     assert_eq!(
         arguments(&args(&["demo", "--capture"]), true),

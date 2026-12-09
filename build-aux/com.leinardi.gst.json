@@ -12,8 +12,7 @@
         "--socket=fallback-x11",
         "--socket=wayland",
         "--device=dri",
-        "--filesystem=/run/udev:ro",
-        "--talk-name=org.kde.StatusNotifierWatcher"
+        "--filesystem=/run/udev:ro"
     ],
     "build-options": {
         "append-path": "/usr/lib/sdk/rust-stable/bin"

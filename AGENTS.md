@@ -29,6 +29,12 @@ x86-64), which install into `/app/libexec`.
 CI is `.github/workflows/ci.yaml`: pre-commit on every file, the meta-tests, cargo-deny, the
 Devel Flatpak with `meson test` and the smoke test on x86-64 and aarch64, the stable build, and
 the checks that need the GNOME SDK; its `ci-result` job is the one required check.
+Releases come from GX52's pipeline: `release.yaml` opens the bump pull request,
+`release-publish.yaml` tags and publishes its merge after the gate (`release-gate.yaml`) and the
+Flathub check (`flathub-check.yaml`, the payload of `scripts/flathub-manifest.sh`), and
+`make release` (`scripts/release.sh`) drives it all with the maintainer's `gh` login; the Flathub
+pull requests are the maintainer's (`scripts/flathub-release.sh`). The commands are in
+[`RELEASING.md`](RELEASING.md), the rest in [`docs/internal/release.md`](docs/internal/release.md).
 
 ## Common commands
 
@@ -68,6 +74,16 @@ make flatpak-build-stable  # the stable manifest offline from a clean state, the
 make flatpak-lint-manifest # flatpak-builder-lint on both manifests (also a pre-commit hook)
 make flatpak-lint-repo     # flatpak-builder-lint on _flatpak/repo
 make cargo-sources # regenerate build-aux/cargo-sources.json from Cargo.lock (network required)
+make screenshots   # the metainfo's screenshots into data/screenshots, from the demo (weston)
+
+make release-version  # the version the tree carries (Cargo.toml [package] version)
+make release-bump VERSION=X.Y.Z  # write it into Cargo.toml, Cargo.lock, meson.build, metainfo (no commit)
+make release-dry-run [VERSION=X.Y.Z]  # dispatch the release dry run of the current (pushed) branch
+make release [VERSION=X.Y.Z] [FLATHUB=none]  # a whole release, resumable (RELEASING.md)
+make flathub-pr VERSION=X.Y.Z [FLATHUB_BASE=master]  # the Flathub pull request of a release
+make flathub-beta VERSION=X.Y.Z TESTED=<commit>  # once: create Flathub's beta at the tested head
+make flathub-merge [FLATHUB_BASE=master]  # merge the built Flathub pull request on confirmation
+make flathub-promote VERSION=X.Y.Z  # 1.0.0 or later: the Flathub pull request into master
 ```
 
 The application and the Meson targets need the GTK 4 and libadwaita development files on the host,
@@ -100,7 +116,7 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
   its header and any provenance comment it already has.
 - Outside the hooks until they go: the Python tree (`gst/`, `requirements.txt`, `mypy.ini`,
   `pylintrc`, `.pycharm/`, `.gitlab/`), the `flatpak/` submodule, `spikes/`, `art/prototype/`,
-  the legacy `README.md`, `CHANGELOG.md` and `RELEASING.md`, and the retired build files. The list
+  the legacy `README.md` and `CHANGELOG.md`, and the retired build files. The list
   is the `exclude` of `.pre-commit-config.yaml` and, because the licence checker lists files
   itself, `EXCLUDED_PREFIXES` and `EXCLUDED_PATHS` in `scripts/check-license-headers.sh`: change
   both together (the `license_headers` meta-test fails when they differ). The `docs` meta-test
@@ -158,7 +174,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `meson.build`, `data/com.leinardi.gst.metainfo.xml.in.in` (the version) | `cargo test --locked -p meta --test version` |
 | `build-aux/*.json`, `build-aux/modules/**`, `build-aux/patches/**` | `make flatpak-lint-manifest`, `make flatpak-build` (engine self-test, strict), `make smoke-test`, `make flatpak-build-stable` |
 | `tests/engine-selftest.sh`, `tests/meson.build` | `make flatpak-build` (it runs only there) |
-| `scripts/smoke-test.sh` | `make smoke-test` |
+| `scripts/smoke-test.sh` | `make smoke-test`; once a beta is published, `scripts/smoke-test.sh --beta X.Y.Z` |
 | `scripts/demo-check.sh`, `src/demo/**`, `src/application.rs`, `src/window.rs` | `make demo-check` |
 | `scripts/demo-capture.sh`, `src/demo/capture/**`, a view or card the manifest shows | `make demo-capture`, twice: the shots byte-identical |
 | `scripts/harness-check.sh`, `scripts/private-flatpak.sh`, `src/harness.rs`, `engine/src/session.rs` | `make harness-check` |
@@ -170,6 +186,10 @@ Run before considering an edit done. `make check` applies to every row.
 | `scripts/check-license-headers.sh` | `cargo test --locked -p meta --test license_headers` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --locked -p meta` (vacuous flags, whole-tree hooks, the exclude lists), `make help` |
 | `.github/**` | `make check` (actionlint, yamllint, prettier), `cargo test --locked -p meta --test vacuous_flags --test ci_gates --test toolchain` |
+| `.github/workflows/release*.yaml`, `.github/workflows/flathub-check.yaml`, `.github/workflows/beta-check.yaml` | the `.github/**` row, `cargo test --locked -p meta --test release_workflows`, and `make release-dry-run` once pushed |
+| `scripts/release.sh`, `scripts/release-bump.sh`, `scripts/release-policy.sh`, `.mk/release.mk` | `cargo test --locked -p meta --test release_driver --test release_bump --test release_policy --test version` |
+| `scripts/flathub-*.sh`, `scripts/flathub-refs.jq`, `build-aux/flathub/**`, `.mk/flathub.mk` | `cargo test --locked -p meta --test flathub_manifest --test flathub_release` |
+| `data/screenshots/**`, the store shots of `src/demo/capture/manifest.rs`, the metainfo | `make screenshots` (the shots byte-identical on a second run), `cargo test --locked -p meta --test metainfo --test screenshots` |
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml`, `.prettierrc.json`, `.prettierignore`, `checkmake.ini`, `.editorconfig` | `make check` |
 | `.claude/settings.json` | `make check` (check-json); run its hook once by editing a `.rs` file in Claude Code |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |

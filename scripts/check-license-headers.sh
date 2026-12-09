@@ -109,7 +109,6 @@ EXCLUDED_PATHS=(
 	"flatpak"
 	"README.md"
 	"CHANGELOG.md"
-	"RELEASING.md"
 )
 
 # The shared make fragments, read from the Makefile so the list cannot drift from what the

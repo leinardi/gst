@@ -170,3 +170,50 @@ fn the_sizes_are_the_prototype_s() {
     assert!(Width::Narrow.narrow() && !Width::Wide.narrow());
     assert!(Look::Dark.dark() && !Look::Light.dark());
 }
+
+#[test]
+fn every_store_shot_is_a_review_shot_with_its_own_name() {
+    let review = shots(MANIFEST).expect("the manifest is valid");
+    let mut names = Vec::new();
+    for store in STORE {
+        let wide = Shot {
+            width: Width::Wide,
+            ..store.shot()
+        };
+        assert!(
+            review.contains(&wide),
+            "{} is not a state of the manifest on its machine: {}",
+            store.name,
+            wide.name()
+        );
+        assert!(
+            !store.name.is_empty()
+                && store
+                    .name
+                    .bytes()
+                    .all(|byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'-'),
+            "{}: a name is lower-case letters, digits and hyphens",
+            store.name
+        );
+        assert!(
+            !names.contains(&store.name),
+            "{} is listed twice",
+            store.name
+        );
+        names.push(store.name);
+    }
+    assert_eq!(names.first(), Some(&"test"), "the Test view comes first");
+}
+
+#[test]
+fn a_store_shot_is_in_the_listing_s_window_and_light() {
+    assert_eq!(Width::Listing.size(), (1000, 700));
+    assert!(
+        !Width::ALL.contains(&Width::Listing),
+        "the review takes no listing shot"
+    );
+    for store in STORE {
+        assert_eq!(store.shot().width, Width::Listing, "{}", store.name);
+        assert_eq!(store.shot().look, Look::Light, "{}", store.name);
+    }
+}

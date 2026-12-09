@@ -18,7 +18,8 @@
 //! recording, with a fixed wall time, a seeded history in a temporary directory, settings in memory,
 //! and the review controls in a "Demo" section of the primary menu (docs/architecture.md, "The demo
 //! mode"). It is a development tool: its menu, like the harness, speaks English only. With
-//! `--capture <dir>` it saves the shots of its manifest as PNGs and exits ([`capture`]).
+//! `--capture <dir>` it saves the shots of its manifest as PNGs and exits ([`capture`]); with
+//! `--store` as well, the store listing's screenshots instead.
 
 pub(crate) mod capture;
 pub(crate) mod controls;
@@ -43,6 +44,7 @@ use jiff::{Timestamp, tz::TimeZone};
 use machine::{Root, recording::Recording};
 use tempfile::TempDir;
 
+use self::capture::manifest::ShotSet;
 use crate::{
     config,
     paths::Paths,
@@ -334,7 +336,7 @@ impl Default for Args {
 /// The demo's command line.
 const USAGE: &str = concat!(
     "gst demo [--machine a|b|c|d|e] [--state <n>] ",
-    "[--capture <dir> [--never-ready] | --list-shots]"
+    "[--capture <dir> [--never-ready] | --list-shots] [--store]"
 );
 
 /// What the demo does with the window.
@@ -344,8 +346,8 @@ pub(crate) enum Mode {
     Window,
     /// Captures the shots of the manifest into `dir` and exits (`--capture <dir>`).
     Capture(Capture),
-    /// Prints the file names of the shots, one a line, and exits (`--list-shots`).
-    ListShots,
+    /// Prints the file names of the shots of the set, one a line, and exits (`--list-shots`).
+    ListShots(ShotSet),
 }
 
 /// A capture asked for on the command line.
@@ -356,6 +358,8 @@ pub(crate) struct Capture {
     /// Whether a last shot that is never ready is added (`--never-ready`): the capture's own
     /// check that such a shot fails the run, naming it.
     pub(crate) never_ready: bool,
+    /// The shots it takes: the review's, or the store listing's (`--store`).
+    pub(crate) set: ShotSet,
 }
 
 /// The demo the command line asks for.
@@ -382,6 +386,8 @@ pub(crate) enum ArgsError {
     NeverReadyAlone,
     /// `--capture` together with `--list-shots`.
     CaptureAndList,
+    /// `--store` without `--capture` or `--list-shots`.
+    StoreAlone,
     /// An argument the demo does not know.
     Unknown(String),
 }
@@ -401,6 +407,7 @@ impl fmt::Display for ArgsError {
             Self::CaptureAndList => {
                 formatter.write_str("--capture and --list-shots exclude each other")
             }
+            Self::StoreAlone => formatter.write_str("--store needs --capture or --list-shots"),
             Self::Unknown(value) => {
                 write!(formatter, "unknown argument {value:?}; usage: {USAGE}")
             }
@@ -426,6 +433,7 @@ fn parse(args: &[String]) -> Result<Request, ArgsError> {
     let mut capture: Option<PathBuf> = None;
     let mut never_ready = false;
     let mut list_shots = false;
+    let mut set = ShotSet::Review;
     let mut args = args.iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -435,6 +443,10 @@ fn parse(args: &[String]) -> Result<Request, ArgsError> {
             }
             "--list-shots" => {
                 list_shots = true;
+                continue;
+            }
+            "--store" => {
+                set = ShotSet::Store;
                 continue;
             }
             _ => {}
@@ -478,9 +490,14 @@ fn parse(args: &[String]) -> Result<Request, ArgsError> {
     }
     let mode = match (capture, list_shots) {
         (Some(_), true) => return Err(ArgsError::CaptureAndList),
-        (Some(dir), false) => Mode::Capture(Capture { dir, never_ready }),
+        (Some(dir), false) => Mode::Capture(Capture {
+            dir,
+            never_ready,
+            set,
+        }),
         (None, _) if never_ready => return Err(ArgsError::NeverReadyAlone),
-        (None, true) => Mode::ListShots,
+        (None, true) => Mode::ListShots(set),
+        (None, false) if set == ShotSet::Store => return Err(ArgsError::StoreAlone),
         (None, false) => Mode::Window,
     };
     Ok(Request { args: parsed, mode })
