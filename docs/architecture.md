@@ -1479,7 +1479,14 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   adds states 1, 2 and 13 on every machine, each ready once the view shows what it read last of the
   shot's machine, with the first-start wording for state 1 and the interrupted card for state 13
   alone. M4b's run view (task 5) adds the run states 5 to 12 on every machine, each ready once its
-  scripted run stands at its moment. The captures become M5's screenshots.
+  scripted run stands at its moment.
+- **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
+  `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
+  states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality
+  guidelines accept), light, without the Devel stripes, each saved under the name the metainfo
+  gives its image in `data/screenshots/`. The script fails unless the list is the metainfo's
+  images, in order; the `screenshots` meta-test keeps every named image a committed PNG and no
+  other PNG there.
 
 ## Decided during implementation
 

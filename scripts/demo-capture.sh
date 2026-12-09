@@ -23,12 +23,15 @@
 # own (as scripts/smoke-test.sh), in an environment built from scratch, so the host's desktop,
 # locale, theme and scale never reach the shots. Every shot the application lists must come out of
 # the run. --never-ready adds a last shot that is never ready: the run must then fail, naming it.
+# --store takes the store listing's screenshots instead (make screenshots), which must be the
+# images the metainfo names, in its order.
 #
-# Usage: scripts/demo-capture.sh [--never-ready] [OUTPUT_DIR]   (default: _demo/captures)
+# Usage: scripts/demo-capture.sh [--store] [--never-ready] [OUTPUT_DIR]   (default: _demo/captures)
 
 set -euo pipefail
 
 readonly APP_ID=com.leinardi.gst.Devel
+readonly METAINFO=data/com.leinardi.gst.metainfo.xml.in.in
 # How long weston gets to create its socket, polled every 100 ms.
 readonly WESTON_TRIES=100
 # The output is larger than the widest shot (src/demo/capture/manifest.rs, Width), at scale 1.
@@ -44,10 +47,15 @@ die() {
 
 repo=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 never_ready=
-if [[ ${1:-} == --never-ready ]]; then
-	never_ready=--never-ready
+store=
+while [[ ${1:-} == --* ]]; do
+	case $1 in
+	--never-ready) never_ready=--never-ready ;;
+	--store) store=--store ;;
+	*) die "unknown option $1" ;;
+	esac
 	shift
-fi
+done
 # A relative output is the caller's; the default is the repository's.
 out=$(realpath -m "${1:-$repo/_demo/captures}")
 
@@ -77,7 +85,7 @@ if [[ ${DEMO_CAPTURE_INNER:-0} != 1 ]]; then
 EOF
 	DEMO_CAPTURE_INNER=1 XDG_RUNTIME_DIR=$work/runtime \
 		dbus-run-session --config-file="$work/session.conf" -- \
-		"$0" ${never_ready:+"$never_ready"} "$out"
+		"$0" ${store:+"$store"} ${never_ready:+"$never_ready"} "$out"
 	exit
 fi
 
@@ -137,11 +145,17 @@ run_app() {
 		"$APP_ID" demo "$@"
 }
 
-mapfile -t shots < <(run_app --list-shots)
+mapfile -t shots < <(run_app --list-shots ${store:+"$store"})
 ((${#shots[@]} > 0)) || die "the application lists no shot"
+if [[ -n $store ]]; then
+	[[ -r $repo/$METAINFO ]] || die "cannot read $repo/$METAINFO"
+	mapfile -t named < <(grep -oE 'data/screenshots/[a-z0-9-]+\.png' "$repo/$METAINFO" | sed 's|.*/||')
+	[[ "${shots[*]}" == "${named[*]}" ]] ||
+		die "the store shots (${shots[*]}) are not the metainfo's screenshots (${named[*]:-none}), in order"
+fi
 
 app_log=$XDG_RUNTIME_DIR/app.log
-if ! run_app --capture "$capture" ${never_ready:+"$never_ready"} 2>&1 | tee "$app_log"; then
+if ! run_app --capture "$capture" ${store:+"$store"} ${never_ready:+"$never_ready"} 2>&1 | tee "$app_log"; then
 	failure=$(grep -o 'Capture: .*' "$app_log" | tail -n 1)
 	die "the capture failed: ${failure:-see the log above}"
 fi

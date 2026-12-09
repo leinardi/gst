@@ -22,7 +22,9 @@
 //! and the state the shot names, waits for frames and saves the window as
 //! `<dir>/<state>-<machine>-<width>-<style>.png`. When the last is saved the application quits;
 //! when a shot is never ready it fails, naming the shot and the condition, and the process exits
-//! with 1 (docs/architecture.md, "The demo mode").
+//! with 1 (docs/architecture.md, "The demo mode"). With `--store` it takes the store listing's
+//! screenshots instead ([`manifest::STORE`]), each under its own name and without the stripes of
+//! a Devel build's header bar.
 
 mod driver;
 pub(crate) mod manifest;
@@ -40,7 +42,7 @@ use gtk::{gdk, glib, graphene, gsk};
 
 use self::{
     driver::{Action, Driver, Input, ShotPlan},
-    manifest::{MANIFEST, ManifestError, Shot},
+    manifest::{MANIFEST, ManifestError, STORE, Shot, ShotSet, StoreShot},
 };
 use super::{Capture, Milestone, State};
 use crate::{
@@ -76,6 +78,8 @@ type Readiness = Result<(), &'static str>;
 enum Planned {
     /// A shot of the manifest.
     Shot(Shot),
+    /// A screenshot of the store listing.
+    Store(StoreShot),
     /// The last shot `--never-ready` adds, whose readiness never holds.
     NeverReady,
 }
@@ -85,39 +89,53 @@ impl Planned {
     fn name(self) -> String {
         match self {
             Self::Shot(shot) => shot.name(),
+            Self::Store(store) => store.name.to_owned(),
             Self::NeverReady => NEVER_READY.to_owned(),
+        }
+    }
+
+    /// The shot it sets up, if any.
+    const fn shot(self) -> Option<Shot> {
+        match self {
+            Self::Shot(shot) => Some(shot),
+            Self::Store(store) => Some(store.shot()),
+            Self::NeverReady => None,
         }
     }
 
     /// How long it may take to become ready.
     const fn timeout(self) -> Duration {
         match self {
-            Self::Shot(_) => SHOT_TIMEOUT,
+            Self::Shot(_) | Self::Store(_) => SHOT_TIMEOUT,
             Self::NeverReady => NEVER_READY_TIMEOUT,
         }
     }
 }
 
-/// The shots of a run, in order: the manifest's, then the one of `--never-ready`.
-fn planned(never_ready: bool) -> Result<Vec<Planned>, ManifestError> {
-    let mut planned: Vec<Planned> = manifest::shots(MANIFEST)?
-        .into_iter()
-        .map(Planned::Shot)
-        .collect();
+/// The shots of a run of `set`, in order: the manifest's or the store listing's, then the one of
+/// `--never-ready`.
+fn planned(set: ShotSet, never_ready: bool) -> Result<Vec<Planned>, ManifestError> {
+    let mut planned: Vec<Planned> = match set {
+        ShotSet::Review => manifest::shots(MANIFEST)?
+            .into_iter()
+            .map(Planned::Shot)
+            .collect(),
+        ShotSet::Store => STORE.iter().copied().map(Planned::Store).collect(),
+    };
     if never_ready {
         planned.push(Planned::NeverReady);
     }
     Ok(planned)
 }
 
-/// The file names of the manifest's shots, one a line, for `--list-shots`.
+/// The file names of the shots of `set`, one a line, for `--list-shots`.
 ///
 /// # Errors
 ///
 /// [`ManifestError`] when the manifest is not valid.
-pub(crate) fn list() -> Result<String, ManifestError> {
+pub(crate) fn list(set: ShotSet) -> Result<String, ManifestError> {
     let mut list = String::new();
-    for shot in manifest::shots(MANIFEST)? {
+    for shot in planned(set, false)? {
         list.push_str(&shot.name());
         list.push_str(".png\n");
     }
@@ -373,13 +391,17 @@ struct Runner {
 
 /// Starts the capture of `capture` in `window` of `app`: when it ends, the application quits.
 pub(crate) fn start(app: &Application, window: &Window, capture: &Capture) {
-    let shots = match planned(capture.never_ready) {
+    let shots = match planned(capture.set, capture.never_ready) {
         Ok(shots) => shots,
         Err(error) => {
             app.fail_capture(&format!("the manifest is not valid: {error}"));
             return;
         }
     };
+    // The store listing shows GST as it is installed from Flathub: no Devel stripes.
+    if capture.set == ShotSet::Store {
+        window.remove_css_class("devel");
+    }
     if let Err(error) = fs::create_dir_all(&capture.dir) {
         app.fail_capture(&format!("{}: {error}", capture.dir.display()));
         return;
@@ -423,9 +445,9 @@ impl Runner {
                 let (Some(app), Some(window)) = (self.app.upgrade(), self.window.upgrade()) else {
                     return glib::ControlFlow::Break;
                 };
-                let readiness = match self.shots[index] {
-                    Planned::Shot(shot) => ready(shot, &app, &window),
-                    Planned::NeverReady => Err(NEVER_READY_CONDITION),
+                let readiness = match self.shots[index].shot() {
+                    Some(shot) => ready(shot, &app, &window),
+                    None => Err(NEVER_READY_CONDITION),
                 };
                 self.feed(Input::Polled(readiness));
             }
@@ -458,7 +480,7 @@ impl Runner {
                 Action::SetUp(index) => {
                     let shot = self.shots[index];
                     tracing::info!("Capture: setting up {}", shot.name());
-                    if let Planned::Shot(shot) = shot {
+                    if let Some(shot) = shot.shot() {
                         set_up(shot, &app, &window);
                     }
                     self.waiting.set(Waiting::Poll(index));
