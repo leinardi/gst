@@ -200,12 +200,23 @@ impl MachineSource {
         }
     }
 
-    /// The sources the sampler reads for the warnings: the load and the power supplies.
+    /// The sources the application's sampler reads: the load and the power supplies for the
+    /// warnings, the sensors, clocks and counters for the Sensors view (memory pressure is read
+    /// only by a run's own sampler).
     pub(crate) fn sampler_sources(&self) -> Vec<Source> {
         match self {
             Self::Live { root, .. } => Source::of(root)
                 .into_iter()
-                .filter(|source| matches!(source.kind(), SourceKind::Load | SourceKind::Power))
+                .filter(|source| {
+                    matches!(
+                        source.kind(),
+                        SourceKind::Load
+                            | SourceKind::Power
+                            | SourceKind::Sensors
+                            | SourceKind::Clocks
+                            | SourceKind::Counters
+                    )
+                })
                 .collect(),
             // The review controls set the load and the power of a demo machine.
             Self::Demo { .. } => Vec::new(),
@@ -301,7 +312,11 @@ mod tests {
                 .all(|engine| !facts.inventory.has(*engine)),
             "no engine is installed there"
         );
-        assert_eq!(source.sampler_sources().len(), 2);
+        assert_eq!(
+            source.sampler_sources().len(),
+            5,
+            "load, power, sensors, clocks and counters"
+        );
         assert!(
             facts.snapshot.topology.cpus.is_empty(),
             "the tree has no CPU"

@@ -156,6 +156,9 @@ mod imp {
             app.load_sensor_settings();
             app.setup_demo();
             if app.capture().is_some() {
+                if let Some(conditions) = self.conditions.get() {
+                    conditions.freeze_demo_feed();
+                }
                 crate::demo::capture::pin_look();
             }
         }
@@ -436,6 +439,9 @@ impl Application {
                 // task 8); a real machine starts with none.
                 if let Ok(store) = gio::spawn_blocking(move || Store::open(path, Vec::new())).await
                 {
+                    if let Some(conditions) = app.conditions() {
+                        conditions.set_derived_pair(store.settings().derived());
+                    }
                     app.imp().sensor_settings.replace(Some(store));
                 } else {
                     tracing::error!("Reading the sensor settings panicked");
@@ -461,12 +467,16 @@ impl Application {
         &self,
         change: impl FnOnce(&mut SensorSettings) -> R,
     ) -> Option<R> {
-        let result = self
-            .imp()
-            .sensor_settings
-            .borrow_mut()
-            .as_mut()
-            .map(|store| store.edit(change))?;
+        let (result, pair) = {
+            let mut store = self.imp().sensor_settings.borrow_mut();
+            let store = store.as_mut()?;
+            let result = store.edit(change);
+            (result, store.settings().derived().cloned())
+        };
+        // The derived power's statistics follow its pair.
+        if let Some(conditions) = self.conditions() {
+            conditions.set_derived_pair(pair.as_ref());
+        }
         self.hold_while_writing();
         Some(result)
     }

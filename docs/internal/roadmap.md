@@ -993,8 +993,10 @@ its record keeps them, so an interrupted run shows the pinned values; "Copy as T
 format with no serial number while the switch is off. On one laptop: the Sensors view on its
 battery case, and the copied text with no serial numbers.
 
-**By hand**: the checks on the development machine and on a laptop over SSH, and the "Power mode"
-row's sources (task 4) in the Devel Flatpak on both.
+**By hand**: the checks on the development machine and on a laptop over SSH, the "Power mode"
+row's sources (task 4) in the Devel Flatpak on both, and task 3's cost of the wider sampler:
+`perf stat` over a minute, the application idle and with a run, before and after the change (it
+needs `perf_event_paranoid` lowered, so it is one script with one `sudo`).
 
 ## M6b: History, sharing, the command line and the report
 

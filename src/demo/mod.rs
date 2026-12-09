@@ -23,6 +23,7 @@
 
 pub(crate) mod capture;
 pub(crate) mod controls;
+pub(crate) mod feed;
 pub(crate) mod player;
 pub(crate) mod script;
 pub(crate) mod seed;

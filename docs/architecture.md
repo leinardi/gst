@@ -1034,9 +1034,22 @@ What the Test view reads comes off the main thread:
   once; the free memory (`MemAvailable`) and the active-run lock again every second
   (`src/conditions.rs`) while a Start is reachable (the Test view, or a page pushed over it, in a
   mapped window), each answer carrying a ticket so that one from before a stop is dropped. The
-  sampler's load and power samples are forwarded from its `mpsc` receiver into an
-  `async-channel` by a thread of their own, the load averaged over 10 s; power saver comes from
-  `GPowerProfileMonitor`.
+  application's one sampler, which runs for as long as the application does, reads the load, the
+  power supplies, the sensors, the clocks and the counters; its samples are forwarded from its
+  `mpsc` receiver into an `async-channel` by a thread of their own, the load averaged over 10 s;
+  power saver comes from `GPowerProfileMonitor`. A run keeps its own sampler in
+  `engine::session`, so a run has two.
+- **The sensors** (`src/sensor_feed.rs`): the forwarding thread also feeds each sample into the
+  `SensorFeed` behind a mutex, which keeps the statistics of every sensor (minimum, average and
+  maximum since GST started or since "Reset Minimum, Average and Maximum", ui.md rule 38) and the
+  last 300 samples, from which a pin's graph and sparkline are projected, so that a sensor pinned
+  after five minutes shows its last five minutes at once. The derived power's statistics and
+  five minutes belong to the active pair: a change of pair or "Turn Off" drops them, setting a
+  pair up starts them afresh, and the physical sensors' are never touched by it. The main thread
+  reads the feed when the conditions' `changed` arrives, once a tick. A demo machine has no
+  sampler: its recorded values, varied by a fixed pattern (`src/demo/feed.rs`), fill twelve
+  minutes and five seconds of history at once, read off the main thread, then come one a second,
+  except in a capture, where they stop after the history so that a shot is the same every time.
 - **The history** (`src/history_index.rs`): one scan of the runs directory gives the last
   standalone run of each test and the last Quick Check, by origin, and the newest record when it
   is interrupted and was not dismissed; a newer completed run means no card. A record that does
@@ -1609,6 +1622,9 @@ Left open on purpose, each settled by the first task that needs it:
   measured channel, a derived pair, or why power is not measured. The source is decided at the
   start, so a result shows what was set up then. Names follow the current `sensors.toml`
   everywhere (rule 5).
+- **What is kept only for the session** (M6a): the sensors' statistics and their reset, which
+  rule 38 ties to the session ("since GST started"); the demo keeps them per machine. "Show Hidden
+  Sensors" and the fans-at-zero choice per device follow with the Sensors view.
 - **A sensor file GST does not read** (M6a). `sensors.toml` holds every sensor setting in one
   file, so a file that cannot be read, is too large, does not parse or has a newer format is kept
   untouched for the session: the changes apply in memory only, and the file is reported once.

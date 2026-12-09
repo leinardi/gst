@@ -37,6 +37,7 @@ mod run;
 #[cfg(test)]
 mod run_check;
 mod run_view_model;
+mod sensor_feed;
 mod sensor_settings;
 mod sequence_model;
 mod sequences;
