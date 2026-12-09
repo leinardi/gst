@@ -961,12 +961,13 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 | --- | --- | --- |
 | Window state and preferences (units, safety stops, what happens at an error and when the window closes, notifications, how long history is kept, privacy of exports) | GSettings, schema `com.leinardi.gst` (its own for `.Devel`) | keys |
 | The user's sequences | `$XDG_CONFIG_HOME/gst/sequences/`, one file each | TOML, [format 1](#the-sequence-file) |
-| Sensor names, hidden and pinned sensors, derived sensors | `$XDG_CONFIG_HOME/gst/sensors.toml` | TOML |
+| Sensor names, hidden and pinned sensors, the derived power pair | `$XDG_CONFIG_HOME/gst/sensors.toml` (`gst-devel` for Devel) | TOML, [format 1](#the-sensor-file) |
 | Runs | `$XDG_DATA_HOME/gst/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 
 - Files are written by atomic replace, off the main thread, and read with a size cap.
 - A file that does not parse is kept, reported once, and ignored; it is never overwritten by a
-  default.
+  default. For `sensors.toml`, which is one file for every setting, the session's changes then apply
+  in memory only (see [The sensor file](#the-sensor-file)).
 - Formats carry a version number from the first release.
 - Nothing is imported from 0.7. Its `gst.db` held only settings and is neither read nor deleted.
 - Exports (text for a forum, JSON) are built from a run record and leave out serial numbers and the
@@ -990,7 +991,8 @@ of range as none.
 
 The application's directories are resolved once, when it starts, into one value (`src/paths.rs`)
 that is passed down, and never read from the environment later: the sequences under
-`$XDG_CONFIG_HOME/gst/sequences/` (`gst-devel` for the Devel build), the runs under
+`$XDG_CONFIG_HOME/gst/sequences/` (`gst-devel` for the Devel build), the sensor settings in
+`$XDG_CONFIG_HOME/gst/sensors.toml`, the runs under
 `record::runs_dir`, the runtime directory of the active-run lock, and the engines' directory
 (`GST_LIBEXEC_DIR` or the configured libexec).
 
@@ -1203,6 +1205,56 @@ Processor Diagnostic and Processor and Memory; `threads_per_core` (`one`, `both`
 for Memory and Processor and Memory; `memory_threads` and `patterns` (the worker's test names, in
 order) for Memory; `maximum_minutes` (10 to 180, in steps of 5) and `settle_sensor` (`{ driver,
 device, channel }`) for Cooling.
+
+### The sensor file
+
+`src/sensor_settings.rs`, format 1: the user's names, hidden sensors and pins, and the derived power
+pair, in one file. A sensor is named by its identity (`machine::sensors::SensorId`: the driver, the
+device path below `/sys` and the channel, never `hwmonN`); the derived power has the reserved
+identity `{ driver = "gst", device = "derived", channel = "power1" }`, so its name, hidden state and
+pin are kept like any sensor's and survive "Turn Off".
+
+```toml
+format = 1
+
+[[pins]]                          # in the order they were pinned
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp7"
+
+[derived]                         # absent while derived power is off
+current = { driver = "nct6798", device = "/sys/devices/platform/nct6775.656", channel = "curr1" }
+voltage = { driver = "nct6798", device = "/sys/devices/platform/nct6775.656", channel = "in0" }
+
+[[sensor]]                        # only sensors with a setting
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp7"
+name = "Loop"                     # trimmed, never empty
+hidden = true                     # absent: shown
+```
+
+- A rename is trimmed; an empty name, or one equal to the driver's label (or, without a label, to
+  the input name, `temp1`), removes the rename (ui.md rule 37).
+- Hiding unpins (rule 36); Undo shows the sensor and pins it again at the end of the list. A hidden
+  sensor is not pinned. A pin on the derived power is ignored while derived power is off.
+- "Reset Names, Hidden Sensors and Pins" clears the names and the hidden sensors and returns the
+  pins to the initial set; the derived pair stays.
+- A setting of an identity that names no channel now (a module unplugged, a driver not loaded) is
+  kept. Two hwmon devices under one parent can share their identities (`Sensors::resolve` gives
+  `Ambiguous`): renaming, hiding and pinning act only on an identity that names exactly one
+  channel, and a setting saved while it was unique applies to no row, and is kept, once it is
+  ambiguous.
+- The file is read up to 64 KiB, off the main thread when the application starts. A file that
+  cannot be read, is larger, is not text or not TOML, has an unknown key, or has a `format` other
+  than 1 is kept untouched and reported once in the log; that session's changes apply in memory
+  only and never overwrite it.
+- One writer thread owns the file. Each edit sends the whole new state, and the states are written
+  in the order they were made, by atomic replace (`engine::files::replace`); a newer state replaces
+  a pending older one, never the reverse, so Hide then Undo ends with the sensor shown. The
+  application is held while a write is pending, and at shutdown the writer writes what is pending
+  before the process ends. A state whose text is above 64 KiB is not written (logged once) and stays
+  in memory, so GST never saves a file it would refuse to load.
 
 ## Desktop integration
 
@@ -1513,3 +1565,11 @@ Left open on purpose, each settled by the first task that needs it:
   would save that once and lose a real accessible object per cell. `make demo-check` repeats the
   measurement on its headless weston (Cairo renderer, no accessibility) and prints it; those
   numbers are not the criterion.
+- **The initial pins** (M6a). A real machine starts with no pins. The prototype's pins (A "Water
+  In" and "CPU VRM Temperature", B "Composite", C "fan1") are the demo's seed; "Reset Names, Hidden
+  Sensors and Pins" returns to that set, which is empty outside the demo.
+- **A sensor file GST does not read** (M6a). `sensors.toml` holds every sensor setting in one
+  file, so a file that cannot be read, is too large, does not parse or has a newer format is kept
+  untouched for the session: the changes apply in memory only, and the file is reported once.
+  Overwriting it with the session's state would lose every setting a newer GST wrote, or that a
+  repair of the file would bring back.

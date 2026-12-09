@@ -94,6 +94,9 @@ engine = { path = "engine", features = ["demo"] }
 jiff = "1"
 machine = { path = "machine" }
 serde_json = "1"
+# The sensor settings file, sensors.toml (src/sensor_settings.rs).
+serde = { version = "1.0.229", features = ["derive"] }
+toml = "1.2.3"
 # The demo mode keeps the application's files in a temporary directory (src/demo/).
 tempfile = "3.27.0"
 tracing = "0.1"

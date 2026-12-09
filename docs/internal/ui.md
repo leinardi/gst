@@ -2768,6 +2768,12 @@ Renaming opens an AdwAlertDialog:
   trimmed; an empty name restores the original, and so does a name equal to the driver's label (or,
   without a label, to the input name): such a name does not count as a rename.
 
+A sensor whose identity two hwmon devices share (a driver that registers two devices under one
+parent) cannot be told apart from the other: its row offers no menu items and no pin toggle, and
+the row's tooltip reads "Two devices of this driver give this sensor the same name, so GST cannot
+rename, hide or pin it". A name, a hidden state or a pin saved while the identity was unique
+applies to neither row and is kept.
+
 Hiding removes the row and shows the toast "Sensor hidden" with the action "Undo". Hiding a pinned
 sensor also unpins it, and the toast then reads "Sensor hidden and unpinned". "Undo" shows the
 sensor

@@ -21,13 +21,7 @@
 //! A file that does not load is the caller's to keep and report: nothing here rewrites it. Writes
 //! replace the file atomically.
 
-use std::{
-    fs::{self, File, OpenOptions},
-    io::{self, Read as _, Write as _},
-    path::Path,
-    process,
-    sync::atomic::{AtomicU64, Ordering},
-};
+use std::{io, path::Path};
 
 use machine::{
     cpulist::{CpuList, ParseCpuListError},
@@ -35,6 +29,7 @@ use machine::{
 };
 
 use super::{OnFailure, Repeat, Sequence, SequenceError};
+use crate::files;
 use crate::test::{
     ComputationSize, CoolingMaximum, CoreByCoreOptions, CoreOrder, CoreRef, CoreThreads, CoreTime,
     CpuChoice, InstructionSet, Kind, Length, MemoryOptions, MemorySize, Minutes, OptionError,
@@ -541,13 +536,10 @@ pub fn to_toml(sequence: &Sequence) -> Result<String, WriteError> {
 /// [`ReadError`], as [`from_toml`], and for a file that cannot be read, is too large or is not
 /// text.
 pub fn load(path: &Path) -> Result<Sequence, ReadError> {
-    let mut bytes = Vec::new();
-    File::open(path)?
-        .take(MAX_BYTES + 1)
-        .read_to_end(&mut bytes)?;
-    if bytes.len() as u64 > MAX_BYTES {
-        return Err(ReadError::TooLarge);
-    }
+    let bytes = files::read_capped(path, MAX_BYTES).map_err(|error| match error {
+        files::CappedReadError::Io(error) => ReadError::Io(error),
+        files::CappedReadError::TooLarge(_) => ReadError::TooLarge,
+    })?;
     let text = String::from_utf8(bytes).map_err(|_| ReadError::NotText)?;
     from_toml(&text)
 }
@@ -561,32 +553,6 @@ pub fn load(path: &Path) -> Result<Sequence, ReadError> {
 /// removed; when only the sync of the directory fails, `path` already holds the new contents,
 /// which a crash before the next sync of the directory can still lose.
 pub fn save(path: &Path, sequence: &Sequence) -> io::Result<()> {
-    /// Tells apart the temporary files of saves in this process.
-    static SAVES: AtomicU64 = AtomicU64::new(0);
     let contents = to_toml(sequence).map_err(io::Error::other)?;
-    let dir = path.parent().unwrap_or_else(|| Path::new("."));
-    let name = path
-        .file_name()
-        .ok_or_else(|| io::Error::new(io::ErrorKind::InvalidInput, "no file name"))?;
-    let temporary = dir.join(format!(
-        ".{}.{}.{}.tmp",
-        name.to_string_lossy(),
-        process::id(),
-        SAVES.fetch_add(1, Ordering::Relaxed)
-    ));
-    let replaced = (|| {
-        let mut file = OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temporary)?;
-        file.write_all(contents.as_bytes())?;
-        file.sync_all()?;
-        fs::rename(&temporary, path)
-    })();
-    if let Err(error) = replaced {
-        // Best effort: the temporary file is never read.
-        let _ = fs::remove_file(&temporary);
-        return Err(error);
-    }
-    File::open(dir)?.sync_all()
+    files::replace(path, contents.as_bytes())
 }

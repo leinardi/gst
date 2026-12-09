@@ -43,6 +43,7 @@ use crate::{
     machine_source::MachineSource,
     paths::Paths,
     run::{End, StressRun},
+    sensor_settings::{SensorSettings, Store},
     sequences::Queue,
     window::{self, Window},
     words::run::verdict as verdict_words,
@@ -94,7 +95,10 @@ mod imp {
     use adw::subclass::prelude::*;
     use gtk::{gio, glib, prelude::*};
 
-    use crate::{conditions::Conditions, config, paths::Paths, sequences::Queue, window::Window};
+    use crate::{
+        conditions::Conditions, config, paths::Paths, sensor_settings::Store, sequences::Queue,
+        window::Window,
+    };
 
     #[derive(Debug, Default)]
     pub struct Application {
@@ -104,7 +108,10 @@ mod imp {
         pub(super) conditions: OnceCell<Conditions>,
         /// The queue that saves and deletes the user's sequences.
         pub(super) sequences: OnceCell<Queue>,
-        /// Held while the queue has work, so the application does not end before it is written.
+        /// The sensor settings, once read off the main thread.
+        pub(super) sensor_settings: RefCell<Option<Store>>,
+        /// Held while the queue or the sensor settings' writer has work, so the application does
+        /// not end before it is written.
         pub(super) hold: RefCell<Option<gio::ApplicationHoldGuard>>,
         /// The demo mode of Devel builds; set once by [`super::Application::demo`].
         pub(super) demo: OnceCell<super::DemoMode>,
@@ -146,6 +153,7 @@ mod imp {
                     tracing::error!("The queue of the sequences could not start: {error}");
                 }
             }
+            app.load_sensor_settings();
             app.setup_demo();
             if app.capture().is_some() {
                 crate::demo::capture::pin_look();
@@ -156,6 +164,10 @@ mod imp {
             if let Some(conditions) = self.conditions.get() {
                 // The forwarding thread ends with the sampler; nothing waits for it.
                 drop(conditions.stop());
+            }
+            // The last edit of the sensor settings is written before the process ends.
+            if let Some(store) = self.sensor_settings.take() {
+                store.finish();
             }
             self.parent_shutdown();
         }
@@ -409,18 +421,75 @@ impl Application {
     /// The queue of the sequences, holding the application up until it has written what was sent.
     pub(crate) fn sequences(&self) -> Option<&Queue> {
         let queue = self.imp().sequences.get()?;
-        self.hold_while_writing(queue);
+        self.hold_while_writing();
         Some(queue)
     }
 
-    /// Holds the application until `queue` is idle, looking again every tenth of a second.
-    fn hold_while_writing(&self, queue: &Queue) {
+    /// Reads the sensor settings off the main thread; until then there are none to show or edit.
+    fn load_sensor_settings(&self) {
+        let path = self.paths().sensors.clone();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = app)]
+            self,
+            async move {
+                // The demo's machines get their seed's pins in the demo's own directory (M6a
+                // task 8); a real machine starts with none.
+                if let Ok(store) = gio::spawn_blocking(move || Store::open(path, Vec::new())).await
+                {
+                    app.imp().sensor_settings.replace(Some(store));
+                } else {
+                    tracing::error!("Reading the sensor settings panicked");
+                }
+            }
+        ));
+    }
+
+    /// The sensor settings of the session, once read.
+    #[expect(dead_code, reason = "the Sensors view (M6a task 4) reads them")]
+    pub(crate) fn sensor_settings(&self) -> Option<SensorSettings> {
+        self.imp()
+            .sensor_settings
+            .borrow()
+            .as_ref()
+            .map(|store| store.settings().clone())
+    }
+
+    /// Edits the sensor settings with `change` and saves them, holding the application until
+    /// they are written; `None` before they are read.
+    #[expect(dead_code, reason = "the Sensors view (M6a task 4) edits them")]
+    pub(crate) fn edit_sensor_settings<R>(
+        &self,
+        change: impl FnOnce(&mut SensorSettings) -> R,
+    ) -> Option<R> {
+        let result = self
+            .imp()
+            .sensor_settings
+            .borrow_mut()
+            .as_mut()
+            .map(|store| store.edit(change))?;
+        self.hold_while_writing();
+        Some(result)
+    }
+
+    /// The writes sent to the sequences' queue and the sensor settings' writer and not yet done.
+    fn outstanding_writes(&self) -> usize {
+        let imp = self.imp();
+        let sequences = imp.sequences.get().map_or(0, Queue::outstanding);
+        let sensors = imp
+            .sensor_settings
+            .borrow()
+            .as_ref()
+            .map_or(0, Store::outstanding);
+        sequences + sensors
+    }
+
+    /// Holds the application until every write is done, looking again every tenth of a second.
+    fn hold_while_writing(&self) {
         let imp = self.imp();
         if imp.hold.borrow().is_some() {
             return;
         }
         imp.hold.replace(Some(self.hold()));
-        let queue = queue.clone();
         glib::timeout_add_local(
             std::time::Duration::from_millis(100),
             clone!(
@@ -429,7 +498,7 @@ impl Application {
                 #[upgrade_or]
                 glib::ControlFlow::Break,
                 move || {
-                    if queue.outstanding() > 0 {
+                    if app.outstanding_writes() > 0 {
                         return glib::ControlFlow::Continue;
                     }
                     app.imp().hold.take();
