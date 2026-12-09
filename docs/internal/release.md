@@ -1,8 +1,8 @@
 # Releases
 
-How a version of GST is chosen, written and listed on Flathub. M5 of the
-[roadmap](roadmap.md) builds it from GX52's pipeline; the workflows, the Flathub steps and the
-recovery are added with their tasks.
+How a version of GST is chosen, written, built, published and listed on Flathub. M5 of the
+[roadmap](roadmap.md) builds it from GX52's pipeline; the Flathub steps and the recovery are added
+with their tasks.
 
 ## One version source
 
@@ -99,3 +99,64 @@ script fails unless the two agree. Two runs give byte-identical files.
 The images are committed and the metainfo links them on the trunk's raw URL, not the tag's: the
 release gate mirrors them before the tag exists. The `screenshots` meta-test keeps every named
 image a committed PNG and no other PNG in the directory.
+
+## The workflows
+
+Four workflows of `.github/workflows/`, taken from GX52 with the trunk `rust-rewrite` (`main` from
+M8) and the reusable workflows of `leinardi/gh-reusable-workflows` pinned to v1.8.0:
+
+- `release.yaml`, dispatched: the policy (a real run only from the trunk), then version-bump-pr,
+  which resolves the version, runs `make release-bump` and opens the bump pull request
+  `release/vX.Y.Z` against the trunk. A dry run, from any branch, stops before it pushes and runs
+  the gate and the Flathub check on the bumped tree instead.
+- `release-publish.yaml`, on the push that merges the bump pull request: release-on-merge decides
+  that the push is that merge and that CI passed on it, then the gate and the Flathub check run, the
+  three assets are merged into one artifact and checked, and simple-tag-and-release creates the tag
+  `vX.Y.Z` by publishing the release with them; a `0.x` release is a pre-release.
+- `release-gate.yaml` and `flathub-check.yaml`, called by both.
+
+The reusable workflows use the default branch when they are given none, and GST's default branch
+is `master`, the legacy application, until M8: every call names `base_branch: rust-rewrite`. The
+assets are `gst-x86_64.flatpak`, `gst-aarch64.flatpak` and `flathub-payload.tar`. No workflow
+reaches a secret or an environment. The `release_workflows` meta-test keeps all of this, each rule
+with a negative control.
+
+## Stubs on master
+
+GitHub dispatches a workflow only when the default branch has a file of that name, and then runs
+the file of the ref it is given. So `master` carries, besides the stub of `scheduled-scan.yaml`, a
+stub of `release.yaml` with the same inputs (`version`, a string, empty by default; `dry_run`, a
+boolean, `true` by default) and one of `ci.yaml` with its input `radix-sweep` (a boolean, `false`
+by default), which version-bump-pr dispatches on the bump branch. A stub's job only fails, saying
+to dispatch with `--ref rust-rewrite` or the branch of a dry run. The meta-test cannot read
+`master`; it checks that the inputs on the trunk are the ones listed here.
+
+## The gate
+
+`release-gate.yaml` builds the stable manifest the way Flathub does, on x86_64 and aarch64, in the
+container and on the runners of `ci.yaml`'s flatpak job: offline, from a `cargo-sources.json`
+generated from the tree's own `Cargo.lock`, with the engine modules. It builds a copy of the
+manifest whose `gst` module has `run-tests` on, `-Dengine_selftest=true` in its `config-opts`, and
+`--env=GST_ENGINE_SELFTEST_STRICT=1` in the test arguments, as the Devel manifest has them; the
+first two modules are file names, so the filter matches the `gst` module among the object entries
+only. `run-tests` alone would not register the self-test, so the job reads meson's
+`testlog.json` in the kept build directory and fails unless it holds exactly one
+`gst:engine-selftest`, passed. The build is uncached: a module restored from the cache is not built
+again and its tests would not run. Then `flatpak-builder-lint` checks the manifest and the
+exported repository. Off the trunk (a dry run of a branch), the metainfo's screenshot URLs are
+pointed at the commit, so its own screenshots are mirrored.
+
+The job's timeout is 120 minutes until the first dry run measures it.
+
+## The Flathub check
+
+`flathub-check.yaml` writes the payload of the Flathub repository with
+`scripts/flathub-manifest.sh`, lints its manifest, prints its difference from the Flathub branch
+(`beta`, or `master` before `beta` exists), and packs it into `flathub-payload.tar`, a
+reproducible tar. Then, on x86_64 and aarch64, it unpacks the payload into a clean directory, with
+no checkout of GST, and builds it there with `flatpak-builder`, as Flathub's builder would. The tag
+does not exist yet, and flatpak-builder fetches a named tag even when a commit is given, so the
+build uses a test copy of the manifest whose app source is a git source without a tag: the merge
+commit on GitHub in a release, and in a dry run a temporary repository holding exactly the bumped
+tree as one commit. A jq check proves that the copy differs from the payload's manifest only in that
+source, and that the published manifest names both the tag and the commit.

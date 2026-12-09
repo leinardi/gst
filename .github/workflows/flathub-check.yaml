@@ -1,0 +1,281 @@
+name: Flathub check
+
+# The Flathub side of a release, checked here and pushed nowhere (docs/internal/release.md, "The
+# Flathub check"). The pull request on flathub/com.leinardi.gst is opened from the release by the
+# maintainer, with their own login (docs/internal/release.md, "The Flathub pull requests"), so this
+# repository holds no token for Flathub and this workflow writes nothing outside its own run.
+#
+#   prepare  the tree's stable manifest put through scripts/flathub-manifest.sh: the payload of
+#            the Flathub repository, self-contained (the manifest with the app's dir source turned
+#            into the git source of the tag and its commit, cargo-sources.json generated from the
+#            tree's Cargo.lock, and every module file and patch the manifest refers to, at the same
+#            relative paths), packed into flathub-payload.tar, which the release attaches.
+#            flatpak-builder-lint checks the manifest, and its diff against the Flathub branch is
+#            printed.
+#   build    on x86_64 and aarch64, the payload unpacked into a clean directory, with no GST
+#            checkout, and built there by flatpak-builder as Flathub's builder would, from a test
+#            copy of the manifest. The tag does not exist yet (the release creates it once this
+#            passes) and flatpak-builder fetches a named tag even when a commit is given, so the
+#            test copy's app source is a git source without a tag: on a release the merge commit on
+#            GitHub, on a dry run a temporary repository holding exactly the bumped tree as one
+#            commit. A jq check proves the copy differs from the payload's manifest only there.
+#
+# Called by release-publish.yaml before the tag (the commit is the merge commit, which the tag
+# will name), and by release.yaml's dry run with the bump's patch applied to the dispatched commit,
+# so the payload, the Cargo.lock behind cargo-sources.json and the build come from the bumped tree.
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: "The release tag the manifest names, vX.Y.Z"
+        type: string
+        required: true
+      patch_artifact:
+        description: "An artifact of the calling run holding bump.patch, applied to the tree (empty: the commit as it is)"
+        type: string
+        required: false
+        default: ""
+
+permissions: {}
+
+env:
+  FLATHUB_REPO: flathub/com.leinardi.gst
+  APP_ID: com.leinardi.gst
+  # Relative to the workspace, inside _flatpak (ignored, and skipped by the stable manifest's dir
+  # source).
+  PAYLOAD: _flatpak/flathub-payload
+  FILES: _flatpak/flathub-files
+  TEST_SOURCE: _flatpak/flathub-test-source
+
+jobs:
+  prepare:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+
+    steps:
+      - name: Check the tag
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]]; then
+            echo "The tag must be vX.Y.Z, got '$TAG'." >&2
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Download the bump patch
+        if: inputs.patch_artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ inputs.patch_artifact }}
+          path: ${{ runner.temp }}/bump
+
+      - name: Apply the bump patch
+        if: inputs.patch_artifact != ''
+        env:
+          PATCH: ${{ runner.temp }}/bump/bump.patch
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          git apply --index "${PATCH}"
+
+      # The container's root owns nothing in the checkout; the generator runs as root.
+      - name: Generate cargo-sources.json from the tree's Cargo.lock
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "${GITHUB_WORKSPACE}"
+          make cargo-sources
+
+      # The commit the tag will name: the merge commit on a release, the dispatched commit on a dry
+      # run (no tag exists for it; the payload is for the diff, the build and the asset preview
+      # only). Under the workspace, not runner.temp: in a container job ${{ runner.temp }} names a
+      # host path, while the steps see the container's $RUNNER_TEMP. The tar is reproducible:
+      # sorted, owned by root, dated at the epoch, with no ./ prefix.
+      - name: Write the Flathub payload
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          set -euo pipefail
+          scripts/flathub-manifest.sh "build-aux/$APP_ID.json" "$TAG" "$GITHUB_SHA" "$PAYLOAD"
+          mkdir -p "$FILES"
+          (cd "$PAYLOAD" && find . -mindepth 1 -printf '%P\n' | LC_ALL=C sort |
+            tar --create --no-recursion --format=gnu --owner=0 --group=0 --numeric-owner \
+              --mtime=@0 --mode=u+rw,go+r,go-w --files-from=- --file="$GITHUB_WORKSPACE/$FILES/flathub-payload.tar")
+          echo "The Flathub payload of $TAG:"
+          tar --list --verbose --file="$FILES/flathub-payload.tar"
+          cat "$PAYLOAD/$APP_ID.json"
+
+      - name: Lint the Flathub manifest
+        run: flatpak-builder-lint manifest "$PAYLOAD/$APP_ID.json"
+
+      # What the Flathub pull request of this release changes on the Flathub branch, for review:
+      # beta until 1.0.0; before the beta branch exists, master's legacy manifest (the Python
+      # application, whose whole tree the first pull request replaces). Any change beyond the tag
+      # and the commit of the app source (a runtime bump, new finish-args, a module) is named in
+      # the summary, so it is looked at before the pull request is merged.
+      - name: Diff against the Flathub branch
+        env:
+          TAG: ${{ inputs.tag }}
+          BRANCH_DIR: _flatpak/flathub-branch
+        run: |
+          set -euo pipefail
+          url="https://github.com/$FLATHUB_REPO.git"
+          branch=beta
+          if [[ "$TAG" != v0.* ]]; then
+            branch=master
+          fi
+          if ! git ls-remote --exit-code --heads "$url" "refs/heads/$branch" >/dev/null; then
+            echo "::notice::$FLATHUB_REPO has no $branch branch yet: the diff is against master."
+            branch=master
+          fi
+          git clone --quiet --depth 1 --branch "$branch" "$url" "$BRANCH_DIR"
+          # git diff --no-index exits 1 when the files differ, which is expected; above 1 is an error.
+          review_diff() {
+            local status=0
+            git --no-pager diff --no-index "$@" || status=$?
+            [ "$status" -le 1 ]
+          }
+          # The files the pull request's one commit leaves: the payload, flathub.json and the README
+          # (scripts/flathub-release.sh); the first one removes the legacy tree.
+          echo "The files of $FLATHUB_REPO $branch (<) against the payload's (>):"
+          diff_status=0
+          diff <(git -C "$BRANCH_DIR" ls-files | LC_ALL=C sort) \
+            <(cd "$PAYLOAD" && find . -type f -printf '%P\n' | LC_ALL=C sort) || diff_status=$?
+          [ "$diff_status" -le 1 ]
+          echo "The Flathub manifest against $FLATHUB_REPO $branch:"
+          review_diff -- "$BRANCH_DIR/$APP_ID.json" "$PAYLOAD/$APP_ID.json"
+          # Both manifests without the app source's tag and commit, which every release moves. A
+          # manifest jq cannot read (none on the branch) counts as a difference.
+          strip='del(.modules[]? | select(type == "object" and .name == "gst")
+            | .sources[]? | select(type == "object" and .type == "git") | (.tag, .commit))'
+          if cmp -s <(jq -S "$strip" "$BRANCH_DIR/$APP_ID.json" 2>/dev/null) \
+            <(jq -S "$strip" "$PAYLOAD/$APP_ID.json"); then
+            verdict="Flathub $branch differs only in the app source's tag and commit"
+          else
+            verdict="Flathub $branch differs beyond the app source's tag and commit: review the"
+            verdict="$verdict manifest diff above before merging the Flathub pull request"
+            echo "::notice::$verdict"
+          fi
+          echo "- Flathub check: $verdict." >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the Flathub payload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flathub-files
+          path: ${{ env.FILES }}/flathub-payload.tar
+          if-no-files-found: error
+          retention-days: 7
+
+      # A dry run's bumped tree is on no remote: the test build gets it as a git bundle of one
+      # commit whose tree is exactly the index the patch was applied to.
+      - name: Write the test source
+        if: inputs.patch_artifact != ''
+        run: |
+          set -euo pipefail
+          mkdir -p "$TEST_SOURCE"
+          tree=$(git write-tree)
+          commit=$(GIT_AUTHOR_NAME=release GIT_AUTHOR_EMAIL=release@invalid \
+            GIT_COMMITTER_NAME=release GIT_COMMITTER_EMAIL=release@invalid \
+            git commit-tree "$tree" -m "The bumped tree of a release dry run")
+          git update-ref refs/heads/flathub-test "$commit"
+          git bundle create "$TEST_SOURCE/gst.bundle" refs/heads/flathub-test
+          echo "$commit" >"$TEST_SOURCE/commit"
+
+      - name: Upload the test source
+        if: inputs.patch_artifact != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flathub-test-source
+          path: ${{ env.TEST_SOURCE }}
+          if-no-files-found: error
+          retention-days: 7
+
+  # The volume on /var/lib/flatpak keeps the runtime update off the overlay: see ci.yaml's flatpak.
+  build:
+    needs: prepare
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86_64
+            runner: ubuntu-26.04
+          - arch: aarch64
+            runner: ubuntu-26.04-arm
+    runs-on: ${{ matrix.runner }}
+    # The engine modules and the app from their sources, uncached, as Flathub builds them
+    # (docs/internal/release.md, "The Flathub check").
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    container:
+      image: ghcr.io/flathub-infra/flatpak-github-actions:gnome-51
+      options: --privileged --volume /var/lib/flatpak
+
+    steps:
+      - name: Download the Flathub payload
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flathub-files
+          path: _flatpak/flathub-files
+
+      - name: Download the test source
+        if: inputs.patch_artifact != ''
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: flathub-test-source
+          path: _flatpak/flathub-test-source
+
+      # Nothing of a GST checkout is here: the directory holds the payload and the test copy only.
+      - name: Write the test copy in a clean directory
+        env:
+          DRY_RUN: ${{ inputs.patch_artifact != '' }}
+        run: |
+          set -euo pipefail
+          clean="$GITHUB_WORKSPACE/_flatpak/flathub-clean"
+          mkdir "$clean"
+          tar --extract --file=_flatpak/flathub-files/flathub-payload.tar --directory="$clean"
+          if [ "$DRY_RUN" = true ]; then
+            git clone --quiet --bare _flatpak/flathub-test-source/gst.bundle "$GITHUB_WORKSPACE/_flatpak/gst-source.git"
+            url="file://$GITHUB_WORKSPACE/_flatpak/gst-source.git"
+            commit=$(cat _flatpak/flathub-test-source/commit)
+          else
+            url="https://github.com/leinardi/gst.git"
+            commit="$GITHUB_SHA"
+          fi
+          jq --indent 4 --arg url "$url" --arg commit "$commit" '
+            .modules |= map(if type == "object" and .name == "gst" then
+              .sources |= map(if type == "object" and .type == "git" then del(.tag) + {url: $url, commit: $commit} else . end)
+            else . end)' "$clean/$APP_ID.json" >"$clean/$APP_ID.test.json"
+          # The two manifests agree but for the app's git source, which has no tag in the copy.
+          app_source='.modules[] | select(type == "object" and .name == "gst") | .sources[] | select(type == "object" and .type == "git")'
+          strip="del($app_source)"
+          cmp -s <(jq -S "$strip" "$clean/$APP_ID.json") <(jq -S "$strip" "$clean/$APP_ID.test.json")
+          jq -e "[$app_source] | length == 1 and (.[0] | has(\"tag\") | not) and .[0].commit == \"$commit\"" \
+            "$clean/$APP_ID.test.json" >/dev/null
+          jq -e "[$app_source] | length == 1 and (.[0].tag | type == \"string\") and (.[0].commit | type == \"string\")" \
+            "$clean/$APP_ID.json" >/dev/null
+          echo "The test copy's app source:"
+          jq -c "$app_source" "$clean/$APP_ID.test.json"
+          ls -R "$clean"
+
+      - name: Build the payload from the clean directory
+        env:
+          ARCH: ${{ matrix.arch }}
+        working-directory: _flatpak/flathub-clean
+        run: |
+          set -euo pipefail
+          # --system, as ci.yaml's stable job: the image ships the GNOME SDK and the flathub remote in
+          # the system installation, which a --user build does not see.
+          flatpak-builder --system --disable-rofiles-fuse --install-deps-from=flathub --force-clean \
+            --arch="$ARCH" --state-dir="$GITHUB_WORKSPACE/_flatpak/flathub-state" \
+            "$GITHUB_WORKSPACE/_flatpak/flathub-build" "$APP_ID.test.json"
