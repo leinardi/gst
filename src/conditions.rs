@@ -38,7 +38,7 @@ use machine::{
     derived::Pair,
     load::CpuTimes,
     power::Power,
-    sampler::{Sample, Sampler},
+    sampler::{Sample, Sampler, SourceKind},
     time::{Clock, SystemClock},
 };
 
@@ -214,7 +214,7 @@ mod imp {
     };
 
     use gtk::{gio, glib, glib::subclass::Signal, subclass::prelude::*};
-    use machine::sampler::Sampler;
+    use machine::sampler::{Gate, Sampler};
 
     use super::{LoadWindow, Tickets};
     use crate::machine_source::{MachineSource, Polled};
@@ -242,6 +242,9 @@ mod imp {
         pub(super) demo_frozen: Cell<bool>,
         /// The derived power's pair, kept across a change of machine and applied to each new feed.
         pub(super) pair: RefCell<Option<machine::derived::Pair>>,
+        /// Open while the Sensors view is shown: the clocks and the counters, which only its
+        /// Processor card shows, are read behind it.
+        pub(super) detail: Gate,
     }
 
     #[glib::object_subclass]
@@ -334,8 +337,20 @@ impl Conditions {
         }
         self.follow_power_saver();
         let feed = Arc::clone(&self.imp().feed);
-        let started = Sampler::start(source.sampler_sources(), Arc::new(SystemClock::new()))
-            .and_then(|(sampler, samples)| {
+        let detail = &self.imp().detail;
+        let sources = source
+            .sampler_sources()
+            .into_iter()
+            .map(|source| match source.kind() {
+                SourceKind::Clocks | SourceKind::Counters => source.gated(detail.clone()),
+                SourceKind::Load
+                | SourceKind::Sensors
+                | SourceKind::Pressure
+                | SourceKind::Power => source,
+            })
+            .collect();
+        let started =
+            Sampler::start(sources, Arc::new(SystemClock::new())).and_then(|(sampler, samples)| {
                 let (sender, receiver) = async_channel::bounded(4);
                 forward_observed(samples, sender, move |sample| {
                     feed.lock()
@@ -362,6 +377,11 @@ impl Conditions {
                 }
             }
         ));
+    }
+
+    /// Reads the clocks and the counters while `shown`: the Sensors view is on screen.
+    pub(crate) fn set_sensors_shown(&self, shown: bool) {
+        self.imp().detail.set(shown);
     }
 
     /// The sensors' statistics and recent values, for the views.

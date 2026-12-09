@@ -1035,7 +1035,10 @@ What the Test view reads comes off the main thread:
   (`src/conditions.rs`) while a Start is reachable (the Test view, or a page pushed over it, in a
   mapped window), each answer carrying a ticket so that one from before a stop is dropped. The
   application's one sampler, which runs for as long as the application does, reads the load, the
-  power supplies, the sensors, the clocks and the counters; its samples are forwarded from its
+  power supplies and the sensors, and the clocks and the counters only while the Sensors view is
+  shown in a mapped window (a `machine::sampler::Gate`, opened by `Conditions::set_sensors_shown`;
+  its Processor card is their only reader, and a field behind a closed gate is `NotSampled`, which
+  the card reads as the snapshot's values); its samples are forwarded from its
   `mpsc` receiver into an `async-channel` by a thread of their own, the load averaged over 10 s;
   power saver comes from `GPowerProfileMonitor`. A run keeps its own sampler in
   `engine::session`, so a run has two.
@@ -1629,6 +1632,13 @@ Left open on purpose, each settled by the first task that needs it:
   measured channel, a derived pair, or why power is not measured. The source is decided at the
   start, so a result shows what was set up then. Names follow the current `sensors.toml`
   everywhere (rule 5).
+- **The cost of the application's sampler** (M6a). Widening it to every sensor, the clocks and the
+  counters (task 3) took the debug build, on the Test view of a headless weston, from 0.08 s of CPU
+  a minute to 2.00 s idle and from 0.09 s to 2.82 s with every CPU busy (`perf stat` over 60 s, the
+  development machine). The clocks and the counters were about a third of that, read every second
+  for a card only the Sensors view shows; behind a gate open only while that view is shown, the
+  cost fell to 1.41 s idle and 1.96 s busy, the rest mostly the sensors, which the statistics since
+  GST started (rule 38) need on every view.
 - **What is kept only for the session** (M6a): the sensors' statistics and their reset, which
   rule 38 ties to the session ("since GST started"); the demo keeps them per machine. "Show Hidden
   Sensors" and the fans-at-zero choice per device follow with the Sensors view.

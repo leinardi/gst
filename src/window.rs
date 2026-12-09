@@ -410,17 +410,21 @@ impl Window {
         self.imp().last_toast.borrow().clone()
     }
 
-    /// Reads the conditions of the warnings again every second while a start is reachable.
+    /// Reads the conditions of the warnings again every second while a start is reachable, and the
+    /// clocks and counters while the Sensors view is shown.
     fn update_conditions(&self) {
         let imp = self.imp();
-        let reachable = imp.stack.visible_child_name().as_deref() == Some(VIEWS[0])
-            || imp.navigation_view.navigation_stack().n_items() > 1;
+        let view = imp.stack.visible_child_name();
+        let pushed = imp.navigation_view.navigation_stack().n_items() > 1;
+        let reachable = view.as_deref() == Some(VIEWS[0]) || pushed;
+        let sensors_shown = view.as_deref() == Some(VIEWS[1]) && !pushed;
         let conditions = self
             .application()
             .and_downcast::<Application>()
             .and_then(|app| app.conditions().cloned());
         if let Some(conditions) = conditions {
             conditions.set_active(reachable && self.is_mapped());
+            conditions.set_sensors_shown(sensors_shown && self.is_mapped());
         }
     }
 
