@@ -35,7 +35,7 @@ metainfo_file = i18n.merge_file(
 test(
     'validate-metainfo',
     appstreamcli,
-    args: ['validate', '--no-net', '--explain', metainfo_file],
+    args: ['validate', '--strict', '--no-net', '--explain', metainfo_file],
     suite: ['lint'],
 )
 

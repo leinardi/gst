@@ -1,0 +1,101 @@
+# Releases
+
+How a version of GST is chosen, written and listed on Flathub. M5 of the
+[roadmap](roadmap.md) builds it from GX52's pipeline; the workflows, the Flathub steps and the
+recovery are added with their tasks.
+
+## One version source
+
+The version is the root package's `[package] version` in `Cargo.toml`. `scripts/release-bump.sh`
+(`make release-bump VERSION=X.Y.Z`) writes it into exactly four files: that line, the `gst` entry
+of `Cargo.lock`, the `version:` of the `project()` call in `meson.build` and a new top
+`<release>` of the metainfo. It refuses a tree with uncommitted changes to tracked files, checks
+every input before the first write, and restores the tracked files when anything after the write
+fails or anything but those four files changed. `make release-version` prints the version the tree
+carries. The other members of the workspace keep `0.0.0` ([architecture.md,
+"Workspace"](../architecture.md#workspace)). The `version` meta-test keeps the four in agreement.
+
+## Versions and channels
+
+A release is higher than every earlier one: the `vX.Y.Z` tags, the legacy tags `0.5.0` to `0.7.7`
+without `v`, and never below `0.7.7`, the last release of the Python application, even without
+its tags. `scripts/release-policy.sh` checks the version asked for before anything is resolved.
+Until a `vX.Y.Z` tag of 1.0.0 or higher exists, the version is given explicitly and is a `0.99.x`
+development build or `1.0.0` itself: on a `0.x` history svu would turn a `feat` into `0.100.0`
+and a breaking change into `1.0.0`. From the first `v1.0.0` on, an omitted version is derived by
+svu from the Conventional Commits since the last tag.
+
+## Release notes
+
+The `<release>` the bump writes lists, oldest first, the `feat` and `fix` subjects since the
+newest `vX.Y.Z` tag (type, scope and `!` removed, the first letter capitalised), then the
+`Release-Note:` trailers of every commit since that tag, as written; with nothing that ships it
+says "Maintenance release". The first release of the rewrite and the first stable one (the first
+of major 1 or higher, which replaces 0.7.x on Flathub stable) get a fixed description instead,
+what a user of 0.7.x must know: the application is rewritten; the tests and their engines changed
+(Mlucas, OpenDCDiag and GST's own memory test) and stress-ng is gone; nothing is carried over from
+0.7; aarch64 is new; the permissions are fewer. A `<release>` of the rewrite whose tag does not
+exist (merged, never published) is removed by the next bump; the legacy entries, every version
+below 0.8, always stay.
+
+## The listing
+
+The metainfo is written for Flathub's quality guidelines before the first submission, so that
+GST does not need the follow-up release GX52 needed after its `1.0.0`:
+
+- the name is shorter than 20 characters and the summary at most 35 (32 now); the
+  `metainfo` meta-test checks both, the two brand colours and the captions;
+- the description says what GST does, the six tests, what a verdict means and its limit ("No test
+  can prove that a machine is stable"), and the engines it runs;
+- OARS 1.1 with no attribute, stated in a comment: nothing applies;
+- `<provides>` names the binary `gst`, and `<url type="contribute">` the contributing guide;
+- the stable and Devel icons are drawn on the 128 grid with the artwork at 7/8 of its former
+  size: the content spans about 80 % of the canvas in width (103 of 128 pixels) and stays clear of
+  its edges, the rule GX52 met in `df66273`; the Inkscape template, its off-canvas drafts and the
+  export path are gone. They were checked beside GNOME's own icons at 32, 64 and 128 pixels, on a
+  light and a dark background;
+- `appstreamcli validate --strict` is the Meson test `validate-metainfo`; `flatpak-builder-lint
+  appstream` passes but for the screenshot URLs, which exist only once the trunk has the images.
+
+## Brand colours
+
+Flathub shows the icon on a banner of the brand colour, so the colours must stand apart from the
+icon and be colourful, neither near white nor near black. The icon is a red plate (`#be1c0c` to
+`#ff1c0c`) with yellow pins (`#eab305` to `#ffda64`); its complement is blue:
+
+- light: `#99c1f1` (GNOME's Blue 1);
+- dark: `#153f7a`, a deep blue darker than GNOME's Blue 5, whose luminance is too close to the
+  plate's dark red.
+
+The check follows the guidelines' method, the banner preview: the icon was rendered at banner size
+on each candidate colour and compared by eye. The WCAG contrast ratio against the icon's colours
+backs the choice where hue alone would not:
+
+| Colour | `#be1c0c` | `#ff1c0c` | `#eab305` | `#ffda64` |
+| --- | --- | --- | --- | --- |
+| `#99c1f1` | 3.35 | 2.07 | 1.03 | 1.37 |
+| `#153f7a` | 1.66 | 2.68 | 5.41 | 7.64 |
+
+The pins sit inside the plate and never touch the banner; the plate's edge, red with a light rim,
+is what meets it.
+
+## Screenshots
+
+`make screenshots` regenerates the five images of the listing into `data/screenshots/` with the
+installed Devel Flatpak, through `scripts/demo-capture.sh --store` ([architecture.md, "The demo
+mode"](../architecture.md#the-demo-mode)): a 1000 × 700 window (the largest the guidelines accept),
+light, accent blue, `C.UTF-8`, no Devel stripes, the rounded corners and the shadow drawn by the
+capture. The list is `STORE` in `src/demo/capture/manifest.rs`, in the metainfo's order, and the
+script fails unless the two agree. Two runs give byte-identical files.
+
+| Image | State, machine | Caption |
+| --- | --- | --- |
+| `test.png` (default) | 2, A | Choose a test, a sequence or the quick check |
+| `errors.png` | 8, A | Watch a run find errors, each named by the core it came from |
+| `passed.png` | 10 at its graph, A | Read the temperature and the clock of a passed run over time |
+| `cpu-map.png` | 7, D | Follow every logical CPU of a large workstation |
+| `setup.png` | 3, B | Set the options of a test before it starts |
+
+The images are committed and the metainfo links them on the trunk's raw URL, not the tag's: the
+release gate mirrors them before the tag exists. The `screenshots` meta-test keeps every named
+image a committed PNG and no other PNG in the directory.
