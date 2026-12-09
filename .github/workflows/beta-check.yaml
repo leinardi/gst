@@ -1,0 +1,27 @@
+name: Beta check
+
+# A stub on the legacy master. GitHub registers a workflow_dispatch workflow only from the default
+# branch, and a dispatch then runs the file of the ref it names, so this file only has to exist
+# here: `gh workflow run beta-check.yaml --ref rust-rewrite -f version=X.Y.Z` runs the real file
+# there, which installs Flathub's beta and launches it. Its input is the real file's. It goes at
+# 1.0.0 (M8), when rust-rewrite becomes the default branch.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version Flathub's beta branch should publish, X.Y.Z"
+        type: string
+        required: true
+
+permissions: {}
+
+jobs:
+  stub:
+    if: github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Refuse to run on master
+        run: |
+          echo "This is master's stub of beta-check.yaml: dispatch with --ref rust-rewrite." >&2
+          exit 1
