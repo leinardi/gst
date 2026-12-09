@@ -6,9 +6,10 @@ The order of the work from the project setup to `1.0.0`. What to build is in
 same is in the [reference note](research/02-gx52-reference.md).
 
 This document holds the order of the work and, for the milestones planned so far, their tasks.
-M0 to M3 are planned as ordered tasks, each with its own "done when"; M4a to M8 are still at the
-level of milestones and get their tasks when the milestone before them ends (those of M4a and M4b
-from [ui.md](ui.md)). Dated results are appended to a task as it finishes, as in GX52.
+M0 to M3 and M6a are planned as ordered tasks, each with its own "done when"; M4a, M4b and M5 got
+theirs when the milestone before them ended (those of M4a and M4b from [ui.md](ui.md)), and M6b to
+M8 are still at the level of milestones and get their tasks when the milestone before them ends.
+Dated results are appended to a task as it finishes, as in GX52.
 
 ## Rules for every code task
 
@@ -39,7 +40,7 @@ A task marked **(code)** touches code, build files or CI. For each one:
   milestone, so that it can be done in one sitting.
 - **Words without GTK.** From M4a on, what the interface says in words (verdict sentences, durations,
   error lines, the text of the hardware and of the sensors) is produced by code that uses no GTK
-  type, so that the window, the text export and the command line of M6 say the same thing from one
+  type, so that the window, the text export and the command line of M6b say the same thing from one
   source, translated once.
 
 ## The order, and why
@@ -55,9 +56,11 @@ A task marked **(code)** touches code, build files or CI. For each one:
    only after that, and needed a `1.0.1`.
 4. **The interface is built against the demo mode**, which shows any of the five machines of the
    brief in any state. Nobody has to own a machine with 128 CPUs or a failing core.
-5. **The command line comes with the views it mirrors** (M6). Its output is the text and JSON that
-   the Hardware, Sensors and History views copy and export, so building both together gives that
-   code its two users from the start, instead of a later milestone reshaping it.
+5. **The command line comes with the views it mirrors** (M6a and M6b). Its output is the text and
+   JSON that the Hardware, Sensors and History views copy and export, so building both in one
+   milestone pair gives that code its two users early, instead of a later milestone reshaping it:
+   M6a writes the text of the Hardware view as the function the command line prints, and M6b adds
+   the commands with the History view.
 
 ## Before M0
 
@@ -943,22 +946,62 @@ permission review has passed.
 **By hand**: everything on Flathub, with the maintainer's login. The decision about the name of the
 application has to be taken before this milestone, since the name is in the metainfo.
 
-## M6: Sensors, Hardware, History, and the command line
+## M6a: Sensors, Hardware and the dialogs
 
-- Sensors: devices and values, statistics, renaming, hiding, pinning, sparklines, derived power,
-  with the package card's part that M4b leaves out: the sentence " A current and a voltage sensor
-  of the board can give a derived value." on A, the buttons "Set Up Derived Power…" and
-  "Change…", the tag "Derived", and the pinned sensors' rows with their sparklines; and in the
-  graph, the derived power line, the panels of the first three pinned sensors, the note "Not
-  measured: no power sensor, and no derived power set up" on A and the caption's "Derived power:
-  {inputs}."
-  Pinning adds the pinned sensors to the run record's checkpoint, as an optional field that older
-  records lack, so the card for an interrupted run shows their last values (ui.md 944).
-- Hardware: processor, memory with slots and SPD, machine, versions; copy as text.
+M6 was split on 2026-12-09, as M4 was: M6a brings the sensors, derived power and pinning (with
+their parts in the run view and the run record), the Hardware view with "Copy as Text", the primary
+menu, Preferences (the groups whose effect exists), Keyboard Shortcuts and About; M6b brings the
+rest. The specification is ui.md: rules 1 to 9 and 35 to 45, "The Sensors and Hardware views",
+"Primary menu", "Preferences dialog", "Keyboard Shortcuts dialog" and "About dialog".
+
+The tasks, each **(code)**:
+
+1. **The sensor settings.** `sensors.toml` (format 1: names, hidden sensors, pins, the derived
+   pair) read with a size cap and written in order by one writer thread that holds the
+   application while a write is pending; a file GST cannot read or does not understand is kept
+   untouched.
+2. **Derived power and pins in `machine` and the run record.** `machine::derived` (the pair's
+   value, what is offered on a machine, the one eligibility rule for the processor's power
+   channel, the battery's channels left out); the request's pins and power source, decided once
+   at the start and kept in the run record as optional fields, with a narrow reader for older
+   records; the pinned sensors' and the derived power's columns, and the pinned values in the
+   checkpoint.
+3. **The live sensor feed.** The application's sampler widened to every sensor, with session
+   statistics and the five-minute ring for each, the derived value, the reset, and the demo's
+   deterministic feed.
+4. **The Sensors view.** Its view model and words, the pinned card, the Processor card, the
+   devices' tables, renaming, hiding with Undo, pinning, fans at zero, and the "Power mode" row
+   from what the sandbox can read.
+5. **Derived power, pins in the run view, the interrupted card.** The Derived Power dialog and its
+   four entry points; the package card's sentence, buttons, tag and caption, the pinned sensors'
+   rows, the derived power line and the pinned panels of the graph, all from the run's record; a
+   missing reading shown as missing; the interrupted card's last pinned values.
+6. **The Hardware view and "Copy as Text".** Processor, instruction sets, memory, modules and
+   slots, machine and versions; serial numbers only while the view's switch is on; the copied text
+   as ui.md gives it.
+7. **The primary menu, Preferences, Shortcuts, About.** Preferences has the groups "Units",
+   "Safety Stops", "Errors" and "Sensors"; the groups whose effects come later arrive with them.
+8. **The demo and its shots.** A view and a dialog dimension for `gst demo` and the capture
+   manifest, the scenarios `derived`, `hidden` and `fans`, and every combination of view,
+   dialog and machine that exists, the others refused.
+
+**Done when** the demo shows every combination of task 8's table, including the brief's data cases
+"a sensor with no value right now" (A's Wi-Fi) and "a machine with no sensors at all" (E), and on
+B to E the states where derived power is not offered. On the development machine, in the Devel
+Flatpak: pins, names, hidden sensors and the derived pair survive a restart; a run shows them and
+its record keeps them, so an interrupted run shows the pinned values; "Copy as Text" gives ui.md's
+format with no serial number while the switch is off. On one laptop: the Sensors view on its
+battery case, and the copied text with no serial numbers.
+
+**By hand**: the checks on the development machine and on a laptop over SSH, and the "Power mode"
+row's sources (task 4) in the Devel Flatpak on both.
+
+## M6b: History, sharing, the command line and the report
+
 - History: the list, opening a past run, interrupted runs, deleting, retention. The result page
   brings "Open Result" to the Test view's card for an interrupted run (ui.md 961).
-- Export as text and JSON. Preferences. The shortcuts and About dialogs. The share dialog, with
-  the button "Share…" of the verdict card, which M4b's card leaves out.
+- Export as text and JSON. Preferences' "History" and "Sharing Results" groups. The share dialog,
+  with the button "Share…" of the verdict card, which M4b's card leaves out.
 - The command line for users, in every build, handled before GTK starts as the harness is:
   `gst run` (a test or a sequence, with the options of the Test view, progress on the terminal,
   Ctrl+C as the Stop button), `gst sensors` (once, or `--watch` with the statistics),
@@ -976,8 +1019,8 @@ application has to be taken before this milestone, since the name is in the meta
   log goes only to standard error), and, if the user chooses, the records of recent runs. It goes
   through the redaction and the validation of the capture tool, and its recording replays as a
   test fixture, so a report can become a test. It is reached from the Troubleshooting section of
-  the About dialog (with the short summary as its debugging information), from the states that
-  point at a problem (no sensors, an engine that could not start, an Aborted run), and as
+  the About dialog, which M6b adds (with the short summary as its debugging information), from the
+  states that point at a problem (no sensors, an engine that could not start, an Aborted run), and as
   `gst report` on the command line. The issue template asks for it.
 
 **Done when** the remaining states of section 13 of the brief can be shown in the demo mode, and a
@@ -991,6 +1034,8 @@ replays to the snapshot it was taken with.
 ## M7: background, tray, notifications
 
 - Holding and inhibiting during a run; the Background portal; what closing the window does.
+- Preferences' "Background" and "Notifications" groups, which M6a leaves out because their effects
+  are this milestone's; ui.md describes them already.
 - The tray from GX52, with GST's menu and state icons, and its permission,
   `--talk-name=org.kde.StatusNotifierWatcher`, added back to both manifests (M5 left it out of
   `0.99.0`, whose code has no tray, so that Flathub's review sees only what is used).

@@ -204,7 +204,7 @@ sensor.
   traffic of its pattern tests (counted in passes over the memory, a pass that reads and writes
   each word as two) at 14.5 GiB/s plus the 10 s of the hold test. That rate is the lowest of
   [spike 2](internal/research/spikes/04-ram-engine.md), the second laptop with four threads, so
-  the estimate is on the long side; M6 can refine it from the machine's history. Cooling is
+  the estimate is on the long side; M6b can refine it from the machine's history. Cooling is
   estimated at its maximum time, the most it can take: when it settles depends on the cooling,
   from minutes on a laptop to most of an hour on a water loop. A sequence sums
   the steps that are available on this machine, over all repetitions, and has no estimate when
@@ -974,7 +974,7 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 
 ### The keys of the Test view
 
-The setup page's group "Safety and Errors" and Preferences (M6) read and write the same keys:
+The setup page's group "Safety and Errors" and Preferences (M6a) read and write the same keys:
 
 | Key | Type | Default | Meaning |
 | --- | --- | --- | --- |
@@ -1104,8 +1104,8 @@ limits (the package powercap zone, the short limit first), whether the processor
 throttling, and the memory free at the start. `package_card`, `memory_card` and `pinned` make
 each card's sentences from it, the run's state and the samples; `StressPackageCard` (with its
 drawn `StressTemperatureBar`) and `StressMemoryCard` lay them out and change a value only when
-its text changes. Derived power, its sentence on A and its button wait for M6's dialog, so the
-power of a machine without a sensor reads only the machine's sentence; pinning waits for M6 too,
+its text changes. Derived power, its sentence on A and its button wait for M6a's dialog, so the
+power of a machine without a sensor reads only the machine's sentence; pinning waits for M6a too,
 so the pinned sensors card shows its hint.
 
 The graph over time is one drawn widget, `StressGraph` (`src/widgets/graph.rs`), in
@@ -1131,7 +1131,7 @@ drawing is one image to assistive technology, labelled; the readout is part of t
 check on A's 32 CPUs (`make demo-check`, Cairo on a headless weston, which paints the whole
 window each frame) drew an 8-hour run with 4,800 phases in 7.1 ms from layout to paint for the
 whole run, 11.4 ms for the last hour, 8.0 ms for 5 minutes, and moved the readout in 11.5 ms; with
-nothing changing, no frame was drawn in 2 s. Derived power and pinned panels wait for M6.
+nothing changing, no frame was drawn in 2 s. Derived power and pinned panels wait for M6a.
 
 The errors and the events are two sections under the graph, made by models without GTK. The
 errors' (`src/run_view_model/errors.rs`) make a row per error the state kept, oldest first, but

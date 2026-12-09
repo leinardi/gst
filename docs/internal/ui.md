@@ -965,11 +965,11 @@ is its title. (Main 35-48, 1830-1834, 2133-2137)
      "3,374 RPM". A pair is left out when the machine lacks the value: E, with no temperature sensor
      and no readable clock, shows no such pair. (Main 1744-1755) In the application the record's
      checkpoint holds the package temperature, the clock and the core voltage, named as the
-     record's snapshot names their sensors; the pinned sensors join it with pinning, in M6, as a
+     record's snapshot names their sensors; the pinned sensors join it with pinning, in M6a, as a
      field that older records lack. A core is numbered as the kernel numbers it (`core_id`), so a
      laptop whose cores are numbered 0, 4, 8 … shows "Core 20" (settled in M4a).
 5. Two pill buttons: "Open Result" removes the card and opens the result page of that run (in
-   the application from M6, with the result page); "Dismiss" (flat) removes the card. Starting
+   the application from M6b, with the result page); "Dismiss" (flat) removes the card. Starting
    any run removes the card too (Main 2255), and so does "Clear History" (Main 2337).
 
 The durations in this card use the one duration format of the prototype, described under
@@ -1241,7 +1241,7 @@ temperatures have settled." (Main 252-257, 1877-1880)
   the device follows its driver: "Processor" for the processor's drivers, "Motherboard" for the
   board's (`nct…`, `it87`, `asus…`), "Memory modules" (`spd5118`, `jc42`, `ee1004`), "Drive"
   (`nvme`), "Graphics card", "System" (`acpitz`), "Wireless", and the driver's own name for any
-  other. The user's own names come with M6. Examples on A: "Tctl ·
+  other. The user's own names come with M6a. Examples on A: "Tctl ·
   Processor", "Water In · Motherboard", "temp1 · Memory modules". A offers 22 sensors, B 21, C 10, D
   4.
 
@@ -2344,7 +2344,7 @@ device (the processor's own), the graphics cards (which the settling leaves out 
 stood still the whole run; sensors of one name on several devices of one title share a row titled
 "{device title} ({sensor name} × {n})" with the range of their values. A device whose title several
 devices share is numbered from 0, as the sensors page numbers them ("Processor 1"); the device
-titles are those of the sensor choice ("Drive", "Wireless", "System") until M6 names the devices.
+titles are those of the sensor choice ("Drive", "Wireless", "System") until M6a names the devices.
 "Sustained clock" under two power limits is the range of the mean clock over the last half of the
 run, and the paragraph's first temperature the package's hottest in its first half minute. Limited
 by power where the machine reports no power limit or no temperature limit, the paragraph reads
