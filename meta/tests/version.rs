@@ -13,11 +13,11 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! One version source (M5 of docs/internal/roadmap.md brings the release workflow that sets it): the root package's version in `Cargo.toml`, its
-//! `Cargo.lock` entry and the Meson project version always agree, and once the release workflow
-//! has set a real version, the newest `<release>` of the metainfo names it too. Until then they
-//! stay `0.0.0`, which has no `<release>`: the metainfo only holds the history of the legacy
-//! `0.7.x` application.
+//! One version source, set by scripts/release-bump.sh in the release workflow: the root package's
+//! version in `Cargo.toml`, its `Cargo.lock` entry and the Meson project version always agree, and
+//! once the release workflow has set a real version, the newest `<release>` of the metainfo names
+//! it too. Until then they stay `0.0.0`, which has no `<release>`: the metainfo only holds the
+//! history of the legacy `0.7.x` application.
 
 use std::sync::LazyLock;
 
