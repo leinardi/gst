@@ -24,11 +24,20 @@
 # the system installation, or is installed from Flathub into the temporary one when it is absent.
 # Everything temporary is removed on exit.
 #
-# Usage: scripts/smoke-test.sh <bundle.flatpak>
+# With --beta VERSION it tests what Flathub's beta branch publishes instead
+# (docs/internal/release.md, "The first beta"): com.leinardi.gst//beta installed from the
+# flathub-beta remote into the same fresh installation, its flatpak info required to show origin
+# flathub-beta, branch beta, this machine's architecture and VERSION, and then that exact ref
+# launched and quit as above.
+#
+# Usage: scripts/smoke-test.sh <bundle.flatpak> | --beta VERSION
 
 set -euo pipefail
 
 APP_ID=com.leinardi.gst.Devel
+BETA_APP_ID=com.leinardi.gst
+FLATHUB_REPO_FILE=https://dl.flathub.org/repo/flathub.flatpakrepo
+FLATHUB_BETA_REPO_FILE=https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo
 RUNTIME=org.gnome.Platform//51
 # How long the window gets to map, in seconds.
 MAP_TIMEOUT=60
@@ -40,12 +49,28 @@ die() {
 	exit 1
 }
 
-if [[ $# -ne 1 ]]; then
-	echo "Usage: scripts/smoke-test.sh <bundle.flatpak>" >&2
+usage() {
+	echo "Usage: scripts/smoke-test.sh <bundle.flatpak> | --beta VERSION" >&2
 	exit 2
+}
+
+args=("$@")
+bundle=
+version=
+if [[ $# -eq 2 && $1 == --beta ]]; then
+	version=$2
+	[[ $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
+		die "the version must be X.Y.Z (got '$version')"
+	APP_ID=$BETA_APP_ID
+	ref=$APP_ID//beta
+elif [[ $# -eq 1 && $1 != -* ]]; then
+	bundle=$(realpath "$1")
+	[[ -f $bundle ]] || die "$bundle does not exist"
+	ref=$APP_ID
+	args=("$bundle")
+else
+	usage
 fi
-bundle=$(realpath "$1")
-[[ -f $bundle ]] || die "$bundle does not exist"
 for tool in flatpak weston dbus-run-session gdbus; do
 	command -v "$tool" >/dev/null || die "$tool is not installed"
 done
@@ -73,7 +98,7 @@ if [[ ${SMOKE_TEST_INNER:-0} != 1 ]]; then
 </busconfig>
 EOF
 	SMOKE_TEST_INNER=1 SMOKE_TEST_WORK=$work XDG_RUNTIME_DIR=$work/runtime \
-		dbus-run-session --config-file="$work/session.conf" -- "$0" "$bundle"
+		dbus-run-session --config-file="$work/session.conf" -- "$0" "${args[@]}"
 	exit
 fi
 
@@ -85,10 +110,30 @@ mkdir -p "$FLATPAK_USER_DIR" "$HOME"
 
 if ! flatpak info --system "$RUNTIME" >/dev/null 2>&1; then
 	echo "smoke-test: $RUNTIME is not in the system installation; installing it into the temporary one"
-	flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+	flatpak remote-add --user --if-not-exists flathub "$FLATHUB_REPO_FILE"
 	flatpak install --user --noninteractive flathub "$RUNTIME"
 fi
-flatpak install --user --noninteractive --bundle "$bundle"
+if [[ -n $bundle ]]; then
+	flatpak install --user --noninteractive --bundle "$bundle"
+else
+	flatpak remote-add --user --if-not-exists flathub "$FLATHUB_REPO_FILE"
+	flatpak remote-add --user --if-not-exists flathub-beta "$FLATHUB_BETA_REPO_FILE"
+	flatpak install --user --noninteractive flathub-beta "$ref"
+	# flatpak info's labels are translated: read them in C.
+	info=$(LC_ALL=C flatpak info --user "$ref")
+	echo "$info"
+	field() {
+		awk -v key="$1" '{ name = $0; sub(/^ */, "", name); sub(/:.*/, "", name) }
+			name == key { value = $0; sub(/^[^:]*: */, "", value); print value; exit }' <<<"$info"
+	}
+	arch=$(flatpak --default-arch)
+	for want in "Origin=flathub-beta" "Branch=beta" "Arch=$arch" "Version=$version"; do
+		got=$(field "${want%%=*}")
+		[[ $got == "${want#*=}" ]] ||
+			die "flatpak info shows ${want%%=*} '$got', want '${want#*=}'"
+	done
+	echo "smoke-test: $ref $version from flathub-beta, $arch"
+fi
 
 socket=gst-smoke-$$
 weston_log=$work/weston.log
@@ -115,7 +160,7 @@ done
 [[ -S $runtime_dir/$socket ]] || { cat "$weston_log" >&2; die "weston did not create its socket"; }
 
 WAYLAND_DISPLAY=$socket flatpak run --user --die-with-parent --no-documents-portal \
-	--env=RUST_LOG=gst=debug --nosocket=x11 --nosocket=fallback-x11 "$APP_ID" >"$app_log" 2>&1 &
+	--env=RUST_LOG=gst=debug --nosocket=x11 --nosocket=fallback-x11 "$ref" >"$app_log" 2>&1 &
 app_pid=$!
 
 mapped=false

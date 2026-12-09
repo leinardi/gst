@@ -36,7 +36,7 @@ jobs:
     runs-on: ${{ matrix.runner }}
     # Uncached (see the build step): the engine modules and the self-test make it longer than
     # ci.yaml's flatpak job (docs/internal/release.md, "The gate").
-    timeout-minutes: 120
+    timeout-minutes: 60
     permissions:
       contents: read
     container:

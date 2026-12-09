@@ -142,8 +142,9 @@ with a negative control.
 GitHub dispatches a workflow only when the default branch has a file of that name, and then runs
 the file of the ref it is given. So `master` carries, besides the stub of `scheduled-scan.yaml`, a
 stub of `release.yaml` with the same inputs (`version`, a string, empty by default; `dry_run`, a
-boolean, `true` by default) and one of `ci.yaml` with its input `radix-sweep` (a boolean, `false`
-by default), which version-bump-pr dispatches on the bump branch. A stub's job only fails, saying
+boolean, `true` by default), one of `ci.yaml` with its input `radix-sweep` (a boolean,
+`false` by default), which version-bump-pr dispatches on the bump branch, and one of
+`beta-check.yaml` with its input `version` (a string, required). A stub's job only fails, saying
 to dispatch with `--ref rust-rewrite` or the branch of a dry run. The meta-test cannot read
 `master`; it checks that the inputs on the trunk are the ones listed here.
 
@@ -162,11 +163,13 @@ again and its tests would not run. Then `flatpak-builder-lint` checks the manife
 exported repository. Off the trunk (a dry run of a branch), the metainfo's screenshot URLs are
 pointed at the commit, so its own screenshots are mirrored.
 
-The job's timeout is 120 minutes, and so is release-on-merge's wait for CI on the merge commit
-(`ci_timeout_minutes`), until the first dry run measures them on GitHub's runners; the times are
-recorded here then. On the development machine, the build of the stable manifest with the gate's
-switches spent 211 s in `gst:cargo-test` and 46 s in `gst:engine-selftest` (strict, passed),
-after the engine modules and the crates were built.
+The timeouts come from the first dry run (`0.99.0`, 2026-12-09). It measured the gate at 19 min
+28 s on x86_64 and 11 min 19 s on aarch64, of which `gst:cargo-test` took 366 s and 307 s and
+`gst:engine-selftest` 55 s and 23 s; the Flathub check's clean builds took 13 min 35 s and 5 min
+10 s, and the whole run 21 minutes. So the gate's job has 60 minutes and the clean build 45, about
+three times the slower architecture. release-on-merge waits up to 90 minutes for CI on the merge
+commit (`ci_timeout_minutes`): the bump changes `Cargo.lock`, so the flatpak jobs of `ci.yaml` build
+without their cache there, within their own 75 minutes.
 
 ## The Flathub check
 
@@ -259,6 +262,12 @@ maintainer's, run by hand:
    pull request. A head that moved needs its build to pass again. Run again after a push whose
    close failed, it only closes; with `beta` at another commit, it stops.
 4. Flathub's official build of `beta` publishes it to the `flathub-beta` remote.
+5. The check of what it published, on both architectures: `scripts/smoke-test.sh --beta 0.99.0`
+   on the development machine, and `gh workflow run beta-check.yaml --ref rust-rewrite -f
+   version=0.99.0` on GitHub's runners. Each installs `com.leinardi.gst//beta` from
+   `flathub-beta` into an installation of its own, requires `flatpak info` to show origin
+   `flathub-beta`, branch `beta`, the architecture and the version, then launches that exact ref
+   on a headless weston and quits it.
 
 From then on a `0.99.x` release is `make release VERSION=0.99.x` (into `beta`, the default)
 and `make flathub-merge`. `master` keeps the Python application until `1.0.0`, which goes to
@@ -311,7 +320,7 @@ as a dry run dispatched meanwhile.
    meet the trunk's review rules) and only at the commit shown (`--match-head-commit`). Do not
    push to the branch or use "Update branch".
 3. **The merge push runs `release-publish.yaml`:** release-on-merge checks that the push is the
-   merge of exactly that one bump commit and waits for CI on the merge commit (up to 120 minutes),
+   merge of exactly that one bump commit and waits for CI on the merge commit (up to 90 minutes),
    the gate builds and tests the merge commit and the Flathub check writes, lints and builds the
    payload, then simple-tag-and-release creates the tag by publishing the release with its three
    assets. `make release` waits for it; a failed or cancelled run is offered one re-run.

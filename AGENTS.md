@@ -174,7 +174,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `meson.build`, `data/com.leinardi.gst.metainfo.xml.in.in` (the version) | `cargo test --locked -p meta --test version` |
 | `build-aux/*.json`, `build-aux/modules/**`, `build-aux/patches/**` | `make flatpak-lint-manifest`, `make flatpak-build` (engine self-test, strict), `make smoke-test`, `make flatpak-build-stable` |
 | `tests/engine-selftest.sh`, `tests/meson.build` | `make flatpak-build` (it runs only there) |
-| `scripts/smoke-test.sh` | `make smoke-test` |
+| `scripts/smoke-test.sh` | `make smoke-test`; once a beta is published, `scripts/smoke-test.sh --beta X.Y.Z` |
 | `scripts/demo-check.sh`, `src/demo/**`, `src/application.rs`, `src/window.rs` | `make demo-check` |
 | `scripts/demo-capture.sh`, `src/demo/capture/**`, a view or card the manifest shows | `make demo-capture`, twice: the shots byte-identical |
 | `scripts/harness-check.sh`, `scripts/private-flatpak.sh`, `src/harness.rs`, `engine/src/session.rs` | `make harness-check` |
@@ -186,7 +186,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `scripts/check-license-headers.sh` | `cargo test --locked -p meta --test license_headers` |
 | `.pre-commit-config.yaml`, `Makefile`, `.mk/**` | `make check`, `cargo test --locked -p meta` (vacuous flags, whole-tree hooks, the exclude lists), `make help` |
 | `.github/**` | `make check` (actionlint, yamllint, prettier), `cargo test --locked -p meta --test vacuous_flags --test ci_gates --test toolchain` |
-| `.github/workflows/release*.yaml`, `.github/workflows/flathub-check.yaml` | the `.github/**` row, `cargo test --locked -p meta --test release_workflows`, and `make release-dry-run` once pushed |
+| `.github/workflows/release*.yaml`, `.github/workflows/flathub-check.yaml`, `.github/workflows/beta-check.yaml` | the `.github/**` row, `cargo test --locked -p meta --test release_workflows`, and `make release-dry-run` once pushed |
 | `scripts/release.sh`, `scripts/release-bump.sh`, `scripts/release-policy.sh`, `.mk/release.mk` | `cargo test --locked -p meta --test release_driver --test release_bump --test release_policy --test version` |
 | `scripts/flathub-*.sh`, `scripts/flathub-refs.jq`, `build-aux/flathub/**`, `.mk/flathub.mk` | `cargo test --locked -p meta --test flathub_manifest --test flathub_release` |
 | `data/screenshots/**`, the store shots of `src/demo/capture/manifest.rs`, the metainfo | `make screenshots` (the shots byte-identical on a second run), `cargo test --locked -p meta --test metainfo --test screenshots` |

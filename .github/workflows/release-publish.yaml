@@ -52,7 +52,7 @@ jobs:
       ci_workflow: ci.yaml
       base_branch: rust-rewrite
       # ci.yaml's flatpak job allows 75 minutes, plus the queue.
-      ci_timeout_minutes: 120
+      ci_timeout_minutes: 90
 
   gate:
     needs: decide

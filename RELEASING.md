@@ -18,6 +18,8 @@ make release-dry-run VERSION=0.99.0       # optional: the dry run of the current
 make release VERSION=0.99.0 FLATHUB=none  # dispatch, bump PR, [y/N] merge, publish; nothing on Flathub
 make flathub-pr VERSION=0.99.0 FLATHUB_BASE=master   # the test build: a PR into master, never merged
 make flathub-beta VERSION=0.99.0 TESTED=<commit>     # once its build passed: the commit it printed
+scripts/smoke-test.sh --beta 0.99.0                  # once Flathub published beta: install and launch it
+gh workflow run beta-check.yaml --ref rust-rewrite -f version=0.99.0   # the same on both CI runners
 ```
 
 ## A release to beta

@@ -430,10 +430,12 @@ type StubInput = (
 
 /// ci.yaml, which version-bump-pr dispatches on the bump branch.
 const CI: &str = ".github/workflows/ci.yaml";
+const BETA_CHECK: &str = ".github/workflows/beta-check.yaml";
 
 /// The dispatch inputs of each workflow master carries a stub of. GitHub dispatches a workflow only
 /// when the default branch has a file of that name, and runs the file of the ref it is given:
-/// release.yaml for a release or a dry run, ci.yaml for the bump pull request's CI.
+/// release.yaml for a release or a dry run, ci.yaml for the bump pull request's CI, beta-check.yaml
+/// for the install from Flathub's beta.
 const STUB_INPUTS: &[(&str, &[StubInput])] = &[
     (
         RELEASE,
@@ -443,6 +445,7 @@ const STUB_INPUTS: &[(&str, &[StubInput])] = &[
         ],
     ),
     (CI, &[("radix-sweep", "boolean", false, "false", &[])]),
+    (BETA_CHECK, &[("version", "string", true, "~", &[])]),
 ];
 
 fn scalar(value: &Value) -> String {
@@ -458,10 +461,12 @@ fn scalar(value: &Value) -> String {
 fn input_problems(workflows: &Workflows) -> Vec<String> {
     let mut problems = Vec::new();
     let ci = parse(CI, &repo::read(CI));
+    let beta_check = parse(BETA_CHECK, &repo::read(BETA_CHECK));
     for (file, want) in STUB_INPUTS {
         let workflow = match *file {
             RELEASE => &workflows.release,
             CI => &ci,
+            BETA_CHECK => &beta_check,
             other => panic!("master carries no stub of {other}"),
         };
         let inputs = &workflow["on"]["workflow_dispatch"]["inputs"];
