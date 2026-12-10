@@ -91,6 +91,12 @@ impl LoadWindow {
         }
     }
 
+    /// Forgets the loads taken in: a run that has just ended loaded the processor itself, and its
+    /// last seconds are no other program's load.
+    pub(crate) fn forget_load(&mut self) {
+        self.totals.clear();
+    }
+
     /// The latest power reading.
     pub(crate) const fn power(&self) -> Option<&Power> {
         self.power.as_ref()
@@ -555,6 +561,9 @@ impl Conditions {
     /// next lock poll (rule 20).
     pub(crate) fn set_own_run(&self, busy: bool) {
         if self.imp().own_run.replace(busy) != busy {
+            if !busy {
+                self.imp().window.borrow_mut().forget_load();
+            }
             self.emit_by_name::<()>("changed", &[]);
         }
     }

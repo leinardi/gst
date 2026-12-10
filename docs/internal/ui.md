@@ -1184,6 +1184,10 @@ a test runs. It holds one AdwActionRow, not activatable, per condition that appl
 | Little memory is free (the memory test's default size would be below a quarter of all memory), and the test is Memory or Processor and Memory, or a sequence (the Quick Check too) has a step of one of them that is available on this machine | "dialog-warning" | "Little memory is free" | "Only {free} of {total} is free, so the memory test can cover only a small part of the memory." Example on A: "Only 3.1 GiB of 64.0 GiB is free, …". The prototype always shows 3.1 GiB, or the machine's free memory when that is less ("Only 2.9 GiB of 4.0 GiB is free, …" on E). |
 | A test is already running | "media-playback-start" | "A test is already running" | "Only one test or sequence runs at a time. Stop it first." |
 
+While a test runs, the load and the free memory are the test's own: "Something else is using the
+processor" and "Little memory is free" do not apply then, and the load the test left in the last
+10 s of samples is forgotten when it ends.
+
 The review controls simulate the first four with the switches "Power Saver Mode", "On Battery"
 (subtitle "Laptops B and C only"), "Other Programs Load the Processor" and "Little Free Memory" in
 their group "Before the Start"; the state "4 · Warnings before the start" opens the setup page of

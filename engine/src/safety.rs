@@ -304,7 +304,8 @@ pub struct Conditions {
     pub running: bool,
 }
 
-/// The warnings that apply, in the order ui.md lists them.
+/// The warnings that apply, in the order ui.md lists them. While a run holds the lock, the load and
+/// the free memory are that run's own: neither warns of other programs or of little memory then.
 #[must_use]
 pub fn warnings(conditions: &Conditions) -> Vec<Warning> {
     let mut warnings = Vec::new();
@@ -314,15 +315,17 @@ pub fn warnings(conditions: &Conditions) -> Vec<Warning> {
     if conditions.power.as_ref().and_then(on_battery) == Some(true) {
         warnings.push(Warning::OnBattery);
     }
-    if let Some(share) = conditions
-        .load
-        .as_ref()
-        .and_then(|(before, after)| utilisation(before, after))
+    if !conditions.running
+        && let Some(share) = conditions
+            .load
+            .as_ref()
+            .and_then(|(before, after)| utilisation(before, after))
         && share > BUSY_SHARE
     {
         warnings.push(Warning::Busy { share });
     }
     if conditions.tests_memory
+        && !conditions.running
         && let Some(info) = &conditions.memory
         && let Some(free) = info.available_bytes
         && little_memory(info)

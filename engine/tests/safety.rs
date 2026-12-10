@@ -461,10 +461,10 @@ fn the_warnings_come_in_order_with_their_thresholds() {
         load: Some((times(0, 0), times(300, 700))),
         memory: Some(mem_info(64, 3)),
         tests_memory: true,
-        running: true,
+        running: false,
     };
     let found = warnings(&all);
-    assert_eq!(found.len(), 5);
+    assert_eq!(found.len(), 4);
     assert_eq!(found[0], Warning::PowerSaver);
     assert_eq!(found[1], Warning::OnBattery);
     assert!(
@@ -478,7 +478,21 @@ fn the_warnings_come_in_order_with_their_thresholds() {
             total: 64 << 30
         }
     );
-    assert_eq!(found[4], Warning::AlreadyRunning);
+
+    // While a run holds the lock, the load and the free memory are its own: only the power and
+    // the run itself warn.
+    let during_a_run = Conditions {
+        running: true,
+        ..all
+    };
+    assert_eq!(
+        warnings(&during_a_run),
+        [
+            Warning::PowerSaver,
+            Warning::OnBattery,
+            Warning::AlreadyRunning
+        ]
+    );
 
     // A quarter of the processor busy is not yet busy; little memory only for a memory test.
     let calm = Conditions {
