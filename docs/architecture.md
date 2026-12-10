@@ -1689,3 +1689,14 @@ Left open on purpose, each settled by the first task that needs it:
 - **A graphics card's name** (M6a). GST carries no list of PCI devices, so "Graphics" names a card
   by the maker of its vendor id and its driver, "AMD graphics (amdgpu)", or "Graphics ({driver})"
   for another maker, rather than the marketing names of the prototype.
+- **The dialogs of the primary menu** (M6a). Preferences has, for now, the groups whose settings
+  exist: "Units", "Safety Stops" and "Errors" on "General", "Sensors" on "Data"; "History" and
+  "Sharing Results" come with M6b, "Background" and "Notifications" with M7. Its temperature stop
+  follows the same rule as the setup page's (`preferences_model::stop_form`), and the setup page
+  and the Test view follow every preference at once (rule 16). "Copy Hardware Information" is a
+  window action (`win.copy-hardware`): the text is the machine of that window, with the serial
+  numbers its Hardware view shows, and the toast is that window's. The application replaces the
+  `app.shortcuts` action libadwaita adds for `shortcuts-dialog.ui`, so that Ctrl+? does nothing
+  while a dialog is open (rule 7), as Ctrl+, and "About GST" do. The About dialog reads the
+  metainfo, which the GResource bundles, and names the engines at the versions the build pins
+  (`words::kinds::built_versions`); a build still at 0.0.0 has no release to show the notes of.

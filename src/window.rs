@@ -531,6 +531,12 @@ impl Window {
             && imp.navigation_view.navigation_stack().n_items() == 1
     }
 
+    /// Whether `view` is the view selected, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn shows_view(&self, view: &str) -> bool {
+        self.imp().stack.visible_child_name().as_deref() == Some(view)
+    }
+
     /// Whether the Test view is the view selected, whatever page is pushed over it.
     pub(crate) fn shows_test_view(&self) -> bool {
         self.imp().stack.visible_child_name().as_deref() == Some(VIEWS[0])

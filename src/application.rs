@@ -46,10 +46,13 @@ use crate::{
     sensor_settings::{SensorSettings, Store},
     sequences::Queue,
     window::{self, Window},
-    words::run::verdict as verdict_words,
+    words::{about as about_words, run::verdict as verdict_words},
 };
 
 use engine::session::StopRequest;
+
+/// The version of a build the release workflow has not versioned yet.
+const UNRELEASED_VERSION: &str = "0.0.0";
 
 /// The demo mode, when the application runs in it.
 #[derive(Debug)]
@@ -121,6 +124,8 @@ mod imp {
         pub(super) run_hold: RefCell<Option<gio::ApplicationHoldGuard>>,
         /// "Quit" was asked for during a run: the application quits once it has ended.
         pub(super) quitting: std::cell::Cell<bool>,
+        /// The Preferences dialog while it is open, so the action shows it instead of a second.
+        pub(super) preferences: glib::WeakRef<crate::widgets::PreferencesDialog>,
     }
 
     #[glib::object_subclass]
@@ -563,6 +568,105 @@ impl Application {
         );
     }
 
+    /// Whether a window shows a dialog: no shortcut acts then (rule 7).
+    pub(crate) fn dialog_open(&self) -> bool {
+        self.windows()
+            .iter()
+            .filter_map(|window| window.downcast_ref::<Window>())
+            .any(Window::dialog_open)
+    }
+
+    /// Opens Preferences over the active window, or shows it again while it is open.
+    fn show_preferences(&self) {
+        let imp = self.imp();
+        let dialog = imp.preferences.upgrade().unwrap_or_else(|| {
+            let dialog = crate::widgets::PreferencesDialog::new(self);
+            imp.preferences.set(Some(&dialog));
+            dialog
+        });
+        dialog.present(self.active_window().as_ref());
+    }
+
+    /// The Preferences dialog while it is open, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn preferences(&self) -> Option<crate::widgets::PreferencesDialog> {
+        self.imp().preferences.upgrade()
+    }
+
+    /// Opens the Keyboard Shortcuts dialog over the active window.
+    fn show_shortcuts(&self) {
+        let builder = gtk::Builder::from_resource(&format!(
+            "{}/shortcuts-dialog.ui",
+            config::RESOURCE_BASE_PATH
+        ));
+        let Some(dialog) = builder.object::<adw::ShortcutsDialog>("shortcuts_dialog") else {
+            tracing::error!("The resources hold no shortcuts dialog");
+            return;
+        };
+        dialog.present(self.active_window().as_ref());
+    }
+
+    /// Opens the About dialog over the active window: what the metainfo says, the engines and
+    /// their licences.
+    fn show_about(&self) {
+        // The metainfo's <release> entries hold the plain version; a Devel build appends a suffix
+        // that from_appdata() would not find, and an unreleased build has no entry at all.
+        let release = config::VERSION.split('-').next().unwrap_or(config::VERSION);
+        let release_notes = (release != UNRELEASED_VERSION).then_some(release);
+        let dialog = adw::AboutDialog::from_appdata(
+            &format!("{}/metainfo.xml", config::RESOURCE_BASE_PATH),
+            release_notes,
+        );
+        dialog.set_application_icon(config::APP_ID);
+        dialog.set_version(config::VERSION);
+        dialog.set_comments(&about_words::comments());
+        dialog.set_developers(&["Roberto Leinardi https://github.com/leinardi"]);
+        dialog.set_copyright(&about_words::copyright());
+        let versions = crate::words::kinds::built_versions(config::VERSION);
+        let mlucas = format!(
+            "{} https://github.com/primesearch/Mlucas",
+            about_words::mlucas(&versions)
+        );
+        let opendcdiag = format!(
+            "{} https://github.com/opendcdiag/opendcdiag",
+            about_words::opendcdiag(&versions)
+        );
+        dialog.add_acknowledgement_section(
+            Some(&about_words::test_engines()),
+            &[mlucas.as_str(), opendcdiag.as_str()],
+        );
+        dialog.add_legal_section(
+            &about_words::mlucas_legal(),
+            Some("© Ernst W. Mayer"),
+            gtk::License::Gpl20,
+            None,
+        );
+        dialog.add_legal_section(
+            "OpenDCDiag",
+            Some("© Intel Corporation"),
+            gtk::License::Apache20,
+            None,
+        );
+        dialog.set_translator_credits(&about_words::translator_credits());
+        dialog.present(self.active_window().as_ref());
+    }
+
+    /// "Reset Names, Hidden Sensors and Pins": the initial pins again, no name and nothing
+    /// hidden; false before the sensor settings are read.
+    pub(crate) fn reset_sensor_settings(&self) -> bool {
+        let initial = self
+            .imp()
+            .sensor_settings
+            .borrow()
+            .as_ref()
+            .map(|store| store.initial_pins().to_vec());
+        let Some(initial) = initial else {
+            return false;
+        };
+        self.edit_sensor_settings(|settings| settings.reset(&initial))
+            .is_some()
+    }
+
     /// Where the application keeps its files.
     pub(crate) fn paths(&self) -> &Paths {
         // new() sets them; were they missing, the session's are the only ones there could be,
@@ -648,12 +752,7 @@ impl Application {
         let quit = gio::ActionEntry::builder("quit")
             .activate(|app: &Self, _, _| {
                 // Rule 7: no shortcut acts while a dialog is open.
-                let dialog_open = app
-                    .windows()
-                    .iter()
-                    .filter_map(|window| window.downcast_ref::<Window>())
-                    .any(Window::dialog_open);
-                if dialog_open {
+                if app.dialog_open() {
                     return;
                 }
                 // Until M7's dialog: a quit during a run stops it, logged as a quit, hides the
@@ -674,9 +773,35 @@ impl Application {
                 }
             })
             .build();
-        self.add_action_entries([quit]);
+        let preferences = gio::ActionEntry::builder("preferences")
+            .activate(|app: &Self, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                if !app.dialog_open() {
+                    app.show_preferences();
+                }
+            })
+            .build();
+        // Replaces the action libadwaita adds for shortcuts-dialog.ui, which would open the
+        // dialog over another one.
+        let shortcuts = gio::ActionEntry::builder("shortcuts")
+            .activate(|app: &Self, _, _| {
+                if !app.dialog_open() {
+                    app.show_shortcuts();
+                }
+            })
+            .build();
+        let about = gio::ActionEntry::builder("about")
+            .activate(|app: &Self, _, _| {
+                if !app.dialog_open() {
+                    app.show_about();
+                }
+            })
+            .build();
+        self.add_action_entries([quit, preferences, shortcuts, about]);
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
+        self.set_accels_for_action("app.preferences", &["<Control>comma"]);
+        self.set_accels_for_action("app.shortcuts", &["<Control>question"]);
         self.set_accels_for_action("win.close", &["<Control>w"]);
         self.set_accels_for_action("win.start-quick-check", &["<Control>Return"]);
         self.set_accels_for_action("win.stop-test", &["<Control>period"]);

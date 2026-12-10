@@ -3,6 +3,10 @@
   <!-- The prefix is the base app path (no .Devel). It must match `resource-base-path`. -->
   <gresource prefix="/com/leinardi/gst">
     <file compressed="true">style.css</file>
+    <file compressed="true" preprocess="xml-stripblanks">metainfo.xml</file>
+    <!-- At the base path, where libadwaita looks for it. -->
+    <file compressed="true" preprocess="xml-stripblanks">shortcuts-dialog.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences-dialog.ui">preferences-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/setup-page.ui">setup-page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/sequence-page.ui">sequence-page.ui</file>

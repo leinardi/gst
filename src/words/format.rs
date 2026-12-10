@@ -63,7 +63,7 @@ impl TemperatureUnit {
     }
 
     /// The unit's symbol.
-    fn symbol(self) -> String {
+    pub(crate) fn symbol(self) -> String {
         match self {
             Self::Celsius => CELSIUS.to_owned(),
             Self::Fahrenheit => FAHRENHEIT.to_owned(),

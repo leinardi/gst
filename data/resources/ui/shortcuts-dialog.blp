@@ -1,0 +1,73 @@
+using Gtk 4.0;
+using Adw 1;
+// Adapted from GX52's data/resources/ui/shortcuts-dialog.blp (same author and licence) at 3ff21b7.
+// The Keyboard Shortcuts dialog (ui.md, "Keyboard Shortcuts dialog"). libadwaita finds it at the
+// resource base path; the application's own "app.shortcuts" opens it (rule 7).
+Adw.ShortcutsDialog shortcuts_dialog {
+  Adw.ShortcutsSection {
+    title: C_("shortcut window", "Tests");
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Start the Quick Check");
+      action-name: "win.start-quick-check";
+    }
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Stop the Test");
+      action-name: "win.stop-test";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: C_("shortcut window", "Views");
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Test");
+      action-name: "win.show-view::test";
+    }
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Sensors");
+      action-name: "win.show-view::sensors";
+    }
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Hardware");
+      action-name: "win.show-view::hardware";
+    }
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "History");
+      action-name: "win.show-view::history";
+    }
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Copy Hardware Information");
+      action-name: "win.copy-hardware";
+    }
+  }
+
+  Adw.ShortcutsSection {
+    title: C_("shortcut window", "General");
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Preferences");
+      action-name: "app.preferences";
+    }
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Keyboard Shortcuts");
+      action-name: "app.shortcuts";
+    }
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Close Window");
+      action-name: "win.close";
+    }
+
+    Adw.ShortcutsItem {
+      title: C_("shortcut window", "Quit");
+      action-name: "app.quit";
+    }
+  }
+}

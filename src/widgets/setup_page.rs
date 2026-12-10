@@ -67,9 +67,6 @@ const fn warning_icon(warning: &Warning) -> &'static str {
     }
 }
 
-/// The stop temperature the row shows until the user sets one, in degrees Celsius (ui.md 1345).
-const STOP_AT_DEFAULT: f64 = 95.0;
-
 mod imp {
     use std::cell::{Cell, OnceCell, RefCell};
 
@@ -190,7 +187,26 @@ mod imp {
 
         fn constructed(&self) {
             self.parent_constructed();
-            self.obj().connect_rows();
+            let page = self.obj();
+            page.connect_rows();
+            // A change in Preferences shows here at once (rule 16); the page's own writes come
+            // back as no change.
+            gtk::gio::prelude::SettingsExt::connect_changed(
+                page.settings(),
+                None,
+                glib::clone!(
+                    #[weak]
+                    page,
+                    move |_, _| {
+                        let imp = page.imp();
+                        if imp.syncing.replace(true) {
+                            return;
+                        }
+                        page.sync_safety();
+                        imp.syncing.set(false);
+                    }
+                ),
+            );
         }
 
         fn dispose(&self) {
@@ -246,6 +262,13 @@ impl SetupPage {
     /// The kind of test shown, for the capture's readiness.
     pub(crate) fn kind(&self) -> Option<Kind> {
         self.imp().setup.borrow().as_ref().map(Setup::kind)
+    }
+
+    /// The temperature stop's switch and its spin row, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn stop_rows(&self) -> (adw::SwitchRow, adw::SpinRow) {
+        let imp = self.imp();
+        (imp.stop.get(), imp.stop_at.get())
     }
 
     /// The row "Run", for the demo's check.
@@ -790,7 +813,8 @@ impl SetupPage {
         let adjustment = imp.stop_at.adjustment();
         adjustment.set_lower(unit.convert(settings::LIMIT_MIN).round());
         adjustment.set_upper(unit.convert(settings::LIMIT_MAX).round());
-        let limit = settings::temperature_limit(settings).unwrap_or(STOP_AT_DEFAULT);
+        let limit = settings::temperature_limit(settings)
+            .unwrap_or(crate::preferences_model::DEFAULT_LIMIT);
         imp.stop_at.set_value(unit.convert(limit).round());
         imp.stop_on_battery
             .set_active(settings::stop_on_battery(settings));

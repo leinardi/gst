@@ -251,12 +251,18 @@ impl TestView {
             .names_handler
             .replace(Some((app.downgrade(), names)));
         let settings = gio::Settings::new(config::APP_ID);
+        // Every preference applies at once (rule 16): the unit, the stops, the first error. The
+        // other keys (the window's size, the dismissed run) change nothing the view shows.
         settings.connect_changed(
-            Some(settings::TEMPERATURE_UNIT),
+            None,
             clone!(
                 #[weak(rename_to = view)]
                 self,
-                move |_, _| view.refresh()
+                move |_, key| {
+                    if settings::PREFERENCES.contains(&key) {
+                        view.refresh();
+                    }
+                }
             ),
         );
         // Kept with the view, so its handler lives as long as the view does.

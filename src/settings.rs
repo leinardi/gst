@@ -31,6 +31,14 @@ pub(crate) const TEMPERATURE_LIMIT: &str = "temperature-limit";
 pub(crate) const STOP_ON_BATTERY: &str = "stop-on-battery";
 /// `when-error-found`.
 pub(crate) const WHEN_ERROR_FOUND: &str = "when-error-found";
+/// The keys Preferences sets, which apply at once wherever they are shown (rule 16).
+pub(crate) const PREFERENCES: [&str; 5] = [
+    TEMPERATURE_UNIT,
+    TEMPERATURE_STOP,
+    TEMPERATURE_LIMIT,
+    STOP_ON_BATTERY,
+    WHEN_ERROR_FOUND,
+];
 /// `dismissed-interrupted-run`.
 pub(crate) const DISMISSED_INTERRUPTED_RUN: &str = "dismissed-interrupted-run";
 
@@ -75,13 +83,6 @@ pub(crate) fn temperature_unit(settings: &gio::Settings) -> TemperatureUnit {
 /// # Errors
 ///
 /// When the key is not writable (locked down by the administrator).
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "Preferences, in M6, sets the unit; the window only reads it"
-    )
-)]
 pub(crate) fn set_temperature_unit(
     settings: &gio::Settings,
     unit: TemperatureUnit,

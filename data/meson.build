@@ -1,4 +1,22 @@
 subdir('icons')
+
+# Metainfo: substitute the app id, then merge translations.
+metainfo_conf = configuration_data()
+metainfo_conf.set('app-id', application_id)
+metainfo_conf.set('gettext-package', gettext_package)
+metainfo_file = i18n.merge_file(
+    input: configure_file(
+        input: '@0@.metainfo.xml.in.in'.format(base_id),
+        output: '@BASENAME@',
+        configuration: metainfo_conf,
+    ),
+    output: '@0@.metainfo.xml'.format(application_id),
+    po_dir: podir,
+    install: true,
+    install_dir: datadir / 'metainfo',
+)
+
+# After the metainfo: the resources bundle it for the About dialog.
 subdir('resources')
 
 # Desktop file: substitute the app id, then merge translations.
@@ -16,21 +34,6 @@ desktop_file = i18n.merge_file(
     po_dir: podir,
     install: true,
     install_dir: datadir / 'applications',
-)
-# Metainfo: substitute the app id, then merge translations.
-metainfo_conf = configuration_data()
-metainfo_conf.set('app-id', application_id)
-metainfo_conf.set('gettext-package', gettext_package)
-metainfo_file = i18n.merge_file(
-    input: configure_file(
-        input: '@0@.metainfo.xml.in.in'.format(base_id),
-        output: '@BASENAME@',
-        configuration: metainfo_conf,
-    ),
-    output: '@0@.metainfo.xml'.format(application_id),
-    po_dir: podir,
-    install: true,
-    install_dir: datadir / 'metainfo',
 )
 test(
     'validate-metainfo',

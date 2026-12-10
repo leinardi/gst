@@ -968,12 +968,7 @@ impl Setup {
 
     /// The form of the temperature stop on this machine.
     pub(crate) fn stop_form(&self) -> StopForm {
-        let sensors = &self.facts.snapshot.sensors;
-        let processor = plan::processor_temperatures(sensors);
-        if processor.is_empty() {
-            return StopForm::NoSensor;
-        }
-        safety::reported_limit(sensors, &processor).map_or(StopForm::Sensor, StopForm::Reported)
+        crate::preferences_model::stop_form(&self.facts.snapshot.sensors)
     }
 
     /// Whether the machine is a laptop: it reports whether it runs on battery.
