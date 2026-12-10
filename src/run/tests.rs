@@ -875,3 +875,152 @@ fn the_bands_of_a_sequence_are_its_steps() {
         [reduce::BandLabel::Step(0), reduce::BandLabel::Step(1)]
     );
 }
+
+/// A channel of the board, for the derived power and the pins.
+fn board_channel(kind: ChannelKind, index: u32, value: Option<i64>) -> Channel {
+    let prefix = match kind {
+        ChannelKind::Current => "curr",
+        ChannelKind::Voltage => "in",
+        ChannelKind::Fan => "fan",
+        ChannelKind::Temperature => "temp",
+        ChannelKind::Power => "power",
+    };
+    Channel {
+        id: Some(board(&format!("{prefix}{index}"))),
+        kind,
+        index,
+        label: Reading::NoValue(Reason::NoSuchFile),
+        value: value.map_or(Reading::NoValue(Reason::NoSuchFile), Reading::Value),
+        limits: Vec::new(),
+    }
+}
+
+/// A sensor of the board.
+fn board(channel: &str) -> SensorId {
+    SensorId {
+        driver: "nct6798".to_owned(),
+        device: "platform/nct6775.656".to_owned(),
+        channel: channel.to_owned(),
+    }
+}
+
+/// A sample at `at` of the board's channels `channels`.
+fn board_sample(at: Duration, channels: Vec<Channel>) -> RunEvent {
+    let device = SensorDevice {
+        hwmon: "hwmon3".to_owned(),
+        driver: Reading::Value("nct6798".to_owned()),
+        device: Reading::Value("platform/nct6775.656".to_owned()),
+        channels: Reading::Value(channels),
+    };
+    event(
+        at,
+        EventKind::Sample(Box::new(Sample {
+            tick: at.as_secs(),
+            at,
+            clocks: Reading::NoValue(Reason::NotSampled),
+            load: Reading::NoValue(Reason::NotSampled),
+            sensors: Reading::Value(Sensors {
+                devices: Reading::Value(vec![device]),
+            }),
+            counters: Reading::NoValue(Reason::NotSampled),
+            pressure: Reading::NoValue(Reason::NotSampled),
+            power: Reading::NoValue(Reason::NotSampled),
+        })),
+    )
+}
+
+#[test]
+fn a_missing_reading_clears_the_latest_value_and_leaves_the_statistics() {
+    // Task 5: the derived power and a pinned sensor, valid, then missing (an input gone, the pin
+    // ambiguous), then valid again.
+    let pair = machine::derived::Pair {
+        current: board("curr1"),
+        voltage: board("in0"),
+    };
+    let sensors = engine::record::RunSensors {
+        pinned: vec![board("fan1"), machine::derived::sensor_id()],
+        power: engine::record::PowerSource::Derived(pair),
+    };
+    let mut reducer = reduce::Reducer::new(setup(), None).with_sensors(&sensors);
+    let fan = Line::Sensor(ChannelKind::Fan, board("fan1"));
+    let valid = |at, current, voltage, rpm| {
+        board_sample(
+            secs(at),
+            vec![
+                board_channel(ChannelKind::Current, 1, Some(current)),
+                board_channel(ChannelKind::Voltage, 0, Some(voltage)),
+                board_channel(ChannelKind::Fan, 1, Some(rpm)),
+            ],
+        )
+    };
+    reducer.take(&valid(1, 10_000, 1_200, 1_000));
+    let snapshot = reducer.snapshot(secs(1));
+    assert_eq!(snapshot.latest.get(&Line::Derived), Some(&12_000_000));
+    assert_eq!(snapshot.latest.get(&fan), Some(&1_000));
+    // The voltage input gone and the fan named by two channels: neither has a value now.
+    reducer.take(&board_sample(
+        secs(2),
+        vec![
+            board_channel(ChannelKind::Current, 1, Some(10_000)),
+            board_channel(ChannelKind::Fan, 1, Some(9_000)),
+            board_channel(ChannelKind::Fan, 1, Some(9_000)),
+        ],
+    ));
+    let snapshot = reducer.snapshot(secs(2));
+    assert_eq!(snapshot.latest.get(&Line::Derived), None);
+    assert_eq!(snapshot.latest.get(&fan), None);
+    // Valid again: the values return.
+    reducer.take(&valid(3, 20_000, 1_000, 3_000));
+    let snapshot = reducer.snapshot(secs(3));
+    assert_eq!(snapshot.latest.get(&Line::Derived), Some(&20_000_000));
+    assert_eq!(snapshot.latest.get(&fan), Some(&3_000));
+    // The statistics hold the valid samples only.
+    let derived = snapshot.statistics[&Line::Derived];
+    assert_eq!(
+        (derived.min, derived.average(), derived.max),
+        (12_000_000, 16_000_000, 20_000_000)
+    );
+    let pinned = snapshot.statistics[&fan];
+    assert_eq!(
+        (pinned.min, pinned.average(), pinned.max),
+        (1_000, 2_000, 3_000)
+    );
+    // A pinned fan keeps every second for the graph.
+    assert_eq!(snapshot.lines[&fan].between(secs(0), secs(3)).count(), 2);
+}
+
+/// A sample without sensors at all clears them too.
+#[test]
+fn a_sample_without_sensors_clears_the_run_s_own() {
+    let sensors = engine::record::RunSensors {
+        pinned: vec![board("fan1")],
+        power: engine::record::PowerSource::Measured(board("power1")),
+    };
+    let mut reducer = reduce::Reducer::new(setup(), None).with_sensors(&sensors);
+    reducer.take(&board_sample(
+        secs(1),
+        vec![
+            board_channel(ChannelKind::Fan, 1, Some(1_000)),
+            board_channel(ChannelKind::Power, 1, Some(50_000_000)),
+        ],
+    ));
+    let power = Line::Sensor(ChannelKind::Power, board("power1"));
+    assert_eq!(
+        reducer.snapshot(secs(1)).latest.get(&power),
+        Some(&50_000_000)
+    );
+    let mut empty = board_sample(secs(2), Vec::new());
+    if let EventKind::Sample(sample) = &mut empty.kind {
+        sample.sensors = Reading::NoValue(Reason::NotSampled);
+    }
+    reducer.take(&empty);
+    let snapshot = reducer.snapshot(secs(2));
+    assert_eq!(snapshot.latest.get(&power), None);
+    assert_eq!(
+        snapshot
+            .latest
+            .get(&Line::Sensor(ChannelKind::Fan, board("fan1"))),
+        None
+    );
+    assert_eq!(snapshot.statistics[&power].max, 50_000_000);
+}

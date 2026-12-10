@@ -4,6 +4,7 @@ blueprint_files = [
     'ui/cooling-card.blp',
     'ui/cpu-chooser.blp',
     'ui/cpu-map.blp',
+    'ui/derived-power-dialog.blp',
     'ui/errors-section.blp',
     'ui/events-section.blp',
     'ui/result-sections.blp',

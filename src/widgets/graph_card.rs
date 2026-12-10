@@ -209,7 +209,11 @@ impl GraphCard {
             (
                 input.length,
                 input.live,
-                model::caption(model::strip(&input.frame, graph.view()), &input.marks),
+                model::caption(
+                    &input.frame,
+                    model::strip(&input.frame, graph.view()),
+                    &input.marks,
+                ),
             )
         };
         let offered = words::ranges(length);

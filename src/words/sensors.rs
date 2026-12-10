@@ -128,6 +128,21 @@ pub(crate) fn inputs(current: &str, voltage: &str) -> String {
     )
 }
 
+/// An input of the derived power with a label: "CPU Core Voltage (in0)".
+pub(crate) fn labelled_input(name: &str, input: &str) -> String {
+    gettext_f("{name} ({input})", &[("name", name), ("input", input)])
+}
+
+/// An input of the derived power without a label: "fan1 of graphics card".
+pub(crate) fn bare_input(input: &str, device: &str) -> String {
+    gettext_f(
+        // Translators: a sensor without a label, by its file name and its device's title in lower
+        // case, as in "fan1 of graphics card".
+        "{input} of {device}",
+        &[("input", input), ("device", device)],
+    )
+}
+
 /// The parts of a subtitle, joined.
 pub(crate) fn joined(parts: &[String]) -> String {
     parts.join(" · ")
@@ -504,6 +519,31 @@ pub(crate) fn derived_offer() -> String {
 /// The toast of a reset of the statistics.
 pub(crate) fn statistics_reset() -> String {
     gettextrs::gettext("Statistics reset")
+}
+
+/// The toast of the derived power set up.
+pub(crate) fn derived_set_up() -> String {
+    gettextrs::gettext("Derived power set up")
+}
+
+/// An item of the Derived Power dialog's lists: "CPU Core Voltage (in0) · 1.387 V".
+pub(crate) fn derived_choice(input: &str, value: &str) -> String {
+    gettext_f("{input} · {value}", &[("input", input), ("value", value)])
+}
+
+/// What the Derived Power dialog shows for a value it lacks.
+pub(crate) fn no_value_dash() -> String {
+    "—".to_owned()
+}
+
+/// "Derived power now": "12.3 W  =  8.9 A × 1.387 V".
+pub(crate) fn derived_now(power: &str, current: &str, voltage: &str) -> String {
+    gettext_f(
+        // Translators: the derived power and the product it comes from; two spaces on each side
+        // of the equals sign.
+        "{power}  =  {current} × {voltage}",
+        &[("power", power), ("current", current), ("voltage", voltage)],
+    )
 }
 
 /// The toast of the derived power turned off.

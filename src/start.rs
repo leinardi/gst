@@ -141,10 +141,6 @@ impl StartInput {
     }
 
     /// The same start with the user's pins and derived pair.
-    #[expect(
-        dead_code,
-        reason = "the window and the harness pass the sensor settings in M6a task 5"
-    )]
     pub(crate) fn with_sensors(self, sensors: SensorChoice) -> Self {
         Self { sensors, ..self }
     }

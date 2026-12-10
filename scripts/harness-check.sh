@@ -26,7 +26,9 @@
 # Processor Diagnostic on aarch64 (always) or on an x86-64 processor without AVX2, and Cooling
 # without a processor temperature sensor. Then a sequence of two steps goes into one record that
 # replays to its verdict, and the dry runs of three starts on the demo's machines prepare what the
-# window prepares (tests/prepared). Everything temporary is removed on exit.
+# window prepares (tests/prepared). The runs read the profile's sensors.toml as the window does: a
+# sensor of this machine pinned there must have its value in the checkpoints of All Cores. Everything
+# temporary is removed on exit.
 #
 # Usage: scripts/harness-check.sh <bundle.flatpak> [seconds per kind, default 20]
 
@@ -63,6 +65,28 @@ harness() {
 
 arch=$(uname -m)
 failures=0
+
+# A sensor of this machine to pin: the first temperature, fan, voltage or current with a value that
+# names one channel, and not the processor's (its package temperature has a checkpoint field of
+# its own). The pin goes into the Devel profile's sensors.toml, where the window keeps it.
+pin=$(harness machine | jq -c '
+	[.sensors.devices.value[]?.channels.value[]? | select(.id != null)] as $all
+	| [$all[]
+		| select(.kind != "power" and (.value | type == "object" and has("value")))
+		| select(.id.driver | IN("k10temp", "coretemp", "zenpower", "cpu_thermal") | not)
+		| .id as $id
+		| select(([$all[] | select(.id == $id)] | length) == 1)
+		| $id]
+	| first // empty')
+if [[ -n $pin ]]; then
+	config=$HOME/.var/app/$APP_ID/config/gst-devel
+	mkdir -p "$config"
+	jq -r '"format = 1\n\n[[pins]]\ndriver = \(.driver | tojson)\ndevice = \(.device | tojson)\nchannel = \(.channel | tojson)"' <<<"$pin" >"$config/sensors.toml"
+	echo "harness-check: pinned $pin in the profile's sensors.toml"
+else
+	echo "harness-check: no sensor of this machine to pin"
+fi
+
 for kind in "${KINDS[@]}"; do
 	options=(--seconds "$seconds")
 	case $kind in
@@ -123,6 +147,17 @@ for kind in "${KINDS[@]}"; do
 		fi
 		echo "harness-check: $kind result: $cooling"
 	fi
+	# The pin of the profile's sensors.toml reached the run: a checkpoint holds its value.
+	if [[ $kind == all-cores && -n $pin ]]; then
+		if ! jq -se --argjson id "$pin" \
+			'map(select(.line == "checkpoint") | (.pinned // [])[] | select(.[0] == $id)) | length > 0' \
+			"$directory/journal.jsonl" >/dev/null; then
+			echo "harness-check: no checkpoint of $kind holds the pinned $pin" >&2
+			failures=$((failures + 1))
+			continue
+		fi
+		echo "harness-check: $kind's checkpoints hold the pinned sensor's value"
+	fi
 	echo "harness-check: $kind passed in $(jq -r '.duration.secs' <<<"$outcome") s and replays to the same verdict"
 done
 
@@ -157,6 +192,9 @@ else
 		echo "harness-check: a sequence of two steps passed and replays to the same verdict"
 	fi
 fi
+
+# The window of these dry runs has no pin: neither has the profile now.
+[[ -z $pin ]] || rm "$config/sensors.toml"
 
 # The dry runs of the window's starts on the demo's machines (tests/prepared, which the unit test
 # `the_window_gives_the_dry_runs_of_the_harness_check` checks against the window): the same request

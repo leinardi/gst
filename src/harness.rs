@@ -34,7 +34,7 @@ use engine::{
     record::{self, Profile, SaveError, Status},
     safety::{self, TemperaturePreference},
     sequence::{BuiltIn, Sequence, file as sequence_file},
-    session::{self, Ended, Environment, LastStepCooling, Planned, Request},
+    session::{self, Ended, Environment, LastStepCooling, Planned, Request, SensorChoice},
     state::Verdict,
     supervisor::{Bounds, EventKind, FirstError, RunEvent},
     test::{
@@ -54,6 +54,8 @@ use crate::{
     conditions, config,
     demo::{self, Machine, Switch, Switches, controls::switch_property},
     machine_source::{Facts, MachineSource, Sampled},
+    paths::Paths,
+    sensor_settings,
     start::{self, Prepared, SafetySettings, StartInput},
 };
 
@@ -79,7 +81,9 @@ options: --seconds <n> | --minutes <n> | --rounds <n> (on processor-and-memory, 
            moving-inversions, walking-bits, hold; in the order they run),
          --settle-sensor <driver,device,channel>, --maximum-minutes <n>,
          --stop-at-first-error, --temperature-limit <celsius, as 92 or 93.3>,
-         --no-temperature-stop, --stop-on-battery, --libexec <dir>, --runs <dir>
+         --no-temperature-stop, --stop-on-battery, --libexec <dir>, --runs <dir>,
+         --sensors <file> (the pins and the derived power; else the Devel profile's
+           sensors.toml, as the window reads it)
 dry run: --dry-run prints {\"prepared\": {request, warnings}} as one line and starts nothing; it
          samples this machine's load for 10 s first, as the window does; --demo <a|b|c|d|e> with
          --condition <power-saver|on-battery|busy|little-memory> (repeatable) runs it on a demo
@@ -180,6 +184,8 @@ struct RunArgs {
     stop_on_battery: bool,
     libexec: Option<PathBuf>,
     runs: Option<PathBuf>,
+    /// `--sensors`: the sensor settings the run starts with, instead of the profile's.
+    sensors: Option<PathBuf>,
     /// `--dry-run`: prints what would start, with its warnings, and starts nothing.
     dry_run: bool,
     /// `--demo`: the dry run on a demo machine, with the conditions of `--condition`.
@@ -401,6 +407,19 @@ impl RunArgs {
             "--stop-on-battery" => self.stop_on_battery = true,
             "--libexec" => self.libexec = Some(path(option, args.next())?),
             "--runs" => self.runs = Some(path(option, args.next())?),
+            "--sensors" => {
+                self.sensors = Some(
+                    args.next()
+                        .filter(|value| !value.is_empty())
+                        .map(PathBuf::from)
+                        .ok_or_else(|| {
+                            format!(
+                                "{option} takes a file
+{USAGE}"
+                            )
+                        })?,
+                );
+            }
             "--dry-run" => self.dry_run = true,
             "--demo" => {
                 let letter = args.next().map_or("", String::as_str);
@@ -604,7 +623,32 @@ impl RunArgs {
             }
             What::Nothing => return Err(USAGE.to_owned()),
         };
-        Ok(input.with_span(self.span()))
+        Ok(input
+            .with_span(self.span())
+            .with_sensors(self.sensor_choice()?))
+    }
+
+    /// The pins and the derived pair the run starts with: those of `--sensors`, else of the
+    /// Devel profile's `sensors.toml` as the window reads it, none without a file. A file
+    /// `--sensors` names must read; the profile's, like the window's, counts as none when it
+    /// does not.
+    fn sensor_choice(&self) -> Result<SensorChoice, String> {
+        let (path, named) = match &self.sensors {
+            Some(path) => (path.clone(), true),
+            None => (Paths::resolve(Profile::Development).sensors, false),
+        };
+        match sensor_settings::load(&sensor_settings::RealDisk, &path) {
+            sensor_settings::Loaded::Read(settings) => Ok(settings.choice()),
+            sensor_settings::Loaded::Absent if !named => Ok(SensorChoice::default()),
+            sensor_settings::Loaded::Absent => Err(format!("{}: no such file", path.display())),
+            sensor_settings::Loaded::Kept(error) if named => {
+                Err(format!("{}: {error}", path.display()))
+            }
+            sensor_settings::Loaded::Kept(error) => {
+                tracing::warn!("{}: {error}; the run starts without pins", path.display());
+                Ok(SensorChoice::default())
+            }
+        }
     }
 
     /// The request, started now.
@@ -1058,7 +1102,18 @@ mod tests {
 
     /// What `--dry-run` prepares for `args` on `source`, its start time cleared.
     fn cli_prepared(args: &[String], source: &MachineSource, facts: &Facts) -> Prepared {
-        let parsed = RunArgs::parse(args).unwrap_or_else(|error| panic!("{args:?}: {error}"));
+        let mut parsed = RunArgs::parse(args).unwrap_or_else(|error| panic!("{args:?}: {error}"));
+        // The window's settings here have no pin: neither does the harness, whatever this
+        // profile's sensors.toml holds.
+        let sensors = tempfile::TempDir::new().expect("a temporary directory");
+        let file = sensors.path().join("sensors.toml");
+        std::fs::write(
+            &file,
+            sensor_settings::to_toml(&sensor_settings::SensorSettings::default())
+                .expect("the settings"),
+        )
+        .expect("written");
+        parsed.sensors.get_or_insert(file);
         let mut prepared =
             dry_run_prepared(&parsed, source, facts, &Sampled::default()).expect("prepared");
         prepared.request.started_unix_ms = 0;

@@ -26,7 +26,8 @@ use serde_json::Value;
 
 use crate::{
     i18n::gettext_f,
-    words::{format, format::TemperatureUnit, kinds},
+    sensor_settings::SensorSettings,
+    words::{format, format::TemperatureUnit, kinds, run::cards::sensor_value},
 };
 
 /// The card's title.
@@ -244,10 +245,16 @@ pub(crate) struct Card {
 }
 
 /// The card of the interrupted run `loaded`, its dates relative to `now` and its temperatures in
-/// `unit` (ui.md 926 to 960). The pairs are those the record holds: the test, when the log ended,
+/// `unit` (ui.md 926 to 970). The pairs are those the record holds: the test, when the log ended,
 /// where the run was, and the last package temperature, clock and core voltage of its checkpoint,
-/// named as the machine named the sensors in the record's snapshot.
-pub(crate) fn card(loaded: &Loaded, now: &ZonedDateTime, unit: TemperatureUnit) -> Card {
+/// named as the machine named the sensors in the record's snapshot, then its pinned sensors, by
+/// the user's `names` where they renamed them.
+pub(crate) fn card(
+    loaded: &Loaded,
+    now: &ZonedDateTime,
+    unit: TemperatureUnit,
+    names: &SensorSettings,
+) -> Card {
     let info = &loaded.info;
     let (interruption, found) = match loaded
         .state
@@ -295,6 +302,18 @@ pub(crate) fn card(loaded: &Loaded, now: &ZonedDateTime, unit: TemperatureUnit) 
         if let Some(millivolts) = checkpoint.core_voltage {
             let name = core_voltage_name(&info.snapshot).unwrap_or_else(core_voltage);
             pairs.push((last_label(&name), voltage(millivolts)));
+        }
+        for (id, value) in &checkpoint.pinned {
+            let channel = channel_of(&info.snapshot, id);
+            let Some(kind) = channel.and_then(channel_kind) else {
+                continue;
+            };
+            let name = names
+                .name(id)
+                .map(str::to_owned)
+                .or_else(|| channel.and_then(channel_name))
+                .unwrap_or_else(|| id.channel.clone());
+            pairs.push((last_label(&name), sensor_value(kind, *value, unit)));
         }
     }
     Card {
@@ -376,15 +395,34 @@ fn channel_name(channel: &Value) -> Option<String> {
 /// The name of the run's package temperature sensor: the first the record watched.
 fn temperature_name(loaded: &Loaded) -> Option<String> {
     let watched = loaded.info.safety.temperatures.first()?;
-    channels(&loaded.info.snapshot)
-        .find(|channel| {
-            channel.get("id").is_some_and(|id| {
-                id.get("driver").and_then(Value::as_str) == Some(watched.driver.as_str())
-                    && id.get("device").and_then(Value::as_str) == Some(watched.device.as_str())
-                    && id.get("channel").and_then(Value::as_str) == Some(watched.channel.as_str())
-            })
+    channel_of(&loaded.info.snapshot, watched).and_then(channel_name)
+}
+
+/// The first channel of a snapshot's JSON that `id` names.
+fn channel_of<'snapshot>(
+    snapshot: &'snapshot Value,
+    id: &machine::sensors::SensorId,
+) -> Option<&'snapshot Value> {
+    channels(snapshot).find(|channel| {
+        channel.get("id").is_some_and(|found| {
+            found.get("driver").and_then(Value::as_str) == Some(id.driver.as_str())
+                && found.get("device").and_then(Value::as_str) == Some(id.device.as_str())
+                && found.get("channel").and_then(Value::as_str) == Some(id.channel.as_str())
         })
-        .and_then(channel_name)
+    })
+}
+
+/// A channel's kind in a snapshot's JSON.
+fn channel_kind(channel: &Value) -> Option<machine::sensors::ChannelKind> {
+    use machine::sensors::ChannelKind;
+    match channel.get("kind")?.as_str()? {
+        "temperature" => Some(ChannelKind::Temperature),
+        "fan" => Some(ChannelKind::Fan),
+        "voltage" => Some(ChannelKind::Voltage),
+        "current" => Some(ChannelKind::Current),
+        "power" => Some(ChannelKind::Power),
+        _ => None,
+    }
 }
 
 /// The name of the first voltage sensor labelled "Core", the one the checkpoint reads.

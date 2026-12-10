@@ -51,6 +51,23 @@ fn frames_with(
     stop: TemperatureStop,
     limit_celsius: Option<f64>,
 ) -> (CardsFrame, MapFrame) {
+    frames_sensed(
+        machine,
+        kind,
+        stop,
+        limit_celsius,
+        engine::session::SensorChoice::default(),
+    )
+}
+
+/// The frames of `machine` for a run of `kind` with the pins and the derived pair `sensors`.
+fn frames_sensed(
+    machine: Machine,
+    kind: Kind,
+    stop: TemperatureStop,
+    limit_celsius: Option<f64>,
+    sensors: engine::session::SensorChoice,
+) -> (CardsFrame, MapFrame) {
     let snapshot = machine.snapshot();
     let safety = Preferences {
         stop,
@@ -59,7 +76,8 @@ fn frames_with(
         first_error: FirstError::GoOn,
     }
     .resolve_on(&snapshot.sensors);
-    let input = StartInput::test(engine::test::Test::default_for(kind), safety);
+    let input =
+        StartInput::test(engine::test::Test::default_for(kind), safety).with_sensors(sensors);
     let request = input.request(STARTED);
     let inventory = Inventory::with(std::path::Path::new(crate::config::LIBEXECDIR), Engine::ALL);
     let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
@@ -358,17 +376,19 @@ fn a_machine_without_sensors_or_clocks_says_so() {
     assert_eq!(card.power.line, "No sensors on this machine.");
     assert_eq!(card.throttling, None);
     assert_eq!(
-        pinned(&frame, false),
+        pinned(&frame, &input(&state, &Snapshot::default()), false),
         Pinned::NoSensors(
             "This machine has no sensors: no temperature, clock or power to show. The test still checks every result.".to_owned()
         )
     );
-    let (desktop, _) = frames(Machine::Desktop, Kind::AllCores);
+    let (desktop, map) = frames(Machine::Desktop, Kind::AllCores);
+    let state = running(&map, Kind::AllCores);
     assert_eq!(
-        pinned(&desktop, true),
+        pinned(&desktop, &input(&state, &Snapshot::default()), true),
         Pinned::Card {
             caption: "Whole run · highest value".to_owned(),
             hint: "Pin sensors in the Sensors view to keep them in view here.".to_owned(),
+            rows: Vec::new(),
         }
     );
 }
@@ -629,4 +649,187 @@ fn the_user_s_names_reach_the_package_card() {
     settings.rename(&target, "Wall");
     let (_, name, device) = frame.named(&settings).power.expect("the power sensor");
     assert_eq!((name.as_str(), device.as_str()), ("Wall", "Power meter"));
+}
+
+/// A's default pins and, with `derived`, its VRM current times its first core voltage.
+fn desktop_sensors(derived: bool) -> engine::session::SensorChoice {
+    let snapshot = Machine::Desktop.snapshot();
+    let machine::derived::Offer::Available { currents, voltages } =
+        machine::derived::offer(&snapshot.sensors, &snapshot.power)
+    else {
+        panic!("A offers derived power");
+    };
+    let mut pinned = crate::demo::pins::pins_of(Machine::Desktop, &snapshot);
+    if derived {
+        pinned.push(machine::derived::sensor_id());
+    }
+    engine::session::SensorChoice {
+        pinned,
+        derived: derived.then(|| machine::derived::Pair {
+            current: currents[0].clone(),
+            voltage: voltages[0].clone(),
+        }),
+    }
+}
+
+#[test]
+fn a_offers_derived_power_until_it_is_set_up() {
+    // ui.md 1992 to 2012, A without a pair: the sentence, then "Set Up Derived Power…".
+    let (frame, map) = frames_sensed(
+        Machine::Desktop,
+        Kind::AllCores,
+        TemperatureStop::Machine,
+        None,
+        desktop_sensors(false),
+    );
+    let state = running(&map, Kind::AllCores);
+    let card = package_card(&frame, &map, &input(&state, &Snapshot::default()));
+    assert_eq!(
+        (
+            card.power.value.as_str(),
+            card.power.placeholder,
+            card.power.tag.as_deref()
+        ),
+        ("Not measured", true, None)
+    );
+    assert_eq!(
+        card.power.line,
+        "This machine has no power sensor. A current and a voltage sensor of the board can give a derived value."
+    );
+    assert_eq!(
+        card.power.button,
+        Some(("Set Up Derived Power…".to_owned(), DERIVED_POWER_ACTION))
+    );
+    let graph = graph::GraphFrame::new(&frame, &map);
+    assert_eq!(
+        graph.panels[2].note.as_deref(),
+        Some("Not measured: no power sensor, and no derived power set up")
+    );
+    assert_eq!(graph.derived, None);
+}
+
+#[test]
+fn a_with_derived_power_and_pins() {
+    let (frame, map) = frames_sensed(
+        Machine::Desktop,
+        Kind::AllCores,
+        TemperatureStop::Machine,
+        None,
+        desktop_sensors(true),
+    );
+    let inputs = "CPU VRM Output Current (curr1) × CPU Core Voltage (in0)";
+    let mut snapshot = snapshot(&frame, 80_000, 4_000_000, 4_100_000);
+    snapshot.latest.insert(Line::Derived, 162_400_000);
+    snapshot
+        .statistics
+        .insert(Line::Derived, statistic(&[150_000_000, 170_000_000]));
+    // Live: the derived power now, tagged, with its inputs and "Change…".
+    let state = running(&map, Kind::AllCores);
+    let card = package_card(&frame, &map, &input(&state, &snapshot));
+    assert_eq!(
+        (card.power.value.as_str(), card.power.tag.as_deref()),
+        ("162 W", Some("Derived"))
+    );
+    assert_eq!(card.power.line, inputs);
+    assert_eq!(
+        card.power.button,
+        Some(("Change…".to_owned(), DERIVED_POWER_ACTION))
+    );
+    // The user's name for it comes first.
+    let mut names = crate::sensor_settings::SensorSettings::default();
+    names.set_derived(desktop_sensors(true).derived.expect("the pair"));
+    let target = names
+        .target(
+            &Machine::Desktop.snapshot().sensors,
+            &machine::derived::sensor_id(),
+            "Derived power",
+        )
+        .expect("the derived power");
+    names.rename(&target, "VRM power");
+    let renamed = frame.named(&names);
+    let card = package_card(&renamed, &map, &input(&state, &snapshot));
+    assert_eq!(card.power.line, format!("VRM power: {inputs}"));
+    // Without a value now: "No value right now".
+    snapshot.latest.remove(&Line::Derived);
+    let card = package_card(&frame, &map, &input(&state, &snapshot));
+    assert_eq!(
+        (card.power.value.as_str(), card.power.placeholder),
+        ("No value right now", true)
+    );
+    // The pinned sensors card: the two pins, then the derived power.
+    let Pinned::Card { rows, .. } = pinned(&frame, &input(&state, &snapshot), false) else {
+        panic!("A has sensors");
+    };
+    let names: Vec<(&str, &str)> = rows
+        .iter()
+        .map(|row| (row.name.as_str(), row.device.as_str()))
+        .collect();
+    assert_eq!(
+        names,
+        [
+            ("Water In", "Motherboard"),
+            ("CPU VRM Temperature", "Motherboard"),
+            ("Derived power", inputs),
+        ]
+    );
+    assert!(
+        rows.iter()
+            .all(|row| row.placeholder && row.value == "No value right now")
+    );
+    // The graph: the derived power's panel and line, a panel per pin, and the caption.
+    let graph = graph::GraphFrame::new(&frame, &map);
+    let titles: Vec<&str> = graph
+        .panels
+        .iter()
+        .map(|panel| panel.title.as_str())
+        .collect();
+    assert_eq!(
+        titles,
+        [
+            "Temperature · Tctl",
+            "Clock · mean, and highest (dashed)",
+            "Power · derived",
+            "Water In · Motherboard",
+            "CPU VRM Temperature · Motherboard",
+        ]
+    );
+    assert_eq!(graph.panels[2].lines[0].line, Line::Derived);
+    assert_eq!(graph.panels[2].lines[0].name, "Derived power");
+    assert!(graph.panels[3].pinned && !graph.panels[3].limited);
+    assert!(
+        graph::caption(&graph, false, &[]).starts_with(&format!("Derived power: {inputs}. ")),
+        "{}",
+        graph::caption(&graph, false, &[])
+    );
+}
+
+#[test]
+fn d_measures_its_power_and_offers_nothing() {
+    let (frame, map) = frames(Machine::Workstation, Kind::AllCores);
+    assert!(!frame.derivable && frame.derived.is_none());
+    let mut snapshot = snapshot(&frame, 60_000, 3_000_000, 3_100_000);
+    let (id, _, _) = frame.power.clone().expect("the power meter");
+    snapshot
+        .latest
+        .insert(Line::Sensor(ChannelKind::Power, id), 118_000_000);
+    let state = running(&map, Kind::AllCores);
+    let card = package_card(&frame, &map, &input(&state, &snapshot));
+    assert_eq!((card.power.tag, card.power.button), (None, None));
+    assert_eq!(card.power.value, "118 W");
+    let graph = graph::GraphFrame::new(&frame, &map);
+    assert_eq!(graph.panels[2].title, "Power · Processors");
+}
+
+#[test]
+fn e_has_no_power_to_offer() {
+    let (frame, map) = frames(Machine::Virtual, Kind::AllCores);
+    let state = running(&map, Kind::AllCores);
+    let card = package_card(&frame, &map, &input(&state, &Snapshot::default()));
+    assert_eq!(card.power.button, None);
+    let graph = graph::GraphFrame::new(&frame, &map);
+    assert_eq!(
+        graph.panels[2].note.as_deref(),
+        Some("Not measured on this machine")
+    );
+    assert_eq!(graph.panels.len(), 3);
 }

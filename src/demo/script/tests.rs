@@ -133,6 +133,14 @@ pub(super) fn safety(machine: Machine) -> SafetySettings {
     .resolve_on(&machine.snapshot().sensors)
 }
 
+/// The demo's default pins on `machine`, without derived power.
+pub(super) fn pins(machine: Machine) -> engine::session::SensorChoice {
+    engine::session::SensorChoice {
+        pinned: crate::demo::pins::pins_of(machine, &machine.snapshot()),
+        derived: None,
+    }
+}
+
 /// The scenario of state `number` on `machine`.
 pub(super) fn scenario(number: u32, machine: Machine) -> Option<Scenario> {
     let state = State::new(number).unwrap();
@@ -142,6 +150,7 @@ pub(super) fn scenario(number: u32, machine: Machine) -> Option<Scenario> {
         Case::Plain,
         &machine.snapshot(),
         safety(machine),
+        pins(machine),
         STARTED,
     )
 }
@@ -271,6 +280,7 @@ fn the_memory_errors_case_of_state_8_is_a_failing_memory_run() {
         Case::MemoryErrors,
         &Machine::Desktop.snapshot(),
         safety(Machine::Desktop),
+        pins(Machine::Desktop),
         STARTED,
     )
     .unwrap();

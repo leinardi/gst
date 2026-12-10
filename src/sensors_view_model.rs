@@ -35,6 +35,7 @@ use crate::{
     cpu_map::Thread,
     run_view_model::map::{CellView, CoreView, MapFrame, MapView},
     sensor_feed::{SensorFeed, Since},
+    sensor_names::{self, Named},
     sensor_settings::{Refused, SensorSettings, Target},
     words::{
         format::TemperatureUnit,
@@ -309,7 +310,9 @@ fn derived_group(input: &Input<'_>, sensors: &Sensors, names: &mut Names) -> Opt
     if renamed {
         subtitle.push(words::renamed_from(&original));
     }
-    subtitle.push(words::inputs(&pair.current.channel, &pair.voltage.channel));
+    let current = Named::of(sensors, &pair.current).named(input.settings);
+    let voltage = Named::of(sensors, &pair.voltage).named(input.settings);
+    subtitle.push(sensor_names::pair_text(&current, &voltage));
     let (now, minimum, average, maximum, narrow) = values(
         input,
         Some(&id),
@@ -336,7 +339,7 @@ fn derived_group(input: &Input<'_>, sensors: &Sensors, names: &mut Names) -> Opt
             renamed,
             kind: RowKind::Derived,
             tooltip: None,
-            rename_body: words::rename_derived_body(&pair.current.channel, &pair.voltage.channel),
+            rename_body: words::rename_derived_body(&current.input_text(), &voltage.input_text()),
         }],
         zero: None,
     })
@@ -586,13 +589,7 @@ fn values(
 /// A value of `kind` as the view writes it: "52.0 °C", "1,248 RPM", "1.387 V", "8.9 A",
 /// "12.3 W".
 pub(crate) fn format_value(kind: ChannelKind, value: i64, unit: TemperatureUnit) -> String {
-    match kind {
-        ChannelKind::Temperature => run_words::temperature(value, unit),
-        ChannelKind::Fan => cards::rpm(u64::try_from(value).unwrap_or(0)),
-        ChannelKind::Voltage => cards::volts(value),
-        ChannelKind::Current => cards::amperes(value),
-        ChannelKind::Power => cards::watts_tenths(value),
-    }
+    cards::sensor_value(kind, value, unit)
 }
 
 /// The limit a sensor reports: its critical one, else its maximum.

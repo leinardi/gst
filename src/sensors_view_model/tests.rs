@@ -398,7 +398,15 @@ fn the_derived_power_comes_first_while_set_up() {
     );
     let row = &derived.rows[0];
     assert_eq!(row.name, "Derived power");
-    assert_eq!(row.subtitle, "curr1 × in0");
+    // ui.md 2966 to 2968: the inputs named as the dialog names them.
+    assert_eq!(
+        row.subtitle,
+        "CPU VRM Output Current (curr1) × CPU Core Voltage (in0)"
+    );
+    assert_eq!(
+        row.rename_body,
+        "Derived from CPU VRM Output Current (curr1) × CPU Core Voltage (in0). The new name is used everywhere in GST. Leave it empty to restore “Derived power”."
+    );
     assert!(row.kind == RowKind::Derived && row.target.is_some());
     assert!(row.now.label.ends_with(" W"), "{}", row.now.label);
     assert_eq!(row.limit.label, "None");

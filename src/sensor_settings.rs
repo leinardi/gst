@@ -37,7 +37,10 @@ use std::{
     thread,
 };
 
-use engine::files::{self, CappedReadError};
+use engine::{
+    files::{self, CappedReadError},
+    session::SensorChoice,
+};
 use machine::{
     derived::Pair,
     sensors::{Resolution, SensorId, Sensors},
@@ -202,6 +205,15 @@ impl SensorSettings {
     /// The derived pair, while derived power is set up.
     pub(crate) fn derived(&self) -> Option<&Pair> {
         self.derived.as_ref()
+    }
+
+    /// What a run starts with: the pins as stored and the derived pair; the run keeps those that
+    /// apply on its machine (`RunSensors::decide`).
+    pub(crate) fn choice(&self) -> SensorChoice {
+        SensorChoice {
+            pinned: self.pins.clone(),
+            derived: self.derived.clone(),
+        }
     }
 
     /// Renames `target` to `name`, trimmed. An empty name, or the original one, removes the

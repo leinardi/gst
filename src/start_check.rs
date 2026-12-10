@@ -95,11 +95,20 @@ impl Drop for Busy {
     }
 }
 
-/// The line of the harness's dry run for `args` with the safety settings `safety`.
-fn dry_run(gst: &Path, libexec: &Path, args: &[&str], safety: SafetySettings) -> Value {
-    let mut command = Command::new(gst);
+/// The harness of the check: the binary, its engines and the window's sensor settings.
+struct Harness<'paths> {
+    gst: &'paths Path,
+    libexec: &'paths Path,
+    sensors: &'paths Path,
+}
+
+/// The line of the harness's dry run for `args` with the safety settings `safety`, with the
+/// window's sensor settings.
+fn dry_run(harness: &Harness<'_>, args: &[&str], safety: SafetySettings) -> Value {
+    let mut command = Command::new(harness.gst);
     command.args(["harness", "run"]).args(args).arg("--dry-run");
-    command.arg("--libexec").arg(libexec);
+    command.arg("--libexec").arg(harness.libexec);
+    command.arg("--sensors").arg(harness.sensors);
     if !safety.temperature.enabled {
         command.arg("--no-temperature-stop");
     }
@@ -214,13 +223,34 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
         std::fs::set_permissions(&program, std::fs::Permissions::from_mode(0o755))
             .expect("executable");
     }
-    let app = Application::new(Paths::under(
+    let paths = Paths::under(
         &root.path().join("config"),
         &root.path().join("data"),
         Some(runtime.clone()),
         libexec.clone(),
         Profile::Development,
-    ));
+    );
+    // A pin, which both requests carry: the window's from its settings, the harness's from
+    // --sensors.
+    let pin = machine::sensors::SensorId {
+        driver: "gst-check".to_owned(),
+        device: "none".to_owned(),
+        channel: "temp1".to_owned(),
+    };
+    std::fs::create_dir_all(paths.sensors.parent().expect("a directory")).expect("the directory");
+    std::fs::write(
+        &paths.sensors,
+        crate::sensor_settings::to_toml(&crate::sensor_settings::SensorSettings::with_pins(&[pin]))
+            .expect("the settings"),
+    )
+    .expect("the sensor settings");
+    let sensors = paths.sensors.clone();
+    let harness = Harness {
+        gst: &gst,
+        libexec: &libexec,
+        sensors: &sensors,
+    };
+    let app = Application::new(paths);
     app.register(None::<&gio::Cancellable>)
         .expect("the application registers");
     let window = Window::new(&app);
@@ -249,12 +279,16 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
     WidgetExt::activate_action(&page, "setup.start", None).expect("Start");
     let all_cores = window_start(&window);
     let cli = dry_run(
-        &gst,
-        &libexec,
+        &harness,
         &["all-cores", "--minutes", "15"],
         safety(&all_cores),
     );
     assert_eq!(request(&all_cores), request(&cli));
+    assert_eq!(
+        request(&cli).pointer("/sensors/pinned/0/driver"),
+        Some(&Value::from("gst-check")),
+        "the request carries the pin: {cli}"
+    );
     for line in [&all_cores, &cli] {
         assert!(
             !warns(line, "busy") && !warns(line, "already_running"),
@@ -271,7 +305,7 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
     close_alert(&window);
     run_for(Duration::from_millis(500));
     assert!(window.visible_dialog().is_none(), "a second alert");
-    let cli = dry_run(&gst, &libexec, &quick_check, safety(&quick));
+    let cli = dry_run(&harness, &quick_check, safety(&quick));
     assert_eq!(request(&quick), request(&cli));
     for line in [&quick, &cli] {
         assert!(
@@ -280,7 +314,7 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
         );
     }
 
-    a_loaded_machine_and_a_run_in_progress_warn_in_both(&window, &gst, &libexec, &runtime, &quick);
+    a_loaded_machine_and_a_run_in_progress_warn_in_both(&window, &harness, &runtime, &quick);
     window.destroy();
 }
 
@@ -288,8 +322,7 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
 /// in progress warns in both and leaves the alert without "Start Anyway".
 fn a_loaded_machine_and_a_run_in_progress_warn_in_both(
     window: &Window,
-    gst: &Path,
-    libexec: &Path,
+    harness: &Harness<'_>,
     runtime: &Path,
     quick: &Value,
 ) {
@@ -298,7 +331,7 @@ fn a_loaded_machine_and_a_run_in_progress_warn_in_both(
     // Other programs load the processor: both see it.
     let busy = Busy::start();
     run_for(Duration::from_secs(11));
-    let cli = dry_run(gst, libexec, &quick_check, safety(quick));
+    let cli = dry_run(harness, &quick_check, safety(quick));
     view.start_sequence(Sequence::quick_check());
     let loaded = window_start(window);
     assert!(
@@ -318,7 +351,7 @@ fn a_loaded_machine_and_a_run_in_progress_warn_in_both(
     drop(busy);
 
     // A run in progress: both see it, and the alert cannot start.
-    let cli = dry_run(gst, libexec, &quick_check, safety(quick));
+    let cli = dry_run(harness, &quick_check, safety(quick));
     view.start_sequence(Sequence::quick_check());
     let locked = window_start(window);
     assert!(

@@ -95,6 +95,9 @@ mod imp {
             klass.install_action("win.reset-statistics", None, |window, _, _| {
                 window.imp().sensors_view.reset_statistics();
             });
+            klass.install_action("win.derived-power", None, |window, _, _| {
+                window.open_derived_power();
+            });
             klass.install_action(
                 "win.show-view",
                 Some(glib::VariantTy::STRING),
@@ -336,6 +339,50 @@ impl Window {
         #[cfg(test)]
         self.imp().last_toast.replace(Some(toast.clone()));
         self.imp().toast_overlay.add_toast(toast);
+    }
+
+    /// Opens the Derived Power dialog on the machine as it is now; nothing where the setup is not
+    /// offered (ui.md, "The dialog"). The machine is read off the main thread.
+    pub(crate) fn open_derived_power(&self) {
+        let Some(app) = self.application().and_downcast::<Application>() else {
+            return;
+        };
+        let Some(source) = app
+            .conditions()
+            .and_then(crate::conditions::Conditions::source)
+        else {
+            return;
+        };
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = window)]
+            self,
+            async move {
+                let Ok(snapshot) = gio::spawn_blocking(move || source.snapshot()).await else {
+                    tracing::error!("Reading the machine for the Derived Power dialog panicked");
+                    return;
+                };
+                let machine::derived::Offer::Available { currents, voltages } =
+                    machine::derived::offer(&snapshot.sensors, &snapshot.power)
+                else {
+                    return;
+                };
+                let Some(app) = window.application().and_downcast::<Application>() else {
+                    return;
+                };
+                let (Some(conditions), Some(settings)) = (app.conditions(), app.sensor_settings())
+                else {
+                    return;
+                };
+                let dialog = crate::widgets::DerivedPowerDialog::new(
+                    &window,
+                    conditions,
+                    snapshot.sensors,
+                    (currents, voltages),
+                    settings,
+                );
+                dialog.present(Some(&window));
+            }
+        ));
     }
 
     /// Shows `toast` over the window: a toast with a button, as "Undo" of a hidden sensor.

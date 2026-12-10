@@ -22,7 +22,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use engine::{
     estimate,
     plan::{Plan, Span, Unavailable, Work},
-    record::Origin,
+    record::{Origin, RunSensors},
     session::{Planned, Request},
     state::Setup,
     supervisor::Bounds,
@@ -82,6 +82,8 @@ pub(crate) struct Outline {
     pub(crate) graph: Option<Arc<GraphFrame>>,
     /// What the sections of the finished run are made from; none likewise.
     pub(crate) result: Option<Arc<ResultFrame>>,
+    /// The run's pinned sensors and power source, decided at its start (rule 4); none likewise.
+    pub(crate) sensors: Option<RunSensors>,
 }
 
 impl Outline {
@@ -95,7 +97,8 @@ impl Outline {
             .collect();
         let result = ResultFrame::new(request, planned, snapshot, &steps);
         let map = MapFrame::new(snapshot);
-        let cards = CardsFrame::new(snapshot, &planned.info.safety);
+        let sensors = planned.info.sensors();
+        let cards = CardsFrame::new(snapshot, &planned.info.safety, &sensors);
         Self {
             steps,
             sequence: !matches!(request.origin, Origin::Test(_)),
@@ -105,6 +108,7 @@ impl Outline {
             map: Some(Arc::new(map)),
             cards: Some(Arc::new(cards)),
             result: Some(Arc::new(result)),
+            sensors: Some(sensors),
         }
     }
 
@@ -135,6 +139,7 @@ impl Outline {
             cards: None,
             graph: None,
             result: None,
+            sensors: None,
         }
     }
 

@@ -30,7 +30,10 @@ use gtk::{
     subclass::prelude::*,
 };
 
-use engine::{record::WriterDone, session::Request};
+use engine::{
+    record::WriterDone,
+    session::{Request, SensorChoice},
+};
 
 use super::Application;
 use crate::{
@@ -145,6 +148,9 @@ impl Application {
                 let now_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
                 let speed = demo.controls.speed();
                 let paused = demo.capture.is_some();
+                // The pins and the derived pair of the sensor settings, once they are read; until
+                // then the machine's default pins.
+                let choice = app.sensor_settings().map(|settings| settings.choice());
                 let seeded = gio::spawn_blocking(move || {
                     // One job at a time, and only the last chosen: an older one never removes or
                     // writes what a newer one wrote.
@@ -157,6 +163,7 @@ impl Application {
                     }
                     let root = demo::load(&recording)?;
                     let snapshot = machine::Snapshot::read(&root);
+                    let choice = choice.unwrap_or_else(|| default_choice(machine, &snapshot));
                     let mut seeded = if state == State::FIRST_START {
                         Vec::new()
                     } else {
@@ -165,22 +172,21 @@ impl Application {
                     if state == State::INTERRUPTED {
                         seeded.insert(0, seed::interrupted(machine, now_ms));
                     }
-                    seed::write_runs(&runs, &snapshot, &seeded)
+                    seed::write_runs(&runs, &snapshot, &seeded, &choice)
                         .map_err(|error| format!("the history could not be written: {error}"))?;
                     let safety = preferences.resolve_on(&snapshot.sensors);
-                    let player = Scenario::of_state(
-                        state, machine, case, &snapshot, safety, now_ms,
-                    )
-                    .map(|scenario| {
-                        let clock = DemoClock::new(scenario.moment, speed, paused);
-                        Player::new(
-                            scenario,
-                            machine,
-                            &snapshot,
-                            runs,
-                            Arc::new(Control::new(clock)),
-                        )
-                    });
+                    let player =
+                        Scenario::of_state(state, machine, case, &snapshot, safety, choice, now_ms)
+                            .map(|scenario| {
+                                let clock = DemoClock::new(scenario.moment, speed, paused);
+                                Player::new(
+                                    scenario,
+                                    machine,
+                                    &snapshot,
+                                    runs,
+                                    Arc::new(Control::new(clock)),
+                                )
+                            });
                     Ok::<_, String>(Some((root, player)))
                 })
                 .await;
@@ -470,5 +476,14 @@ fn wait_writers(writers: &Mutex<Vec<WriterDone>>) {
     let waiting = std::mem::take(&mut *writers.lock().unwrap_or_else(PoisonError::into_inner));
     for writer in waiting {
         writer.wait();
+    }
+}
+
+/// The pins of `machine`'s recording `snapshot`, without derived power: what the demo starts with
+/// until the sensor settings are read.
+fn default_choice(machine: Machine, snapshot: &machine::Snapshot) -> SensorChoice {
+    SensorChoice {
+        pinned: demo::pins::pins_of(machine, snapshot),
+        derived: None,
     }
 }

@@ -913,11 +913,16 @@ and highest of each; the mean clock of the current step alone, for "Clock agains
 finished run; the throttling the processor counted since the first sample, each core once, by its
 first logical CPU; each CPU's latest clock and load; the cooling analysis of a last Cooling step
 (`LastStepCooling`); and the elapsed time, which advances with the run's clock between events
-while the run goes on. It sends the main loop, over one `async-channel`, every event that is not a
-sample at once and a snapshot of the reduced data at most once a second of real time. When the
-session returns it sends the final snapshot, made after every event and sample before it, with
-what the session returned. Every message carries the run number; the main side drops one of an
-earlier run.
+while the run goes on. The run's own sensors (`RunSensors`, from the outline: its pins, a
+measured power channel and the derived pair) are read by identity: a sample where one does not
+name exactly one channel with a value, or where an input of the pair has none, clears its latest
+value, so the cards read "No value right now" rather than an old value, and adds nothing to its
+statistics. The derived power is a line of its own, and a pinned sensor of any kind keeps every
+second of the last two hours like a line the graph draws. It sends the main loop, over one
+`async-channel`, every event that is not a sample at once and a snapshot of the reduced data at
+most once a second of real time. When the session returns it sends the final snapshot, made after
+every event and sample before it, with what the session returned. Every message carries the run
+number; the main side drops one of an earlier run.
 
 A `Runner` is the session or a script of events on its own clock (the demo's runs and the tests),
 behind the same messages; a start in the demo never builds a session, since its machines are
@@ -1154,9 +1159,22 @@ limits (the package powercap zone, the short limit first), whether the processor
 throttling, and the memory free at the start. `package_card`, `memory_card` and `pinned` make
 each card's sentences from it, the run's state and the samples; `StressPackageCard` (with its
 drawn `StressTemperatureBar`) and `StressMemoryCard` lay them out and change a value only when
-its text changes. Derived power, its sentence on A and its button wait for M6a's dialog, so the
-power of a machine without a sensor reads only the machine's sentence; pinning waits for M6a too,
-so the pinned sensors card shows its hint.
+its text changes. The frame also holds the run's power source and pins from `RunSensors` (rule 4):
+a derived pair names its inputs as the snapshot named them ("{label} ({input})", or "{input} of
+{device}"), and a pin its sensor and device; `CardsFrame::named` puts the user's names on them
+when the cards are drawn (rule 5). The power reads the derived power with its tag, its inputs and
+"Change…", or on A the machine's sentence and "Set Up Derived Power…"; both buttons open the
+Derived Power dialog (`win.derived-power`). The pinned sensors card has a row per pin,
+`StressPinnedRows`, with a 60-column sparkline drawn by a `GtkDrawingArea` in the accent
+colour: the last five minutes while live, the whole run when done.
+
+The Derived Power dialog, `StressDerivedPowerDialog`, opens from the run's package card, the
+Sensors view's Processor card and the derived power's row menu through `win.derived-power`,
+which reads the machine off the main thread and opens it only where `derived::offer` is
+`Available`, with the candidates of that moment. Its items and "Derived power now"
+(`src/derived_power_model.rs`, no GTK) follow the sensor feed's latest sample at each
+"changed" of the conditions; "Use This Pair" and "Turn Off" edit `sensors.toml` through the
+application, so a pair set up during a run applies from the next one.
 
 The graph over time is one drawn widget, `StressGraph` (`src/widgets/graph.rs`), in
 `StressGraphCard` with its bar and caption. A `GraphFrame` (`src/run_view_model/graph.rs`), made
@@ -1181,7 +1199,11 @@ drawing is one image to assistive technology, labelled; the readout is part of t
 check on A's 32 CPUs (`make demo-check`, Cairo on a headless weston, which paints the whole
 window each frame) drew an 8-hour run with 4,800 phases in 7.1 ms from layout to paint for the
 whole run, 11.4 ms for the last hour, 8.0 ms for 5 minutes, and moved the readout in 11.5 ms; with
-nothing changing, no frame was drawn in 2 s. Derived power and pinned panels wait for M6a.
+nothing changing, no frame was drawn in 2 s. The power panel draws the derived power where the run
+measures it, the caption names its inputs, and the first three pinned sensors that are not power
+have a panel each, with a scale by kind (fans and currents from zero); only the processor's
+temperature panel draws the limit line. The window keeps the frame with the user's names and
+makes it again only when the run or the names change.
 
 The errors and the events are two sections under the graph, made by models without GTK. The
 errors' (`src/run_view_model/errors.rs`) make a row per error the state kept, oldest first, but
@@ -1422,7 +1444,9 @@ that runs a test from the command line and prints its events.
   whole or half GiB (`8`, `8.5`). An option that does not apply to the kind is refused.
   `--built-in quick-check|overnight` runs a built-in sequence with its built-in origin, and
   `--sequence <file>` a user's sequence with that origin. A test this machine cannot run prints
-  `{"refused": "<reason>"}`.
+  `{"refused": "<reason>"}`. The run starts with the pins and the derived pair of the Devel
+  profile's `sensors.toml`, as a start from the window does (none without the file, or with one GST
+  does not read); `--sensors <file>` names another file, which must read.
   With `--dry-run` nothing starts: after sampling the machine for 10 s, as the window has, it
   prints the `Prepared` line of `start::prepare`, `{"prepared": {"request": ..., "warnings":
   [...]}}`, the request the window would start for the same options. `--demo <a-e>` takes a demo

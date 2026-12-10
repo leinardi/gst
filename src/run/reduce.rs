@@ -28,6 +28,7 @@ use std::{
     time::Duration,
 };
 
+use engine::record::{PowerSource, RunSensors};
 use engine::{
     cooling::CoolingResult,
     session::LastStepCooling,
@@ -35,10 +36,11 @@ use engine::{
     supervisor::{EventKind, RunEvent},
 };
 use machine::{
-    Reading,
+    Reading, derived,
+    derived::Pair,
     load::{self, CpuTimes},
     sampler::Sample,
-    sensors::{ChannelKind, SensorId},
+    sensors::{ChannelKind, Resolution, SensorId, Sensors},
     time::{Clock, SystemClock},
 };
 
@@ -62,6 +64,8 @@ pub(crate) const RECENT: Duration = Duration::from_hours(2);
 pub(crate) enum Line {
     /// A hwmon channel, of this kind.
     Sensor(ChannelKind, SensorId),
+    /// The derived power of the run's pair, in microwatts.
+    Derived,
     /// The mean clock of every logical CPU, in kHz.
     MeanClock,
     /// The highest clock of a logical CPU, in kHz.
@@ -78,7 +82,8 @@ impl Line {
     pub(crate) const fn drawn(&self) -> bool {
         match self {
             Self::Sensor(kind, _) => matches!(kind, ChannelKind::Temperature | ChannelKind::Power),
-            Self::MeanClock
+            Self::Derived
+            | Self::MeanClock
             | Self::HighestClock
             | Self::PerformanceClock
             | Self::EfficiencyClock => true,
@@ -452,6 +457,14 @@ pub(crate) struct Reducer {
     bands: Arc<Vec<Band>>,
     /// Each episode of throttling: its start and how long.
     throttles: Arc<Vec<(Duration, Duration)>>,
+    /// The run's own sensors, read by identity alone (its pins but the derived power, its
+    /// measured power): a sample where one does not name exactly one channel with a value clears
+    /// its latest value.
+    own: Vec<SensorId>,
+    /// The pinned sensors: the graph may draw them.
+    pinned: BTreeSet<SensorId>,
+    /// The run's derived pair.
+    pair: Option<Pair>,
 }
 
 impl Reducer {
@@ -473,7 +486,34 @@ impl Reducer {
             efficiency: BTreeSet::new(),
             bands: Arc::default(),
             throttles: Arc::default(),
+            own: Vec::new(),
+            pinned: BTreeSet::new(),
+            pair: None,
         }
+    }
+
+    /// The same, for a run whose sensors are `sensors` (rule 4): it keeps each pinned sensor and
+    /// the measured or derived power while they have a value, and only then.
+    #[must_use]
+    pub(crate) fn with_sensors(mut self, sensors: &RunSensors) -> Self {
+        let derived = derived::sensor_id();
+        self.pinned = sensors
+            .pinned
+            .iter()
+            .filter(|id| **id != derived)
+            .cloned()
+            .collect();
+        self.own = self.pinned.iter().cloned().collect();
+        match &sensors.power {
+            PowerSource::Measured(id) => {
+                if !self.own.contains(id) {
+                    self.own.push(id.clone());
+                }
+            }
+            PowerSource::Derived(pair) => self.pair = Some(pair.clone()),
+            PowerSource::NotMeasured(_) => {}
+        }
+        self
     }
 
     /// The same, on a processor whose efficiency cores are the logical CPUs `efficiency`: it
@@ -601,20 +641,22 @@ impl Reducer {
     /// Takes the values of one sample.
     fn sample(&mut self, at: Duration, sample: &Sample) {
         self.samples += 1;
-        if let Reading::Value(sensors) = &sample.sensors
-            && let Reading::Value(devices) = &sensors.devices
-        {
+        let sensors = sample.sensors.value();
+        if let Some(Reading::Value(devices)) = sensors.map(|sensors| &sensors.devices) {
             for device in devices {
                 let Reading::Value(channels) = &device.channels else {
                     continue;
                 };
                 for channel in channels {
-                    if let (Some(id), Reading::Value(value)) = (&channel.id, &channel.value) {
+                    if let (Some(id), Reading::Value(value)) = (&channel.id, &channel.value)
+                        && !self.own.contains(id)
+                    {
                         self.push(Line::Sensor(channel.kind, id.clone()), at, *value);
                     }
                 }
             }
         }
+        self.own_sensors(at, sensors);
         if let Reading::Value(clocks) = &sample.clocks
             && let Reading::Value(cpus) = &clocks.cpus
         {
@@ -684,6 +726,37 @@ impl Reducer {
         }
     }
 
+    /// Takes the values of the run's own sensors in a sample whose sensors are `sensors`: a
+    /// missing reading clears the latest value rather than keeping the last one, and adds nothing
+    /// to the statistics.
+    fn own_sensors(&mut self, at: Duration, sensors: Option<&Sensors>) {
+        let own = std::mem::take(&mut self.own);
+        for id in &own {
+            let value = match sensors.map(|sensors| sensors.resolve(id)) {
+                Some(Resolution::Unique(channel)) => {
+                    channel.value.value().map(|value| (channel.kind, *value))
+                }
+                Some(Resolution::Ambiguous | Resolution::Missing) | None => None,
+            };
+            match value {
+                Some((kind, value)) => self.push(Line::Sensor(kind, id.clone()), at, value),
+                None => self
+                    .latest
+                    .retain(|line, _| !matches!(line, Line::Sensor(_, other) if other == id)),
+            }
+        }
+        self.own = own;
+        let Some(pair) = &self.pair else {
+            return;
+        };
+        match sensors.map(|sensors| derived::value(sensors, pair)) {
+            Some(Reading::Value(microwatts)) => self.push(Line::Derived, at, microwatts),
+            Some(Reading::NoValue(_)) | None => {
+                self.latest.remove(&Line::Derived);
+            }
+        }
+    }
+
     /// Takes the throttle counters of a sample: each core counted once, by its first logical CPU.
     fn throttle(&mut self, throttle: &BTreeMap<u32, Reading<machine::counters::Throttle>>) {
         let cores = &self.state.setup().cores;
@@ -719,7 +792,8 @@ impl Reducer {
         self.lines
             .entry(line.clone())
             .or_insert_with(|| {
-                if line.drawn() {
+                let pinned = matches!(&line, Line::Sensor(_, id) if self.pinned.contains(id));
+                if line.drawn() || pinned {
                     Series::with_recent()
                 } else {
                     Series::default()

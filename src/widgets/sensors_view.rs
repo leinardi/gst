@@ -1081,6 +1081,10 @@ fn row_menu(row: &RowView, index: u32) -> gio::Menu {
     if row.kind == RowKind::Derived {
         let derived = gio::Menu::new();
         derived.append(
+            Some(&gettextrs::gettext("Change Inputs…")),
+            Some("win.derived-power"),
+        );
+        derived.append(
             Some(&gettextrs::gettext("Remove")),
             Some("sensors.remove-derived"),
         );

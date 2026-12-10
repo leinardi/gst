@@ -27,7 +27,7 @@ use std::{
 };
 
 use engine::{
-    record::WriterDone,
+    record::{RunSensors, WriterDone},
     session::{self, Ended, Environment, LastStepCooling, Planned, StartError, Stop, StopRequest},
     state::Setup,
     supervisor::{EventKind, RunEvent},
@@ -183,8 +183,8 @@ impl Clock for ScaledClock {
 
 /// Starts `runner` as the application's run `run`: the run's thread and the reducer's, which
 /// hands every message to `send` until it says the main loop no longer listens. `efficiency` are
-/// the logical CPUs of the efficiency cores, on a processor with two kinds; `stop` is the run's
-/// stop.
+/// the logical CPUs of the efficiency cores, on a processor with two kinds; `sensors` are the
+/// run's own sensors, decided at its start; `stop` is the run's stop.
 ///
 /// # Errors
 ///
@@ -193,6 +193,7 @@ pub(crate) fn start(
     run: u64,
     runner: Runner,
     efficiency: BTreeSet<u32>,
+    sensors: Option<&RunSensors>,
     stop: Arc<Stop>,
     send: impl Fn(Message) -> bool + Send + 'static,
 ) -> io::Result<()> {
@@ -220,7 +221,10 @@ pub(crate) fn start(
             player.clock(),
         ),
     };
-    let reducer = reducer.with_efficiency(efficiency);
+    let mut reducer = reducer.with_efficiency(efficiency);
+    if let Some(sensors) = sensors {
+        reducer = reducer.with_sensors(sensors);
+    }
     let reducer_clock = Arc::clone(&clock);
     let reducing = thread::Builder::new()
         .name("gst-run-reduce".to_owned())

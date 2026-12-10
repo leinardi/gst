@@ -30,7 +30,7 @@ use engine::{
     record::{self, Origin, Recorder, SAVE_BOUND, Status},
     safety::TemperaturePreference,
     sequence::{OnFailure, Repeat, Sequence, file as sequence_file},
-    session::{Planned, Request},
+    session::{Planned, Request, SensorChoice},
     supervisor::event::{ErrorDetail, ErrorKind, RunError, Unit},
     supervisor::{EventKind, FirstError, RunEvent},
     test::{
@@ -261,12 +261,18 @@ pub(crate) fn write_sequences(sequences: &Path) -> io::Result<PathBuf> {
     Ok(file)
 }
 
-/// Replaces every record in `runs` with `seeded`, planned on `snapshot`.
+/// Replaces every record in `runs` with `seeded`, planned on `snapshot` with the user's pins and
+/// derived pair `sensors`.
 ///
 /// # Errors
 ///
 /// When a record cannot be written.
-pub(crate) fn write_runs(runs: &Path, snapshot: &Snapshot, seeded: &[Seeded]) -> io::Result<()> {
+pub(crate) fn write_runs(
+    runs: &Path,
+    snapshot: &Snapshot,
+    seeded: &[Seeded],
+    sensors: &SensorChoice,
+) -> io::Result<()> {
     match fs::remove_dir_all(runs) {
         Ok(()) => {}
         Err(error) if error.kind() == io::ErrorKind::NotFound => {}
@@ -276,7 +282,7 @@ pub(crate) fn write_runs(runs: &Path, snapshot: &Snapshot, seeded: &[Seeded]) ->
     let inventory = Inventory::with(Path::new(config::LIBEXECDIR), Engine::ALL);
     let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
     for run in seeded {
-        write_run(runs, snapshot, &inventory, &mask, run)?;
+        write_run(runs, snapshot, &inventory, &mask, run, sensors)?;
     }
     Ok(())
 }
@@ -287,6 +293,7 @@ fn write_run(
     inventory: &Inventory,
     mask: &CpuMask,
     run: &Seeded,
+    sensors: &SensorChoice,
 ) -> io::Result<()> {
     let request = Request {
         title: run.title.clone(),
@@ -299,7 +306,7 @@ fn write_run(
         started_unix_ms: run.started_unix_ms,
         versions: BTreeMap::from([("gst".to_owned(), config::VERSION.to_owned())]),
         origin: run.origin,
-        sensors: engine::session::SensorChoice::default(),
+        sensors: sensors.clone(),
     };
     let planned = Planned::new(&request, snapshot, inventory, mask);
     let mut recorder = Recorder::create(runs, &planned.info)?;

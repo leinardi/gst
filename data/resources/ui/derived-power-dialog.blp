@@ -1,0 +1,102 @@
+using Gtk 4.0;
+using Adw 1;
+// The Derived Power dialog (ui.md, "The dialog"): a current and a voltage of the board, their
+// product now, the note, and "Turn Off" (only with a setup) and "Use This Pair".
+template $StressDerivedPowerDialog: Adw.Dialog {
+  title: _("Derived Power");
+  content-width: 560;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Box {
+      orientation: vertical;
+      spacing: 18;
+      margin-top: 12;
+      margin-bottom: 24;
+      margin-start: 24;
+      margin-end: 24;
+
+      Label {
+        label: _(
+          "GST can’t tell which board sensors belong to the processor’s voltage regulator, so it never computes power by itself. If you know them, choose a current and a voltage: GST shows their product as power, tagged Derived, wherever power appears."
+        );
+        wrap: true;
+        xalign: 0;
+      }
+
+      ListBox {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
+
+        Adw.ComboRow current {
+          title: _("Current");
+        }
+
+        Adw.ComboRow voltage {
+          title: _("Voltage");
+          enable-search: true;
+        }
+
+        Adw.ActionRow now {
+          title: _("Derived power now");
+          subtitle-selectable: true;
+
+          styles [
+            "property",
+            "numeric",
+          ]
+        }
+      }
+
+      Box {
+        spacing: 6;
+
+        styles [
+          "dim-label",
+        ]
+
+        Image {
+          icon-name: "dialog-information-symbolic";
+          valign: start;
+        }
+
+        Label {
+          label: _("Check the value against what you expect: a wrong pair still gives a number that looks plausible.");
+          wrap: true;
+          xalign: 0;
+          hexpand: true;
+        }
+      }
+
+      Box {
+        halign: end;
+        spacing: 12;
+
+        Button turn_off {
+          label: _("Turn Off");
+          visible: false;
+          clicked => $turn_off() swapped;
+
+          styles [
+            "pill",
+          ]
+        }
+
+        Button use_pair {
+          label: _("Use This Pair");
+          clicked => $use_pair() swapped;
+
+          styles [
+            "pill",
+            "suggested-action",
+          ]
+        }
+      }
+    };
+  };
+}

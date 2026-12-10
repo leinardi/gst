@@ -230,6 +230,7 @@ fn the_sensors_view_pins_hides_renames_and_resets(app: &Application, window: &Wi
     assert_eq!(view.view().expect("a view").pinned.len(), 2);
 
     hiding_and_renaming_on_a(window);
+    the_derived_power_dialog_sets_up_and_turns_off(app, window);
 
     // The fans at zero, shown and hidden again.
     let zero = |shown: &crate::sensors_view_model::SensorsView| {
@@ -271,6 +272,67 @@ fn the_sensors_view_pins_hides_renames_and_resets(app: &Application, window: &Wi
     );
 
     the_sensors_view_of_the_other_machines(app, window);
+}
+
+/// The Derived Power dialog on A (ui.md, "The dialog"): opened without a setup it has no "Turn
+/// Off"; "Use This Pair" sets the pair up, the derived group comes first and the dialog opens again
+/// with "Turn Off", which turns it off.
+fn the_derived_power_dialog_sets_up_and_turns_off(app: &Application, window: &Window) {
+    let view = window.sensors_view();
+    let dialog = || {
+        WidgetExt::activate_action(window, "win.derived-power", None).expect("the action");
+        until(Duration::from_secs(10), "the Derived Power dialog", || {
+            window
+                .visible_dialog()
+                .and_downcast::<crate::widgets::DerivedPowerDialog>()
+                .is_some()
+        });
+        window
+            .visible_dialog()
+            .and_downcast::<crate::widgets::DerivedPowerDialog>()
+            .expect("the dialog")
+    };
+    let open = dialog();
+    assert!(!open.offers_turn_off());
+    until(Duration::from_secs(10), "derived power now", || {
+        open.now_text().contains(" W  =  ")
+    });
+    shoot(window, "derived-power-dialog");
+    // The second "CPU Core Voltage", in11.
+    open.choose(0, 11);
+    open.press(true);
+    assert_eq!(
+        window.last_toast().expect("a toast").title().as_deref(),
+        Some("Derived power set up")
+    );
+    assert!(window.visible_dialog().is_none(), "the dialog closes");
+    assert!(
+        app.sensor_settings().is_some_and(|settings| settings
+            .derived()
+            .is_some_and(|pair| pair.voltage.channel == "in11")),
+        "{:?}",
+        app.sensor_settings()
+    );
+    until(Duration::from_secs(10), "the derived group", || {
+        view.view().is_some_and(|shown| {
+            !shown.processor.offer_derived
+                && shown
+                    .groups
+                    .first()
+                    .is_some_and(|group| group.key == "derived")
+        })
+    });
+    let open = dialog();
+    assert!(open.offers_turn_off());
+    open.press(false);
+    assert_eq!(
+        window.last_toast().expect("a toast").title().as_deref(),
+        Some("Derived power turned off")
+    );
+    assert!(
+        app.sensor_settings()
+            .is_some_and(|settings| settings.derived().is_none())
+    );
 }
 
 /// Hiding with Undo, the hidden sensors shown, renaming and restoring the name, on A.
@@ -1651,6 +1713,7 @@ fn a_run_plays_takes_an_injection_speeds_up_and_stops(app: &Application, window:
                 .header()
                 .is_some_and(|header| header.pill.0 == "Running")
     });
+    the_run_view_shows_a_s_pins(window);
     gtk::prelude::WidgetExt::activate_action(
         window,
         "win.show-view",
@@ -1728,6 +1791,41 @@ fn a_run_plays_takes_an_injection_speeds_up_and_stops(app: &Application, window:
         .expect("the action");
     assert!(!view.shows_run());
     app.activate_action("demo-speed", Some(&1_u32.to_variant()));
+}
+
+/// A's pins in the pinned sensors card of its run, and the setup of derived power on its package
+/// card.
+fn the_run_view_shows_a_s_pins(window: &Window) {
+    let view = window.test_view();
+    until(Duration::from_secs(10), "the pinned sensors", || {
+        let names: Vec<String> = view
+            .run_view()
+            .pinned_values()
+            .into_iter()
+            .map(|(name, _)| name)
+            .collect();
+        names == ["Water In", "CPU VRM Temperature"]
+    });
+    let power = view
+        .run_view()
+        .package_card()
+        .card()
+        .expect("the package card")
+        .power;
+    assert_eq!(
+        power.button.map(|(label, _)| label).as_deref(),
+        Some("Set Up Derived Power…")
+    );
+    shoot(window, "run-a-pinned");
+    if let Some(scrolled) = view
+        .run_view()
+        .ancestor(gtk::ScrolledWindow::static_type())
+        .and_downcast::<gtk::ScrolledWindow>()
+    {
+        scrolled.vadjustment().set_value(500.0);
+        shoot(window, "run-a-pinned-card");
+        scrolled.vadjustment().set_value(0.0);
+    }
 }
 
 /// A, B, C, A within a second, during a run and during its stop and save: one run live, every record whole.

@@ -117,6 +117,8 @@ mod imp {
         #[template_child]
         pub pinned_caption: TemplateChild<gtk::Label>,
         #[template_child]
+        pub pinned_rows: TemplateChild<crate::widgets::PinnedRows>,
+        #[template_child]
         pub pinned_hint: TemplateChild<gtk::Label>,
         #[template_child]
         pub no_sensors: TemplateChild<gtk::Box>,
@@ -142,6 +144,7 @@ mod imp {
             <crate::widgets::CpuMap as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::MemoryCard as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::PackageCard as gtk::prelude::StaticTypeExt>::ensure_type();
+            <crate::widgets::PinnedRows as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::GraphCard as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::ErrorsSection as gtk::prelude::StaticTypeExt>::ensure_type();
             <crate::widgets::EventsSection as gtk::prelude::StaticTypeExt>::ensure_type();
@@ -336,10 +339,16 @@ impl RunView {
         imp.package_card.set_card(package);
         imp.memory_card.set_card(memory);
         let (card, note) = match pinned {
-            Some(Pinned::Card { caption, hint }) => {
+            Some(Pinned::Card {
+                caption,
+                hint,
+                rows,
+            }) => {
                 imp.pinned_heading.set_label(&cards::pinned_heading());
                 imp.pinned_caption.set_label(caption);
                 imp.pinned_hint.set_label(hint);
+                imp.pinned_hint.set_visible(rows.is_empty());
+                imp.pinned_rows.set_rows(rows);
                 (true, false)
             }
             Some(Pinned::NoSensors(note)) => {
@@ -407,6 +416,12 @@ impl RunView {
     #[cfg(test)]
     pub(crate) fn package_card(&self) -> crate::widgets::PackageCard {
         self.imp().package_card.get()
+    }
+
+    /// The pinned sensors card's names and values, for the checks.
+    #[cfg(test)]
+    pub(crate) fn pinned_values(&self) -> Vec<(String, String)> {
+        self.imp().pinned_rows.values()
     }
 
     /// The memory card, for the checks.

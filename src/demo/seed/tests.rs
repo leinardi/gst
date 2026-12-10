@@ -57,7 +57,11 @@ fn the_seeded_records_load_to_the_verdicts_written() {
         let runs = TempDir::new().expect("a temporary directory");
         let mut seeded = history(machine, NOW_MS);
         seeded.insert(0, interrupted(machine, NOW_MS));
-        write_runs(runs.path(), &snapshot(machine), &seeded).expect("written");
+        let pins = engine::session::SensorChoice {
+            pinned: crate::demo::pins::pins_of(machine, &snapshot(machine)),
+            derived: None,
+        };
+        write_runs(runs.path(), &snapshot(machine), &seeded, &pins).expect("written");
         let mut loaded: Vec<record::Loaded> = fs::read_dir(runs.path())
             .expect("listed")
             .map(|entry| record::load(&entry.expect("an entry").path()).expect("loads"))
