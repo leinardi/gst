@@ -1671,3 +1671,21 @@ Left open on purpose, each settled by the first task that needs it:
   untouched for the session: the changes apply in memory only, and the file is reported once.
   Overwriting it with the session's state would lose every setting a newer GST wrote, or that a
   repair of the file would bring back.
+- **The Hardware view's serial numbers** (M6a). "Show Serial Numbers" is off at every start and
+  never saved, so a screenshot or a copied text shows no serial unless the user turned it on in
+  that session. Only while it is on does the view model read a serial (`Private::expose`); the
+  `private_values` meta-test allows that call in `src/` only in `hardware_view_model`. The copied
+  text never holds the host name, and with the switch off none of the values `machine::redact`
+  collects: a test checks it on the demo's machines, and an ignored one on the machine it runs on
+  (`cargo test -p gst -- --ignored this_machine`).
+- **What a module declares** (M6a). A module's SPD gives one set of standard times, which hold at
+  every slower grade: the view shows the module's own JEDEC grade and the next two slower ones,
+  fastest first, each counted in that grade's clock with the JEDEC rounding, so the values come from
+  the module and not from a table. The chips' maker is named only for the makers of memory chips
+  in JEP106 that GST knows (Micron, SK hynix, Samsung, Winbond, Elpida, Nanya); another leaves the
+  row out. The date a module was made and the kernel's order of the processor's flags are read with
+  the snapshot but not serialised, since a recording redacts the date and the sorted set already
+  holds the flags.
+- **A graphics card's name** (M6a). GST carries no list of PCI devices, so "Graphics" names a card
+  by the maker of its vendor id and its driver, "AMD graphics (amdgpu)", or "Graphics ({driver})"
+  for another maker, rather than the marketing names of the prototype.

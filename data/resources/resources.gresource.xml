@@ -20,6 +20,7 @@
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/quick-check-card.ui">quick-check-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/run-view.ui">run-view.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/sensors-view.ui">sensors-view.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/hardware-view.ui">hardware-view.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/derived-power-dialog.ui">derived-power-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-combined-symbolic.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-cool-symbolic.svg</file>

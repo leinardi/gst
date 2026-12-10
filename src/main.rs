@@ -25,6 +25,7 @@ mod cpu_choice;
 mod cpu_map;
 mod demo;
 mod derived_power_model;
+mod hardware_view_model;
 mod harness;
 mod history_index;
 mod i18n;

@@ -29,6 +29,7 @@ src/widgets/test_view/starting.rs
 src/window.rs
 src/words/cpu_map.rs
 src/words/format.rs
+src/words/hardware.rs
 src/words/interrupted.rs
 src/words/kinds.rs
 src/words/run/cards.rs

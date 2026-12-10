@@ -3059,7 +3059,7 @@ tests. All of them are in the copied text."
 - Four AdwActionRow, in this order: "SSE2", "AVX2", "FMA", "AVX-512". Each has a prefix icon and a
   subtitle: icon object-select (a check) and "Available", or icon action-unavailable and "Not on
   this processor". A to D: the first three available, "AVX-512" not. E: only "SSE2" available.
-- An AdwExpanderRow titled "All {n} features" (A 104, B 112, C 96, D 106, E 41) with one monospace
+- An AdwExpanderRow titled "All {n} features" (A 140, B 138, C 117, D 106, E 41) with one monospace
   row that lists all {n} flag names in the kernel's order, separated by spaces. On A, B, C and D the
   list starts "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush" and
   includes "fma" and "avx2"; on E it is "fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca
@@ -3165,8 +3165,8 @@ without SPD data. E has none.
 
 An AdwPreferencesGroup titled "Machine" with these property rows:
 
-- "Vendor": the system vendor; when the firmware only gives a placeholder, the text is followed by "
-  (a placeholder from the firmware)", as on A: "System manufacturer (a placeholder from the
+- "Vendor": the system vendor, "ASUS" on A; when the firmware only gives a placeholder, the text is
+  followed by " (a placeholder from the firmware)": "System manufacturer (a placeholder from the
   firmware)".
 - "Product": likewise, "System Product Name (a placeholder from the firmware)" on A; "XPS 15 9530"
   on B.
@@ -3175,8 +3175,10 @@ An AdwPreferencesGroup titled "Machine" with these property rows:
 - "Firmware": "{vendor} · {version} · {date as YYYY-MM-DD}", "American Megatrends Inc. · 4603 ·
   2021-09-14".
 - "System": "{distribution}, kernel {kernel release}", "Arch Linux, kernel 6.17.8-arch1-1".
-- "Graphics": the names joined with ", ", "Intel Iris Xe Graphics, NVIDIA GeForce RTX 4060 Laptop
-  GPU".
+- "Graphics": the cards joined with ", ", each by the maker of its PCI vendor id and its driver,
+  "Intel graphics (i915), NVIDIA graphics (nvidia)", or "Graphics ({driver})" for another maker
+  (the prototype's marketing names need a list of PCI devices GST does not carry; architecture.md,
+  "Decided during implementation").
 - "Drives": the names joined with ", ", "Micron 7450 PRO 1.92TB, Micron 7450 PRO 1.92TB".
 - "Versions": "GST {version} · {Mlucas version} · {OpenDCDiag version} · {memory engine version}";
   in the prototype "GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) ·
@@ -3215,29 +3217,29 @@ Machine
 
 There is one slot line per slot the firmware describes, filled or empty, in the firmware's order and
 with the full slot name, and none on a machine without slots. The features line lists the same flags
-as the row under "All {n} features", on one line. Machine A with serial numbers off (its features
-line shortened here with "…"; the real line has all 104 flags, ending with "xsaves cqm_llc"):
+as the row under "All {n} features", on one line. The demo's machine A with serial numbers off, as
+the golden test of the view model checks it:
 
 ```text
 Processor
   AMD Ryzen 9 5950X 16-Core Processor
-  AuthenticAMD, Family 25, model 33, stepping 0
+  AuthenticAMD, Family 25, model 33, stepping 2
   1 package, 16 cores, 32 threads
   Features: SSE2 yes, AVX2 yes, FMA yes, AVX-512 no
-  All 104 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge … cqm_llc
+  All 140 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip pku ospke vaes vpclmulqdq rdpid overflow_recov succor smca fsrm debug_swap
 
 Memory
-  64.0 GiB total, 34.2 GiB available, swap 16.0 GiB
-  DIMM_A1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BL16G36C16U4B.M16FE1
-  DIMM_A2: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BL16G36C16U4B.M16FE1
-  DIMM_B1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BL16G36C16U4B.M16FE1
-  DIMM_B2: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BL16G36C16U4B.M16FE1
+  60.7 GiB total, 26.1 GiB available, swap 16.0 GiB
+  DIMM_A1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
+  DIMM_A2: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
+  DIMM_B1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
+  DIMM_B2: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
 
 Machine
-  System manufacturer System Product Name
+  ASUS System Product Name
   Board: ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO
-  Firmware: American Megatrends Inc. · 4603 · 2021-09-14
-  Arch Linux, kernel 6.17.8-arch1-1
+  Firmware: American Megatrends Inc. · 5901 · 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
 ```
 
 With serial numbers on, a filled slot line ends with ", serial E1A4C3F2". Other cases: an empty slot

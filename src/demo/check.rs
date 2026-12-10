@@ -140,7 +140,74 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     the_setup_page_follows_its_rows(&app, &window);
     the_sequence_page_follows_its_edits(&app, &window);
     the_sensors_view_pins_hides_renames_and_resets(&app, &window);
+    the_hardware_view_copies_its_text(&app, &window);
     window.destroy();
+}
+
+/// What the clipboard of `window` holds as text, once read.
+fn clipboard_text(window: &Window) -> String {
+    let read = std::rc::Rc::new(std::cell::RefCell::new(None));
+    let clipboard = window.clipboard();
+    glib::spawn_future_local(glib::clone!(
+        #[strong]
+        read,
+        async move {
+            let text = clipboard.read_text_future().await;
+            read.replace(Some(
+                text.ok().flatten().map(String::from).unwrap_or_default(),
+            ));
+        }
+    ));
+    until(Duration::from_secs(10), "the clipboard", || {
+        read.borrow().is_some()
+    });
+    read.take().unwrap_or_default()
+}
+
+/// The Hardware view on B (ui.md, "Hardware view"): its header button, its rows, and "Copy as
+/// Text" from the button and from the menu's action, with the serial numbers only while shown.
+fn the_hardware_view_copies_its_text(app: &Application, window: &Window) {
+    app.activate_action("demo-machine", Some(&"b".to_variant()));
+    until(Duration::from_secs(30), "the machine", || {
+        app.conditions()
+            .is_some_and(|conditions| conditions.demo_machine() == Some(Machine::HybridLaptop))
+            && app.demo_applied().is_some()
+    });
+    let (view, button) = window.hardware_view();
+    assert!(
+        !button.is_visible(),
+        "the copy button only on the Hardware view"
+    );
+    WidgetExt::activate_action(window, "win.show-view", Some(&"hardware".to_variant()))
+        .expect("the view is shown");
+    assert!(button.is_visible());
+    until(Duration::from_secs(30), "the Hardware view of B", || {
+        view.view().is_some_and(|shown| {
+            shown
+                .processor
+                .iter()
+                .any(|row| row.value.text == "13th Gen Intel(R) Core(TM) i7-13700H")
+        })
+    });
+    let copy = |serials: bool| {
+        view.set_serials_shown(serials);
+        let before = window.last_toast();
+        WidgetExt::activate_action(window, "win.copy-hardware", None).expect("the action");
+        until(Duration::from_secs(10), "the toast", || {
+            let toast = window.last_toast();
+            toast != before
+                && toast.is_some_and(|toast| {
+                    toast.title().as_deref() == Some("Hardware information copied")
+                })
+        });
+        clipboard_text(window)
+    };
+    let hidden = copy(false);
+    assert!(hidden.starts_with("Processor\n  13th Gen Intel(R) Core(TM) i7-13700H\n"));
+    assert!(!hidden.contains(", serial "), "{hidden}");
+    let shown = copy(true);
+    assert!(shown.contains(", serial "), "{shown}");
+    view.set_serials_shown(false);
 }
 
 /// The Sensors view of `window` once it shows the machine read now, with its last view.

@@ -2,6 +2,12 @@
  * the dark style and high contrast follow (rule 8). libadwaita loads this file by itself from the
  * resource base path. */
 
+/* The dimmed text of placeholders, empty slots and idle cells: the text colour at libadwaita's
+ * dim opacity (55 %), which libadwaita has as an opacity only. */
+:root {
+  --dimmed-fg-color: color-mix(in srgb, currentColor 55%, transparent);
+}
+
 /* The tile of the quick-check card: the accent colour, faint, behind the icon (.gs-hero-icon). */
 .quick-tile {
   min-width: 64px;
@@ -474,7 +480,7 @@ row.drop-below {
   text-transform: uppercase;
 }
 
-row.property.placeholder-value > box.header > box.title > label.subtitle {
+row.property.placeholder-value label.subtitle {
   font-weight: normal;
   color: var(--dimmed-fg-color);
 }
@@ -509,4 +515,38 @@ row.property.placeholder-value > box.header > box.title > label.subtitle {
   background-color: color-mix(in srgb, var(--accent-bg-color) 15%, transparent);
   color: var(--accent-color);
   font-weight: bold;
+}
+
+/* The Hardware view's slots (gst.css 260-267): a filled slot tinted in the accent colour with a
+ * solid outline, an empty one dashed and dimmed, the contacts a striped strip; smaller tiles with
+ * more than 8 slots. */
+.slot-tile {
+  min-width: 72px;
+  padding: 10px 6px 8px;
+  border-radius: 8px;
+}
+
+.slot-tile.filled {
+  border: 2px solid var(--accent-bg-color);
+  background-color: color-mix(in srgb, var(--accent-bg-color) 12%, transparent);
+}
+
+.slot-tile.empty {
+  border: 2px dashed color-mix(in srgb, var(--window-fg-color) 30%, transparent);
+  color: var(--dimmed-fg-color);
+}
+
+.slot-contacts {
+  min-height: 6px;
+  margin: 0 6px;
+  background-image: repeating-linear-gradient(
+    to right,
+    color-mix(in srgb, currentColor 45%, transparent) 0 2px,
+    transparent 2px 4px
+  );
+}
+
+.slot-tiles.many .slot-tile {
+  min-width: 56px;
+  padding: 8px 4px 6px;
 }

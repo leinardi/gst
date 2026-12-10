@@ -39,7 +39,7 @@ mod imp {
 
     use crate::{
         config,
-        widgets::{SensorsView, TestView},
+        widgets::{HardwareView, SensorsView, TestView},
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
@@ -65,6 +65,10 @@ mod imp {
         pub reset_statistics: TemplateChild<gtk::Button>,
         #[template_child]
         pub show_hidden: TemplateChild<gtk::ToggleButton>,
+        #[template_child]
+        pub hardware_view: TemplateChild<HardwareView>,
+        #[template_child]
+        pub copy_hardware: TemplateChild<gtk::Button>,
         /// The handlers on the application's run.
         pub run_handlers: std::cell::RefCell<
             Option<(
@@ -91,7 +95,14 @@ mod imp {
         fn class_init(klass: &mut Self::Class) {
             TestView::ensure_type();
             SensorsView::ensure_type();
+            HardwareView::ensure_type();
             klass.bind_template();
+            klass.install_action("win.copy-hardware", None, |window, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                if !window.dialog_open() {
+                    window.copy_hardware();
+                }
+            });
             klass.install_action("win.reset-statistics", None, |window, _, _| {
                 window.imp().sensors_view.reset_statistics();
             });
@@ -253,6 +264,7 @@ impl Window {
         let window: Self = glib::Object::builder().property("application", app).build();
         window.imp().test_view.bind(app);
         window.imp().sensors_view.bind(app);
+        window.imp().hardware_view.bind(app);
         window.follow_run(app);
         // The demo mode's review controls lead the primary menu. Here and not in constructed():
         // GtkWindow:application is set only after construction.
@@ -398,6 +410,13 @@ impl Window {
         self.imp().sensors_view.get()
     }
 
+    /// The Hardware view and its header button, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn hardware_view(&self) -> (crate::widgets::HardwareView, gtk::Button) {
+        let imp = self.imp();
+        (imp.hardware_view.get(), imp.copy_hardware.get())
+    }
+
     /// Shows the Sensors view's header buttons on that view of a machine with sensors, and
     /// follows "Show Hidden Sensors" in the toggle's icon and tooltip.
     fn follow_sensors_view(&self) {
@@ -411,6 +430,8 @@ impl Window {
                     && imp.sensors_view.has_sensors();
                 imp.reset_statistics.set_visible(shown);
                 imp.show_hidden.set_visible(shown);
+                imp.copy_hardware
+                    .set_visible(imp.stack.visible_child_name().as_deref() == Some(VIEWS[2]));
             }
         );
         let on_view = update.clone();
@@ -434,6 +455,22 @@ impl Window {
             toggle.set_tooltip_text(Some(&tooltip));
             toggle.update_property(&[gtk::accessible::Property::Label(&tooltip)]);
         });
+    }
+
+    /// Copies the hardware text to the clipboard and says so (ui.md, "Copy as Text").
+    fn copy_hardware(&self) {
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = window)]
+            self,
+            async move {
+                let Some(text) = window.imp().hardware_view.text().await else {
+                    tracing::warn!("No hardware text to copy: the machine could not be read");
+                    return;
+                };
+                window.clipboard().set_text(&text);
+                window.toast(&crate::words::hardware::copied());
+            }
+        ));
     }
 
     /// Whether the window was closed during a run and waits for its end to close.

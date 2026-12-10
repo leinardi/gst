@@ -15,6 +15,7 @@ template $StressWindow: Adw.ApplicationWindow {
       switcher_bar.reveal: true;
       test_view.narrow: true;
       sensors_view.narrow: true;
+      hardware_view.narrow: true;
     }
   }
 
@@ -40,6 +41,20 @@ template $StressWindow: Adw.ApplicationWindow {
 
               accessibility {
                 label: _("Reset Minimum, Average and Maximum");
+              }
+            }
+
+            // The Hardware view's button, shown by the window on that view.
+
+            [start]
+            Button copy_hardware {
+              icon-name: "edit-copy-symbolic";
+              tooltip-text: _("Copy as Text");
+              action-name: "win.copy-hardware";
+              visible: false;
+
+              accessibility {
+                label: _("Copy as Text");
               }
             }
 
@@ -100,13 +115,7 @@ template $StressWindow: Adw.ApplicationWindow {
               title: _("Hardware");
               icon-name: "computer-symbolic";
 
-              child: ScrolledWindow {
-                hscrollbar-policy: never;
-
-                child: Adw.Clamp {
-                  maximum-size: 1180;
-                };
-              };
+              child: $StressHardwareView hardware_view {};
             }
 
             Adw.ViewStackPage {
@@ -142,6 +151,13 @@ template $StressWindow: Adw.ApplicationWindow {
 Adw.WindowTitle view_title {}
 
 menu primary_menu {
+  section {
+    item {
+      label: _("Copy Hardware Information");
+      action: "win.copy-hardware";
+    }
+  }
+
   section {
     item {
       label: _("Quit");

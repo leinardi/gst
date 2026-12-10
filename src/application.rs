@@ -680,6 +680,7 @@ impl Application {
         self.set_accels_for_action("win.close", &["<Control>w"]);
         self.set_accels_for_action("win.start-quick-check", &["<Control>Return"]);
         self.set_accels_for_action("win.stop-test", &["<Control>period"]);
+        self.set_accels_for_action("win.copy-hardware", &["<Shift><Control>c"]);
         for (index, view) in window::VIEWS.iter().enumerate() {
             let accel = format!("<Alt>{}", index + 1);
             self.set_accels_for_action(&format!("win.show-view::{view}"), &[accel.as_str()]);

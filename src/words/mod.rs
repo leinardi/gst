@@ -23,6 +23,7 @@
 
 pub(crate) mod cpu_map;
 pub(crate) mod format;
+pub(crate) mod hardware;
 pub(crate) mod interrupted;
 pub(crate) mod kinds;
 pub(crate) mod run;

@@ -9,6 +9,7 @@ blueprint_files = [
     'ui/events-section.blp',
     'ui/result-sections.blp',
     'ui/graph-card.blp',
+    'ui/hardware-view.blp',
     'ui/interrupted-card.blp',
     'ui/memory-card.blp',
     'ui/package-card.blp',

@@ -170,6 +170,20 @@ impl Manufacturer {
         let code = u8::from_str_radix(code, 16).ok()?;
         (bank >= 1 && odd_parity(code)).then_some(Self { bank, code })
     }
+
+    /// The name of a maker of memory chips, from JEP106; `None` for another manufacturer.
+    #[must_use]
+    pub const fn chip_maker(self) -> Option<&'static str> {
+        Some(match (self.bank, self.code) {
+            (1, 0x2C) => "Micron Technology",
+            (1, 0xAD) => "SK hynix",
+            (1, 0xCE) => "Samsung",
+            (1, 0xDA) => "Winbond Electronics",
+            (1, 0xFE) => "Elpida",
+            (4, 0x0B) => "Nanya Technology",
+            _ => return None,
+        })
+    }
 }
 
 /// What identifies the module of an image whose type, length and CRCs are valid.
@@ -417,8 +431,7 @@ pub struct Expo {
     pub profiles: Vec<NamedProfile>,
 }
 
-/// What an image declares about its module. The serial and the manufacturing date are left out:
-/// [`identity`] reads the serial, and nothing reads the date.
+/// What an image declares about its module. The serial is left out: [`identity`] reads it.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct Spd {
     /// The memory type.
@@ -442,6 +455,93 @@ pub struct Spd {
     pub xmp: Option<Checked<Xmp>>,
     /// The EXPO block, if the image has one (DDR5 only).
     pub expo: Option<Checked<Expo>>,
+    /// When the module was made. Not serialised: the published snapshots of the captures are
+    /// kept byte for byte as captured.
+    #[serde(skip)]
+    pub made: Option<Made>,
+}
+
+/// When a module was made, as its image declares it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+pub struct Made {
+    /// The year: 2021.
+    pub year: u16,
+    /// The week of the year, 1 to 53.
+    pub week: u8,
+}
+
+/// The standard speed grades, fastest first, with the clock period JEDEC gives each, in ps.
+const DDR4_GRADES: [(u32, u32); 7] = [
+    (3200, 625),
+    (2933, 682),
+    (2666, 750),
+    (2400, 833),
+    (2133, 938),
+    (1866, 1071),
+    (1600, 1250),
+];
+const DDR5_GRADES: [(u32, u32); 15] = [
+    (8800, 227),
+    (8400, 238),
+    (8000, 250),
+    (7600, 263),
+    (7200, 277),
+    (6800, 294),
+    (6400, 312),
+    (6000, 333),
+    (5600, 357),
+    (5200, 384),
+    (4800, 416),
+    (4400, 454),
+    (4000, 500),
+    (3600, 555),
+    (3200, 625),
+];
+
+impl Spd {
+    /// The JEDEC settings at the module's own standard grade and the next slower ones, at most
+    /// `count`, fastest first: its timings counted in the clocks of each grade. A module declares
+    /// one set of timings, which hold at every slower grade.
+    #[must_use]
+    pub fn standard_profiles(&self, count: usize) -> Vec<Profile> {
+        let Some(jedec) = &self.jedec else {
+            return Vec::new();
+        };
+        let grades: &[(u32, u32)] = match self.memory_type {
+            MemoryType::Ddr4 => &DDR4_GRADES,
+            MemoryType::Ddr5 => &DDR5_GRADES,
+        };
+        grades
+            .iter()
+            .filter(|(rate, _)| *rate <= jedec.data_rate_mts)
+            .filter_map(|(rate, tck_ps)| {
+                if *rate == jedec.data_rate_mts {
+                    return Some(*jedec);
+                }
+                let timings = Timings {
+                    tck_ps: *tck_ps,
+                    ..jedec.timings
+                };
+                Profile::new(self.memory_type, timings, jedec.voltages)
+            })
+            .take(count)
+            .collect()
+    }
+}
+
+/// The manufacturing date of an image, two binary-coded decimal bytes: the year after 2000 and the
+/// week. `None` for a byte that is no such number, or a week out of range.
+fn made(bytes: &[u8]) -> Option<Made> {
+    let bcd = |byte: u8| {
+        let (high, low) = (byte >> 4, byte & 0x0f);
+        (high < 10 && low < 10).then_some(high * 10 + low)
+    };
+    let year = bcd(*bytes.first()?)?;
+    let week = bcd(*bytes.get(1)?)?;
+    (1..=53).contains(&week).then(|| Made {
+        year: 2000 + u16::from(year),
+        week,
+    })
 }
 
 /// An image whose type or length this decoder does not know.
@@ -467,6 +567,7 @@ pub fn decode(image: &[u8]) -> Result<Spd, UnknownLayout> {
     };
     let module_type = ModuleType::from_code(image.get(3).copied().unwrap_or_default());
     let part_number = image.get(layout.part_number.clone()).and_then(part_number);
+    let made = image.get(layout.date.clone()).and_then(made);
     Ok(match layout.memory_type {
         MemoryType::Ddr4 => Spd {
             memory_type: MemoryType::Ddr4,
@@ -479,6 +580,7 @@ pub fn decode(image: &[u8]) -> Result<Spd, UnknownLayout> {
             jedec: ddr4_jedec(image),
             xmp: ddr4_xmp(image),
             expo: None,
+            made,
         },
         MemoryType::Ddr5 => Spd {
             memory_type: MemoryType::Ddr5,
@@ -491,6 +593,7 @@ pub fn decode(image: &[u8]) -> Result<Spd, UnknownLayout> {
             jedec: ddr5_jedec(image),
             xmp: ddr5_xmp(image),
             expo: ddr5_expo(image),
+            made,
         },
     })
 }
@@ -1015,6 +1118,107 @@ mod tests {
         assert_eq!(nck(MemoryType::Ddr5, 16_640, 416), Some(40));
         assert_eq!(nck(MemoryType::Ddr5, 16_700, 416), Some(41), "beyond 0.3 %");
         assert_eq!(nck(MemoryType::Ddr5, 1, 0), None);
+    }
+
+    #[test]
+    fn the_date_a_module_was_made_is_two_bcd_bytes() {
+        assert_eq!(
+            made(&[0x21, 0x32]),
+            Some(Made {
+                year: 2021,
+                week: 32
+            })
+        );
+        assert_eq!(made(&[0x5A, 0x10]), None, "not a BCD year");
+        assert_eq!(made(&[0x21, 0x1F]), None, "not a BCD week");
+        assert_eq!(made(&[0x21, 0x00]), None, "week 0");
+        assert_eq!(made(&[0x21, 0x54]), None, "week 54");
+        assert_eq!(made(&[0x21]), None, "one byte");
+    }
+
+    #[test]
+    fn chip_makers_are_named_from_jep106() {
+        let maker = |bank, code| Manufacturer { bank, code }.chip_maker();
+        assert_eq!(maker(1, 0x2C), Some("Micron Technology"));
+        assert_eq!(maker(1, 0xAD), Some("SK hynix"));
+        assert_eq!(maker(1, 0xCE), Some("Samsung"));
+        assert_eq!(maker(4, 0x0B), Some("Nanya Technology"));
+        assert_eq!(maker(6, 0x9B), None, "a module maker, not a chip maker");
+    }
+
+    /// A module of `memory_type` whose JEDEC profile is `timings`.
+    fn module(memory_type: MemoryType, timings: Timings) -> Spd {
+        Spd {
+            memory_type,
+            base_crc: Crc::Valid,
+            module_type: ModuleType::Udimm,
+            organisation: None,
+            manufacturer: None,
+            dram_manufacturer: None,
+            part_number: None,
+            jedec: Profile::new(memory_type, timings, Voltages::default()),
+            xmp: None,
+            expo: None,
+            made: None,
+        }
+    }
+
+    /// The data rate and the primary cycles of each profile.
+    fn grades(profiles: &[Profile]) -> Vec<(u32, [u32; 4])> {
+        profiles
+            .iter()
+            .map(|profile| {
+                let cycles = &profile.cycles;
+                (
+                    profile.data_rate_mts,
+                    [cycles.cl, cycles.trcd, cycles.trp, cycles.tras],
+                )
+            })
+            .collect()
+    }
+
+    #[test]
+    fn standard_profiles_count_the_module_s_times_at_slower_grades() {
+        let times = |tck_ps, taa_ps, tras_ps| Timings {
+            tck_ps,
+            taa_ps,
+            trcd_ps: taa_ps,
+            trp_ps: taa_ps,
+            tras_ps,
+            trc_ps: taa_ps + tras_ps,
+            twr_ps: None,
+            trfc1_ps: 350_000,
+        };
+        let ddr4 = module(MemoryType::Ddr4, times(750, 13_750, 32_000));
+        assert_eq!(
+            grades(&ddr4.standard_profiles(3)),
+            [
+                (2666, [19, 19, 19, 43]),
+                (2400, [17, 17, 17, 39]),
+                (2133, [15, 15, 15, 35]),
+            ]
+        );
+        assert_eq!(ddr4.standard_profiles(1).len(), 1);
+        let ddr5 = module(MemoryType::Ddr5, times(416, 16_640, 32_000));
+        assert_eq!(
+            grades(&ddr5.standard_profiles(3)),
+            [
+                (4800, [40, 40, 40, 77]),
+                (4400, [37, 37, 37, 71]),
+                (4000, [34, 34, 34, 64]),
+            ]
+        );
+        let slowest = module(MemoryType::Ddr4, times(1250, 13_750, 35_000));
+        assert_eq!(
+            grades(&slowest.standard_profiles(3)).len(),
+            1,
+            "no slower grade"
+        );
+        let without = Spd {
+            jedec: None,
+            ..ddr4
+        };
+        assert!(without.standard_profiles(3).is_empty());
     }
 
     /// An image of `length` bytes of the memory type `kind`, the rest arbitrary.
