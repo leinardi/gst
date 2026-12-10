@@ -68,6 +68,7 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     let args = Args {
         machine: Machine::Desktop,
         state: State::IDLE,
+        ..Args::default()
     };
     let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
         .expect("the demo is prepared");
@@ -1357,6 +1358,7 @@ fn the_cpu_map_follows_the_run_and_draws_in_time() {
     let args = Args {
         machine: Machine::Workstation,
         state: State::new(7).expect("state 6"),
+        ..Args::default()
     };
     let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
         .expect("the demo is prepared");
@@ -1444,6 +1446,7 @@ fn the_graph_follows_its_view_and_draws_in_time() {
     let args = Args {
         machine: Machine::Desktop,
         state: State::new(7).expect("state 7, “6 · Running”"),
+        ..Args::default()
     };
     let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
         .expect("the demo is prepared");
@@ -1536,6 +1539,7 @@ fn the_cooling_result_and_the_sections_of_a_finished_run() {
     let args = Args {
         machine: Machine::Desktop,
         state: State::COOLING,
+        ..Args::default()
     };
     let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
         .expect("the demo is prepared");
@@ -1592,6 +1596,7 @@ fn the_errors_and_events_of_a_memory_run() {
     let args = Args {
         machine: Machine::Desktop,
         state: State::new(6).expect("state 6, “5 · Preparing”"),
+        ..Args::default()
     };
     let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
         .expect("the demo is prepared");
@@ -1886,6 +1891,7 @@ fn the_scripted_runs_play_take_injections_stop_and_switch() {
     let args = Args {
         machine: Machine::Desktop,
         state: State::new(7).expect("state 6"),
+        ..Args::default()
     };
     let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
         .expect("the demo is prepared");

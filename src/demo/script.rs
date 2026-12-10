@@ -255,7 +255,9 @@ impl Scenario {
     ) -> Option<Self> {
         let (test, script) = match case {
             Case::MemoryErrors if state == State::FAILING => memory_errors(snapshot)?,
-            Case::MemoryErrors | Case::Plain => state_script(state, machine, snapshot)?,
+            Case::MemoryErrors | Case::Plain | Case::DerivedPower | Case::HiddenFan => {
+                state_script(state, machine, snapshot)?
+            }
         };
         let mut safety = safety;
         if state.number() == 13 && machine == Machine::Desktop {

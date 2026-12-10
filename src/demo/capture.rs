@@ -44,10 +44,16 @@ use self::{
     driver::{Action, Driver, Input, ShotPlan},
     manifest::{MANIFEST, ManifestError, STORE, Shot, ShotSet, StoreShot},
 };
-use super::{Capture, Milestone, State};
+use super::{Capture, Case, Dialog, Milestone, State, View, pages};
 use crate::{
-    application::Application, widgets::ScrollTo, window::Window, words::test_view as words,
+    application::Application,
+    widgets::{DerivedPowerDialog, PreferencesDialog, ScrollTarget, ScrollTo},
+    window::Window,
+    words::test_view as words,
 };
+
+/// The sensor A's shot of a hidden sensor shows: the one `Case::HiddenFan` hides.
+const HIDDEN_SENSOR: &str = "CPU Fan";
 
 /// How long a shot may take to become ready.
 const SHOT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -155,6 +161,8 @@ pub(crate) fn pin_look() {
         settings.set_gtk_xft_rgba(Some("none"));
         settings.set_gtk_xft_dpi(96 * 1024);
         settings.set_gtk_hint_font_metrics(true);
+        // A text cursor drawn in a shot is drawn the same every time.
+        settings.set_gtk_cursor_blink(false);
     }
 }
 
@@ -168,6 +176,12 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     let Some(controls) = app.demo_controls() else {
         return;
     };
+    // The dialog of the shot before is closed, and its fans at zero shown only by the shot that
+    // asks: the session keeps both.
+    window.close_dialog();
+    if !shows_fans_at_zero(shot) {
+        window.sensors_view().show_fans_at_zero(false);
+    }
     // The window goes back to its base when a state is applied: the state first, then the rest.
     if controls.machine_value() != shot.machine {
         app.activate_action("demo-machine", Some(&shot.machine.letter().to_variant()));
@@ -186,6 +200,17 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     let (width, height) = shot.width.size();
     window.unmaximize();
     window.set_default_size(width, height);
+    // A page's view; a state's shot on the Test view, which applying its state shows unless the
+    // state was already applied.
+    if shot.page() || !window.shows_test_view() {
+        pages::show_view(window, shot.view);
+    }
+}
+
+/// Whether `shot` shows the fans at zero ("Show"): the shot of them, and the shot of the hidden
+/// sensor, A's "CPU Fan", which reads 0 RPM.
+fn shows_fans_at_zero(shot: Shot) -> bool {
+    matches!(shot.scenario, Some(manifest::FANS | manifest::HIDDEN))
 }
 
 /// Where the run view of `shot` scrolls to, its first error opened for the errors' shots.
@@ -219,7 +244,7 @@ fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
 
 /// Whether `window` shows `shot` completely. Every shot checks first that the demo shows its
 /// machine and state, so that none can pass on another; the conditions of the state follow.
-fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
+fn ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>) -> Readiness {
     check(
         app.demo_applied() == Some((shot.machine, shot.state)),
         "the demo has applied the shot's machine and state",
@@ -227,6 +252,10 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
     check(
         app.demo_case() == Some(shot.case()),
         "the demo has applied the shot's case",
+    )?;
+    check(
+        app.demo_sensors_applied(),
+        "the sensor settings are those of the shot's case",
     )?;
     check(
         app.conditions()
@@ -252,6 +281,9 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         adw::StyleManager::default().is_dark() == shot.look.dark(),
         "the window has the shot's style",
     )?;
+    if shot.milestone() == Milestone::M6a {
+        return page_ready(shot, app, window, requested);
+    }
     check(!window.dialog_open(), "no dialog is open")?;
     if shot.state.milestone() == Milestone::M4b && shot.state.setup_kind_on(shot.machine).is_none()
     {
@@ -307,6 +339,97 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         "the Test view shows what it read last of the shot's machine",
     )?;
     state_ready(shot.state, &view)
+}
+
+/// The conditions of a demo page: the shot's view drawn for its machine as the shot asks, then
+/// its dialog, opened once `requested` is false and polled until it shows what the shot asks.
+fn page_ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>) -> Readiness {
+    let Some(source) = app
+        .conditions()
+        .and_then(crate::conditions::Conditions::source)
+    else {
+        return Err("the conditions read the shot's machine");
+    };
+    check(
+        window.shows_view(shot.view.id()),
+        "the window shows the shot's view",
+    )?;
+    match shot.view {
+        View::Sensors => {
+            let view = window.sensors_view();
+            check(
+                view.shows(&source),
+                "the Sensors view shows the shot's machine",
+            )?;
+            check(
+                view.show_fans_at_zero(shows_fans_at_zero(shot)),
+                "the Sensors view shows its fans at zero as the shot asks",
+            )?;
+            check(
+                view.property::<bool>("show-hidden") == (shot.case() == Case::HiddenFan),
+                "\"Show Hidden Sensors\" is on for the shot of the hidden sensor only",
+            )?;
+            // The hidden sensor, the fans at zero and the derived power are below the first
+            // screen; a dialog shows over the view's top.
+            let target = match (shot.dialog, shot.scenario) {
+                (None, Some(manifest::HIDDEN)) => ScrollTarget::Row(HIDDEN_SENSOR),
+                (None, Some(manifest::FANS)) => ScrollTarget::FansAtZero,
+                (None, Some(manifest::DERIVED)) => ScrollTarget::DerivedPower,
+                _ => ScrollTarget::Top,
+            };
+            check(
+                view.scroll_to(target),
+                "the Sensors view is scrolled to its top or to the row the shot shows",
+            )?;
+        }
+        View::Hardware => check(
+            window.hardware_view().0.shows(&source),
+            "the Hardware view shows the shot's machine",
+        )?,
+        View::Test => check(window.shows_base(), "the Test view's main page is shown")?,
+    }
+    let Some(dialog) = shot.dialog else {
+        return check(!window.dialog_open(), "no dialog is open");
+    };
+    if !requested.get() {
+        requested.set(pages::open_dialog(app, window, dialog, shot.case()));
+        return Err("the shot's dialog is open");
+    }
+    check(
+        pages::shows_dialog(window, dialog),
+        "the shot's dialog is open",
+    )?;
+    let shown = window.visible_dialog();
+    match dialog {
+        Dialog::DerivedPower => check(
+            shown
+                .and_downcast::<DerivedPowerDialog>()
+                .is_some_and(|open| {
+                    open.now_text().contains(" W ")
+                        && open.offers_turn_off() == (shot.case() == Case::DerivedPower)
+                }),
+            "the Derived Power dialog shows the power now, and \"Turn Off\" when it is set up",
+        ),
+        Dialog::Preferences => {
+            let Some(preferences) = shown.and_downcast::<PreferencesDialog>() else {
+                return Err("the shot's dialog is open");
+            };
+            let page = if shot.scenario == Some(manifest::DATA) {
+                pages::DATA_PAGE
+            } else {
+                pages::GENERAL_PAGE
+            };
+            if preferences.visible_page_name().as_deref() != Some(page) {
+                preferences.set_visible_page_name(page);
+                return Err("Preferences shows the shot's page");
+            }
+            check(
+                preferences.shows_machine(),
+                "Preferences shows what it read of the machine",
+            )
+        }
+        Dialog::Shortcuts | Dialog::About | Dialog::RenameSensor => Ok(()),
+    }
 }
 
 /// The run view's conditions of a shot of a run's state: the run at the state's moment, shown
@@ -405,6 +528,8 @@ struct Runner {
     dir: PathBuf,
     driver: RefCell<Driver>,
     waiting: Cell<Waiting>,
+    /// Whether the dialog of the shot set up last was asked for.
+    requested: Cell<bool>,
     /// When the run started, in GLib's monotonic microseconds.
     started: i64,
     app: glib::WeakRef<Application>,
@@ -442,6 +567,7 @@ pub(crate) fn start(app: &Application, window: &Window, capture: &Capture) {
         dir: capture.dir.clone(),
         driver: RefCell::new(Driver::new(plans, deadline)),
         waiting: Cell::new(Waiting::Finished),
+        requested: Cell::new(false),
         started: glib::monotonic_time(),
         app: app.downgrade(),
         window: window.downgrade(),
@@ -486,7 +612,7 @@ impl Runner {
             return glib::ControlFlow::Break;
         };
         let readiness = match self.shots[index].shot() {
-            Some(shot) => ready(shot, &app, &window),
+            Some(shot) => ready(shot, &app, &window, &self.requested),
             None => Err(NEVER_READY_CONDITION),
         };
         self.feed(Input::Polled(readiness));
@@ -506,6 +632,7 @@ impl Runner {
                 Action::SetUp(index) => {
                     let shot = self.shots[index];
                     tracing::info!("Capture: setting up {}", shot.name());
+                    self.requested.set(false);
                     if let Some(shot) = shot.shot() {
                         set_up(shot, &app, &window);
                     }

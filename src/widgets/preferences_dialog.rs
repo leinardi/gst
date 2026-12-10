@@ -362,8 +362,7 @@ impl PreferencesDialog {
         }
     }
 
-    /// Whether the machine is read and shown, for the demo's check.
-    #[cfg(test)]
+    /// Whether the machine is read and shown, for the demo's check and capture.
     pub(crate) fn shows_machine(&self) -> bool {
         self.imp().machine.borrow().is_some()
     }

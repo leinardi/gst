@@ -405,13 +405,11 @@ impl Window {
     }
 
     /// The Sensors view.
-    #[cfg(test)]
     pub(crate) fn sensors_view(&self) -> crate::widgets::SensorsView {
         self.imp().sensors_view.get()
     }
 
-    /// The Hardware view and its header button, for the demo's check.
-    #[cfg(test)]
+    /// The Hardware view and its header button, for the demo.
     pub(crate) fn hardware_view(&self) -> (crate::widgets::HardwareView, gtk::Button) {
         let imp = self.imp();
         (imp.hardware_view.get(), imp.copy_hardware.get())
@@ -531,10 +529,14 @@ impl Window {
             && imp.navigation_view.navigation_stack().n_items() == 1
     }
 
-    /// Whether `view` is the view selected, for the demo's check.
-    #[cfg(test)]
+    /// Whether `view` is the view selected, for the demo.
     pub(crate) fn shows_view(&self, view: &str) -> bool {
         self.imp().stack.visible_child_name().as_deref() == Some(view)
+    }
+
+    /// Turns "Show Hidden Sensors" on or off, as a click would, for the demo.
+    pub(crate) fn set_show_hidden(&self, shown: bool) {
+        self.imp().show_hidden.set_active(shown);
     }
 
     /// Whether the Test view is the view selected, whatever page is pushed over it.

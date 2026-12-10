@@ -20,10 +20,58 @@
 
 use machine::{
     Snapshot,
+    derived::{self, Offer, Pair},
     sensors::{Channel, SensorId},
 };
 
 use super::Machine;
+use crate::sensor_settings::{SensorSettings, Target};
+
+/// What the demo's sensor cases set on a machine (`Case::DerivedPower`, `Case::HiddenFan`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct SensorCases {
+    /// The derived pair: the first current and the second "CPU Core Voltage", `in11`, as the
+    /// demo's check chooses them in the dialog.
+    pub(crate) derived: Pair,
+    /// The sensor hidden: "CPU Fan".
+    pub(crate) hidden: Target,
+}
+
+/// The sensor cases of `machine`, whose facts are `snapshot`: A's only, the one machine that
+/// offers derived power.
+pub(crate) fn cases_of(machine: Machine, snapshot: &Snapshot) -> Option<SensorCases> {
+    if machine != Machine::Desktop {
+        return None;
+    }
+    let Offer::Available { currents, voltages } =
+        derived::offer(&snapshot.sensors, &snapshot.power)
+    else {
+        return None;
+    };
+    let derived = Pair {
+        current: currents.first()?.clone(),
+        voltage: voltages.iter().find(|id| id.channel == "in11")?.clone(),
+    };
+    let fan = channel_named(snapshot, "asus_wmi_sensors", "CPU Fan")?;
+    let hidden = SensorSettings::default()
+        .target(&snapshot.sensors, &fan, "")
+        .ok()?;
+    Some(SensorCases { derived, hidden })
+}
+
+/// The identity of the channel of `driver` named `name`, if one has it.
+fn channel_named(snapshot: &Snapshot, driver: &str, name: &str) -> Option<SensorId> {
+    snapshot
+        .sensors
+        .devices
+        .value()
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .filter(|device| device.driver.value().map(String::as_str) == Some(driver))
+        .flat_map(|device| device.channels.value().into_iter().flatten())
+        .find(|channel: &&Channel| channel.driver_name() == name)
+        .and_then(|channel| channel.id.clone())
+}
 
 /// The default pins of `machine`, whose facts are `snapshot`.
 pub(crate) fn pins_of(machine: Machine, snapshot: &Snapshot) -> Vec<SensorId> {
@@ -36,21 +84,9 @@ pub(crate) fn pins_of(machine: Machine, snapshot: &Snapshot) -> Vec<SensorId> {
         Machine::OlderLaptop => &[("dell_smm", "fan1")],
         Machine::Workstation | Machine::Virtual => &[],
     };
-    let devices = snapshot
-        .sensors
-        .devices
-        .value()
-        .map_or(&[][..], Vec::as_slice);
     wanted
         .iter()
-        .filter_map(|(driver, name)| {
-            devices
-                .iter()
-                .filter(|device| device.driver.value().map(String::as_str) == Some(*driver))
-                .flat_map(|device| device.channels.value().into_iter().flatten())
-                .find(|channel: &&Channel| channel.driver_name() == *name)
-                .and_then(|channel| channel.id.clone())
-        })
+        .filter_map(|(driver, name)| channel_named(snapshot, driver, name))
         .collect()
 }
 
@@ -74,5 +110,15 @@ mod tests {
         assert_eq!(channels(Machine::OlderLaptop), ["dell_smm fan1"]);
         assert!(channels(Machine::Workstation).is_empty());
         assert!(channels(Machine::Virtual).is_empty());
+    }
+
+    #[test]
+    fn only_a_has_the_sensor_cases() {
+        let cases = cases_of(Machine::Desktop, &Machine::Desktop.snapshot()).expect("A's cases");
+        assert_eq!(cases.derived.voltage.channel, "in11");
+        assert_eq!(cases.hidden.original(), "CPU Fan");
+        for machine in &Machine::ALL[1..] {
+            assert_eq!(cases_of(*machine, &machine.snapshot()), None, "{machine:?}");
+        }
     }
 }

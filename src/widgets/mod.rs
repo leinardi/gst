@@ -59,7 +59,7 @@ pub(crate) use preferences_dialog::PreferencesDialog;
 pub(crate) use quick_check_card::QuickCheckCard;
 pub(crate) use result_sections::ResultSections;
 pub(crate) use run_view::RunView;
-pub(crate) use sensors_view::SensorsView;
+pub(crate) use sensors_view::{ScrollTarget, SensorsView};
 pub(crate) use sequence_page::SequencePage;
 pub(crate) use setup_page::SetupPage;
 pub(crate) use temperature_bar::TemperatureBar;

@@ -49,6 +49,7 @@ fn the_arguments_choose_a_machine_and_a_state() {
         Some(Ok(window(Args {
             machine: Machine::Workstation,
             state: State::INTERRUPTED,
+            ..Args::default()
         })))
     );
     assert_eq!(
@@ -56,6 +57,7 @@ fn the_arguments_choose_a_machine_and_a_state() {
         Some(Ok(window(Args {
             machine: Machine::Virtual,
             state: State::IDLE,
+            ..Args::default()
         })))
     );
     assert_eq!(
@@ -87,6 +89,7 @@ fn the_arguments_ask_for_a_capture_or_its_list() {
             args: Args {
                 machine: Machine::OlderLaptop,
                 state: State::IDLE,
+                ..Args::default()
             },
             mode: Mode::Capture(Capture {
                 dir: PathBuf::from("out"),
@@ -249,4 +252,59 @@ fn states_keep_their_machine_and_their_milestone() {
     assert_eq!(shown_now, [1, 2, 3, 4, 5, 14, 15]);
     assert_eq!(State::new(16).map(State::milestone), Some(Milestone::M7));
     assert_eq!(State::new(0), None);
+}
+
+#[test]
+fn the_arguments_open_a_view_and_a_dialog() {
+    let page = |view, dialog| {
+        Some(Ok(window(Args {
+            view,
+            dialog,
+            ..Args::default()
+        })))
+    };
+    assert_eq!(
+        arguments(&args(&["demo", "--view", "sensors"]), true),
+        page(View::Sensors, None)
+    );
+    assert_eq!(
+        arguments(
+            &args(&["demo", "--view=hardware", "--dialog", "about"]),
+            true
+        ),
+        page(View::Hardware, Some(Dialog::About))
+    );
+    // The dialogs of a sensor's row open over the Sensors view; the others over the Test view.
+    assert_eq!(
+        arguments(&args(&["demo", "--dialog", "rename-sensor"]), true),
+        page(View::Sensors, Some(Dialog::RenameSensor))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--dialog=derived-power"]), true),
+        page(View::Sensors, Some(Dialog::DerivedPower))
+    );
+    for dialog in [Dialog::Preferences, Dialog::Shortcuts] {
+        assert_eq!(
+            arguments(&args(&["demo", "--dialog", dialog.id()]), true),
+            page(View::Test, Some(dialog))
+        );
+    }
+    assert_eq!(
+        arguments(
+            &args(&["demo", "--view", "hardware", "--dialog", "derived-power"]),
+            true
+        ),
+        Some(Err(ArgsError::DialogView(
+            Dialog::DerivedPower,
+            View::Hardware
+        )))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--view", "test"]), true),
+        Some(Err(ArgsError::View("test".to_owned())))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--dialog", "history"]), true),
+        Some(Err(ArgsError::Dialog("history".to_owned())))
+    );
 }

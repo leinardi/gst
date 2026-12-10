@@ -1523,11 +1523,11 @@ pointer moved while the thread is in libc, which no flip of this campaign hit).
 
 ### The demo mode
 
-`gst demo [--machine a|b|c|d|e] [--state <n>]` runs the real window on one of the five machines of
-the review (ui.md, "The machines A to E"), for building and checking the interface against them
-(`src/demo/`). Like the harness it is parsed before GTK and only a development build accepts it.
-It refuses to start unless `GSETTINGS_BACKEND=memory`, before it changes anything, so the user's
-settings are never touched:
+`gst demo [--machine a|b|c|d|e] [--state <n>] [--view <view>] [--dialog <dialog>]` runs the real
+window on one of the five machines of the review (ui.md, "The machines A to E"), for building and
+checking the interface against them (`src/demo/`). Like the harness it is parsed before GTK and
+only a development build accepts it. It refuses to start unless `GSETTINGS_BACKEND=memory`, before
+it changes anything, so the user's settings are never touched:
 
 ```bash
 GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --state 14
@@ -1616,7 +1616,21 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   adds states 1, 2 and 13 on every machine, each ready once the view shows what it read last of the
   shot's machine, with the first-start wording for state 1 and the interrupted card for state 13
   alone. M4b's run view (task 5) adds the run states 5 to 12 on every machine, each ready once its
-  scripted run stands at its moment.
+  scripted run stands at its moment. M6a (task 8) adds the demo's pages: an entry also names a
+  view (`demo::View`: Test, Sensors, Hardware) and a dialog over it (`demo::Dialog`: Derived
+  Power, Preferences, Keyboard Shortcuts, About, Rename Sensor), and checking the manifest
+  refuses any combination outside the task's table (`in_table`), such as the Derived Power dialog
+  on B, which offers no setup, or Rename on E, which has no sensor. The pages show over state 2,
+  their names put the view and the dialog after the state (`02-sensors-rename-sensor-derived-a-…`).
+  The cases `derived` and `hidden` set A's sensor settings when they are applied (derived power on
+  the VRM current and the second "CPU Core Voltage"; "CPU Fan" hidden and "Show Hidden Sensors"
+  on) and set them back, by the reset and derived power turned off, when another case is; settings
+  changed by hand stay otherwise. A page is ready once its view has drawn the shot's machine,
+  scrolled to the row it shows (the hidden sensor, the fans at zero behind "Show", the derived
+  power), and its dialog, opened once, shows what the shot asks: the power now in the Derived
+  Power dialog and "Turn Off" only with derived power, Preferences' page and the machine read.
+  `gst demo --view sensors|hardware` and `--dialog <name>` open a page by hand once the first
+  state is applied; the dialogs of a sensor's row bring the Sensors view with them.
 - **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
   `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
   states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality

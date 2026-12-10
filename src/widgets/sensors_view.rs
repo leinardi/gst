@@ -187,6 +187,9 @@ mod imp {
         pub(super) settings: OnceCell<gio::Settings>,
         /// The last view drawn, for the checks.
         pub(super) view: RefCell<Option<View>>,
+        /// Where the demo's capture scrolled the view last: the target, the frames that found it,
+        /// the last of them.
+        pub(super) scrolled_to: Cell<Option<(f64, u32, i64)>>,
     }
 
     #[glib::object_subclass]
@@ -934,13 +937,199 @@ impl SensorsView {
         self.imp().view.borrow().clone()
     }
 
-    /// The index of the first row named `name`, for the checks.
-    #[cfg(test)]
+    /// The index of the first row named `name`: the target of its menu's actions, for the demo.
     pub(crate) fn row_index(&self, name: &str) -> Option<u32> {
+        self.row_where(|row| row.name == name)
+    }
+
+    /// The index of the derived power's row, while it is set up, for the demo.
+    pub(crate) fn derived_row_index(&self) -> Option<u32> {
+        self.row_where(|row| row.kind == RowKind::Derived)
+    }
+
+    fn row_where(&self, found: impl Fn(&RowView) -> bool) -> Option<u32> {
         let targets = self.imp().targets.borrow();
-        let index = targets.iter().position(|row| row.name == name)?;
+        let index = targets.iter().position(found)?;
         u32::try_from(index).ok()
     }
+
+    /// Scrolls the view to `target`, for the demo's capture; true once it is there and the last
+    /// [`SETTLED_FRAMES`] frames found the same place, as the run view's scroll
+    /// (`TestView::scroll_run_view`).
+    pub(crate) fn scroll_to(&self, target: ScrollTarget<'_>) -> bool {
+        let imp = self.imp();
+        let Some(scrolled) = imp
+            .groups
+            .ancestor(gtk::ScrolledWindow::static_type())
+            .and_downcast::<gtk::ScrolledWindow>()
+        else {
+            return false;
+        };
+        let policy = if target == ScrollTarget::Top {
+            gtk::PolicyType::Automatic
+        } else {
+            gtk::PolicyType::External
+        };
+        // Setting the policy queues a new layout even when it is the same.
+        if scrolled.policy().1 != policy {
+            scrolled.set_vscrollbar_policy(policy);
+        }
+        let adjustment = scrolled.vadjustment();
+        let end = (adjustment.upper() - adjustment.page_size()).max(0.0);
+        let row = match target {
+            ScrollTarget::Top => return self.settle_scroll(&adjustment, 0.0),
+            // A row, or one of the fans at zero while they are shown, below their summary.
+            ScrollTarget::Row(name) => self.list_row(|group| {
+                group
+                    .rows
+                    .iter()
+                    .position(|row| row.name == name)
+                    .map(|index| index + 1)
+                    .or_else(|| {
+                        let zero = group.zero.as_ref()?;
+                        zero.rows
+                            .iter()
+                            .position(|row| row.name == name)
+                            .map(|index| group.rows.len() + 2 + index)
+                    })
+            }),
+            ScrollTarget::DerivedPower => self.list_row(|group| {
+                group
+                    .rows
+                    .iter()
+                    .position(|row| row.kind == RowKind::Derived)
+                    .map(|index| index + 1)
+            }),
+            ScrollTarget::FansAtZero => {
+                self.list_row(|group| group.zero.as_ref().map(|_| group.rows.len() + 1))
+            }
+        };
+        let Some(row) = row.filter(|row| row.height() > 0) else {
+            return false;
+        };
+        // The content inside the viewport, which scrolls with it: a point on the viewport itself
+        // moves as the view scrolls.
+        let Some(content) =
+            scrolled
+                .child()
+                .and_then(|child| match child.downcast::<gtk::Viewport>() {
+                    Ok(viewport) => viewport.child(),
+                    Err(child) => Some(child),
+                })
+        else {
+            return false;
+        };
+        let Some(point) = row.compute_point(&content, &gtk::graphene::Point::zero()) else {
+            return false;
+        };
+        // The row a third of the way down, with the rows above it for context.
+        let target = f64::from(point.y()) - adjustment.page_size() / 3.0;
+        self.settle_scroll(&adjustment, target.clamp(0.0, end))
+    }
+
+    /// The row of the list of the first group for which `index` gives one: its index in the
+    /// group's list, whose first row is the header.
+    fn list_row(&self, index: impl Fn(&GroupView) -> Option<usize>) -> Option<gtk::ListBoxRow> {
+        let imp = self.imp();
+        let (group, row) = imp
+            .view
+            .borrow()
+            .as_ref()?
+            .groups
+            .iter()
+            .enumerate()
+            .find_map(|(position, group)| index(group).map(|row| (position, row)))?;
+        let mut child = imp.groups.first_child();
+        for _ in 0..group {
+            child = child.and_then(|child| child.next_sibling());
+        }
+        child?
+            .last_child()
+            .and_downcast::<gtk::ListBox>()?
+            .row_at_index(i32::try_from(row).ok()?)
+    }
+
+    /// Scrolls `adjustment` to `target`; true once it is there and the last [`SETTLED_FRAMES`]
+    /// frames found the same target.
+    fn settle_scroll(&self, adjustment: &gtk::Adjustment, target: f64) -> bool {
+        let frame = self.frame_clock().map_or(0, |clock| clock.frame_counter());
+        let scrolled_to = &self.imp().scrolled_to;
+        let frames = match scrolled_to.get() {
+            Some((last, frames, last_frame)) if (last - target).abs() <= 0.5 => {
+                if frame == last_frame {
+                    frames
+                } else {
+                    frames + 1
+                }
+            }
+            Some(_) | None => 1,
+        };
+        scrolled_to.set(Some((target, frames, frame)));
+        self.queue_draw();
+        if (adjustment.value() - target).abs() > 0.5 {
+            adjustment.set_value(target);
+            return false;
+        }
+        frames >= SETTLED_FRAMES
+    }
+
+    /// Whether the view has drawn the machine of `source`, for the demo's capture.
+    pub(crate) fn shows(&self, source: &Arc<MachineSource>) -> bool {
+        let imp = self.imp();
+        imp.view.borrow().is_some()
+            && imp
+                .machine
+                .borrow()
+                .as_ref()
+                .is_some_and(|machine| Arc::ptr_eq(&machine.source, source))
+    }
+
+    /// Shows the fans at zero of every device that has some ("Show"), or of none, for the demo's
+    /// capture; whether the view drawn already showed them so. Showing needs a view drawn with
+    /// such a device.
+    pub(crate) fn show_fans_at_zero(&self, shown: bool) -> bool {
+        let imp = self.imp();
+        let keys: std::collections::BTreeSet<String> = if shown {
+            let view = imp.view.borrow();
+            let Some(view) = view.as_ref() else {
+                return false;
+            };
+            let keys: std::collections::BTreeSet<String> = view
+                .groups
+                .iter()
+                .filter(|group| group.zero.is_some())
+                .map(|group| group.key.clone())
+                .collect();
+            if keys.is_empty() {
+                return false;
+            }
+            keys
+        } else {
+            std::collections::BTreeSet::new()
+        };
+        if *imp.open_fans.borrow() == keys {
+            return true;
+        }
+        imp.open_fans.replace(keys);
+        self.refresh();
+        false
+    }
+}
+
+/// How many frames in a row have to find the view at its scroll target before a shot is taken.
+const SETTLED_FRAMES: u32 = 4;
+
+/// Where the demo's capture scrolls the view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum ScrollTarget<'name> {
+    /// Its top.
+    Top,
+    /// The first row named so.
+    Row(&'name str),
+    /// The summary of the first device's fans at zero.
+    FansAtZero,
+    /// The derived power's row, while it is set up.
+    DerivedPower,
 }
 
 /// A label of `text`, in the placeholder style when it says why there is no value.

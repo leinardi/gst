@@ -339,8 +339,7 @@ impl DerivedPowerDialog {
         self.imp().voltage.set_selected(voltage);
     }
 
-    /// "Derived power now" as shown, for the checks.
-    #[cfg(test)]
+    /// "Derived power now" as shown, for the checks and the demo's capture.
     pub(crate) fn now_text(&self) -> String {
         self.imp()
             .now
@@ -349,8 +348,7 @@ impl DerivedPowerDialog {
             .unwrap_or_default()
     }
 
-    /// Whether "Turn Off" is shown, for the checks.
-    #[cfg(test)]
+    /// Whether "Turn Off" is shown, for the checks and the demo's capture.
     pub(crate) fn offers_turn_off(&self) -> bool {
         self.imp().turn_off.is_visible()
     }

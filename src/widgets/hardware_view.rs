@@ -651,6 +651,11 @@ impl HardwareView {
         found
     }
 
+    /// Whether the view has drawn the machine of `source`, for the demo's capture.
+    pub(crate) fn shows(&self, source: &Arc<MachineSource>) -> bool {
+        self.imp().view.borrow().is_some() && self.cached(source).is_some()
+    }
+
     /// The last view drawn.
     #[cfg(test)]
     pub(crate) fn view(&self) -> Option<View> {

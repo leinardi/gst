@@ -87,6 +87,12 @@ pub(crate) struct DemoMode {
     capture_started: Cell<bool>,
     /// Whether the capture failed, so that the process exits with 1.
     capture_failed: Cell<bool>,
+    /// What the sensor cases set on A, read with the sensor settings.
+    sensor_cases: std::cell::RefCell<Option<demo::pins::SensorCases>>,
+    /// The case whose sensor settings are in place: `Case::Plain` when the demo set none.
+    sensor_case: Cell<Case>,
+    /// Whether the page of `--view` and `--dialog` was opened: once, on the first state.
+    page_opened: Cell<bool>,
 }
 
 mod imp {
@@ -258,6 +264,9 @@ impl Application {
                 writers: Arc::default(),
                 capture_started: Cell::new(false),
                 capture_failed: Cell::new(false),
+                sensor_cases: std::cell::RefCell::new(None),
+                sensor_case: Cell::new(Case::Plain),
+                page_opened: Cell::new(false),
             })
             .ok();
         app
@@ -462,27 +471,31 @@ impl Application {
             self,
             async move {
                 let open = move || {
-                    let pins = recordings
-                        .iter()
-                        .filter_map(|(machine, dir)| {
-                            let root = demo::load(dir)
-                                .inspect_err(|error| tracing::warn!("Demo: {error}"))
-                                .ok()?;
-                            Some(demo::pins::pins_of(
-                                *machine,
-                                &machine::Snapshot::read(&root),
-                            ))
-                        })
-                        .flatten()
-                        .collect();
-                    Store::open(path, pins)
+                    let mut pins = Vec::new();
+                    let mut cases = None;
+                    for (machine, dir) in &recordings {
+                        let Some(root) = demo::load(dir)
+                            .inspect_err(|error| tracing::warn!("Demo: {error}"))
+                            .ok()
+                        else {
+                            continue;
+                        };
+                        let snapshot = machine::Snapshot::read(&root);
+                        pins.extend(demo::pins::pins_of(*machine, &snapshot));
+                        cases = cases.or_else(|| demo::pins::cases_of(*machine, &snapshot));
+                    }
+                    (Store::open(path, pins), cases)
                 };
-                if let Ok(store) = gio::spawn_blocking(open).await {
+                if let Ok((store, cases)) = gio::spawn_blocking(open).await {
                     if let Some(conditions) = app.conditions() {
                         conditions.set_derived_pair(store.settings().derived());
                     }
                     app.imp().sensor_settings.replace(Some(store));
                     app.emit_by_name::<()>("sensor-settings-changed", &[]);
+                    if let Some(demo) = app.imp().demo.get() {
+                        demo.sensor_cases.replace(cases);
+                        app.apply_demo_sensors(demo.controls.case_value());
+                    }
                 } else {
                     tracing::error!("Reading the sensor settings panicked");
                 }
