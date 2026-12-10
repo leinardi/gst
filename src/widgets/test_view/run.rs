@@ -416,11 +416,16 @@ impl TestView {
         else {
             return false;
         };
-        scrolled.set_vscrollbar_policy(if to == ScrollTo::Top {
+        let policy = if to == ScrollTo::Top {
             gtk::PolicyType::Automatic
         } else {
             gtk::PolicyType::External
-        });
+        };
+        // Setting the policy queues a new layout even when it is the same, and a widget waiting
+        // for its layout draws nothing: a shot polled just before its capture must not.
+        if scrolled.policy().1 != policy {
+            scrolled.set_vscrollbar_policy(policy);
+        }
         let adjustment = scrolled.vadjustment();
         let end = (adjustment.upper() - adjustment.page_size()).max(0.0);
         let card: gtk::Widget = match to {

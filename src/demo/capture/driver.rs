@@ -17,7 +17,9 @@
 // the shots are named at run time here, so their names are owned.
 
 //! The order of the capture, without GTK: set a shot up, poll until it is ready, wait for
-//! frames, capture, and go on; or fail, naming the shot and the condition.
+//! frames, poll it once more and capture it if it is still ready (else poll until it is, and wait
+//! again), and go on; a capture that drew nothing is polled again too. Or fail, naming the shot
+//! and the condition.
 
 use std::time::Duration;
 
@@ -81,14 +83,27 @@ enum State {
         index: usize,
         since: Duration,
     },
-    /// Shot `index` is ready; `left` frames still to come.
+    /// Shot `index`, set up at `since`, is ready; `left` frames still to come; `confirmed`
+    /// once it was found still ready after them.
     Frames {
         index: usize,
+        since: Duration,
         left: u32,
+        confirmed: bool,
     },
-    /// Shot `index` is being captured.
+    /// The frames of shot `index` have passed: it is polled once more, since something may have
+    /// changed it meanwhile (a layout that moved a scrolled view, say). Still ready, it is
+    /// captured after as many frames again, once what the poll itself changed is laid out: a
+    /// tick comes before its frame's layout, so a capture at the first tick would find the
+    /// widgets the poll changed waiting for theirs, and drawing nothing.
+    Confirming {
+        index: usize,
+        since: Duration,
+    },
+    /// Shot `index`, set up at `since`, is being captured.
     Capturing {
         index: usize,
+        since: Duration,
     },
     Finished,
 }
@@ -140,7 +155,9 @@ impl Driver {
                 Ok(()) => {
                     self.state = State::Frames {
                         index,
+                        since,
                         left: FRAMES_BEFORE_CAPTURE,
+                        confirmed: false,
                     };
                     Action::WaitFrame
                 }
@@ -152,20 +169,51 @@ impl Driver {
                 }
                 Err(_) => Action::Poll(index),
             },
-            (State::Frames { index, left }, Input::Frame) => {
-                if left <= 1 {
-                    self.state = State::Capturing { index };
-                    Action::Capture(index)
-                } else {
+            (
+                State::Frames {
+                    index,
+                    since,
+                    left,
+                    confirmed,
+                },
+                Input::Frame,
+            ) => {
+                if left > 1 {
                     self.state = State::Frames {
                         index,
+                        since,
                         left: left - 1,
+                        confirmed,
                     };
                     Action::WaitFrame
+                } else if confirmed {
+                    self.state = State::Capturing { index, since };
+                    Action::Capture(index)
+                } else {
+                    self.state = State::Confirming { index, since };
+                    Action::Poll(index)
                 }
             }
+            (State::Confirming { index, since }, Input::Polled(Ok(()))) => {
+                self.state = State::Frames {
+                    index,
+                    since,
+                    left: FRAMES_BEFORE_CAPTURE,
+                    confirmed: true,
+                };
+                Action::WaitFrame
+            }
+            // No longer ready, or captured blank: polled again from where it was set up, so its
+            // timeout still holds.
+            (
+                State::Confirming { index, since } | State::Capturing { index, since },
+                Input::Polled(Err(condition)),
+            ) => {
+                self.state = State::Polling { index, since };
+                self.next(Input::Polled(Err(condition)), elapsed)
+            }
             (State::Frames { .. }, Input::Idle) => Action::WaitFrame,
-            (State::Capturing { index }, Input::Captured) => self.set_up(index + 1, elapsed),
+            (State::Capturing { index, .. }, Input::Captured) => self.set_up(index + 1, elapsed),
             (state, input) => panic!("capture driver: {input:?} cannot come in {state:?}"),
         }
     }
@@ -188,7 +236,8 @@ impl Driver {
         match self.state {
             State::Polling { index, .. }
             | State::Frames { index, .. }
-            | State::Capturing { index } => Some(index),
+            | State::Confirming { index, .. }
+            | State::Capturing { index, .. } => Some(index),
             State::NotStarted | State::Finished => None,
         }
     }

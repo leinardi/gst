@@ -234,7 +234,16 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
             == Some(shot.machine),
         "the conditions read the shot's machine",
     )?;
+    // A window whose content is not yet mapped and laid out at the window's size draws its
+    // background alone.
     let (width, height) = shot.width.size();
+    check(
+        window.is_mapped()
+            && window.content().is_some_and(|content| {
+                content.is_mapped() && content.width() == width && content.height() == height
+            }),
+        "the window's content is mapped and laid out at the shot's size",
+    )?;
     check(
         window.width() == width && window.height() == height,
         "the window has the shot's size",
@@ -249,12 +258,25 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         return run_view_ready(shot, app, window);
     }
     match shot.state.setup_kind_on(shot.machine) {
-        None if shot.state.shows_sequence() => check(
-            window
-                .sequence_page()
-                .is_some_and(|page| page.title() == "Undervolt Check" && !page.total().is_empty()),
-            "the page of Undervolt Check is shown",
-        )?,
+        None if shot.state.shows_sequence() => {
+            let page = window.sequence_page();
+            check(
+                page.as_ref().is_some_and(|page| {
+                    page.title() == "Undervolt Check" && !page.total().is_empty()
+                }),
+                "the page of Undervolt Check is shown",
+            )?;
+            // A page pushed takes the focus into its name, but not every time by the shot's
+            // frames: the shot shows it with the focus, the same every time.
+            if let Some(name) = page.map(|page| page.name_row().upcast::<gtk::Widget>()) {
+                let focused = gtk::prelude::GtkWindowExt::focus(window)
+                    .is_some_and(|focus| focus == name || focus.is_ancestor(&name));
+                if !focused {
+                    name.grab_focus();
+                    return Err("the name of the sequence has the focus");
+                }
+            }
+        }
         None => check(window.shows_base(), "the Test view's main page is shown")?,
         Some(kind) => {
             let page = window.setup_page();
@@ -441,16 +463,7 @@ impl Runner {
     /// Polls the shot, or reports a frame wait idle.
     fn on_timer(&self) -> glib::ControlFlow {
         match self.waiting.get() {
-            Waiting::Poll(index) => {
-                let (Some(app), Some(window)) = (self.app.upgrade(), self.window.upgrade()) else {
-                    return glib::ControlFlow::Break;
-                };
-                let readiness = match self.shots[index].shot() {
-                    Some(shot) => ready(shot, &app, &window),
-                    None => Err(NEVER_READY_CONDITION),
-                };
-                self.feed(Input::Polled(readiness));
-            }
+            Waiting::Poll(index) => return self.poll(index),
             Waiting::Frame => self.feed(Input::Idle),
             Waiting::Finished => return glib::ControlFlow::Break,
         }
@@ -464,6 +477,19 @@ impl Runner {
             Waiting::Poll(_) => {}
             Waiting::Finished => return glib::ControlFlow::Break,
         }
+        glib::ControlFlow::Continue
+    }
+
+    /// Polls shot `index` and passes the answer on.
+    fn poll(&self, index: usize) -> glib::ControlFlow {
+        let (Some(app), Some(window)) = (self.app.upgrade(), self.window.upgrade()) else {
+            return glib::ControlFlow::Break;
+        };
+        let readiness = match self.shots[index].shot() {
+            Some(shot) => ready(shot, &app, &window),
+            None => Err(NEVER_READY_CONDITION),
+        };
+        self.feed(Input::Polled(readiness));
         glib::ControlFlow::Continue
     }
 
@@ -490,8 +516,13 @@ impl Runner {
                 Action::Capture(index) => {
                     let name = self.shots[index].name();
                     match capture(&window, &self.dir, &name) {
-                        Ok(()) => {
+                        Ok(Captured::Saved) => {
                             input = Input::Captured;
+                            continue;
+                        }
+                        Ok(Captured::Blank) => {
+                            tracing::info!("Capture: {name} drew nothing yet, polled again");
+                            input = Input::Polled(Err(BLANK_CONDITION));
                             continue;
                         }
                         Err(message) => {
@@ -517,18 +548,69 @@ impl Runner {
     }
 }
 
-/// Saves `window` as `<dir>/<name>.png`.
-fn capture(window: &Window, dir: &Path, name: &str) -> Result<(), String> {
+/// The condition of a capture that drew nothing.
+const BLANK_CONDITION: &str = "the window drew its content";
+
+/// What a capture did.
+enum Captured {
+    /// The shot is saved.
+    Saved,
+    /// The window drew its background alone, as it can in the first frames after the start: the
+    /// shot is not saved.
+    Blank,
+}
+
+/// Saves `window` as `<dir>/<name>.png`, unless it drew nothing yet.
+fn capture(window: &Window, dir: &Path, name: &str) -> Result<Captured, String> {
     let scale = window.scale_factor();
     if scale != 1 {
         return Err(format!(
             "shot {name}: the window's scale factor is {scale}, not 1"
         ));
     }
+    let texture = render(window).map_err(|error| format!("shot {name}: {error}"))?;
+    if is_blank(&texture) {
+        return Ok(Captured::Blank);
+    }
     let path = dir.join(format!("{name}.png"));
-    save_png(window, &path).map_err(|error| format!("shot {name}: {error}"))?;
+    save(&texture, &path).map_err(|error| format!("shot {name}: {error}"))?;
     tracing::info!("Capture: saved {}", path.display());
-    Ok(())
+    Ok(Captured::Saved)
+}
+
+/// Whether the window inside `texture`, its rounded corners left out, is one colour: it drew its
+/// background and nothing on it.
+fn is_blank(texture: &gdk::Texture) -> bool {
+    let (Ok(width), Ok(height)) = (
+        usize::try_from(texture.width()),
+        usize::try_from(texture.height()),
+    ) else {
+        return false;
+    };
+    let stride = width * 4;
+    let mut pixels = vec![0; stride * height];
+    texture.download(&mut pixels, stride);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the margin and the radius are small positive constants"
+    )]
+    let inset = (SHADOW_MARGIN + CORNER_RADIUS) as usize;
+    if width <= 2 * inset || height <= 2 * inset {
+        return false;
+    }
+    let first = pixels[inset * stride + inset * 4..]
+        .as_chunks::<4>()
+        .0
+        .first()
+        .copied();
+    (inset..height - inset).all(|row| {
+        pixels[row * stride + inset * 4..row * stride + (width - inset) * 4]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| Some(*pixel) == first)
+    })
 }
 
 /// The window's corner radius, libadwaita's `--window-radius`: the headless compositor shows the
@@ -542,8 +624,23 @@ const SHADOW_MARGIN: f32 = 32.0;
 const SHADOW: [(f32, f32, f32); 3] = [(0.15, 5.0, 14.0), (0.10, 2.0, 5.0), (0.05, 1.0, 0.0)];
 
 /// Renders `window` as it is now, with rounded corners and libadwaita's window shadow on a
-/// transparent margin, with the window's own renderer, and saves it to `path`.
+/// transparent margin, with the window's own renderer, and saves it to `path`: the demo check's
+/// shots.
+#[cfg(test)]
 pub(super) fn save_png(window: &Window, path: &Path) -> Result<(), String> {
+    save(&render(window)?, path)
+}
+
+/// Saves `texture` to `path` as a PNG.
+fn save(texture: &gdk::Texture, path: &Path) -> Result<(), String> {
+    texture
+        .save_to_png(path)
+        .map_err(|error| format!("cannot save {}: {error}", path.display()))
+}
+
+/// Renders `window` as it is now, with rounded corners and libadwaita's window shadow on a
+/// transparent margin, with the window's own renderer.
+fn render(window: &Window) -> Result<gdk::Texture, String> {
     #[expect(
         clippy::cast_precision_loss,
         reason = "a window is a few thousand pixels at most, exact in an f32"
@@ -582,10 +679,7 @@ pub(super) fn save_png(window: &Window, path: &Path) -> Result<(), String> {
         .renderer()
         .ok_or_else(|| "the window has no renderer".to_owned())?;
     let viewport = graphene::Rect::new(0.0, 0.0, width + 2.0 * margin, height + 2.0 * margin);
-    let texture: gdk::Texture = renderer.render_texture(node, Some(&viewport));
-    texture
-        .save_to_png(path)
-        .map_err(|error| format!("cannot save {}: {error}", path.display()))
+    Ok(renderer.render_texture(node, Some(&viewport)))
 }
 
 #[cfg(test)]
