@@ -32,7 +32,9 @@ Each `.dc.html` file is a design component: an `<x-dc>` template followed by a s
 
 Exported on 2026-12-02 from the design canvas "GST prototype", and again on 2026-12-03 after a
 revision that built the decisions of
-[`docs/internal/ui.md`](../../docs/internal/ui.md#decisions-on-the-gaps). The files are
+[`docs/internal/ui.md`](../../docs/internal/ui.md#decisions-on-the-gaps), and again on 2026-12-12
+after the loading states, the page without test engines and the "Animations" review switch were
+aligned with the application (ui.md, "Loading"). The files are
 byte-identical to the
 canvas, with one exception: `Main.dc.html` refers to the application icon as
 `assets/c227fe26cde2eb1e56347caf2cfc4f8a.svg`, where the canvas has
