@@ -123,6 +123,21 @@ pub enum CoreKinds {
     },
 }
 
+impl CoreKinds {
+    /// The logical CPUs of the efficiency cores, on a processor with two kinds; else none.
+    #[must_use]
+    pub fn efficiency_cpus(&self) -> BTreeSet<u32> {
+        match self {
+            Self::Uniform => BTreeSet::new(),
+            Self::Hybrid { efficiency, .. } => efficiency.iter().collect(),
+            Self::ByClock { groups } => match groups.as_slice() {
+                [_, slow] => slow.cpus.iter().collect(),
+                _ => BTreeSet::new(),
+            },
+        }
+    }
+}
+
 /// The logical CPUs of one highest clock.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClockGroup {

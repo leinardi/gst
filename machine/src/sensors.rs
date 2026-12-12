@@ -332,6 +332,26 @@ fn device_path(root: &Root, dir: &str) -> Reading<String> {
     Reading::Value(parent.strip_suffix("/hwmon").unwrap_or(parent).to_owned())
 }
 
+impl ChannelKind {
+    /// The kind of the channel named `channel` (`temp1`, `in0`); none for a name of no kind.
+    #[must_use]
+    pub fn of_channel(channel: &str) -> Option<Self> {
+        let prefix = channel.trim_end_matches(|character: char| character.is_ascii_digit());
+        if prefix.len() == channel.len() {
+            return None;
+        }
+        [
+            Self::Temperature,
+            Self::Fan,
+            Self::Voltage,
+            Self::Current,
+            Self::Power,
+        ]
+        .into_iter()
+        .find(|kind| self::prefix(*kind) == prefix)
+    }
+}
+
 const fn prefix(kind: ChannelKind) -> &'static str {
     match kind {
         ChannelKind::Temperature => "temp",
