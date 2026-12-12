@@ -39,7 +39,9 @@ pub struct Summary {
 }
 
 impl Summary {
-    fn new(value: i64) -> Self {
+    /// The summary of one value.
+    #[must_use]
+    pub fn new(value: i64) -> Self {
         Self {
             min: value,
             max: value,
@@ -48,7 +50,8 @@ impl Summary {
         }
     }
 
-    fn add(&mut self, value: i64) {
+    /// Adds a value.
+    pub fn add(&mut self, value: i64) {
         self.min = self.min.min(value);
         self.max = self.max.max(value);
         self.sum += i128::from(value);

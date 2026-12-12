@@ -334,6 +334,7 @@ impl StressRun {
             .as_deref()
             .map(MapFrame::efficiency)
             .unwrap_or_default();
+        let sensors = outline.sensors.clone();
         imp.outline.replace(outline);
         imp.titles.replace(
             setup
@@ -347,9 +348,14 @@ impl StressRun {
             return;
         };
         let (sender, receiver) = async_channel::unbounded();
-        let started = runner::start(number, runner, efficiency, stop, move |message| {
-            sender.send_blocking(message).is_ok()
-        });
+        let started = runner::start(
+            number,
+            runner,
+            efficiency,
+            sensors.as_ref(),
+            stop,
+            move |message| sender.send_blocking(message).is_ok(),
+        );
         if let Err(error) = started {
             tracing::error!("The run's threads could not be started: {error}");
             self.finish(End::Failed(verdict::start_failed_body(

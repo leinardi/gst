@@ -18,29 +18,42 @@
 
 use std::collections::BTreeMap;
 
+use std::time::Duration;
+
 use engine::{
+    record::{PowerSource, RunSensors, Why},
     safety::{self, Limit, LimitSource, Safety},
     state::{Layout, Phase, RunState},
     test::Kind,
 };
-use machine::sensors::{ChannelKind, SensorId};
+use machine::{
+    derived,
+    sensors::{ChannelKind, SensorId},
+};
 
 use crate::{
     cpu_map::CoreKind,
     run::{Line, Snapshot},
-    run_view_model::map::MapFrame,
+    run_view_model::{graph, map::MapFrame},
+    sensor_names::{self, Named},
+    sensor_settings::SensorSettings,
+    sensors_view_model::format_value,
     words::{
         format::TemperatureUnit,
         run::{
             cards::{self as words, MemoryValue, PowerNote},
             temperature,
         },
+        sensors::derived_power,
         setup::device_title,
     },
 };
 
-/// Graphics drivers: their power is the card's, not the processor's.
-const GRAPHICS_DRIVERS: [&str; 5] = ["amdgpu", "nouveau", "i915", "xe", "radeon"];
+/// How many columns a sparkline of the pinned sensors card has.
+pub(crate) const SPARK_COLUMNS: usize = 60;
+
+/// The time a live sparkline shows.
+const SPARK_LIVE: Duration = Duration::from_mins(5);
 
 /// What the cards of a run are drawn on, made once a run with its outline.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -54,6 +67,12 @@ pub(crate) struct CardsFrame {
     pub(crate) stop: Option<Limit>,
     /// A real power sensor: its identity, its name and its device's title.
     pub(crate) power: Option<(SensorId, String, String)>,
+    /// The derived power the run measures.
+    pub(crate) derived: Option<DerivedFrame>,
+    /// Whether derived power could have been set up for the run and was not.
+    pub(crate) derivable: bool,
+    /// The run's pinned sensors, in the order they were pinned.
+    pub(crate) pinned: Vec<PinnedFrame>,
     /// What the machine says of its power where no sensor measures it.
     pub(crate) power_note: PowerNote,
     /// Whether the processor counts its throttling (B, C).
@@ -65,8 +84,44 @@ pub(crate) struct CardsFrame {
 }
 
 impl CardsFrame {
-    /// The frame of the machine `snapshot` describes, for a run with the safety `safety`.
-    pub(crate) fn new(snapshot: &machine::Snapshot, safety: &Safety) -> Self {
+    /// The frame with the user's names for its sensors (rule 5): the package's and the power
+    /// sensor's. A name is the user's at the time the card is drawn, so a rename shows at once.
+    pub(crate) fn named(&self, settings: &SensorSettings) -> Self {
+        let mut named = self.clone();
+        for (id, name) in &mut named.package {
+            if let Some(user) = settings.name(id) {
+                user.clone_into(name);
+            }
+        }
+        if let Some((id, name, _)) = &mut named.power
+            && let Some(user) = settings.name(id)
+        {
+            user.clone_into(name);
+        }
+        if let Some(derived) = &mut named.derived {
+            derived.current = derived.current.named(settings);
+            derived.voltage = derived.voltage.named(settings);
+            derived.name = settings.name(&derived::sensor_id()).map(str::to_owned);
+        }
+        let inputs = named.derived.as_ref().map(DerivedFrame::inputs);
+        for pinned in &mut named.pinned {
+            if pinned.line == Line::Derived {
+                pinned.name = named
+                    .derived
+                    .as_ref()
+                    .and_then(|derived| derived.name.clone())
+                    .unwrap_or_else(derived_power);
+                pinned.device = inputs.clone().unwrap_or_default();
+            } else if let Some(user) = settings.name(&pinned.id) {
+                user.clone_into(&mut pinned.name);
+            }
+        }
+        named
+    }
+
+    /// The frame of the machine `snapshot` describes, for a run with the safety `safety` and the
+    /// sensors `sensors` (rule 4).
+    pub(crate) fn new(snapshot: &machine::Snapshot, safety: &Safety, sensors: &RunSensors) -> Self {
         let channels: Vec<(String, &machine::sensors::Channel)> = snapshot
             .sensors
             .devices
@@ -124,17 +179,32 @@ impl CardsFrame {
                 .map(|(id, name, _)| (id.clone(), name.clone()))
                 .collect()
         });
-        let power = channels.iter().find_map(|(driver, channel)| {
-            let id = channel.id.as_ref()?;
-            (channel.kind == ChannelKind::Power && !GRAPHICS_DRIVERS.contains(&driver.as_str()))
-                .then(|| (id.clone(), name(channel), device_title(driver)))
-        });
+        // The run's power source, decided at its start (machine::derived::eligible_power).
+        let power = match &sensors.power {
+            PowerSource::Measured(id) => channels
+                .iter()
+                .find(|(_, channel)| channel.id.as_ref() == Some(id))
+                .map(|(driver, channel)| (id.clone(), name(channel), device_title(driver))),
+            PowerSource::Derived(_) | PowerSource::NotMeasured(_) => None,
+        };
+        let derived = match &sensors.power {
+            PowerSource::Derived(pair) => Some(DerivedFrame {
+                current: Named::of(&snapshot.sensors, &pair.current),
+                voltage: Named::of(&snapshot.sensors, &pair.voltage),
+                name: None,
+            }),
+            PowerSource::Measured(_) | PowerSource::NotMeasured(_) => None,
+        };
+        let pinned = pinned_frames(&snapshot.sensors, &sensors.pinned, derived.as_ref());
         let has_sensors = !channels.is_empty();
         Self {
             package,
             reported: safety::reported_limit(&snapshot.sensors, &safety.temperatures),
             stop: safety.limit,
             power,
+            derived,
+            derivable: sensors.power == PowerSource::NotMeasured(Why::Derivable),
+            pinned,
             power_note: power_note(&snapshot.power, has_sensors),
             counts_throttling: snapshot
                 .counters
@@ -170,6 +240,78 @@ impl CardsFrame {
             (stop, None) => stop,
         }
     }
+}
+
+/// The derived power of a run: its inputs, as the snapshot and the user name them.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct DerivedFrame {
+    /// The current input.
+    pub(crate) current: Named,
+    /// The voltage input.
+    pub(crate) voltage: Named,
+    /// The user's name for the derived power, if any.
+    pub(crate) name: Option<String>,
+}
+
+impl DerivedFrame {
+    /// "CPU VRM Output Current (curr1) × CPU Core Voltage (in0)".
+    pub(crate) fn inputs(&self) -> String {
+        sensor_names::pair_text(&self.current, &self.voltage)
+    }
+
+    /// Its name: the user's, else "Derived power".
+    pub(crate) fn name(&self) -> String {
+        self.name.clone().unwrap_or_else(derived_power)
+    }
+}
+
+/// A pinned sensor of a run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct PinnedFrame {
+    /// Its identity.
+    pub(crate) id: SensorId,
+    /// The series that follows it.
+    pub(crate) line: Line,
+    /// Its kind.
+    pub(crate) kind: ChannelKind,
+    /// Its name.
+    pub(crate) name: String,
+    /// Its device's title; for the derived power, its inputs.
+    pub(crate) device: String,
+}
+
+/// The run's pinned sensors `pinned` on a machine whose sensors are `sensors`; the derived
+/// power only with `derived`.
+fn pinned_frames(
+    sensors: &machine::sensors::Sensors,
+    pinned: &[SensorId],
+    derived: Option<&DerivedFrame>,
+) -> Vec<PinnedFrame> {
+    let derived_id = derived::sensor_id();
+    pinned
+        .iter()
+        .filter_map(|id| {
+            if *id == derived_id {
+                let derived = derived?;
+                return Some(PinnedFrame {
+                    id: id.clone(),
+                    line: Line::Derived,
+                    kind: ChannelKind::Power,
+                    name: derived.name(),
+                    device: derived.inputs(),
+                });
+            }
+            let named = Named::of(sensors, id);
+            let kind = named.kind?;
+            Some(PinnedFrame {
+                id: id.clone(),
+                line: Line::Sensor(kind, id.clone()),
+                kind,
+                name: named.name,
+                device: named.device,
+            })
+        })
+        .collect()
 }
 
 /// What a machine says of its power: a laptop (a system battery) tells the limits of its
@@ -214,24 +356,51 @@ pub(crate) struct Part {
     pub(crate) placeholder: bool,
     /// The dimmed line under it; empty: none.
     pub(crate) line: String,
+    /// A tag beside the label: "Derived".
+    pub(crate) tag: Option<String>,
+    /// A button under the line: its label and the action it activates.
+    pub(crate) button: Option<(String, &'static str)>,
 }
 
+/// The action that opens the Derived Power dialog.
+pub(crate) const DERIVED_POWER_ACTION: &str = "win.derived-power";
+
 impl Part {
-    fn value(label: String, value: String, line: String) -> Self {
+    const fn value(label: String, value: String, line: String) -> Self {
         Self {
             label,
             value,
             placeholder: false,
             line,
+            tag: None,
+            button: None,
         }
     }
 
-    fn placeholder(label: String, value: String, line: String) -> Self {
+    const fn placeholder(label: String, value: String, line: String) -> Self {
         Self {
             label,
             value,
             placeholder: true,
             line,
+            tag: None,
+            button: None,
+        }
+    }
+
+    /// The same with `tag` beside its label.
+    fn with_tag(self, tag: String) -> Self {
+        Self {
+            tag: Some(tag),
+            ..self
+        }
+    }
+
+    /// The same with a button `label` that activates `action`.
+    fn with_button(self, label: String, action: &'static str) -> Self {
+        Self {
+            button: Some((label, action)),
+            ..self
         }
     }
 }
@@ -279,15 +448,33 @@ pub(crate) struct MemoryCard {
     pub(crate) values: Vec<Part>,
 }
 
+/// A row of the pinned sensors card.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct PinnedRow {
+    /// The sensor's name.
+    pub(crate) name: String,
+    /// Its device's title; for the derived power, its inputs.
+    pub(crate) device: String,
+    /// Its value now, or its highest in a result; or "No value right now".
+    pub(crate) value: String,
+    /// Whether the value is a placeholder.
+    pub(crate) placeholder: bool,
+    /// Its sparkline: per column, the lowest and the highest value scaled from 0 (the lowest
+    /// shown) to 1 (the highest), none where there is no value.
+    pub(crate) spark: Vec<Option<(f64, f64)>>,
+}
+
 /// The pinned sensors card, or the note of a machine without sensors.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Pinned {
-    /// The card: its caption and its hint.
+    /// The card: its caption, its hint and its rows.
     Card {
         /// "Last 5 minutes", "Whole run · highest value".
         caption: String,
         /// The hint with nothing pinned.
         hint: String,
+        /// A row per pinned sensor, in the order they were pinned.
+        rows: Vec<PinnedRow>,
     },
     /// The note.
     NoSensors(String),
@@ -487,13 +674,20 @@ fn peak_part(
 
 fn power_part(frame: &CardsFrame, snapshot: &Snapshot, done: bool) -> Part {
     let label = words::power_label();
+    if let Some(derived) = &frame.derived {
+        return derived_part(derived, snapshot, done);
+    }
     let Some((id, name, device)) = &frame.power else {
-        // The derived power and its button come with M6's dialog.
-        return Part::placeholder(
+        let part = Part::placeholder(
             label,
             words::not_measured(),
-            words::power_not_measured(frame.power_note, false),
+            words::power_not_measured(frame.power_note, frame.derivable),
         );
+        return if frame.derivable {
+            part.with_button(words::set_up_derived(), DERIVED_POWER_ACTION)
+        } else {
+            part
+        };
     };
     let line = Line::Sensor(ChannelKind::Power, id.clone());
     let value = if done {
@@ -516,6 +710,32 @@ fn power_part(frame: &CardsFrame, snapshot: &Snapshot, done: bool) -> Part {
             words::power_sensor(name, device, done),
         ),
     }
+}
+
+/// "Power" with the derived power: now while live, the average when done; "No value right now"
+/// while an input has none.
+fn derived_part(derived: &DerivedFrame, snapshot: &Snapshot, done: bool) -> Part {
+    let label = words::power_label();
+    let value = if done {
+        snapshot
+            .statistics
+            .get(&Line::Derived)
+            .map(crate::run::Statistic::average)
+    } else {
+        snapshot.latest.get(&Line::Derived).copied()
+    };
+    let inputs = words::derived_inputs(
+        derived.name.as_deref(),
+        &derived.current.input_text(),
+        &derived.voltage.input_text(),
+    );
+    let line = words::derived_line(&inputs, done);
+    let part = match value {
+        Some(microwatts) => Part::value(label, words::watts(microwatts), line),
+        None => Part::placeholder(label, words::no_value_now(), line),
+    };
+    part.with_tag(words::derived_tag())
+        .with_button(words::change_derived(), DERIVED_POWER_ACTION)
 }
 
 /// The memory card, when the current step tests memory.
@@ -663,16 +883,79 @@ fn system_part(state: &RunState) -> Part {
     )
 }
 
-/// The pinned sensors card, or the note of a machine without sensors.
-pub(crate) fn pinned(frame: &CardsFrame, done: bool) -> Pinned {
-    if frame.has_sensors {
-        Pinned::Card {
-            caption: words::pinned_caption(done),
-            hint: words::nothing_pinned(),
-        }
-    } else {
-        Pinned::NoSensors(words::no_sensors())
+/// The pinned sensors card, or the note of a machine without sensors: a row per pinned sensor
+/// with its value now and the last five minutes while live, its highest and the whole run when
+/// `done`.
+pub(crate) fn pinned(frame: &CardsFrame, input: &CardsInput<'_>, done: bool) -> Pinned {
+    if !frame.has_sensors {
+        return Pinned::NoSensors(words::no_sensors());
     }
+    let snapshot = input.snapshot;
+    let rows = frame
+        .pinned
+        .iter()
+        .map(|pinned| {
+            let value = if done {
+                snapshot
+                    .statistics
+                    .get(&pinned.line)
+                    .map(|statistic| statistic.max)
+            } else {
+                snapshot.latest.get(&pinned.line).copied()
+            };
+            let (value, placeholder) = match value {
+                Some(value) => (format_value(pinned.kind, value, input.unit), false),
+                None => (words::no_value_now(), true),
+            };
+            PinnedRow {
+                name: pinned.name.clone(),
+                device: pinned.device.clone(),
+                value,
+                placeholder,
+                spark: spark(snapshot, &pinned.line, done),
+            }
+        })
+        .collect();
+    Pinned::Card {
+        caption: words::pinned_caption(done),
+        hint: words::nothing_pinned(),
+        rows,
+    }
+}
+
+/// The sparkline of `line`: the last five minutes while live, the whole run when `done`, each
+/// column scaled between the lowest and the highest value shown.
+fn spark(snapshot: &Snapshot, line: &Line, done: bool) -> Vec<Option<(f64, f64)>> {
+    let Some(series) = snapshot.lines.get(line) else {
+        return Vec::new();
+    };
+    let to = snapshot.elapsed.max(Duration::from_secs(1));
+    let from = if done {
+        Duration::ZERO
+    } else {
+        to.saturating_sub(SPARK_LIVE)
+    };
+    let columns = graph::reduce(series, from, to, SPARK_COLUMNS);
+    let lowest = columns.iter().flatten().map(|(min, _)| *min).min();
+    let highest = columns.iter().flatten().map(|(_, max)| *max).max();
+    let (Some(lowest), Some(highest)) = (lowest, highest) else {
+        return Vec::new();
+    };
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a sensor's values, far below 2^52, scaled for a drawing"
+    )]
+    let scaled = |value: i64| {
+        if highest == lowest {
+            0.5
+        } else {
+            (value - lowest) as f64 / (highest - lowest) as f64
+        }
+    };
+    columns
+        .into_iter()
+        .map(|column| column.map(|(min, max)| (scaled(min), scaled(max))))
+        .collect()
 }
 
 #[cfg(test)]

@@ -1,0 +1,190 @@
+using Gtk 4.0;
+using Adw 1;
+// The Sensors view (ui.md, "Sensors view"): the empty state, the pinned card, the hint, the
+// Processor card, the captions and a group per device. The view fills the facts, the captions and
+// the groups from its view model.
+template $StressSensorsView: Adw.Bin {
+  child: ScrolledWindow {
+    hscrollbar-policy: never;
+
+    child: Adw.Clamp {
+      maximum-size: 1180;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 18;
+        margin-top: 18;
+        margin-bottom: 18;
+        margin-start: 12;
+        margin-end: 12;
+
+        Adw.StatusPage empty {
+          visible: false;
+          icon-name: "gst-thermometer-symbolic";
+
+          styles [
+            "compact",
+          ]
+        }
+
+        Box pinned_card {
+          orientation: vertical;
+          spacing: 12;
+          visible: false;
+
+          styles [
+            "card",
+            "sensors-card",
+          ]
+
+          accessibility {
+            label: _("Pinned sensors");
+          }
+
+          Label {
+            label: _("Pinned Sensors");
+            xalign: 0;
+
+            styles [
+              "heading",
+            ]
+          }
+
+          $StressPinnedGraph pinned_graph {}
+
+          Label {
+            label: _("The last 5 minutes. Pinned sensors also appear in the live view of a test.");
+            xalign: 0;
+            wrap: true;
+
+            styles [
+              "caption",
+              "dim-label",
+            ]
+          }
+        }
+
+        Box hint {
+          spacing: 8;
+          visible: false;
+
+          styles [
+            "dim-label",
+          ]
+
+          Image {
+            icon-name: "view-pin-symbolic";
+            accessible-role: presentation;
+          }
+
+          Label {
+            label: _("Pin a sensor to graph it here and to keep it in view while a test runs.");
+            xalign: 0;
+            wrap: true;
+          }
+        }
+
+        Box processor_card {
+          orientation: vertical;
+          spacing: 12;
+
+          styles [
+            "card",
+            "sensors-card",
+          ]
+
+          accessibility {
+            label: _("Processor");
+          }
+
+          Label {
+            label: _("Processor");
+            xalign: 0;
+
+            styles [
+              "heading",
+            ]
+          }
+
+          $StressCpuMap processor_map {}
+
+          Box facts {
+            orientation: vertical;
+            spacing: 6;
+          }
+
+          Separator derived_separator {
+            visible: false;
+          }
+
+          Box derived_offer {
+            orientation: vertical;
+            spacing: 4;
+            visible: false;
+
+            Label derived_heading {
+              xalign: 0;
+
+              styles [
+                "heading",
+              ]
+            }
+
+            Label derived_caption {
+              xalign: 0;
+              wrap: true;
+
+              styles [
+                "caption",
+                "dim-label",
+              ]
+            }
+
+            Button derived_set_up {
+              label: _("Set Up…");
+              halign: start;
+              margin-top: 6;
+              action-name: "win.derived-power";
+
+              styles [
+                "pill",
+              ]
+            }
+          }
+        }
+
+        Box captions {
+          orientation: vertical;
+          spacing: 4;
+          visible: false;
+
+          Label statistics {
+            xalign: 0;
+            wrap: true;
+
+            styles [
+              "caption",
+              "dim-label",
+            ]
+          }
+
+          Label hidden_caption {
+            xalign: 0;
+            wrap: true;
+            visible: false;
+
+            styles [
+              "caption",
+              "dim-label",
+            ]
+          }
+        }
+
+        Box groups {
+          orientation: vertical;
+          spacing: 18;
+        }
+      };
+    };
+  };
+}

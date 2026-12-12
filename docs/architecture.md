@@ -98,7 +98,8 @@ is as good as a live one. That is the seam for tests and for the demo mode.
 | `load` | `/proc/stat` | The time counters per logical CPU; utilisation is the difference of two readings |
 | `sensors` | `/sys/class/hwmon` | Every device and channel, with label, value and limits |
 | `counters` | `thermal_throttle`, `/proc/interrupts`, EDAC, machine-check | Throttling and hardware errors the kernel counted |
-| `power` | `power_supply`, powercap | On mains or battery; configured power limits where they are readable |
+| `power` | `power_supply`, powercap | On mains or battery, a battery's charge, each supply's directory; configured power limits where they are readable |
+| `derived` | `sensors`, `power` | What derived power is on the machine (`offer`), the one rule for the processor's power channel (`eligible_power`), and the product of the user's pair (`value`) |
 | `memory` | `/proc/meminfo`, `/proc/pressure`, the udev database, SPD EEPROM files | Totals, swap, pressure; one entry per slot; what a module declares about itself |
 | `spd` | bytes from `memory` | Decoder for DDR4 and DDR5 SPD, XMP and EXPO; pure functions over a byte slice |
 | `system` | `/sys/class/dmi/id`, `os-release`, `/proc/version`, `/sys` | Vendor, product, board, firmware, kernel, distribution; graphics cards and drives by name. In a Flatpak the distribution is read from `/run/host/os-release`, since `/etc/os-release` is the runtime's |
@@ -117,6 +118,18 @@ What the research settled for this crate:
 - **No tables of models.** Nothing in this crate maps a CPU or board to a property. Power is
   whatever a sensor reports as power; a product of current and voltage exists only as a sensor the
   user defined.
+- **Derived power** (`machine::derived`). The processor's power channel is the first power
+  channel, in the order of the devices, whose driver is not a graphics card's (`amdgpu`,
+  `nouveau`, `i915`, `xe`, `radeon`) and whose identity names it alone (`eligible_power`); the
+  run's package card, the setup's offer, a run's power source and the reader of older records all
+  use this one rule. Where there is none, the setup is offered (`Offer::Available`) with every
+  current and voltage channel but a power supply's (a hwmon device at or below a supply's
+  directory: a battery, a USB-C charger) and a graphics card's; with no candidate it is
+  `BatteryOnly` on a machine with a battery, else `NoInputs`. Only identities that name exactly
+  one channel (`Sensors::resolve`) count: an ambiguous input is no candidate, and a saved input
+  that has become ambiguous gives no value (`Reason::Ambiguous`), never one picked by `hwmonN`
+  order. A supply's charge (`capacity`) and directory are read but not serialised, so the
+  published snapshots of the captures stay as captured.
 - **Serial numbers** are read but marked as private; they leave the crate only through an explicit
   call.
 
@@ -621,6 +634,21 @@ sequence, `"sequence"` for one of the user's. The field is optional and format 1
 record written before it loads with no origin, and none is inferred from its title or steps, so it
 gives the Test view no "Last run" caption but can still be its interrupted card.
 
+`run.json` also carries the run's `sensors` (`RunSensors`), decided once when the run is planned
+(`RunSensors::decide`, from the request's `SensorChoice`: the user's pins and derived pair): the
+pinned sensors that named exactly one channel then, the derived power among them only while it is
+the source, and the power source, `{"measured": <identity>}`, `{"derived": {current, voltage}}`
+or `{"not_measured": "derivable" | "battery_only" | "no_inputs"}`. The record keeps that one
+decision so that everything about power in a run follows it and a sensor that disappears after the
+start cannot change a result's words: the samples' columns follow it now; the graph's panel and
+note, the package card and the result follow it from M6a task 5, and only the setup buttons and
+the names then follow the current settings. A record without the field has no pins,
+and its power source comes from `record::legacy_power`, which reads only the kinds, identities and
+drivers of its snapshot's sensors: a power channel `eligible_power` would take is `measured`,
+anything else `not_measured: "unknown"`, never `derivable` (whether its inputs were a battery's
+cannot be known); the machine the application runs on is never read for it. Format 1 is unchanged:
+every addition is optional.
+
 - **Who writes**: a `Recorder` belongs to whoever runs the test or the sequence (the harness, the
   application), since a sequence is several starts of the supervisor and one record. It takes each
   `RunEvent` without blocking and keeps the run's `RunState`; a writer thread owns the files and
@@ -638,12 +666,16 @@ gives the Test view no "Last run" caption but can still be its interrupted card.
   reset once its line is written: the window is the time the writer takes to reach it, a few
   milliseconds unless it is behind. A checkpoint every 10 s (`CHECKPOINT`), synced too, carries
   the last values (`lastValues` of ui.md: the package temperature, the clock of the running turn's
-  CPUs or the mean clock, the first voltage labelled "Core"); `samples.csv` (the seconds into the
-  run, the mean clock, then every temperature and power channel of the first sample by identity,
-  a second channel of one identity marked `#2` and on) is flushed every 10 lines and never
-  synced. A failure to write it is logged and does not hold up `result.json`. Eight simulated
-  hours on 32 CPUs, with a restart of each CPU every minute, write a journal of 2.4 MB and samples
-  of 2.6 MB.
+  CPUs or the mean clock, the first voltage labelled "Core", and `pinned`, the values of the first
+  two of the run's pinned sensors that are neither a package sensor nor the derived power, absent
+  in older records); `samples.csv` (the seconds into the run, the mean clock, then every
+  temperature and power channel of the first sample by identity, a second channel of one identity
+  marked `#2` and on, then each pinned sensor of another kind and the derived power,
+  `gst/derived/power1`; the run's pins and its measured power have one column each, by identity,
+  with a value only while the identity names one channel) is flushed every 10 lines and never
+  synced. A failure to write it is logged and does not hold up `result.json`.
+  Eight simulated hours on 32 CPUs, with a restart of each CPU every minute, write a journal of
+  2.4 MB and samples of 2.6 MB.
 - **Durability at the start**: before any engine runs the directory and `live.lock` are created,
   the lock taken at once so that the record never looks ended, then `run.json`, an empty journal
   and `samples.csv` are created and synced, then the directory and `runs/`.
@@ -881,11 +913,16 @@ and highest of each; the mean clock of the current step alone, for "Clock agains
 finished run; the throttling the processor counted since the first sample, each core once, by its
 first logical CPU; each CPU's latest clock and load; the cooling analysis of a last Cooling step
 (`LastStepCooling`); and the elapsed time, which advances with the run's clock between events
-while the run goes on. It sends the main loop, over one `async-channel`, every event that is not a
-sample at once and a snapshot of the reduced data at most once a second of real time. When the
-session returns it sends the final snapshot, made after every event and sample before it, with
-what the session returned. Every message carries the run number; the main side drops one of an
-earlier run.
+while the run goes on. The run's own sensors (`RunSensors`, from the outline: its pins, a
+measured power channel and the derived pair) are read by identity: a sample where one does not
+name exactly one channel with a value, or where an input of the pair has none, clears its latest
+value, so the cards read "No value right now" rather than an old value, and adds nothing to its
+statistics. The derived power is a line of its own, and a pinned sensor of any kind keeps every
+second of the last two hours like a line the graph draws. It sends the main loop, over one
+`async-channel`, every event that is not a sample at once and a snapshot of the reduced data at
+most once a second of real time. When the session returns it sends the final snapshot, made after
+every event and sample before it, with what the session returned. Every message carries the run
+number; the main side drops one of an earlier run.
 
 A `Runner` is the session or a script of events on its own clock (the demo's runs and the tests),
 behind the same messages; a start in the demo never builds a session, since its machines are
@@ -961,12 +998,13 @@ The complete specification of every view is [internal/ui.md](internal/ui.md).
 | --- | --- | --- |
 | Window state and preferences (units, safety stops, what happens at an error and when the window closes, notifications, how long history is kept, privacy of exports) | GSettings, schema `com.leinardi.gst` (its own for `.Devel`) | keys |
 | The user's sequences | `$XDG_CONFIG_HOME/gst/sequences/`, one file each | TOML, [format 1](#the-sequence-file) |
-| Sensor names, hidden and pinned sensors, derived sensors | `$XDG_CONFIG_HOME/gst/sensors.toml` | TOML |
+| Sensor names, hidden and pinned sensors, the derived power pair | `$XDG_CONFIG_HOME/gst/sensors.toml` (`gst-devel` for Devel) | TOML, [format 1](#the-sensor-file) |
 | Runs | `$XDG_DATA_HOME/gst/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 
 - Files are written by atomic replace, off the main thread, and read with a size cap.
 - A file that does not parse is kept, reported once, and ignored; it is never overwritten by a
-  default.
+  default. For `sensors.toml`, which is one file for every setting, the session's changes then apply
+  in memory only (see [The sensor file](#the-sensor-file)).
 - Formats carry a version number from the first release.
 - Nothing is imported from 0.7. Its `gst.db` held only settings and is neither read nor deleted.
 - Exports (text for a forum, JSON) are built from a run record and leave out serial numbers and the
@@ -990,7 +1028,8 @@ of range as none.
 
 The application's directories are resolved once, when it starts, into one value (`src/paths.rs`)
 that is passed down, and never read from the environment later: the sequences under
-`$XDG_CONFIG_HOME/gst/sequences/` (`gst-devel` for the Devel build), the runs under
+`$XDG_CONFIG_HOME/gst/sequences/` (`gst-devel` for the Devel build), the sensor settings in
+`$XDG_CONFIG_HOME/gst/sensors.toml`, the runs under
 `record::runs_dir`, the runtime directory of the active-run lock, and the engines' directory
 (`GST_LIBEXEC_DIR` or the configured libexec).
 
@@ -1000,9 +1039,25 @@ What the Test view reads comes off the main thread:
   once; the free memory (`MemAvailable`) and the active-run lock again every second
   (`src/conditions.rs`) while a Start is reachable (the Test view, or a page pushed over it, in a
   mapped window), each answer carrying a ticket so that one from before a stop is dropped. The
-  sampler's load and power samples are forwarded from its `mpsc` receiver into an
-  `async-channel` by a thread of their own, the load averaged over 10 s; power saver comes from
-  `GPowerProfileMonitor`.
+  application's one sampler, which runs for as long as the application does, reads the load, the
+  power supplies and the sensors, and the clocks and the counters only while the Sensors view is
+  shown in a mapped window (a `machine::sampler::Gate`, opened by `Conditions::set_sensors_shown`;
+  its Processor card is their only reader, and a field behind a closed gate is `NotSampled`, which
+  the card reads as the snapshot's values); its samples are forwarded from its
+  `mpsc` receiver into an `async-channel` by a thread of their own, the load averaged over 10 s;
+  power saver comes from `GPowerProfileMonitor`. A run keeps its own sampler in
+  `engine::session`, so a run has two.
+- **The sensors** (`src/sensor_feed.rs`): the forwarding thread also feeds each sample into the
+  `SensorFeed` behind a mutex, which keeps the statistics of every sensor (minimum, average and
+  maximum since GST started or since "Reset Minimum, Average and Maximum", ui.md rule 38) and the
+  last 300 samples, from which a pin's graph and sparkline are projected, so that a sensor pinned
+  after five minutes shows its last five minutes at once. The derived power's statistics and
+  five minutes belong to the active pair: a change of pair or "Turn Off" drops them, setting a
+  pair up starts them afresh, and the physical sensors' are never touched by it. The main thread
+  reads the feed when the conditions' `changed` arrives, once a tick. A demo machine has no
+  sampler: its recorded values, varied by a fixed pattern (`src/demo/feed.rs`), fill twelve
+  minutes and five seconds of history at once, read off the main thread, then come one a second,
+  except in a capture, where they stop after the history so that a shot is the same every time.
 - **The history** (`src/history_index.rs`): one scan of the runs directory gives the last
   standalone run of each test and the last Quick Check, by origin, and the newest record when it
   is interrupted and was not dismissed; a newer completed run means no card. A record that does
@@ -1104,9 +1159,22 @@ limits (the package powercap zone, the short limit first), whether the processor
 throttling, and the memory free at the start. `package_card`, `memory_card` and `pinned` make
 each card's sentences from it, the run's state and the samples; `StressPackageCard` (with its
 drawn `StressTemperatureBar`) and `StressMemoryCard` lay them out and change a value only when
-its text changes. Derived power, its sentence on A and its button wait for M6a's dialog, so the
-power of a machine without a sensor reads only the machine's sentence; pinning waits for M6a too,
-so the pinned sensors card shows its hint.
+its text changes. The frame also holds the run's power source and pins from `RunSensors` (rule 4):
+a derived pair names its inputs as the snapshot named them ("{label} ({input})", or "{input} of
+{device}"), and a pin its sensor and device; `CardsFrame::named` puts the user's names on them
+when the cards are drawn (rule 5). The power reads the derived power with its tag, its inputs and
+"Change…", or on A the machine's sentence and "Set Up Derived Power…"; both buttons open the
+Derived Power dialog (`win.derived-power`). The pinned sensors card has a row per pin,
+`StressPinnedRows`, with a 60-column sparkline drawn by a `GtkDrawingArea` in the accent
+colour: the last five minutes while live, the whole run when done.
+
+The Derived Power dialog, `StressDerivedPowerDialog`, opens from the run's package card, the
+Sensors view's Processor card and the derived power's row menu through `win.derived-power`,
+which reads the machine off the main thread and opens it only where `derived::offer` is
+`Available`, with the candidates of that moment. Its items and "Derived power now"
+(`src/derived_power_model.rs`, no GTK) follow the sensor feed's latest sample at each
+"changed" of the conditions; "Use This Pair" and "Turn Off" edit `sensors.toml` through the
+application, so a pair set up during a run applies from the next one.
 
 The graph over time is one drawn widget, `StressGraph` (`src/widgets/graph.rs`), in
 `StressGraphCard` with its bar and caption. A `GraphFrame` (`src/run_view_model/graph.rs`), made
@@ -1131,7 +1199,11 @@ drawing is one image to assistive technology, labelled; the readout is part of t
 check on A's 32 CPUs (`make demo-check`, Cairo on a headless weston, which paints the whole
 window each frame) drew an 8-hour run with 4,800 phases in 7.1 ms from layout to paint for the
 whole run, 11.4 ms for the last hour, 8.0 ms for 5 minutes, and moved the readout in 11.5 ms; with
-nothing changing, no frame was drawn in 2 s. Derived power and pinned panels wait for M6a.
+nothing changing, no frame was drawn in 2 s. The power panel draws the derived power where the run
+measures it, the caption names its inputs, and the first three pinned sensors that are not power
+have a panel each, with a scale by kind (fans and currents from zero); only the processor's
+temperature panel draws the limit line. The window keeps the frame with the user's names and
+makes it again only when the run or the names change.
 
 The errors and the events are two sections under the graph, made by models without GTK. The
 errors' (`src/run_view_model/errors.rs`) make a row per error the state kept, oldest first, but
@@ -1204,6 +1276,61 @@ for Memory and Processor and Memory; `memory_threads` and `patterns` (the worker
 order) for Memory; `maximum_minutes` (10 to 180, in steps of 5) and `settle_sensor` (`{ driver,
 device, channel }`) for Cooling.
 
+### The sensor file
+
+`src/sensor_settings.rs`, format 1: the user's names, hidden sensors and pins, and the derived power
+pair, in one file. A sensor is named by its identity (`machine::sensors::SensorId`: the driver, the
+device path below `/sys` and the channel, never `hwmonN`); the derived power has the reserved
+identity `{ driver = "gst", device = "derived", channel = "power1" }`, so its name, hidden state and
+pin are kept like any sensor's and survive "Turn Off".
+
+```toml
+format = 1
+
+[[pins]]                          # in the order they were pinned
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp7"
+
+[derived]                         # absent while derived power is off
+current = { driver = "nct6798", device = "/sys/devices/platform/nct6775.656", channel = "curr1" }
+voltage = { driver = "nct6798", device = "/sys/devices/platform/nct6775.656", channel = "in0" }
+
+[[sensor]]                        # only sensors with a setting
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp7"
+name = "Loop"                     # trimmed, never empty
+
+[[sensor]]
+driver = "nct6798"
+device = "/sys/devices/platform/nct6775.656"
+channel = "temp1"
+hidden = true                     # absent: shown; a hidden sensor is never pinned
+```
+
+- A rename is trimmed; an empty name, or one equal to the driver's label (or, without a label, to
+  the input name, `temp1`), removes the rename (ui.md rule 37).
+- Hiding unpins (rule 36); Undo shows the sensor and pins it again at the end of the list. A hidden
+  sensor is not pinned. A pin on the derived power is ignored while derived power is off.
+- "Reset Names, Hidden Sensors and Pins" clears the names and the hidden sensors and returns the
+  pins to the initial set; the derived pair stays.
+- A setting of an identity that names no channel now (a module unplugged, a driver not loaded) is
+  kept. Two hwmon devices under one parent can share their identities (`Sensors::resolve` gives
+  `Ambiguous`): renaming, hiding and pinning act only on an identity that names exactly one
+  channel, and a setting saved while it was unique applies to no row, and is kept, once it is
+  ambiguous.
+- The file is read up to 64 KiB, off the main thread when the application starts. A file that
+  cannot be read, is larger, is not text or not TOML, has an unknown key, or has a `format` other
+  than 1 is kept untouched and reported once in the log; that session's changes apply in memory
+  only and never overwrite it.
+- One writer thread owns the file. Each edit sends the whole new state, and the states are written
+  in the order they were made, by atomic replace (`engine::files::replace`); a newer state replaces
+  a pending older one, never the reverse, so Hide then Undo ends with the sensor shown. The
+  application is held while a write is pending, and at shutdown the writer writes what is pending
+  before the process ends. A state whose text is above 64 KiB is not written (logged once) and stays
+  in memory, so GST never saves a file it would refuse to load.
+
 ## Desktop integration
 
 As GX52, with what a test adds:
@@ -1221,8 +1348,15 @@ As GX52, with what a test adds:
 - **Notifications**: `gio::Notification` for the end of a run, the first error, a safety stop, and
   once when the window hides and the test goes on, with buttons bound to application actions.
 - **Power saver**: the system bus is not reachable in the sandbox, so `power-profiles-daemon` cannot
-  be asked. `GPowerProfileMonitor` goes through a portal and should work; that is not verified yet.
-  The power source comes from `machine`.
+  be asked, and nothing else names the mode: `/sys/firmware/acpi/platform_profile` is absent on
+  the development machine and on the laptop checked. `GPowerProfileMonitor` goes through the
+  portal (`org.freedesktop.portal.PowerProfileMonitor`, `power-saver-enabled`); on 2026-12-09, on
+  the development machine in GNOME, the portal seen from the Flatpak turned true within a second of
+  Power Saver being chosen in the system menu and false when Balanced was chosen again. So the
+  Sensors and Hardware views show "Power Saver" while it is on and no mode otherwise (ui.md, rule
+  40). A profile cannot be switched from outside the desktop session (polkit refuses
+  `powerprofilesctl set` over SSH), so the check on a laptop is by hand. The power source comes
+  from `machine`.
 
 ## Untrusted input
 
@@ -1310,7 +1444,9 @@ that runs a test from the command line and prints its events.
   whole or half GiB (`8`, `8.5`). An option that does not apply to the kind is refused.
   `--built-in quick-check|overnight` runs a built-in sequence with its built-in origin, and
   `--sequence <file>` a user's sequence with that origin. A test this machine cannot run prints
-  `{"refused": "<reason>"}`.
+  `{"refused": "<reason>"}`. The run starts with the pins and the derived pair of the Devel
+  profile's `sensors.toml`, as a start from the window does (none without the file, or with one GST
+  does not read); `--sensors <file>` names another file, which must read.
   With `--dry-run` nothing starts: after sampling the machine for 10 s, as the window has, it
   prints the `Prepared` line of `start::prepare`, `{"prepared": {"request": ..., "warnings":
   [...]}}`, the request the window would start for the same options. `--demo <a-e>` takes a demo
@@ -1387,11 +1523,11 @@ pointer moved while the thread is in libc, which no flip of this campaign hit).
 
 ### The demo mode
 
-`gst demo [--machine a|b|c|d|e] [--state <n>]` runs the real window on one of the five machines of
-the review (ui.md, "The machines A to E"), for building and checking the interface against them
-(`src/demo/`). Like the harness it is parsed before GTK and only a development build accepts it.
-It refuses to start unless `GSETTINGS_BACKEND=memory`, before it changes anything, so the user's
-settings are never touched:
+`gst demo [--machine a|b|c|d|e] [--state <n>] [--view <view>] [--dialog <dialog>]` runs the real
+window on one of the five machines of the review (ui.md, "The machines A to E"), for building and
+checking the interface against them (`src/demo/`). Like the harness it is parsed before GTK and
+only a development build accepts it. It refuses to start unless `GSETTINGS_BACKEND=memory`, before
+it changes anything, so the user's settings are never touched:
 
 ```bash
 GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --state 14
@@ -1480,7 +1616,21 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   adds states 1, 2 and 13 on every machine, each ready once the view shows what it read last of the
   shot's machine, with the first-start wording for state 1 and the interrupted card for state 13
   alone. M4b's run view (task 5) adds the run states 5 to 12 on every machine, each ready once its
-  scripted run stands at its moment.
+  scripted run stands at its moment. M6a (task 8) adds the demo's pages: an entry also names a
+  view (`demo::View`: Test, Sensors, Hardware) and a dialog over it (`demo::Dialog`: Derived
+  Power, Preferences, Keyboard Shortcuts, About, Rename Sensor), and checking the manifest
+  refuses any combination outside the task's table (`in_table`), such as the Derived Power dialog
+  on B, which offers no setup, or Rename on E, which has no sensor. The pages show over state 2,
+  their names put the view and the dialog after the state (`02-sensors-rename-sensor-derived-a-…`).
+  The cases `derived` and `hidden` set A's sensor settings when they are applied (derived power on
+  the VRM current and the second "CPU Core Voltage"; "CPU Fan" hidden and "Show Hidden Sensors"
+  on) and set them back, by the reset and derived power turned off, when another case is; settings
+  changed by hand stay otherwise. A page is ready once its view has drawn the shot's machine,
+  scrolled to the row it shows (the hidden sensor, the fans at zero behind "Show", the derived
+  power), and its dialog, opened once, shows what the shot asks: the power now in the Derived
+  Power dialog and "Turn Off" only with derived power, Preferences' page and the machine read.
+  `gst demo --view sensors|hardware` and `--dialog <name>` open a page by hand once the first
+  state is applied; the dialogs of a sensor's row bring the Sensors view with them.
 - **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
   `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
   states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality
@@ -1513,3 +1663,54 @@ Left open on purpose, each settled by the first task that needs it:
   would save that once and lose a real accessible object per cell. `make demo-check` repeats the
   measurement on its headless weston (Cairo renderer, no accessibility) and prints it; those
   numbers are not the criterion.
+- **The initial pins** (M6a). A real machine starts with no pins. The prototype's pins (A "Water
+  In" and "CPU VRM Temperature", B "Composite", C "fan1") are the demo's seed; "Reset Names, Hidden
+  Sensors and Pins" returns to that set, which is empty outside the demo.
+- **Rule 4 for sensors** (M6a). A run keeps its pins and its power source in its record: a
+  measured channel, a derived pair, or why power is not measured. The source is decided at the
+  start, so a result shows what was set up then. Names follow the current `sensors.toml`
+  everywhere (rule 5).
+- **The cost of the application's sampler** (M6a). Widening it to every sensor, the clocks and the
+  counters (task 3) took the debug build, on the Test view of a headless weston, from 0.08 s of CPU
+  a minute to 2.00 s idle and from 0.09 s to 2.82 s with every CPU busy (`perf stat` over 60 s, the
+  development machine). The clocks and the counters were about a third of that, read every second
+  for a card only the Sensors view shows; behind a gate open only while that view is shown, the
+  cost fell to 1.41 s idle and 1.96 s busy, the rest mostly the sensors, which the statistics since
+  GST started (rule 38) need on every view.
+- **What is kept only for the session** (M6a): the sensors' statistics and their reset, which
+  rule 38 ties to the session ("since GST started"); the demo keeps them per machine. "Show Hidden
+  Sensors" and the fans-at-zero choice per device follow with the Sensors view.
+- **A sensor file GST does not read** (M6a). `sensors.toml` holds every sensor setting in one
+  file, so a file that cannot be read, is too large, does not parse or has a newer format is kept
+  untouched for the session: the changes apply in memory only, and the file is reported once.
+  Overwriting it with the session's state would lose every setting a newer GST wrote, or that a
+  repair of the file would bring back.
+- **The Hardware view's serial numbers** (M6a). "Show Serial Numbers" is off at every start and
+  never saved, so a screenshot or a copied text shows no serial unless the user turned it on in
+  that session. Only while it is on does the view model read a serial (`Private::expose`); the
+  `private_values` meta-test allows that call in `src/` only in `hardware_view_model`. The copied
+  text never holds the host name, and with the switch off none of the values `machine::redact`
+  collects: a test checks it on the demo's machines, and an ignored one on the machine it runs on
+  (`cargo test -p gst -- --ignored this_machine`).
+- **What a module declares** (M6a). A module's SPD gives one set of standard times, which hold at
+  every slower grade: the view shows the module's own JEDEC grade and the next two slower ones,
+  fastest first, each counted in that grade's clock with the JEDEC rounding, so the values come from
+  the module and not from a table. The chips' maker is named only for the makers of memory chips
+  in JEP106 that GST knows (Micron, SK hynix, Samsung, Winbond, Elpida, Nanya); another leaves the
+  row out. The date a module was made and the kernel's order of the processor's flags are read with
+  the snapshot but not serialised, since a recording redacts the date and the sorted set already
+  holds the flags.
+- **A graphics card's name** (M6a). GST carries no list of PCI devices, so "Graphics" names a card
+  by the maker of its vendor id and its driver, "AMD graphics (amdgpu)", or "Graphics ({driver})"
+  for another maker, rather than the marketing names of the prototype.
+- **The dialogs of the primary menu** (M6a). Preferences has, for now, the groups whose settings
+  exist: "Units", "Safety Stops" and "Errors" on "General", "Sensors" on "Data"; "History" and
+  "Sharing Results" come with M6b, "Background" and "Notifications" with M7. Its temperature stop
+  follows the same rule as the setup page's (`preferences_model::stop_form`), and the setup page
+  and the Test view follow every preference at once (rule 16). "Copy Hardware Information" is a
+  window action (`win.copy-hardware`): the text is the machine of that window, with the serial
+  numbers its Hardware view shows, and the toast is that window's. The application replaces the
+  `app.shortcuts` action libadwaita adds for `shortcuts-dialog.ui`, so that Ctrl+? does nothing
+  while a dialog is open (rule 7), as Ctrl+, and "About GST" do. The About dialog reads the
+  metainfo, which the GResource bundles, and names the engines at the versions the build pins
+  (`words::kinds::built_versions`); a build still at 0.0.0 has no release to show the notes of.

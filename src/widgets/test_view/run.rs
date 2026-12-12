@@ -64,7 +64,46 @@ pub(crate) enum ScrollTo {
     End,
 }
 
+/// A run's graph frame with the user's names, and what it was made from.
+#[derive(Debug)]
+pub(crate) struct NamedGraph {
+    /// The run's own frame, held so that a new run's frame cannot take its address.
+    made_for: Arc<graph::GraphFrame>,
+    /// The user's names it was made with.
+    names: crate::sensor_settings::SensorSettings,
+    /// The frame with the names.
+    frame: Arc<graph::GraphFrame>,
+}
+
 impl TestView {
+    /// The graph frame of the run of `outline` with the user's `names` (rule 5), made again only
+    /// when the run's frame or the names change, so the graph draws again only then.
+    fn named_graph(
+        &self,
+        outline: &crate::run::Outline,
+        names: &crate::sensor_settings::SensorSettings,
+    ) -> Option<Arc<graph::GraphFrame>> {
+        let (frame, cards, map) = (
+            outline.graph.as_ref()?,
+            outline.cards.as_ref()?,
+            outline.map.as_ref()?,
+        );
+        let mut cached = self.imp().named_graph.borrow_mut();
+        if let Some(shown) = cached.as_ref()
+            && Arc::ptr_eq(&shown.made_for, frame)
+            && shown.names == *names
+        {
+            return Some(Arc::clone(&shown.frame));
+        }
+        let made = Arc::new(graph::GraphFrame::new(&cards.named(names), map));
+        cached.replace(NamedGraph {
+            made_for: Arc::clone(frame),
+            names: names.clone(),
+            frame: Arc::clone(&made),
+        });
+        Some(made)
+    }
+
     /// Follows the application's run.
     pub(super) fn follow_run(&self, app: &Application) {
         let run = app.stress_run();
@@ -237,10 +276,16 @@ impl TestView {
         });
         imp.run_view
             .set_map(map.as_ref().map(|(frame, view)| (frame, view)));
+        // The user's names, as they are now (rule 5).
+        let names = self
+            .app()
+            .and_then(|app| app.sensor_settings())
+            .unwrap_or_default();
         let (package, memory, pinned) = run.with_outline(|outline| {
             let (Some(frame), Some(map)) = (outline.cards.as_ref(), outline.map.as_ref()) else {
                 return (None, None, None);
             };
+            let frame = &frame.named(&names);
             run.with_state(|state| {
                 let Some(state) = state else {
                     return (None, None, None);
@@ -260,7 +305,7 @@ impl TestView {
                     (
                         Some(cards::package_card(frame, map, &input)),
                         cards::memory_card(frame, &input),
-                        Some(cards::pinned(frame, state.phase() == Phase::Done)),
+                        Some(cards::pinned(frame, &input, state.phase() == Phase::Done)),
                     )
                 })
             })
@@ -268,10 +313,12 @@ impl TestView {
         imp.run_view
             .set_cards(package.as_ref(), memory.as_ref(), pinned.as_ref());
         let graph = run.with_outline(|outline| {
-            let frame = outline.graph.as_ref()?;
+            let frame = self.named_graph(outline, &names)?;
             run.with_state(|state| {
                 let state = state?;
-                Some(run.with_snapshot(|snapshot| graph::graph_input(frame, state, snapshot, unit)))
+                Some(
+                    run.with_snapshot(|snapshot| graph::graph_input(&frame, state, snapshot, unit)),
+                )
             })
         });
         imp.run_view.set_graph(graph);
@@ -292,11 +339,17 @@ impl TestView {
             .get()
             .map(settings::temperature_unit)
             .unwrap_or_default();
+        // The user's names, as they are now (rule 5).
+        let names = self
+            .app()
+            .and_then(|app| app.sensor_settings())
+            .unwrap_or_default();
         let (cooling, sections) = run.with_outline(|outline| {
             let (Some(frame), Some(cards)) = (outline.result.as_ref(), outline.cards.as_ref())
             else {
                 return (None, None);
             };
+            let (frame, cards) = (&frame.named(&names), &cards.named(&names));
             run.with_snapshot(|snapshot| {
                 (
                     result::cooling_card(&result::CoolingInput {
@@ -404,11 +457,16 @@ impl TestView {
         else {
             return false;
         };
-        scrolled.set_vscrollbar_policy(if to == ScrollTo::Top {
+        let policy = if to == ScrollTo::Top {
             gtk::PolicyType::Automatic
         } else {
             gtk::PolicyType::External
-        });
+        };
+        // Setting the policy queues a new layout even when it is the same, and a widget waiting
+        // for its layout draws nothing: a shot polled just before its capture must not.
+        if scrolled.policy().1 != policy {
+            scrolled.set_vscrollbar_policy(policy);
+        }
         let adjustment = scrolled.vadjustment();
         let end = (adjustment.upper() - adjustment.page_size()).max(0.0);
         let card: gtk::Widget = match to {

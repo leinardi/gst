@@ -94,6 +94,13 @@ mod imp {
         /// The handler of the machine's changes, on the application's conditions.
         pub(crate) source_handler:
             RefCell<Option<(glib::WeakRef<Conditions>, glib::SignalHandlerId)>>,
+        /// The handler on the application's sensor settings, whose names the run view shows.
+        pub(crate) names_handler: RefCell<
+            Option<(
+                glib::WeakRef<crate::application::Application>,
+                glib::SignalHandlerId,
+            )>,
+        >,
         /// The facts of the last machine read: the engines' probes run once a machine.
         pub(crate) facts: super::FactsCache,
         /// Whether the window is narrow.
@@ -118,6 +125,9 @@ mod imp {
         pub(crate) zone: RefCell<Option<jiff::tz::TimeZone>>,
         /// The value the CPU map's switch shows, kept from one run to the next.
         pub(crate) map_value: Cell<crate::words::run::map::Value>,
+        /// The run's graph frame with the user's names (rule 5): made again when the run's frame
+        /// or the names change.
+        pub(crate) named_graph: RefCell<Option<super::run::NamedGraph>>,
         /// The last start prepared, for the checks.
         #[cfg(test)]
         pub(crate) last_prepared: RefCell<Option<crate::start::Prepared>>,
@@ -148,6 +158,11 @@ mod imp {
                 && let Some(conditions) = conditions.upgrade()
             {
                 conditions.disconnect(handler);
+            }
+            if let Some((app, handler)) = self.names_handler.take()
+                && let Some(app) = app.upgrade()
+            {
+                app.disconnect(handler);
             }
             if let Some((run, handlers)) = self.run_handlers.take()
                 && let Some(run) = run.upgrade()
@@ -226,13 +241,28 @@ impl TestView {
                 .source_handler
                 .replace(Some((conditions.downgrade(), handler)));
         }
+        // A rename shows at once in the run view and the interrupted card (rule 5).
+        let names = app.connect_sensor_settings_changed(clone!(
+            #[weak(rename_to = view)]
+            self,
+            move || view.refresh()
+        ));
+        self.imp()
+            .names_handler
+            .replace(Some((app.downgrade(), names)));
         let settings = gio::Settings::new(config::APP_ID);
+        // Every preference applies at once (rule 16): the unit, the stops, the first error. The
+        // other keys (the window's size, the dismissed run) change nothing the view shows.
         settings.connect_changed(
-            Some(settings::TEMPERATURE_UNIT),
+            None,
             clone!(
                 #[weak(rename_to = view)]
                 self,
-                move |_, _| view.refresh()
+                move |_, key| {
+                    if settings::PREFERENCES.contains(&key) {
+                        view.refresh();
+                    }
+                }
             ),
         );
         // Kept with the view, so its handler lives as long as the view does.
@@ -382,6 +412,7 @@ impl TestView {
         let dismissed = settings::dismissed_interrupted_run(&settings).to_string();
         let unit = settings::temperature_unit(&settings);
         let now = time::now_local();
+        let names = app.sensor_settings().unwrap_or_default();
         let cache = Arc::clone(&imp.facts);
         let ticket = imp.loads.ask();
         glib::spawn_future_local(clone!(
@@ -393,7 +424,7 @@ impl TestView {
                     let facts = facts(&cache, &read_source);
                     let history = history_index::scan(&runs, &dismissed);
                     let user = sequences::load_all(&directory);
-                    test_view_model::build(&facts, &history, &user, &now, unit)
+                    test_view_model::build(&facts, &history, &user, &now, unit, &names)
                 })
                 .await;
                 let imp = view.imp();

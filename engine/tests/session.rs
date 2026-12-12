@@ -160,6 +160,7 @@ fn planned(plans: Vec<Result<Plan, Unavailable>>) -> Planned {
             started_unix_ms: 1_764_000_000_000,
             versions: BTreeMap::new(),
             snapshot: serde_json::Value::Null,
+            sensors: None,
         },
         plans,
     }

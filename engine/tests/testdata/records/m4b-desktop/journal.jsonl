@@ -1,0 +1,3 @@
+{"line":"event","generation":1,"at":{"secs":0,"nanos":0},"kind":"started"}
+{"line":"checkpoint","at":{"secs":0,"nanos":0},"temperature":null,"clock_khz":null,"core_voltage":null}
+{"line":"checkpoint","at":{"secs":10,"nanos":0},"temperature":70375,"clock_khz":3241870,"core_voltage":1395}

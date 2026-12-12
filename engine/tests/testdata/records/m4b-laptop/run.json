@@ -1,0 +1,3307 @@
+{
+  "format": 1,
+  "title": "All Cores",
+  "setup": {
+    "steps": [
+      {
+        "kind": "all_cores",
+        "layout": {
+          "selected": {
+            "cpus": [
+              0
+            ]
+          }
+        }
+      }
+    ],
+    "on_failure": "go_on",
+    "cpus": [
+      0
+    ],
+    "cores": {}
+  },
+  "safety": {
+    "limit": null,
+    "stop_on_battery": false,
+    "temperatures": [
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp1"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp2"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp6"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp10"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp14"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp18"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp22"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp26"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp27"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp28"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp29"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp30"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp31"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp32"
+      },
+      {
+        "driver": "coretemp",
+        "device": "/sys/devices/platform/coretemp.0",
+        "channel": "temp33"
+      }
+    ]
+  },
+  "first_error": "go_on",
+  "started_unix_ms": 1764000000000,
+  "versions": {
+    "gst": "0.99.0"
+  },
+  "snapshot": {
+    "clocks": {
+      "cpus": {
+        "value": [
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 716771,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 0,
+            "max_khz": {
+              "value": 4800000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 1,
+            "max_khz": {
+              "value": 4800000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 774247,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 2,
+            "max_khz": {
+              "value": 4800000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 3,
+            "max_khz": {
+              "value": 4800000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 1800031,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 4,
+            "max_khz": {
+              "value": 5000000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 5,
+            "max_khz": {
+              "value": 5000000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 6,
+            "max_khz": {
+              "value": 5000000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 7,
+            "max_khz": {
+              "value": 5000000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 396320,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 8,
+            "max_khz": {
+              "value": 4800000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 9,
+            "max_khz": {
+              "value": 4800000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 596561,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 10,
+            "max_khz": {
+              "value": 4800000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 2400000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 11,
+            "max_khz": {
+              "value": 4800000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 1800000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 12,
+            "max_khz": {
+              "value": 3700000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 1800000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 13,
+            "max_khz": {
+              "value": 3700000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 1800000
+            },
+            "current": {
+              "value": {
+                "khz": 399622,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 14,
+            "max_khz": {
+              "value": 3700000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 1800000
+            },
+            "current": {
+              "value": {
+                "khz": 400317,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 15,
+            "max_khz": {
+              "value": 3700000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 1800000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 16,
+            "max_khz": {
+              "value": 3700000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 1800000
+            },
+            "current": {
+              "value": {
+                "khz": 449175,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 17,
+            "max_khz": {
+              "value": 3700000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 1800000
+            },
+            "current": {
+              "value": {
+                "khz": 638121,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 18,
+            "max_khz": {
+              "value": 3700000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          },
+          {
+            "base_khz": {
+              "value": 1800000
+            },
+            "current": {
+              "value": {
+                "khz": 400000,
+                "source": "kernel_average"
+              }
+            },
+            "driver": {
+              "value": "intel_pstate"
+            },
+            "governor": {
+              "value": "powersave"
+            },
+            "id": 19,
+            "max_khz": {
+              "value": 3700000
+            },
+            "min_khz": {
+              "value": 400000
+            }
+          }
+        ]
+      }
+    },
+    "counters": {
+      "edac": {
+        "value": [
+          {
+            "corrected": {
+              "value": 0
+            },
+            "driver": {
+              "value": "Intel_client_SoC MC#0"
+            },
+            "name": "mc0",
+            "uncorrected": {
+              "value": 0
+            }
+          },
+          {
+            "corrected": {
+              "value": 0
+            },
+            "driver": {
+              "value": "Intel_client_SoC MC#1"
+            },
+            "name": "mc1",
+            "uncorrected": {
+              "value": 0
+            }
+          }
+        ]
+      },
+      "interrupts": {
+        "deferred_error": {
+          "value": 0
+        },
+        "machine_check": {
+          "value": 0
+        },
+        "thermal": {
+          "value": 0
+        }
+      },
+      "machine_check_banks": {
+        "value": 22
+      },
+      "throttle": {
+        "value": {
+          "0": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "1": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "10": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "11": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "12": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "13": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "14": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "15": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "16": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "17": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "18": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "19": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "2": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "3": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "4": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "5": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "6": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "7": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "8": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          },
+          "9": {
+            "value": {
+              "core_count": 0,
+              "core_time_ms": {
+                "value": 0
+              },
+              "package_count": {
+                "value": 0
+              },
+              "package_time_ms": {
+                "value": 0
+              }
+            }
+          }
+        }
+      }
+    },
+    "features": {
+      "cpu": {
+        "value": {
+          "x86_64": {
+            "family": 6,
+            "flags": [
+              "3dnowprefetch",
+              "abm",
+              "acpi",
+              "adx",
+              "aes",
+              "aperfmperf",
+              "apic",
+              "arat",
+              "arch_capabilities",
+              "arch_lbr",
+              "arch_perfmon",
+              "art",
+              "avx",
+              "avx2",
+              "avx_vnni",
+              "bmi1",
+              "bmi2",
+              "bts",
+              "clflush",
+              "clflushopt",
+              "clwb",
+              "cmov",
+              "constant_tsc",
+              "cpuid",
+              "cpuid_fault",
+              "cx16",
+              "cx8",
+              "de",
+              "ds_cpl",
+              "dtes64",
+              "dtherm",
+              "dts",
+              "epb",
+              "ept",
+              "ept_ad",
+              "erms",
+              "est",
+              "f16c",
+              "flexpriority",
+              "flush_l1d",
+              "fma",
+              "fpu",
+              "fsgsbase",
+              "fsrm",
+              "fxsr",
+              "gfni",
+              "hfi",
+              "ht",
+              "hwp",
+              "hwp_act_window",
+              "hwp_epp",
+              "hwp_notify",
+              "hwp_pkg_req",
+              "ibpb",
+              "ibrs",
+              "ibrs_enhanced",
+              "ibt",
+              "ida",
+              "intel_pt",
+              "invpcid",
+              "lahf_lm",
+              "lm",
+              "mca",
+              "mce",
+              "md_clear",
+              "mmx",
+              "monitor",
+              "movbe",
+              "movdir64b",
+              "movdiri",
+              "msr",
+              "mtrr",
+              "nonstop_tsc",
+              "nopl",
+              "nx",
+              "ospke",
+              "pae",
+              "pat",
+              "pbe",
+              "pcid",
+              "pclmulqdq",
+              "pdcm",
+              "pdpe1gb",
+              "pebs",
+              "pge",
+              "pku",
+              "pln",
+              "pni",
+              "popcnt",
+              "pse",
+              "pse36",
+              "pts",
+              "rdpid",
+              "rdrand",
+              "rdseed",
+              "rdtscp",
+              "rep_good",
+              "sdbg",
+              "sep",
+              "serialize",
+              "sha_ni",
+              "smap",
+              "smep",
+              "smx",
+              "split_lock_detect",
+              "ss",
+              "ssbd",
+              "sse",
+              "sse2",
+              "sse4_1",
+              "sse4_2",
+              "ssse3",
+              "stibp",
+              "syscall",
+              "tm",
+              "tm2",
+              "tpr_shadow",
+              "tsc",
+              "tsc_adjust",
+              "tsc_deadline_timer",
+              "tsc_known_freq",
+              "umip",
+              "user_shstk",
+              "vaes",
+              "vme",
+              "vmx",
+              "vnmi",
+              "vpclmulqdq",
+              "vpid",
+              "waitpkg",
+              "x2apic",
+              "xgetbv1",
+              "xsave",
+              "xsavec",
+              "xsaveopt",
+              "xsaves",
+              "xtopology",
+              "xtpr"
+            ],
+            "microcode": "0x6134",
+            "model": 186,
+            "name": "13th Gen Intel(R) Core(TM) i7-13700H",
+            "stepping": 2,
+            "vendor": "GenuineIntel"
+          }
+        }
+      },
+      "diagnostic": "available",
+      "mlucas": "avx2",
+      "vulnerabilities": {
+        "value": {
+          "gather_data_sampling": {
+            "value": "Not affected"
+          },
+          "ghostwrite": {
+            "value": "Not affected"
+          },
+          "indirect_target_selection": {
+            "value": "Not affected"
+          },
+          "itlb_multihit": {
+            "value": "Not affected"
+          },
+          "l1tf": {
+            "value": "Not affected"
+          },
+          "mds": {
+            "value": "Not affected"
+          },
+          "meltdown": {
+            "value": "Not affected"
+          },
+          "mmio_stale_data": {
+            "value": "Not affected"
+          },
+          "old_microcode": {
+            "value": "Not affected"
+          },
+          "reg_file_data_sampling": {
+            "value": "Mitigation: Clear Register File"
+          },
+          "retbleed": {
+            "value": "Not affected"
+          },
+          "spec_rstack_overflow": {
+            "value": "Not affected"
+          },
+          "spec_store_bypass": {
+            "value": "Mitigation: Speculative Store Bypass disabled via prctl"
+          },
+          "spectre_v1": {
+            "value": "Mitigation: usercopy/swapgs barriers and __user pointer sanitization"
+          },
+          "spectre_v2": {
+            "value": "Mitigation: Enhanced / Automatic IBRS; IBPB: conditional; PBRSB-eIBRS: SW sequence; BHI: BHI_DIS_S"
+          },
+          "srbds": {
+            "value": "Not affected"
+          },
+          "tsa": {
+            "value": "Not affected"
+          },
+          "tsx_async_abort": {
+            "value": "Not affected"
+          },
+          "vmscape": {
+            "value": "Mitigation: IBPB before exit to userspace"
+          }
+        }
+      }
+    },
+    "load": {
+      "cpus": {
+        "value": {
+          "0": {
+            "value": {
+              "idle": 102546,
+              "iowait": 61,
+              "irq": 0,
+              "nice": 96,
+              "softirq": 19,
+              "steal": 0,
+              "system": 200,
+              "user": 474
+            }
+          },
+          "1": {
+            "value": {
+              "idle": 103237,
+              "iowait": 184,
+              "irq": 0,
+              "nice": 23,
+              "softirq": 9,
+              "steal": 0,
+              "system": 108,
+              "user": 302
+            }
+          },
+          "10": {
+            "value": {
+              "idle": 102475,
+              "iowait": 124,
+              "irq": 0,
+              "nice": 180,
+              "softirq": 1,
+              "steal": 0,
+              "system": 291,
+              "user": 655
+            }
+          },
+          "11": {
+            "value": {
+              "idle": 103389,
+              "iowait": 57,
+              "irq": 0,
+              "nice": 64,
+              "softirq": 22,
+              "steal": 0,
+              "system": 114,
+              "user": 218
+            }
+          },
+          "12": {
+            "value": {
+              "idle": 102962,
+              "iowait": 101,
+              "irq": 0,
+              "nice": 62,
+              "softirq": 0,
+              "steal": 0,
+              "system": 324,
+              "user": 389
+            }
+          },
+          "13": {
+            "value": {
+              "idle": 102964,
+              "iowait": 60,
+              "irq": 0,
+              "nice": 35,
+              "softirq": 7,
+              "steal": 0,
+              "system": 383,
+              "user": 421
+            }
+          },
+          "14": {
+            "value": {
+              "idle": 103143,
+              "iowait": 41,
+              "irq": 0,
+              "nice": 32,
+              "softirq": 10,
+              "steal": 0,
+              "system": 262,
+              "user": 381
+            }
+          },
+          "15": {
+            "value": {
+              "idle": 103166,
+              "iowait": 45,
+              "irq": 0,
+              "nice": 27,
+              "softirq": 0,
+              "steal": 0,
+              "system": 275,
+              "user": 365
+            }
+          },
+          "16": {
+            "value": {
+              "idle": 103178,
+              "iowait": 47,
+              "irq": 0,
+              "nice": 31,
+              "softirq": 0,
+              "steal": 0,
+              "system": 245,
+              "user": 383
+            }
+          },
+          "17": {
+            "value": {
+              "idle": 103151,
+              "iowait": 58,
+              "irq": 0,
+              "nice": 24,
+              "softirq": 0,
+              "steal": 0,
+              "system": 222,
+              "user": 415
+            }
+          },
+          "18": {
+            "value": {
+              "idle": 103179,
+              "iowait": 50,
+              "irq": 0,
+              "nice": 32,
+              "softirq": 0,
+              "steal": 0,
+              "system": 235,
+              "user": 392
+            }
+          },
+          "19": {
+            "value": {
+              "idle": 103056,
+              "iowait": 39,
+              "irq": 0,
+              "nice": 44,
+              "softirq": 0,
+              "steal": 0,
+              "system": 283,
+              "user": 475
+            }
+          },
+          "2": {
+            "value": {
+              "idle": 102561,
+              "iowait": 144,
+              "irq": 0,
+              "nice": 170,
+              "softirq": 8,
+              "steal": 0,
+              "system": 303,
+              "user": 564
+            }
+          },
+          "3": {
+            "value": {
+              "idle": 103285,
+              "iowait": 31,
+              "irq": 0,
+              "nice": 88,
+              "softirq": 3,
+              "steal": 0,
+              "system": 114,
+              "user": 361
+            }
+          },
+          "4": {
+            "value": {
+              "idle": 99090,
+              "iowait": 231,
+              "irq": 0,
+              "nice": 1409,
+              "softirq": 3,
+              "steal": 0,
+              "system": 696,
+              "user": 2233
+            }
+          },
+          "5": {
+            "value": {
+              "idle": 102754,
+              "iowait": 130,
+              "irq": 0,
+              "nice": 281,
+              "softirq": 5,
+              "steal": 0,
+              "system": 207,
+              "user": 465
+            }
+          },
+          "6": {
+            "value": {
+              "idle": 99745,
+              "iowait": 214,
+              "irq": 0,
+              "nice": 1200,
+              "softirq": 14,
+              "steal": 0,
+              "system": 644,
+              "user": 1799
+            }
+          },
+          "7": {
+            "value": {
+              "idle": 102252,
+              "iowait": 108,
+              "irq": 0,
+              "nice": 889,
+              "softirq": 4,
+              "steal": 0,
+              "system": 205,
+              "user": 408
+            }
+          },
+          "8": {
+            "value": {
+              "idle": 102421,
+              "iowait": 146,
+              "irq": 0,
+              "nice": 202,
+              "softirq": 2,
+              "steal": 0,
+              "system": 354,
+              "user": 581
+            }
+          },
+          "9": {
+            "value": {
+              "idle": 103444,
+              "iowait": 23,
+              "irq": 0,
+              "nice": 33,
+              "softirq": 4,
+              "steal": 0,
+              "system": 121,
+              "user": 275
+            }
+          }
+        }
+      },
+      "total": {
+        "value": {
+          "idle": 2052008,
+          "iowait": 1903,
+          "irq": 0,
+          "nice": 4931,
+          "softirq": 118,
+          "steal": 0,
+          "system": 5594,
+          "user": 11564
+        }
+      }
+    },
+    "memory": {
+      "images": {
+        "value": []
+      },
+      "info": {
+        "value": {
+          "available_bytes": 63341600768,
+          "swap_free_bytes": 0,
+          "swap_total_bytes": 0,
+          "total_bytes": 66067886080
+        }
+      },
+      "pressure": {
+        "value": {
+          "full": {
+            "avg10_hundredths": 0,
+            "avg300_hundredths": 0,
+            "avg60_hundredths": 0,
+            "total_us": 11
+          },
+          "some": {
+            "avg10_hundredths": 0,
+            "avg300_hundredths": 0,
+            "avg60_hundredths": 0,
+            "total_us": 13
+          }
+        }
+      },
+      "slots": {
+        "value": [
+          {
+            "bank_locator": "BANK 0",
+            "index": 0,
+            "locator": "Controller0-ChannelA-DIMM0",
+            "module": {
+              "configured_speed_mts": 4800,
+              "data_width": 64,
+              "form_factor": "SODIMM",
+              "manufacturer": {
+                "bank": 1,
+                "code": 206
+              },
+              "manufacturer_name": "Samsung",
+              "memory_type": "DDR5",
+              "part_number": "M425R4GA3BB0-CQKOL",
+              "rank": 2,
+              "size_bytes": 34359738368,
+              "speed_mts": 4800,
+              "total_width": 64,
+              "type_detail": "Synchronous"
+            },
+            "spd": {
+              "no_value": {
+                "reason": "not_exposed"
+              }
+            }
+          },
+          {
+            "bank_locator": "BANK 0",
+            "index": 1,
+            "locator": "Controller1-ChannelA-DIMM0",
+            "module": {
+              "configured_speed_mts": 4800,
+              "data_width": 64,
+              "form_factor": "SODIMM",
+              "manufacturer": {
+                "bank": 1,
+                "code": 206
+              },
+              "manufacturer_name": "Samsung",
+              "memory_type": "DDR5",
+              "part_number": "M425R4GA3BB0-CQKOL",
+              "rank": 2,
+              "size_bytes": 34359738368,
+              "speed_mts": 4800,
+              "total_width": 64,
+              "type_detail": "Synchronous"
+            },
+            "spd": {
+              "no_value": {
+                "reason": "not_exposed"
+              }
+            }
+          }
+        ]
+      }
+    },
+    "power": {
+      "supplies": {
+        "value": [
+          {
+            "current_ua": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            },
+            "kind": {
+              "value": "Mains"
+            },
+            "name": "AC0",
+            "online": {
+              "value": true
+            },
+            "power_uw": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            },
+            "scope": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            },
+            "status": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            },
+            "voltage_uv": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            }
+          },
+          {
+            "current_ua": {
+              "value": 425000
+            },
+            "kind": {
+              "value": "Battery"
+            },
+            "name": "BAT0",
+            "online": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            },
+            "power_uw": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            },
+            "scope": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            },
+            "status": {
+              "value": "Charging"
+            },
+            "voltage_uv": {
+              "value": 16865000
+            }
+          },
+          {
+            "current_ua": {
+              "value": 0
+            },
+            "kind": {
+              "value": "USB"
+            },
+            "name": "ucsi-source-psy-USBC000:001",
+            "online": {
+              "value": false
+            },
+            "power_uw": {
+              "no_value": {
+                "reason": "no_such_file"
+              }
+            },
+            "scope": {
+              "value": "System"
+            },
+            "status": {
+              "value": "Not charging"
+            },
+            "voltage_uv": {
+              "value": 0
+            }
+          }
+        ]
+      },
+      "zones": {
+        "value": [
+          {
+            "constraints": {
+              "value": [
+                {
+                  "index": 0,
+                  "limit_uw": {
+                    "value": 45000000
+                  },
+                  "name": {
+                    "value": "long_term"
+                  },
+                  "window_us": {
+                    "value": 55967744
+                  }
+                },
+                {
+                  "index": 1,
+                  "limit_uw": {
+                    "value": 45000000
+                  },
+                  "name": {
+                    "value": "short_term"
+                  },
+                  "window_us": {
+                    "value": 2440
+                  }
+                },
+                {
+                  "index": 2,
+                  "limit_uw": {
+                    "value": 70000000
+                  },
+                  "name": {
+                    "value": "peak_power"
+                  },
+                  "window_us": {
+                    "no_value": {
+                      "reason": "no_value_now"
+                    }
+                  }
+                }
+              ]
+            },
+            "enabled": {
+              "value": true
+            },
+            "energy_uj": {
+              "no_value": {
+                "reason": "needs_privileges"
+              }
+            },
+            "id": "intel-rapl:0",
+            "name": {
+              "value": "package-0"
+            }
+          },
+          {
+            "constraints": {
+              "value": [
+                {
+                  "index": 0,
+                  "limit_uw": {
+                    "value": 0
+                  },
+                  "name": {
+                    "value": "long_term"
+                  },
+                  "window_us": {
+                    "value": 976
+                  }
+                }
+              ]
+            },
+            "enabled": {
+              "value": false
+            },
+            "energy_uj": {
+              "no_value": {
+                "reason": "needs_privileges"
+              }
+            },
+            "id": "intel-rapl:0:0",
+            "name": {
+              "value": "core"
+            }
+          },
+          {
+            "constraints": {
+              "value": [
+                {
+                  "index": 0,
+                  "limit_uw": {
+                    "value": 0
+                  },
+                  "name": {
+                    "value": "long_term"
+                  },
+                  "window_us": {
+                    "value": 976
+                  }
+                }
+              ]
+            },
+            "enabled": {
+              "value": false
+            },
+            "energy_uj": {
+              "no_value": {
+                "reason": "needs_privileges"
+              }
+            },
+            "id": "intel-rapl:0:1",
+            "name": {
+              "value": "uncore"
+            }
+          }
+        ]
+      }
+    },
+    "sensors": {
+      "devices": {
+        "value": [
+          {
+            "channels": {
+              "value": []
+            },
+            "device": {
+              "value": "/sys/devices/platform/ACPI0003:00/power_supply/AC0"
+            },
+            "driver": {
+              "value": "AC0"
+            },
+            "hwmon": "hwmon0"
+          },
+          {
+            "channels": {
+              "value": [
+                {
+                  "id": {
+                    "channel": "temp1",
+                    "device": "/sys/devices/virtual/thermal/thermal_zone0",
+                    "driver": "acpitz"
+                  },
+                  "index": 1,
+                  "kind": "temperature",
+                  "label": {
+                    "no_value": {
+                      "reason": "no_such_file"
+                    }
+                  },
+                  "limits": [],
+                  "value": {
+                    "value": 31000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp2",
+                    "device": "/sys/devices/virtual/thermal/thermal_zone0",
+                    "driver": "acpitz"
+                  },
+                  "index": 2,
+                  "kind": "temperature",
+                  "label": {
+                    "no_value": {
+                      "reason": "no_such_file"
+                    }
+                  },
+                  "limits": [],
+                  "value": {
+                    "value": 31000
+                  }
+                }
+              ]
+            },
+            "device": {
+              "value": "/sys/devices/virtual/thermal/thermal_zone0"
+            },
+            "driver": {
+              "value": "acpitz"
+            },
+            "hwmon": "hwmon1"
+          },
+          {
+            "channels": {
+              "value": [
+                {
+                  "id": {
+                    "channel": "in0",
+                    "device": "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0A:03/power_supply/BAT0",
+                    "driver": "BAT0"
+                  },
+                  "index": 0,
+                  "kind": "voltage",
+                  "label": {
+                    "no_value": {
+                      "reason": "no_such_file"
+                    }
+                  },
+                  "limits": [],
+                  "value": {
+                    "value": 16865
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "curr1",
+                    "device": "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0A:03/power_supply/BAT0",
+                    "driver": "BAT0"
+                  },
+                  "index": 1,
+                  "kind": "current",
+                  "label": {
+                    "no_value": {
+                      "reason": "no_such_file"
+                    }
+                  },
+                  "limits": [],
+                  "value": {
+                    "value": 425
+                  }
+                }
+              ]
+            },
+            "device": {
+              "value": "/sys/devices/LNXSYSTM:00/LNXSYBUS:00/PNP0C0A:03/power_supply/BAT0"
+            },
+            "driver": {
+              "value": "BAT0"
+            },
+            "hwmon": "hwmon2"
+          },
+          {
+            "channels": {
+              "value": [
+                {
+                  "id": {
+                    "channel": "temp1",
+                    "device": "/sys/devices/pci0000:00/0000:00:06.2/0000:02:00.0/nvme/nvme0",
+                    "driver": "nvme"
+                  },
+                  "index": 1,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Composite"
+                  },
+                  "limits": [
+                    {
+                      "discarded": "implausible",
+                      "kind": "min",
+                      "value": {
+                        "value": -273150
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 81850
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 84850
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 23850
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp2",
+                    "device": "/sys/devices/pci0000:00/0000:00:06.2/0000:02:00.0/nvme/nvme0",
+                    "driver": "nvme"
+                  },
+                  "index": 2,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Sensor 1"
+                  },
+                  "limits": [
+                    {
+                      "discarded": "implausible",
+                      "kind": "min",
+                      "value": {
+                        "value": -273150
+                      }
+                    },
+                    {
+                      "discarded": "implausible",
+                      "kind": "max",
+                      "value": {
+                        "value": 65261850
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 23850
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp3",
+                    "device": "/sys/devices/pci0000:00/0000:00:06.2/0000:02:00.0/nvme/nvme0",
+                    "driver": "nvme"
+                  },
+                  "index": 3,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Sensor 2"
+                  },
+                  "limits": [
+                    {
+                      "discarded": "implausible",
+                      "kind": "min",
+                      "value": {
+                        "value": -273150
+                      }
+                    },
+                    {
+                      "discarded": "implausible",
+                      "kind": "max",
+                      "value": {
+                        "value": 65261850
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 24850
+                  }
+                }
+              ]
+            },
+            "device": {
+              "value": "/sys/devices/pci0000:00/0000:00:06.2/0000:02:00.0/nvme/nvme0"
+            },
+            "driver": {
+              "value": "nvme"
+            },
+            "hwmon": "hwmon3"
+          },
+          {
+            "channels": {
+              "value": [
+                {
+                  "id": {
+                    "channel": "in0",
+                    "device": "/sys/devices/platform/USBC000:00/power_supply/ucsi-source-psy-USBC000:001",
+                    "driver": "ucsi_source_psy_USBC000:001"
+                  },
+                  "index": 0,
+                  "kind": "voltage",
+                  "label": {
+                    "no_value": {
+                      "reason": "no_such_file"
+                    }
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "min",
+                      "value": {
+                        "value": 0
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 0
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 0
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "curr1",
+                    "device": "/sys/devices/platform/USBC000:00/power_supply/ucsi-source-psy-USBC000:001",
+                    "driver": "ucsi_source_psy_USBC000:001"
+                  },
+                  "index": 1,
+                  "kind": "current",
+                  "label": {
+                    "no_value": {
+                      "reason": "no_such_file"
+                    }
+                  },
+                  "limits": [
+                    {
+                      "discarded": "implausible",
+                      "kind": "max",
+                      "value": {
+                        "value": 0
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 0
+                  }
+                }
+              ]
+            },
+            "device": {
+              "value": "/sys/devices/platform/USBC000:00/power_supply/ucsi-source-psy-USBC000:001"
+            },
+            "driver": {
+              "value": "ucsi_source_psy_USBC000:001"
+            },
+            "hwmon": "hwmon4"
+          },
+          {
+            "channels": {
+              "value": [
+                {
+                  "id": {
+                    "channel": "temp1",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 1,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Package id 0"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 29000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp2",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 2,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 0"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 23000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp6",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 6,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 4"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 22000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp10",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 10,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 8"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 23000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp14",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 14,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 12"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 22000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp18",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 18,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 16"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 23000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp22",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 22,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 20"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 22000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp26",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 26,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 24"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 27000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp27",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 27,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 25"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 27000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp28",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 28,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 26"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 27000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp29",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 29,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 27"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 27000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp30",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 30,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 28"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 26000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp31",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 31,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 29"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 25000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp32",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 32,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 30"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 25000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "temp33",
+                    "device": "/sys/devices/platform/coretemp.0",
+                    "driver": "coretemp"
+                  },
+                  "index": 33,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "Core 31"
+                  },
+                  "limits": [
+                    {
+                      "discarded": null,
+                      "kind": "max",
+                      "value": {
+                        "value": 100000
+                      }
+                    },
+                    {
+                      "discarded": null,
+                      "kind": "critical",
+                      "value": {
+                        "value": 100000
+                      }
+                    }
+                  ],
+                  "value": {
+                    "value": 25000
+                  }
+                }
+              ]
+            },
+            "device": {
+              "value": "/sys/devices/platform/coretemp.0"
+            },
+            "driver": {
+              "value": "coretemp"
+            },
+            "hwmon": "hwmon5"
+          },
+          {
+            "channels": {
+              "value": [
+                {
+                  "id": {
+                    "channel": "temp1",
+                    "device": "/sys/devices/virtual/thermal/thermal_zone2",
+                    "driver": "iwlwifi_1"
+                  },
+                  "index": 1,
+                  "kind": "temperature",
+                  "label": {
+                    "no_value": {
+                      "reason": "no_such_file"
+                    }
+                  },
+                  "limits": [],
+                  "value": {
+                    "value": 28000
+                  }
+                }
+              ]
+            },
+            "device": {
+              "value": "/sys/devices/virtual/thermal/thermal_zone2"
+            },
+            "driver": {
+              "value": "iwlwifi_1"
+            },
+            "hwmon": "hwmon6"
+          }
+        ]
+      }
+    },
+    "system": {
+      "dmi": {
+        "bios_date": {
+          "value": "07/11/2023"
+        },
+        "bios_vendor": {
+          "value": "American Megatrends International, LLC."
+        },
+        "bios_version": {
+          "value": "N.1.10A04"
+        },
+        "board_name": {
+          "value": "PH4PRX1_PH6PRX1"
+        },
+        "board_serial": {
+          "no_value": {
+            "reason": "needs_privileges"
+          }
+        },
+        "board_vendor": {
+          "value": "NB02"
+        },
+        "board_version": {
+          "value": "Standard"
+        },
+        "chassis_serial": {
+          "no_value": {
+            "reason": "needs_privileges"
+          }
+        },
+        "chassis_type": {
+          "value": "10"
+        },
+        "product_family": {
+          "value": ""
+        },
+        "product_name": {
+          "value": "TUXEDO InfinityBook Pro Gen8 (MK1)"
+        },
+        "product_serial": {
+          "no_value": {
+            "reason": "needs_privileges"
+          }
+        },
+        "product_uuid": {
+          "no_value": {
+            "reason": "needs_privileges"
+          }
+        },
+        "product_version": {
+          "value": "Standard"
+        },
+        "sys_vendor": {
+          "value": "TUXEDO"
+        }
+      },
+      "drives": {
+        "value": [
+          {
+            "model": {
+              "value": "Samsung SSD 990 PRO 2TB"
+            },
+            "name": "nvme0n1",
+            "removable": {
+              "value": false
+            },
+            "rotational": {
+              "value": false
+            },
+            "size_bytes": {
+              "value": 2000398934016
+            }
+          }
+        ]
+      },
+      "graphics": {
+        "value": [
+          {
+            "card": "card1",
+            "device": {
+              "value": "/sys/devices/pci0000:00/0000:00:02.0"
+            },
+            "device_id": {
+              "value": 42912
+            },
+            "driver": {
+              "value": "i915"
+            },
+            "vendor_id": {
+              "value": 32902
+            }
+          }
+        ]
+      },
+      "kernel": {
+        "value": "Linux version 7.0.0-44-generic (buildd@lcy02-amd64-068) (x86_64-linux-gnu-gcc (Ubuntu 15.2.0-16ubuntu1) 15.2.0, GNU ld (GNU Binutils for Ubuntu) 2.46) #44-Ubuntu SMP PREEMPT_DYNAMIC Fri Nov  6 02:38:04 UTC 2026"
+      },
+      "os": {
+        "value": {
+          "id": "ubuntu",
+          "name": "Ubuntu",
+          "path": "/etc/os-release",
+          "pretty_name": "Ubuntu 26.04.1 LTS",
+          "version": "26.04.1 LTS (Resolute Raccoon)",
+          "version_id": "26.04"
+        }
+      }
+    },
+    "topology": {
+      "caches": {
+        "value": [
+          {
+            "cpus": "12",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "13",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "14",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "15",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "16",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "17",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "18",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "19",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "0-1",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 49152
+          },
+          {
+            "cpus": "2-3",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 49152
+          },
+          {
+            "cpus": "4-5",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 49152
+          },
+          {
+            "cpus": "6-7",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 49152
+          },
+          {
+            "cpus": "8-9",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 49152
+          },
+          {
+            "cpus": "10-11",
+            "kind": "data",
+            "level": 1,
+            "size_bytes": 49152
+          },
+          {
+            "cpus": "0-1",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "2-3",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "4-5",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "6-7",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "8-9",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "10-11",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 32768
+          },
+          {
+            "cpus": "12",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 65536
+          },
+          {
+            "cpus": "13",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 65536
+          },
+          {
+            "cpus": "14",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 65536
+          },
+          {
+            "cpus": "15",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 65536
+          },
+          {
+            "cpus": "16",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 65536
+          },
+          {
+            "cpus": "17",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 65536
+          },
+          {
+            "cpus": "18",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 65536
+          },
+          {
+            "cpus": "19",
+            "kind": "instruction",
+            "level": 1,
+            "size_bytes": 65536
+          },
+          {
+            "cpus": "0-1",
+            "kind": "unified",
+            "level": 2,
+            "size_bytes": 1310720
+          },
+          {
+            "cpus": "2-3",
+            "kind": "unified",
+            "level": 2,
+            "size_bytes": 1310720
+          },
+          {
+            "cpus": "4-5",
+            "kind": "unified",
+            "level": 2,
+            "size_bytes": 1310720
+          },
+          {
+            "cpus": "6-7",
+            "kind": "unified",
+            "level": 2,
+            "size_bytes": 1310720
+          },
+          {
+            "cpus": "8-9",
+            "kind": "unified",
+            "level": 2,
+            "size_bytes": 1310720
+          },
+          {
+            "cpus": "10-11",
+            "kind": "unified",
+            "level": 2,
+            "size_bytes": 1310720
+          },
+          {
+            "cpus": "12-15",
+            "kind": "unified",
+            "level": 2,
+            "size_bytes": 2097152
+          },
+          {
+            "cpus": "16-19",
+            "kind": "unified",
+            "level": 2,
+            "size_bytes": 2097152
+          },
+          {
+            "cpus": "0-19",
+            "kind": "unified",
+            "level": 3,
+            "size_bytes": 25165824
+          }
+        ]
+      },
+      "cpus": [
+        {
+          "cluster": {
+            "value": 0
+          },
+          "core": {
+            "value": 0
+          },
+          "highest_perf": {
+            "value": 61
+          },
+          "id": 0,
+          "max_freq_khz": {
+            "value": 4800000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "0-1"
+          }
+        },
+        {
+          "cluster": {
+            "value": 0
+          },
+          "core": {
+            "value": 0
+          },
+          "highest_perf": {
+            "value": 61
+          },
+          "id": 1,
+          "max_freq_khz": {
+            "value": 4800000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "0-1"
+          }
+        },
+        {
+          "cluster": {
+            "value": 8
+          },
+          "core": {
+            "value": 4
+          },
+          "highest_perf": {
+            "value": 61
+          },
+          "id": 2,
+          "max_freq_khz": {
+            "value": 4800000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "2-3"
+          }
+        },
+        {
+          "cluster": {
+            "value": 8
+          },
+          "core": {
+            "value": 4
+          },
+          "highest_perf": {
+            "value": 61
+          },
+          "id": 3,
+          "max_freq_khz": {
+            "value": 4800000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "2-3"
+          }
+        },
+        {
+          "cluster": {
+            "value": 16
+          },
+          "core": {
+            "value": 8
+          },
+          "highest_perf": {
+            "value": 64
+          },
+          "id": 4,
+          "max_freq_khz": {
+            "value": 5000000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "4-5"
+          }
+        },
+        {
+          "cluster": {
+            "value": 16
+          },
+          "core": {
+            "value": 8
+          },
+          "highest_perf": {
+            "value": 64
+          },
+          "id": 5,
+          "max_freq_khz": {
+            "value": 5000000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "4-5"
+          }
+        },
+        {
+          "cluster": {
+            "value": 24
+          },
+          "core": {
+            "value": 12
+          },
+          "highest_perf": {
+            "value": 64
+          },
+          "id": 6,
+          "max_freq_khz": {
+            "value": 5000000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "6-7"
+          }
+        },
+        {
+          "cluster": {
+            "value": 24
+          },
+          "core": {
+            "value": 12
+          },
+          "highest_perf": {
+            "value": 64
+          },
+          "id": 7,
+          "max_freq_khz": {
+            "value": 5000000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "6-7"
+          }
+        },
+        {
+          "cluster": {
+            "value": 32
+          },
+          "core": {
+            "value": 16
+          },
+          "highest_perf": {
+            "value": 61
+          },
+          "id": 8,
+          "max_freq_khz": {
+            "value": 4800000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "8-9"
+          }
+        },
+        {
+          "cluster": {
+            "value": 32
+          },
+          "core": {
+            "value": 16
+          },
+          "highest_perf": {
+            "value": 61
+          },
+          "id": 9,
+          "max_freq_khz": {
+            "value": 4800000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "8-9"
+          }
+        },
+        {
+          "cluster": {
+            "value": 40
+          },
+          "core": {
+            "value": 20
+          },
+          "highest_perf": {
+            "value": 61
+          },
+          "id": 10,
+          "max_freq_khz": {
+            "value": 4800000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "10-11"
+          }
+        },
+        {
+          "cluster": {
+            "value": 40
+          },
+          "core": {
+            "value": 20
+          },
+          "highest_perf": {
+            "value": 61
+          },
+          "id": 11,
+          "max_freq_khz": {
+            "value": 4800000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "10-11"
+          }
+        },
+        {
+          "cluster": {
+            "value": 48
+          },
+          "core": {
+            "value": 24
+          },
+          "highest_perf": {
+            "value": 37
+          },
+          "id": 12,
+          "max_freq_khz": {
+            "value": 3700000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "12"
+          }
+        },
+        {
+          "cluster": {
+            "value": 48
+          },
+          "core": {
+            "value": 25
+          },
+          "highest_perf": {
+            "value": 37
+          },
+          "id": 13,
+          "max_freq_khz": {
+            "value": 3700000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "13"
+          }
+        },
+        {
+          "cluster": {
+            "value": 48
+          },
+          "core": {
+            "value": 26
+          },
+          "highest_perf": {
+            "value": 37
+          },
+          "id": 14,
+          "max_freq_khz": {
+            "value": 3700000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "14"
+          }
+        },
+        {
+          "cluster": {
+            "value": 48
+          },
+          "core": {
+            "value": 27
+          },
+          "highest_perf": {
+            "value": 37
+          },
+          "id": 15,
+          "max_freq_khz": {
+            "value": 3700000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "15"
+          }
+        },
+        {
+          "cluster": {
+            "value": 56
+          },
+          "core": {
+            "value": 28
+          },
+          "highest_perf": {
+            "value": 37
+          },
+          "id": 16,
+          "max_freq_khz": {
+            "value": 3700000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "16"
+          }
+        },
+        {
+          "cluster": {
+            "value": 56
+          },
+          "core": {
+            "value": 29
+          },
+          "highest_perf": {
+            "value": 37
+          },
+          "id": 17,
+          "max_freq_khz": {
+            "value": 3700000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "17"
+          }
+        },
+        {
+          "cluster": {
+            "value": 56
+          },
+          "core": {
+            "value": 30
+          },
+          "highest_perf": {
+            "value": 37
+          },
+          "id": 18,
+          "max_freq_khz": {
+            "value": 3700000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "18"
+          }
+        },
+        {
+          "cluster": {
+            "value": 56
+          },
+          "core": {
+            "value": 31
+          },
+          "highest_perf": {
+            "value": 37
+          },
+          "id": 19,
+          "max_freq_khz": {
+            "value": 3700000
+          },
+          "package": {
+            "value": 0
+          },
+          "thread_siblings": {
+            "value": "19"
+          }
+        }
+      ],
+      "kinds": {
+        "value": {
+          "hybrid": {
+            "efficiency": "12-19",
+            "performance": "0-11"
+          }
+        }
+      },
+      "online": {
+        "value": "0-19"
+      },
+      "preference": {
+        "0": 61,
+        "1": 61,
+        "10": 61,
+        "11": 61,
+        "12": 37,
+        "13": 37,
+        "14": 37,
+        "15": 37,
+        "16": 37,
+        "17": 37,
+        "18": 37,
+        "19": 37,
+        "2": 61,
+        "3": 61,
+        "4": 64,
+        "5": 64,
+        "6": 64,
+        "7": 64,
+        "8": 61,
+        "9": 61
+      }
+    }
+  },
+  "origin": {
+    "test": "all_cores"
+  }
+}

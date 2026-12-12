@@ -44,10 +44,16 @@ use self::{
     driver::{Action, Driver, Input, ShotPlan},
     manifest::{MANIFEST, ManifestError, STORE, Shot, ShotSet, StoreShot},
 };
-use super::{Capture, Milestone, State};
+use super::{Capture, Case, Dialog, Milestone, State, View, pages};
 use crate::{
-    application::Application, widgets::ScrollTo, window::Window, words::test_view as words,
+    application::Application,
+    widgets::{DerivedPowerDialog, PreferencesDialog, ScrollTarget, ScrollTo},
+    window::Window,
+    words::test_view as words,
 };
+
+/// The sensor A's shot of a hidden sensor shows: the one `Case::HiddenFan` hides.
+const HIDDEN_SENSOR: &str = "CPU Fan";
 
 /// How long a shot may take to become ready.
 const SHOT_TIMEOUT: Duration = Duration::from_secs(20);
@@ -155,6 +161,8 @@ pub(crate) fn pin_look() {
         settings.set_gtk_xft_rgba(Some("none"));
         settings.set_gtk_xft_dpi(96 * 1024);
         settings.set_gtk_hint_font_metrics(true);
+        // A text cursor drawn in a shot is drawn the same every time.
+        settings.set_gtk_cursor_blink(false);
     }
 }
 
@@ -168,6 +176,12 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     let Some(controls) = app.demo_controls() else {
         return;
     };
+    // The dialog of the shot before is closed, and its fans at zero shown only by the shot that
+    // asks: the session keeps both.
+    window.close_dialog();
+    if !shows_fans_at_zero(shot) {
+        window.sensors_view().show_fans_at_zero(false);
+    }
     // The window goes back to its base when a state is applied: the state first, then the rest.
     if controls.machine_value() != shot.machine {
         app.activate_action("demo-machine", Some(&shot.machine.letter().to_variant()));
@@ -186,6 +200,17 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     let (width, height) = shot.width.size();
     window.unmaximize();
     window.set_default_size(width, height);
+    // A page's view; a state's shot on the Test view, which applying its state shows unless the
+    // state was already applied.
+    if shot.page() || !window.shows_test_view() {
+        pages::show_view(window, shot.view);
+    }
+}
+
+/// Whether `shot` shows the fans at zero ("Show"): the shot of them, and the shot of the hidden
+/// sensor, A's "CPU Fan", which reads 0 RPM.
+fn shows_fans_at_zero(shot: Shot) -> bool {
+    matches!(shot.scenario, Some(manifest::FANS | manifest::HIDDEN))
 }
 
 /// Where the run view of `shot` scrolls to, its first error opened for the errors' shots.
@@ -219,7 +244,7 @@ fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
 
 /// Whether `window` shows `shot` completely. Every shot checks first that the demo shows its
 /// machine and state, so that none can pass on another; the conditions of the state follow.
-fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
+fn ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>) -> Readiness {
     check(
         app.demo_applied() == Some((shot.machine, shot.state)),
         "the demo has applied the shot's machine and state",
@@ -229,12 +254,25 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         "the demo has applied the shot's case",
     )?;
     check(
+        app.demo_sensors_applied(),
+        "the sensor settings are those of the shot's case",
+    )?;
+    check(
         app.conditions()
             .and_then(crate::conditions::Conditions::demo_machine)
             == Some(shot.machine),
         "the conditions read the shot's machine",
     )?;
+    // A window whose content is not yet mapped and laid out at the window's size draws its
+    // background alone.
     let (width, height) = shot.width.size();
+    check(
+        window.is_mapped()
+            && window.content().is_some_and(|content| {
+                content.is_mapped() && content.width() == width && content.height() == height
+            }),
+        "the window's content is mapped and laid out at the shot's size",
+    )?;
     check(
         window.width() == width && window.height() == height,
         "the window has the shot's size",
@@ -243,18 +281,34 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         adw::StyleManager::default().is_dark() == shot.look.dark(),
         "the window has the shot's style",
     )?;
+    if shot.milestone() == Milestone::M6a {
+        return page_ready(shot, app, window, requested);
+    }
     check(!window.dialog_open(), "no dialog is open")?;
     if shot.state.milestone() == Milestone::M4b && shot.state.setup_kind_on(shot.machine).is_none()
     {
         return run_view_ready(shot, app, window);
     }
     match shot.state.setup_kind_on(shot.machine) {
-        None if shot.state.shows_sequence() => check(
-            window
-                .sequence_page()
-                .is_some_and(|page| page.title() == "Undervolt Check" && !page.total().is_empty()),
-            "the page of Undervolt Check is shown",
-        )?,
+        None if shot.state.shows_sequence() => {
+            let page = window.sequence_page();
+            check(
+                page.as_ref().is_some_and(|page| {
+                    page.title() == "Undervolt Check" && !page.total().is_empty()
+                }),
+                "the page of Undervolt Check is shown",
+            )?;
+            // A page pushed takes the focus into its name, but not every time by the shot's
+            // frames: the shot shows it with the focus, the same every time.
+            if let Some(name) = page.map(|page| page.name_row().upcast::<gtk::Widget>()) {
+                let focused = gtk::prelude::GtkWindowExt::focus(window)
+                    .is_some_and(|focus| focus == name || focus.is_ancestor(&name));
+                if !focused {
+                    name.grab_focus();
+                    return Err("the name of the sequence has the focus");
+                }
+            }
+        }
         None => check(window.shows_base(), "the Test view's main page is shown")?,
         Some(kind) => {
             let page = window.setup_page();
@@ -285,6 +339,97 @@ fn ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         "the Test view shows what it read last of the shot's machine",
     )?;
     state_ready(shot.state, &view)
+}
+
+/// The conditions of a demo page: the shot's view drawn for its machine as the shot asks, then
+/// its dialog, opened once `requested` is false and polled until it shows what the shot asks.
+fn page_ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>) -> Readiness {
+    let Some(source) = app
+        .conditions()
+        .and_then(crate::conditions::Conditions::source)
+    else {
+        return Err("the conditions read the shot's machine");
+    };
+    check(
+        window.shows_view(shot.view.id()),
+        "the window shows the shot's view",
+    )?;
+    match shot.view {
+        View::Sensors => {
+            let view = window.sensors_view();
+            check(
+                view.shows(&source),
+                "the Sensors view shows the shot's machine",
+            )?;
+            check(
+                view.show_fans_at_zero(shows_fans_at_zero(shot)),
+                "the Sensors view shows its fans at zero as the shot asks",
+            )?;
+            check(
+                view.property::<bool>("show-hidden") == (shot.case() == Case::HiddenFan),
+                "\"Show Hidden Sensors\" is on for the shot of the hidden sensor only",
+            )?;
+            // The hidden sensor, the fans at zero and the derived power are below the first
+            // screen; a dialog shows over the view's top.
+            let target = match (shot.dialog, shot.scenario) {
+                (None, Some(manifest::HIDDEN)) => ScrollTarget::Row(HIDDEN_SENSOR),
+                (None, Some(manifest::FANS)) => ScrollTarget::FansAtZero,
+                (None, Some(manifest::DERIVED)) => ScrollTarget::DerivedPower,
+                _ => ScrollTarget::Top,
+            };
+            check(
+                view.scroll_to(target),
+                "the Sensors view is scrolled to its top or to the row the shot shows",
+            )?;
+        }
+        View::Hardware => check(
+            window.hardware_view().0.shows(&source),
+            "the Hardware view shows the shot's machine",
+        )?,
+        View::Test => check(window.shows_base(), "the Test view's main page is shown")?,
+    }
+    let Some(dialog) = shot.dialog else {
+        return check(!window.dialog_open(), "no dialog is open");
+    };
+    if !requested.get() {
+        requested.set(pages::open_dialog(app, window, dialog, shot.case()));
+        return Err("the shot's dialog is open");
+    }
+    check(
+        pages::shows_dialog(window, dialog),
+        "the shot's dialog is open",
+    )?;
+    let shown = window.visible_dialog();
+    match dialog {
+        Dialog::DerivedPower => check(
+            shown
+                .and_downcast::<DerivedPowerDialog>()
+                .is_some_and(|open| {
+                    open.now_text().contains(" W ")
+                        && open.offers_turn_off() == (shot.case() == Case::DerivedPower)
+                }),
+            "the Derived Power dialog shows the power now, and \"Turn Off\" when it is set up",
+        ),
+        Dialog::Preferences => {
+            let Some(preferences) = shown.and_downcast::<PreferencesDialog>() else {
+                return Err("the shot's dialog is open");
+            };
+            let page = if shot.scenario == Some(manifest::DATA) {
+                pages::DATA_PAGE
+            } else {
+                pages::GENERAL_PAGE
+            };
+            if preferences.visible_page_name().as_deref() != Some(page) {
+                preferences.set_visible_page_name(page);
+                return Err("Preferences shows the shot's page");
+            }
+            check(
+                preferences.shows_machine(),
+                "Preferences shows what it read of the machine",
+            )
+        }
+        Dialog::Shortcuts | Dialog::About | Dialog::RenameSensor => Ok(()),
+    }
 }
 
 /// The run view's conditions of a shot of a run's state: the run at the state's moment, shown
@@ -383,6 +528,8 @@ struct Runner {
     dir: PathBuf,
     driver: RefCell<Driver>,
     waiting: Cell<Waiting>,
+    /// Whether the dialog of the shot set up last was asked for.
+    requested: Cell<bool>,
     /// When the run started, in GLib's monotonic microseconds.
     started: i64,
     app: glib::WeakRef<Application>,
@@ -420,6 +567,7 @@ pub(crate) fn start(app: &Application, window: &Window, capture: &Capture) {
         dir: capture.dir.clone(),
         driver: RefCell::new(Driver::new(plans, deadline)),
         waiting: Cell::new(Waiting::Finished),
+        requested: Cell::new(false),
         started: glib::monotonic_time(),
         app: app.downgrade(),
         window: window.downgrade(),
@@ -441,16 +589,7 @@ impl Runner {
     /// Polls the shot, or reports a frame wait idle.
     fn on_timer(&self) -> glib::ControlFlow {
         match self.waiting.get() {
-            Waiting::Poll(index) => {
-                let (Some(app), Some(window)) = (self.app.upgrade(), self.window.upgrade()) else {
-                    return glib::ControlFlow::Break;
-                };
-                let readiness = match self.shots[index].shot() {
-                    Some(shot) => ready(shot, &app, &window),
-                    None => Err(NEVER_READY_CONDITION),
-                };
-                self.feed(Input::Polled(readiness));
-            }
+            Waiting::Poll(index) => return self.poll(index),
             Waiting::Frame => self.feed(Input::Idle),
             Waiting::Finished => return glib::ControlFlow::Break,
         }
@@ -467,6 +606,19 @@ impl Runner {
         glib::ControlFlow::Continue
     }
 
+    /// Polls shot `index` and passes the answer on.
+    fn poll(&self, index: usize) -> glib::ControlFlow {
+        let (Some(app), Some(window)) = (self.app.upgrade(), self.window.upgrade()) else {
+            return glib::ControlFlow::Break;
+        };
+        let readiness = match self.shots[index].shot() {
+            Some(shot) => ready(shot, &app, &window, &self.requested),
+            None => Err(NEVER_READY_CONDITION),
+        };
+        self.feed(Input::Polled(readiness));
+        glib::ControlFlow::Continue
+    }
+
     /// Passes `input` to the driver and carries its actions out.
     fn feed(&self, input: Input) {
         let (Some(app), Some(window)) = (self.app.upgrade(), self.window.upgrade()) else {
@@ -480,6 +632,7 @@ impl Runner {
                 Action::SetUp(index) => {
                     let shot = self.shots[index];
                     tracing::info!("Capture: setting up {}", shot.name());
+                    self.requested.set(false);
                     if let Some(shot) = shot.shot() {
                         set_up(shot, &app, &window);
                     }
@@ -490,8 +643,13 @@ impl Runner {
                 Action::Capture(index) => {
                     let name = self.shots[index].name();
                     match capture(&window, &self.dir, &name) {
-                        Ok(()) => {
+                        Ok(Captured::Saved) => {
                             input = Input::Captured;
+                            continue;
+                        }
+                        Ok(Captured::Blank) => {
+                            tracing::info!("Capture: {name} drew nothing yet, polled again");
+                            input = Input::Polled(Err(BLANK_CONDITION));
                             continue;
                         }
                         Err(message) => {
@@ -517,18 +675,69 @@ impl Runner {
     }
 }
 
-/// Saves `window` as `<dir>/<name>.png`.
-fn capture(window: &Window, dir: &Path, name: &str) -> Result<(), String> {
+/// The condition of a capture that drew nothing.
+const BLANK_CONDITION: &str = "the window drew its content";
+
+/// What a capture did.
+enum Captured {
+    /// The shot is saved.
+    Saved,
+    /// The window drew its background alone, as it can in the first frames after the start: the
+    /// shot is not saved.
+    Blank,
+}
+
+/// Saves `window` as `<dir>/<name>.png`, unless it drew nothing yet.
+fn capture(window: &Window, dir: &Path, name: &str) -> Result<Captured, String> {
     let scale = window.scale_factor();
     if scale != 1 {
         return Err(format!(
             "shot {name}: the window's scale factor is {scale}, not 1"
         ));
     }
+    let texture = render(window).map_err(|error| format!("shot {name}: {error}"))?;
+    if is_blank(&texture) {
+        return Ok(Captured::Blank);
+    }
     let path = dir.join(format!("{name}.png"));
-    save_png(window, &path).map_err(|error| format!("shot {name}: {error}"))?;
+    save(&texture, &path).map_err(|error| format!("shot {name}: {error}"))?;
     tracing::info!("Capture: saved {}", path.display());
-    Ok(())
+    Ok(Captured::Saved)
+}
+
+/// Whether the window inside `texture`, its rounded corners left out, is one colour: it drew its
+/// background and nothing on it.
+fn is_blank(texture: &gdk::Texture) -> bool {
+    let (Ok(width), Ok(height)) = (
+        usize::try_from(texture.width()),
+        usize::try_from(texture.height()),
+    ) else {
+        return false;
+    };
+    let stride = width * 4;
+    let mut pixels = vec![0; stride * height];
+    texture.download(&mut pixels, stride);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the margin and the radius are small positive constants"
+    )]
+    let inset = (SHADOW_MARGIN + CORNER_RADIUS) as usize;
+    if width <= 2 * inset || height <= 2 * inset {
+        return false;
+    }
+    let first = pixels[inset * stride + inset * 4..]
+        .as_chunks::<4>()
+        .0
+        .first()
+        .copied();
+    (inset..height - inset).all(|row| {
+        pixels[row * stride + inset * 4..row * stride + (width - inset) * 4]
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .all(|pixel| Some(*pixel) == first)
+    })
 }
 
 /// The window's corner radius, libadwaita's `--window-radius`: the headless compositor shows the
@@ -542,8 +751,23 @@ const SHADOW_MARGIN: f32 = 32.0;
 const SHADOW: [(f32, f32, f32); 3] = [(0.15, 5.0, 14.0), (0.10, 2.0, 5.0), (0.05, 1.0, 0.0)];
 
 /// Renders `window` as it is now, with rounded corners and libadwaita's window shadow on a
-/// transparent margin, with the window's own renderer, and saves it to `path`.
+/// transparent margin, with the window's own renderer, and saves it to `path`: the demo check's
+/// shots.
+#[cfg(test)]
 pub(super) fn save_png(window: &Window, path: &Path) -> Result<(), String> {
+    save(&render(window)?, path)
+}
+
+/// Saves `texture` to `path` as a PNG.
+fn save(texture: &gdk::Texture, path: &Path) -> Result<(), String> {
+    texture
+        .save_to_png(path)
+        .map_err(|error| format!("cannot save {}: {error}", path.display()))
+}
+
+/// Renders `window` as it is now, with rounded corners and libadwaita's window shadow on a
+/// transparent margin, with the window's own renderer.
+fn render(window: &Window) -> Result<gdk::Texture, String> {
     #[expect(
         clippy::cast_precision_loss,
         reason = "a window is a few thousand pixels at most, exact in an f32"
@@ -582,10 +806,7 @@ pub(super) fn save_png(window: &Window, path: &Path) -> Result<(), String> {
         .renderer()
         .ok_or_else(|| "the window has no renderer".to_owned())?;
     let viewport = graphene::Rect::new(0.0, 0.0, width + 2.0 * margin, height + 2.0 * margin);
-    let texture: gdk::Texture = renderer.render_texture(node, Some(&viewport));
-    texture
-        .save_to_png(path)
-        .map_err(|error| format!("cannot save {}: {error}", path.display()))
+    Ok(renderer.render_texture(node, Some(&viewport)))
 }
 
 #[cfg(test)]

@@ -240,6 +240,11 @@ pub(crate) fn amperes_scale(amperes: u64) -> String {
     gettext_f("{value} A", &[("value", &format::integer(amperes))])
 }
 
+/// A fan's scale label: "2,200 RPM".
+pub(crate) fn rpm_scale(rpm: u64) -> String {
+    super::cards::rpm(rpm)
+}
+
 /// A power scale label: "0 W".
 pub(crate) fn watts_scale(watts: u64) -> String {
     gettext_f("{value} W", &[("value", &format::integer(watts))])

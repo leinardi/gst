@@ -28,7 +28,7 @@ use engine::{
     inventory::{CpuMask, Engine, Inventory},
     plan::{Memory, Plan, Span, Work},
     safety::{Limit, LimitSource, TemperaturePreference},
-    session::{Planned, Request},
+    session::{Planned, Request, SensorChoice},
     state::{CpuState, Phase, RunState},
     supervisor::{
         ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
@@ -250,18 +250,23 @@ impl Scenario {
         case: Case,
         snapshot: &Snapshot,
         safety: SafetySettings,
+        sensors: SensorChoice,
         now_unix_ms: u64,
     ) -> Option<Self> {
         let (test, script) = match case {
             Case::MemoryErrors if state == State::FAILING => memory_errors(snapshot)?,
-            Case::MemoryErrors | Case::Plain => state_script(state, machine, snapshot)?,
+            Case::MemoryErrors | Case::Plain | Case::DerivedPower | Case::HiddenFan => {
+                state_script(state, machine, snapshot)?
+            }
         };
         let mut safety = safety;
         if state.number() == 13 && machine == Machine::Desktop {
             // "the preference for the temperature stop is set to on at 90 for this state"
             safety.temperature = TEMPERATURE_STOP_PREFERENCE;
         }
-        let request = StartInput::test(test, safety).request(now_unix_ms);
+        let request = StartInput::test(test, safety)
+            .with_sensors(sensors)
+            .request(now_unix_ms);
         let mut scenario = Self::build(&request, snapshot, script, Some(machine));
         let moment = u64::try_from(scenario.moment.as_millis()).unwrap_or(u64::MAX);
         scenario.planned.info.started_unix_ms = now_unix_ms.saturating_sub(moment);

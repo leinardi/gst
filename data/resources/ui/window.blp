@@ -14,6 +14,8 @@ template $StressWindow: Adw.ApplicationWindow {
       header_bar.title-widget: view_title;
       switcher_bar.reveal: true;
       test_view.narrow: true;
+      sensors_view.narrow: true;
+      hardware_view.narrow: true;
     }
   }
 
@@ -27,6 +29,47 @@ template $StressWindow: Adw.ApplicationWindow {
         child: Adw.ToolbarView {
           [top]
           Adw.HeaderBar header_bar {
+            // The Sensors view's buttons, shown by the window on that view of a machine with
+            // sensors (ui.md, "Header bar buttons").
+
+            [start]
+            Button reset_statistics {
+              icon-name: "view-refresh-symbolic";
+              tooltip-text: _("Reset Minimum, Average and Maximum");
+              action-name: "win.reset-statistics";
+              visible: false;
+
+              accessibility {
+                label: _("Reset Minimum, Average and Maximum");
+              }
+            }
+
+            // The Hardware view's button, shown by the window on that view.
+
+            [start]
+            Button copy_hardware {
+              icon-name: "edit-copy-symbolic";
+              tooltip-text: _("Copy as Text");
+              action-name: "win.copy-hardware";
+              visible: false;
+
+              accessibility {
+                label: _("Copy as Text");
+              }
+            }
+
+            [start]
+            ToggleButton show_hidden {
+              icon-name: "view-conceal-symbolic";
+              tooltip-text: _("Show Hidden Sensors");
+              active: bind sensors_view.show-hidden bidirectional;
+              visible: false;
+
+              accessibility {
+                label: _("Show Hidden Sensors");
+              }
+            }
+
             title-widget: Adw.ViewSwitcher {
               stack: stack;
               policy: wide;
@@ -64,13 +107,7 @@ template $StressWindow: Adw.ApplicationWindow {
               title: _("Sensors");
               icon-name: "gst-thermometer-symbolic";
 
-              child: ScrolledWindow {
-                hscrollbar-policy: never;
-
-                child: Adw.Clamp {
-                  maximum-size: 1180;
-                };
-              };
+              child: $StressSensorsView sensors_view {};
             }
 
             Adw.ViewStackPage {
@@ -78,13 +115,7 @@ template $StressWindow: Adw.ApplicationWindow {
               title: _("Hardware");
               icon-name: "computer-symbolic";
 
-              child: ScrolledWindow {
-                hscrollbar-policy: never;
-
-                child: Adw.Clamp {
-                  maximum-size: 1180;
-                };
-              };
+              child: $StressHardwareView hardware_view {};
             }
 
             Adw.ViewStackPage {
@@ -120,6 +151,30 @@ template $StressWindow: Adw.ApplicationWindow {
 Adw.WindowTitle view_title {}
 
 menu primary_menu {
+  section {
+    item {
+      label: _("Copy Hardware Information");
+      action: "win.copy-hardware";
+    }
+  }
+
+  section {
+    item {
+      label: _("Preferences");
+      action: "app.preferences";
+    }
+
+    item {
+      label: _("Keyboard Shortcuts");
+      action: "app.shortcuts";
+    }
+
+    item {
+      label: _("About GST");
+      action: "app.about";
+    }
+  }
+
   section {
     item {
       label: _("Quit");

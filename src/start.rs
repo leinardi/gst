@@ -26,7 +26,7 @@ use engine::{
     record::Origin,
     safety::{self, TemperaturePreference, Warning},
     sequence::{OnFailure, Sequence},
-    session::Request,
+    session::{Request, SensorChoice},
     supervisor::FirstError,
     test::{Kind, Test},
 };
@@ -106,6 +106,8 @@ pub(crate) struct StartInput {
     pub(crate) safety: SafetySettings,
     /// What every step runs for instead of its own length: only the harness sets it.
     pub(crate) span: Option<Span>,
+    /// The user's pins and derived pair.
+    pub(crate) sensors: SensorChoice,
 }
 
 impl StartInput {
@@ -116,6 +118,7 @@ impl StartInput {
             what: Startable::Test(test),
             safety,
             span: None,
+            sensors: SensorChoice::default(),
         }
     }
 
@@ -128,12 +131,18 @@ impl StartInput {
             what: Startable::Sequence(sequence),
             safety,
             span: None,
+            sensors: SensorChoice::default(),
         }
     }
 
     /// The same start with every step running for `span` instead (the harness's short runs).
     pub(crate) fn with_span(self, span: Option<Span>) -> Self {
         Self { span, ..self }
+    }
+
+    /// The same start with the user's pins and derived pair.
+    pub(crate) fn with_sensors(self, sensors: SensorChoice) -> Self {
+        Self { sensors, ..self }
     }
 
     /// The steps, once each: a test, or a sequence's list without its repeats.
@@ -165,6 +174,7 @@ impl StartInput {
             started_unix_ms,
             versions: BTreeMap::from([("gst".to_owned(), config::VERSION.to_owned())]),
             origin: self.origin,
+            sensors: self.sensors.clone(),
         }
     }
 }

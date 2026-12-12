@@ -236,6 +236,39 @@ impl Sensors {
     }
 }
 
+impl Sensors {
+    /// What `id` names on this machine. Whatever acts on one sensor (a setting, a derived value,
+    /// a pinned column) acts only on an identity that resolves to exactly one channel, and never
+    /// picks one of several by `hwmonN` order.
+    #[must_use]
+    pub fn resolve(&self, id: &SensorId) -> Resolution<'_> {
+        let Reading::Value(devices) = &self.devices else {
+            return Resolution::Missing;
+        };
+        let mut found = devices
+            .iter()
+            .filter_map(|device| device.channels.value())
+            .flatten()
+            .filter(|channel| channel.id.as_ref() == Some(id));
+        match (found.next(), found.next()) {
+            (None, _) => Resolution::Missing,
+            (Some(channel), None) => Resolution::Unique(channel),
+            (Some(_), Some(_)) => Resolution::Ambiguous,
+        }
+    }
+}
+
+/// What a [`SensorId`] names on a machine.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Resolution<'s> {
+    /// No channel has it: the sensor is missing for now (a module unplugged, a driver not loaded).
+    Missing,
+    /// Exactly one channel has it.
+    Unique(&'s Channel),
+    /// Several channels have it: two hwmon devices under one parent share their identities.
+    Ambiguous,
+}
+
 /// `N` of `hwmonN`, so that `hwmon10` sorts after `hwmon9`.
 fn hwmon_number(name: &str) -> Option<u32> {
     name.strip_prefix("hwmon")?.parse().ok()
@@ -326,6 +359,20 @@ fn channel_of(file: &str) -> Option<(ChannelKind, u32)> {
 }
 
 impl Channel {
+    /// The name of its input files, `temp1`, `in0`.
+    #[must_use]
+    pub fn input_name(&self) -> String {
+        format!("{}{}", prefix(self.kind), self.index)
+    }
+
+    /// The name the driver gives it: its label, else its input name.
+    #[must_use]
+    pub fn driver_name(&self) -> String {
+        self.label
+            .value()
+            .map_or_else(|| self.input_name(), Clone::clone)
+    }
+
     fn read(
         root: &Root,
         dir: &str,

@@ -30,13 +30,16 @@ use gtk::{
     subclass::prelude::*,
 };
 
-use engine::{record::WriterDone, session::Request};
+use engine::{
+    record::WriterDone,
+    session::{Request, SensorChoice},
+};
 
 use super::Application;
 use crate::{
     config,
     demo::{
-        self, Machine, Milestone, State,
+        self, Case, Machine, Milestone, State,
         player::{Command, Control, DemoClock, Player, Playing},
         script::Scenario,
         seed,
@@ -44,6 +47,7 @@ use crate::{
     },
     machine_source::MachineSource,
     run::Runner,
+    sensor_settings::SensorSettings,
     settings, time,
     window::Window,
 };
@@ -122,7 +126,7 @@ impl Application {
             return;
         }
         let machine = state.machine(demo.controls.machine_value());
-        let preferences = self.demo_base(state, machine);
+        let preferences = self.demo_base(state, machine, case);
         let ticket = demo.tickets.issue();
         demo.latest.store(ticket, Ordering::Release);
         glib::spawn_future_local(clone!(
@@ -145,6 +149,9 @@ impl Application {
                 let now_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
                 let speed = demo.controls.speed();
                 let paused = demo.capture.is_some();
+                // The pins and the derived pair of the sensor settings, once they are read; until
+                // then the machine's default pins.
+                let choice = app.sensor_settings().map(|settings| settings.choice());
                 let seeded = gio::spawn_blocking(move || {
                     // One job at a time, and only the last chosen: an older one never removes or
                     // writes what a newer one wrote.
@@ -157,6 +164,7 @@ impl Application {
                     }
                     let root = demo::load(&recording)?;
                     let snapshot = machine::Snapshot::read(&root);
+                    let choice = choice.unwrap_or_else(|| default_choice(machine, &snapshot));
                     let mut seeded = if state == State::FIRST_START {
                         Vec::new()
                     } else {
@@ -165,22 +173,21 @@ impl Application {
                     if state == State::INTERRUPTED {
                         seeded.insert(0, seed::interrupted(machine, now_ms));
                     }
-                    seed::write_runs(&runs, &snapshot, &seeded)
+                    seed::write_runs(&runs, &snapshot, &seeded, &choice)
                         .map_err(|error| format!("the history could not be written: {error}"))?;
                     let safety = preferences.resolve_on(&snapshot.sensors);
-                    let player = Scenario::of_state(
-                        state, machine, case, &snapshot, safety, now_ms,
-                    )
-                    .map(|scenario| {
-                        let clock = DemoClock::new(scenario.moment, speed, paused);
-                        Player::new(
-                            scenario,
-                            machine,
-                            &snapshot,
-                            runs,
-                            Arc::new(Control::new(clock)),
-                        )
-                    });
+                    let player =
+                        Scenario::of_state(state, machine, case, &snapshot, safety, choice, now_ms)
+                            .map(|scenario| {
+                                let clock = DemoClock::new(scenario.moment, speed, paused);
+                                Player::new(
+                                    scenario,
+                                    machine,
+                                    &snapshot,
+                                    runs,
+                                    Arc::new(Control::new(clock)),
+                                )
+                            });
                     Ok::<_, String>(Some((root, player)))
                 })
                 .await;
@@ -219,7 +226,9 @@ impl Application {
     /// The base every state starts from: the Test view's main page, no warning condition but the
     /// state's, no card dismissed, the temperature stop at the machine's default (on at 90 °C for
     /// state 12 on A, ui.md 731); the safety preferences then.
-    fn demo_base(&self, state: State, machine: Machine) -> crate::start::Preferences {
+    fn demo_base(&self, state: State, machine: Machine, case: Case) -> crate::start::Preferences {
+        // Before the state's run takes its pins and derived pair.
+        self.apply_demo_sensors(case);
         if let Some(demo) = self.imp().demo.get() {
             // The switches of the state, "On Battery" among them, are not a switch to battery
             // in the run that is let go.
@@ -251,6 +260,80 @@ impl Application {
         settings::preferences(&settings)
     }
 
+    /// Sets the sensor settings of `case` (`Case::edits_sensors`): derived power set up on A, or
+    /// A's "CPU Fan" hidden and "Show Hidden Sensors" on; what the case before set is undone
+    /// first, by a reset to the initial pins and derived power turned off. Settings a reviewer
+    /// changed by hand stay while no such case comes or goes. Before the sensor settings are read,
+    /// nothing changes: they apply the case once read.
+    pub(super) fn apply_demo_sensors(&self, case: Case) {
+        let Some(demo) = self.imp().demo.get() else {
+            return;
+        };
+        let wanted = if case.edits_sensors() {
+            case
+        } else {
+            Case::Plain
+        };
+        let current = demo.sensor_case.get();
+        if current == wanted {
+            return;
+        }
+        let cases = demo.sensor_cases.borrow().clone();
+        if self.sensor_settings().is_none() || (wanted != Case::Plain && cases.is_none()) {
+            return;
+        }
+        if current != Case::Plain {
+            self.reset_sensor_settings();
+            self.edit_sensor_settings(SensorSettings::turn_off_derived);
+        }
+        if let Some(cases) = cases {
+            match wanted {
+                Case::DerivedPower => {
+                    self.edit_sensor_settings(|settings| settings.set_derived(cases.derived));
+                }
+                Case::HiddenFan => {
+                    self.edit_sensor_settings(|settings| settings.hide(&cases.hidden));
+                }
+                Case::Plain | Case::MemoryErrors => {}
+            }
+        }
+        if current == Case::HiddenFan || wanted == Case::HiddenFan {
+            for window in self.windows() {
+                if let Some(window) = window.downcast_ref::<Window>() {
+                    window.set_show_hidden(wanted == Case::HiddenFan);
+                }
+            }
+        }
+        demo.sensor_case.set(wanted);
+    }
+
+    /// Whether the sensor settings are those of the case chosen, for the capture.
+    pub(crate) fn demo_sensors_applied(&self) -> bool {
+        self.imp().demo.get().is_some_and(|demo| {
+            let case = demo.controls.case_value();
+            demo.sensor_case.get()
+                == if case.edits_sensors() {
+                    case
+                } else {
+                    Case::Plain
+                }
+        })
+    }
+
+    /// Shows the view of `--view` and opens the dialog of `--dialog`, if any.
+    fn open_demo_page(&self) {
+        let Some(demo) = self.imp().demo.get() else {
+            return;
+        };
+        let args = demo.session.args();
+        if args.view == demo::View::Test && args.dialog.is_none() {
+            return;
+        }
+        if let Some(window) = self.active_window().and_downcast::<Window>() {
+            demo::pages::open(self, &window, args.view, args.dialog);
+        }
+    }
+
     /// Plays `player` as the application's run.
     fn play(&self, player: Player) {
         let Some(demo) = self.imp().demo.get() else {
@@ -274,8 +357,15 @@ impl Application {
     }
 
     /// Opens the page a demo state shows over the main page on `machine`: a setup page, or the
-    /// page of the user's "Undervolt Check".
+    /// page of the user's "Undervolt Check"; and, after the first state, the view and the dialog
+    /// of `--view` and `--dialog`.
     fn open_state_page(&self, state: State, machine: Machine) {
+        if let Some(demo) = self.imp().demo.get()
+            && demo.capture.is_none()
+            && !demo.page_opened.replace(true)
+        {
+            self.open_demo_page();
+        }
         let sequence = state.shows_sequence().then(|| {
             crate::test_view_model::SequenceId::File(
                 self.paths().sequences.join(seed::UNDERVOLT_CHECK_FILE),
@@ -470,5 +560,14 @@ fn wait_writers(writers: &Mutex<Vec<WriterDone>>) {
     let waiting = std::mem::take(&mut *writers.lock().unwrap_or_else(PoisonError::into_inner));
     for writer in waiting {
         writer.wait();
+    }
+}
+
+/// The pins of `machine`'s recording `snapshot`, without derived power: what the demo starts with
+/// until the sensor settings are read.
+fn default_choice(machine: Machine, snapshot: &machine::Snapshot) -> SensorChoice {
+    SensorChoice {
+        pinned: demo::pins::pins_of(machine, snapshot),
+        derived: None,
     }
 }

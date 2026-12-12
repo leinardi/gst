@@ -135,6 +135,42 @@ pub fn package_temperature(sensors: &Sensors, processor: &[SensorId]) -> Option<
         .or_else(|| hottest(None))
 }
 
+/// The package sensors among the processor's temperature identities `processor`: those labelled
+/// with the first of [`PACKAGE_LABELS`] that any has, else all of them.
+#[must_use]
+pub fn package_sensors<'s>(sensors: &'s Sensors, processor: &[SensorId]) -> Vec<&'s SensorId> {
+    let by_id = sensors.by_id();
+    let channels: Vec<_> = processor
+        .iter()
+        .filter_map(|id| by_id.get_key_value(id))
+        .flat_map(|(id, channels)| channels.iter().map(move |channel| (*id, *channel)))
+        .filter(|(_, channel)| channel.kind == ChannelKind::Temperature)
+        .collect();
+    let labelled = |wanted: &str| -> Vec<&'s SensorId> {
+        let mut ids: Vec<&'s SensorId> = channels
+            .iter()
+            .filter(|(_, channel)| {
+                channel
+                    .label
+                    .value()
+                    .is_some_and(|label| label.starts_with(wanted))
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        ids.dedup();
+        ids
+    };
+    PACKAGE_LABELS
+        .iter()
+        .map(|wanted| labelled(wanted))
+        .find(|ids| !ids.is_empty())
+        .unwrap_or_else(|| {
+            let mut ids: Vec<&'s SensorId> = channels.iter().map(|(id, _)| *id).collect();
+            ids.dedup();
+            ids
+        })
+}
+
 /// Whether a laptop runs on battery: none on a machine without a system battery, or when nothing
 /// says. With a mains supply whose `online` can be read, on battery when none is online; else
 /// when a battery discharges. An unreadable value is unknown, never "offline".
@@ -146,8 +182,7 @@ pub fn on_battery(power: &Power) -> Option<bool> {
     };
     let batteries: Vec<_> = supplies
         .iter()
-        .filter(|supply| kind(supply, "Battery"))
-        .filter(|supply| supply.scope.value().is_none_or(|scope| scope != "Device"))
+        .filter(|supply| supply.is_system_battery())
         .collect();
     if batteries.is_empty() {
         return None;
@@ -269,7 +304,8 @@ pub struct Conditions {
     pub running: bool,
 }
 
-/// The warnings that apply, in the order ui.md lists them.
+/// The warnings that apply, in the order ui.md lists them. While a run holds the lock, the load and
+/// the free memory are that run's own: neither warns of other programs or of little memory then.
 #[must_use]
 pub fn warnings(conditions: &Conditions) -> Vec<Warning> {
     let mut warnings = Vec::new();
@@ -279,15 +315,17 @@ pub fn warnings(conditions: &Conditions) -> Vec<Warning> {
     if conditions.power.as_ref().and_then(on_battery) == Some(true) {
         warnings.push(Warning::OnBattery);
     }
-    if let Some(share) = conditions
-        .load
-        .as_ref()
-        .and_then(|(before, after)| utilisation(before, after))
+    if !conditions.running
+        && let Some(share) = conditions
+            .load
+            .as_ref()
+            .and_then(|(before, after)| utilisation(before, after))
         && share > BUSY_SHARE
     {
         warnings.push(Warning::Busy { share });
     }
     if conditions.tests_memory
+        && !conditions.running
         && let Some(info) = &conditions.memory
         && let Some(free) = info.available_bytes
         && little_memory(info)

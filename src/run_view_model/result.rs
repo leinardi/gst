@@ -35,6 +35,7 @@ use super::cards::CardsFrame;
 use crate::{
     config,
     run::{Line, Series, Snapshot, StepOutline},
+    sensor_settings::SensorSettings,
     words::{
         format::TemperatureUnit,
         kinds,
@@ -86,6 +87,17 @@ pub(crate) struct ResultFrame {
 }
 
 impl ResultFrame {
+    /// The frame with the user's names for its sensors (rule 5), at the time it is drawn.
+    pub(crate) fn named(&self, settings: &SensorSettings) -> Self {
+        let mut named = self.clone();
+        for sensor in &mut named.sensors {
+            if let Some(user) = settings.name(&sensor.id) {
+                user.clone_into(&mut sensor.name);
+            }
+        }
+        named
+    }
+
     /// The frame of `request`, planned as `planned` on the machine `snapshot` describes, whose
     /// steps the outline tells as `steps`.
     pub(crate) fn new(
@@ -472,7 +484,7 @@ fn value_of(line: &Line, value: i64, unit: TemperatureUnit) -> String {
     match line {
         Line::Sensor(ChannelKind::Temperature, _) => temperature(value, unit),
         Line::Sensor(ChannelKind::Fan, _) => card_words::rpm(u64::try_from(value).unwrap_or(0)),
-        Line::Sensor(ChannelKind::Power, _) => card_words::watts(value),
+        Line::Sensor(ChannelKind::Power, _) | Line::Derived => card_words::watts(value),
         Line::Sensor(ChannelKind::Voltage, _) => card_words::volts(value),
         Line::Sensor(ChannelKind::Current, _) => card_words::amperes(value),
         Line::MeanClock | Line::HighestClock | Line::PerformanceClock | Line::EfficiencyClock => {
@@ -493,43 +505,56 @@ pub(crate) fn statistics(
     if !cards.has_sensors {
         return None;
     }
+    let row = |line: &Line, name: &str, device: &str| {
+        let statistic = snapshot.statistics.get(line)?;
+        Some(StatisticRow {
+            name: name.to_owned(),
+            device: device.to_owned(),
+            minimum: value_of(line, statistic.min, unit),
+            average: value_of(line, statistic.average(), unit),
+            maximum: value_of(line, statistic.max, unit),
+        })
+    };
     let package = cards.package.first().map(|(id, _)| id);
     let power = cards.power.as_ref().map(|(id, _, _)| id);
-    let others = frame
+    // The package sensor, a real power sensor, the pinned sensors (the derived power has its own
+    // row, last), then the first four other temperatures: each once.
+    let mut shown: Vec<&Line> = Vec::new();
+    let mut rows: Vec<StatisticRow> = Vec::new();
+    let firsts = package
+        .and_then(|id| frame.sensor(id))
+        .into_iter()
+        .chain(power.and_then(|id| frame.sensor(id)))
+        .map(|sensor| (&sensor.line, sensor.name.as_str(), sensor.device.as_str()));
+    let pinned = cards
+        .pinned
+        .iter()
+        .filter(|pinned| pinned.line != Line::Derived)
+        .map(|pinned| (&pinned.line, pinned.name.as_str(), pinned.device.as_str()));
+    for (line, name, device) in firsts.chain(pinned) {
+        if !shown.contains(&line)
+            && let Some(row) = row(line, name, device)
+        {
+            shown.push(line);
+            rows.push(row);
+        }
+    }
+    let others: Vec<StatisticRow> = frame
         .sensors
         .iter()
         .filter(|sensor| {
             matches!(sensor.line, Line::Sensor(ChannelKind::Temperature, _))
-                && Some(&sensor.id) != package
+                && !shown.contains(&&sensor.line)
                 && snapshot.statistics.contains_key(&sensor.line)
         })
-        .take(OTHER_TEMPERATURES);
-    let sensors = package
-        .and_then(|id| frame.sensor(id))
-        .into_iter()
-        .chain(power.and_then(|id| frame.sensor(id)))
-        .chain(others);
-    let mut rows: Vec<StatisticRow> = sensors
-        .filter_map(|sensor| {
-            let statistic = snapshot.statistics.get(&sensor.line)?;
-            Some(StatisticRow {
-                name: sensor.name.clone(),
-                device: sensor.device.clone(),
-                minimum: value_of(&sensor.line, statistic.min, unit),
-                average: value_of(&sensor.line, statistic.average(), unit),
-                maximum: value_of(&sensor.line, statistic.max, unit),
-            })
-        })
+        .take(OTHER_TEMPERATURES)
+        .filter_map(|sensor| row(&sensor.line, &sensor.name, &sensor.device))
         .collect();
-    if let Some(statistic) = snapshot.statistics.get(&Line::MeanClock) {
-        let [name, device] = result_words::mean_clock();
-        rows.push(StatisticRow {
-            name,
-            device,
-            minimum: value_of(&Line::MeanClock, statistic.min, unit),
-            average: value_of(&Line::MeanClock, statistic.average(), unit),
-            maximum: value_of(&Line::MeanClock, statistic.max, unit),
-        });
+    rows.extend(others);
+    let [name, device] = result_words::mean_clock();
+    rows.extend(row(&Line::MeanClock, &name, &device));
+    if let Some(derived) = &cards.derived {
+        rows.extend(row(&Line::Derived, &derived.name(), &derived.inputs()));
     }
     Some(rows)
 }
@@ -782,6 +807,18 @@ fn sustained_clock(input: &CoolingInput<'_>, clock_khz: Option<u64>) -> Option<S
 /// "Power", and whether it is a placeholder: a real sensor's average of the last two minutes, the
 /// limits a laptop reports, or not measured.
 fn power_value(input: &CoolingInput<'_>) -> (String, bool) {
+    if let Some(derived) = &input.cards.derived {
+        let average = span(input.snapshot, &Line::Derived).and_then(|(start, end)| {
+            let from = end.saturating_sub(POWER_AVERAGE).max(start);
+            mean(&midpoints(input.snapshot.lines.get(&Line::Derived)?, from))
+        });
+        if let Some(average) = average {
+            return (
+                words::power(Power::Derived(average, &derived.inputs())),
+                false,
+            );
+        }
+    }
     if let Some((id, name, _)) = &input.cards.power {
         let line = Line::Sensor(ChannelKind::Power, id.clone());
         let average = span(input.snapshot, &line).and_then(|(start, end)| {
@@ -845,6 +882,7 @@ fn other_sensors(input: &CoolingInput<'_>, settled: bool) -> Vec<CoolingRow> {
                 .get(&sensor.line)
                 .is_some_and(|statistic| statistic.max > 0),
             Line::Sensor(..)
+            | Line::Derived
             | Line::MeanClock
             | Line::HighestClock
             | Line::PerformanceClock

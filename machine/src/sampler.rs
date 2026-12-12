@@ -25,7 +25,8 @@
 //! slowed source gives [`Reason::ReadLessOften`], and a field no source fills [`Reason::NotSampled`].
 //! A read that never returns costs that source's one thread, never more. When the sampler's own
 //! thread stalls past a deadline, the seconds it missed get no sample, and the reads it had sent
-//! slow no source.
+//! slow no source. A source behind a [`Gate`] is sent no read while the gate is closed, and its
+//! field gives [`Reason::NotSampled`] then.
 
 use std::{
     io,
@@ -126,6 +127,31 @@ impl SourceKind {
 pub struct Source {
     kind: SourceKind,
     read: Box<dyn FnMut() -> Part + Send>,
+    gate: Option<Gate>,
+}
+
+/// Whether the sources behind it are read: a switch shared between the sampler and whoever
+/// decides, such as a view that is shown. A new gate is closed.
+#[derive(Clone, Debug, Default)]
+pub struct Gate(Arc<AtomicBool>);
+
+impl Gate {
+    /// A closed gate.
+    #[must_use]
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// Opens the gate when `open`, closes it otherwise. The sampler sees it at its next tick.
+    pub fn set(&self, open: bool) {
+        self.0.store(open, Ordering::Release);
+    }
+
+    /// Whether the gate is open.
+    #[must_use]
+    pub fn is_open(&self) -> bool {
+        self.0.load(Ordering::Acquire)
+    }
 }
 
 impl std::fmt::Debug for Source {
@@ -172,7 +198,15 @@ impl Source {
         Self {
             kind,
             read: Box::new(read),
+            gate: None,
         }
+    }
+
+    /// The source, read only while `gate` is open.
+    #[must_use]
+    pub fn gated(mut self, gate: Gate) -> Self {
+        self.gate = Some(gate);
+        self
     }
 
     /// The kind of the source.
@@ -219,6 +253,17 @@ struct State {
     interval: u64,
     /// The first tick it may be read again.
     next: u64,
+    /// The gate it is read behind, if any.
+    gate: Option<Gate>,
+}
+
+impl State {
+    /// Whether a read may be sent at `tick`: none in flight, not slowed past it, and its gate open.
+    fn due(&self, tick: u64) -> bool {
+        self.in_flight.is_none()
+            && tick >= self.next
+            && self.gate.as_ref().is_none_or(Gate::is_open)
+    }
 }
 
 /// The running sampler. Dropping it stops it without waiting for its threads.
@@ -265,6 +310,7 @@ impl Sampler {
                 in_flight: None,
                 interval: 1,
                 next: 0,
+                gate: source.gate.clone(),
             });
             let worker = Worker {
                 index,
@@ -441,7 +487,7 @@ impl Ticker {
         let mut forgiven_before: u64 = 0;
         loop {
             for state in &mut self.states {
-                if state.in_flight.is_none() && tick >= state.next {
+                if state.due(tick) {
                     self.pending.fetch_add(1, Ordering::AcqRel);
                     if state.requests.send(tick).is_ok() {
                         state.in_flight = Some(tick);

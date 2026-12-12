@@ -26,6 +26,7 @@ pub mod clock;
 pub mod compare;
 pub mod counters;
 pub mod cpulist;
+pub mod derived;
 pub mod features;
 pub mod load;
 pub mod memory;

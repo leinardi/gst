@@ -17,12 +17,20 @@
 //! column's lowest and highest value, so no peak is lost), the scales, the limit line, the time
 //! axis, the phases, the marks, the readout and the caption.
 
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    sync::Arc,
+    time::Duration,
+};
 
 use engine::{safety::Limit, state::RunState};
 use machine::sensors::ChannelKind;
 
-use super::{cards::CardsFrame, errors, map::MapFrame};
+use super::{
+    cards::{CardsFrame, DerivedFrame},
+    errors,
+    map::MapFrame,
+};
 pub(crate) use crate::run::Band;
 use crate::{
     run::{BandLabel, Line, Series, Snapshot},
@@ -38,6 +46,9 @@ use crate::{
 
 #[cfg(test)]
 mod tests;
+
+/// How many pinned sensors have a panel of their own.
+const PINNED_PANELS: usize = 3;
 
 /// How close to the limit, in millidegrees, the temperature comes before the scale takes the
 /// limit line in (ui.md 2040).
@@ -63,6 +74,25 @@ pub(crate) enum Quantity {
     Clock,
     /// Microwatts.
     Power,
+    /// A fan's revolutions per minute.
+    Fan,
+    /// Millivolts.
+    Voltage,
+    /// Milliamperes.
+    Current,
+}
+
+impl Quantity {
+    /// The quantity a sensor of `kind` measures; a temperature in millidegrees.
+    pub(crate) const fn of(kind: ChannelKind) -> Self {
+        match kind {
+            ChannelKind::Temperature => Self::Temperature,
+            ChannelKind::Fan => Self::Fan,
+            ChannelKind::Voltage => Self::Voltage,
+            ChannelKind::Current => Self::Current,
+            ChannelKind::Power => Self::Power,
+        }
+    }
 }
 
 /// How a line is drawn.
@@ -98,6 +128,10 @@ pub(crate) struct Panel {
     pub(crate) lines: Vec<PanelLine>,
     /// The note of a panel without lines.
     pub(crate) note: Option<String>,
+    /// Whether the limit line may be drawn in it: the processor's temperature panel only.
+    pub(crate) limited: bool,
+    /// Whether it is a pinned sensor's panel: without a value it says so.
+    pub(crate) pinned: bool,
 }
 
 /// What the graph of one run draws, from the machine: built once a run.
@@ -109,6 +143,8 @@ pub(crate) struct GraphFrame {
     pub(crate) package: Option<Line>,
     /// The stop in force: the limit line.
     pub(crate) limit: Option<Limit>,
+    /// The derived power's inputs, for the caption, while the run measures it.
+    pub(crate) derived: Option<String>,
 }
 
 impl GraphFrame {
@@ -128,12 +164,16 @@ impl GraphFrame {
                     stroke: Stroke::First,
                 }],
                 note: None,
+                limited: true,
+                pinned: false,
             },
             None => Panel {
                 title: graph_words::temperature_title(None),
                 quantity: Quantity::Temperature,
                 lines: Vec::new(),
                 note: Some(graph_words::no_temperature()),
+                limited: true,
+                pinned: false,
             },
         };
         let two_kinds = !map.efficiency().is_empty();
@@ -168,6 +208,8 @@ impl GraphFrame {
                     },
                 ],
                 note: None,
+                limited: false,
+                pinned: false,
             }
         } else {
             Panel {
@@ -175,35 +217,80 @@ impl GraphFrame {
                 quantity: Quantity::Clock,
                 lines: Vec::new(),
                 note: Some(graph_words::no_clock()),
+                limited: false,
+                pinned: false,
             }
         };
-        // Derived power waits for M6: until then a machine without a power sensor says it is not
-        // measured.
-        let power = match &cards.power {
-            Some((id, name, _)) => Panel {
-                title: graph_words::power_title(graph_words::Power::Sensor(name)),
-                quantity: Quantity::Power,
-                lines: vec![PanelLine {
-                    line: Line::Sensor(ChannelKind::Power, id.clone()),
-                    name: name.clone(),
-                    stroke: Stroke::First,
-                }],
-                note: None,
-            },
-            None => Panel {
-                title: graph_words::power_title(graph_words::Power::NotMeasured {
-                    derivable: false,
+        let mut panels = vec![temperature, clock, power_panel(cards)];
+        // The first three pinned sensors, but power, which has its own panel.
+        let power = cards.power.as_ref().map(|(id, _, _)| id);
+        panels.extend(
+            cards
+                .pinned
+                .iter()
+                .filter(|pinned| pinned.line != Line::Derived && Some(&pinned.id) != power)
+                .take(PINNED_PANELS)
+                .map(|pinned| Panel {
+                    title: graph_words::pinned_title(&pinned.name, &pinned.device),
+                    quantity: Quantity::of(pinned.kind),
+                    lines: vec![PanelLine {
+                        line: pinned.line.clone(),
+                        name: pinned.name.clone(),
+                        stroke: Stroke::First,
+                    }],
+                    note: None,
+                    limited: false,
+                    pinned: true,
                 }),
-                quantity: Quantity::Power,
-                lines: Vec::new(),
-                note: Some(graph_words::no_power(false)),
-            },
-        };
+        );
         Self {
-            panels: vec![temperature, clock, power],
+            panels,
             package: package.map(|(line, _)| line),
             limit: cards.stop,
+            derived: cards.derived.as_ref().map(DerivedFrame::inputs),
         }
+    }
+}
+
+/// The power panel: a real power sensor's, the derived power's, or a note.
+fn power_panel(cards: &CardsFrame) -> Panel {
+    if let Some(derived) = &cards.derived {
+        return Panel {
+            title: graph_words::power_title(graph_words::Power::Derived),
+            quantity: Quantity::Power,
+            lines: vec![PanelLine {
+                line: Line::Derived,
+                name: derived.name(),
+                stroke: Stroke::First,
+            }],
+            note: None,
+            limited: false,
+            pinned: false,
+        };
+    }
+    match &cards.power {
+        Some((id, name, _)) => Panel {
+            title: graph_words::power_title(graph_words::Power::Sensor(name)),
+            quantity: Quantity::Power,
+            lines: vec![PanelLine {
+                line: Line::Sensor(ChannelKind::Power, id.clone()),
+                name: name.clone(),
+                stroke: Stroke::First,
+            }],
+            note: None,
+            limited: false,
+            pinned: false,
+        },
+        None => Panel {
+            title: graph_words::power_title(graph_words::Power::NotMeasured {
+                derivable: cards.derivable,
+            }),
+            quantity: Quantity::Power,
+            lines: Vec::new(),
+            note: Some(graph_words::no_power(cards.derivable)),
+            limited: false,
+            pinned: false,
+        },
     }
 }
 
@@ -374,6 +461,40 @@ pub(crate) fn scale(
                 high_label: graph_words::watts_scale(u64::try_from(high).unwrap_or(0)),
             }
         }
+        Quantity::Fan => {
+            let high = round_up(highest.max(1), 100);
+            Scale {
+                low: 0,
+                high,
+                low_label: graph_words::rpm_scale(0),
+                high_label: graph_words::rpm_scale(u64::try_from(high).unwrap_or(0)),
+            }
+        }
+        Quantity::Voltage => {
+            let step = 50;
+            let high = round_up(highest + 10, step);
+            let low = round_down(lowest - 10, step).min(high - step).max(0);
+            Scale {
+                low,
+                high,
+                low_label: graph_words::volts_scale(low),
+                high_label: graph_words::volts_scale(high),
+            }
+        }
+        Quantity::Current => {
+            let amperes = round_up(highest.max(1), 1000) / 1000;
+            let step = [1, 2, 5, 10, 20, 50, 100, 200, 500]
+                .into_iter()
+                .find(|step| amperes <= step * 5)
+                .unwrap_or(500);
+            let high = round_up(amperes, step);
+            Scale {
+                low: 0,
+                high: high * 1000,
+                low_label: graph_words::amperes_scale(0),
+                high_label: graph_words::amperes_scale(u64::try_from(high).unwrap_or(0)),
+            }
+        }
     }
 }
 
@@ -508,14 +629,17 @@ fn value(quantity: Quantity, value: i64, unit: TemperatureUnit) -> String {
         Quantity::Temperature => words::run::temperature(value, unit),
         Quantity::Clock => graph_words::ghz_value(u64::try_from(value).unwrap_or(0)),
         Quantity::Power => words::run::cards::watts(value),
+        Quantity::Fan => words::run::cards::rpm(u64::try_from(value).unwrap_or(0)),
+        Quantity::Voltage => words::run::cards::volts(value),
+        Quantity::Current => words::run::cards::amperes(value),
     }
 }
 
-/// The caption under the graph (rule 30): the strip only when drawn, the marks' kinds only when
-/// there is one.
-pub(crate) fn caption(strip: bool, marks: &[Mark]) -> String {
+/// The caption under the graph (rule 30): the derived power's inputs while the run measures it,
+/// the strip only when drawn, the marks' kinds only when there is one.
+pub(crate) fn caption(frame: &GraphFrame, strip: bool, marks: &[Mark]) -> String {
     graph_words::caption(
-        None,
+        frame.derived.as_deref(),
         strip,
         graph_words::Marks {
             errors: marks.iter().any(|mark| mark.kind == MarkKind::Error),
@@ -551,6 +675,8 @@ pub(crate) struct GraphInput {
     pub(crate) unit: TemperatureUnit,
     /// How many samples it has taken: with the length, what tells a new input from the last.
     pub(crate) samples: u64,
+    /// The pinned sensors' lines without a value: now while live, in the whole run when done.
+    pub(crate) silent: BTreeSet<Line>,
 }
 
 impl GraphInput {
@@ -583,11 +709,26 @@ pub(crate) fn graph_input(
         .chain(frame.package.as_ref())
         .filter_map(|line| Some((line.clone(), snapshot.lines.get(line)?.clone())))
         .collect();
+    let live = state.phase() != engine::state::Phase::Done;
+    let silent = frame
+        .panels
+        .iter()
+        .filter(|panel| panel.pinned)
+        .flat_map(|panel| panel.lines.iter().map(|line| &line.line))
+        .filter(|line| {
+            if live {
+                !snapshot.latest.contains_key(*line)
+            } else {
+                !snapshot.statistics.contains_key(*line)
+            }
+        })
+        .cloned()
+        .collect();
     GraphInput {
         frame: Arc::clone(frame),
         lines,
         length,
-        live: state.phase() != engine::state::Phase::Done,
+        live,
         bands: Arc::clone(&snapshot.bands),
         titles: state
             .setup()
@@ -598,5 +739,6 @@ pub(crate) fn graph_input(
         marks: marks(state, snapshot),
         unit,
         samples: snapshot.samples,
+        silent,
     }
 }

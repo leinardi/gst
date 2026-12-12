@@ -35,7 +35,7 @@ use machine::{
     Reading, Reason, Root,
     clock::Clocks,
     load::Load,
-    sampler::{Sample, Sampler, Source, TICK},
+    sampler::{Gate, Sample, Sampler, Source, TICK},
     sensors::Sensors,
     statistics::{RING, Statistics},
     time::{Clock, FakeClock, SystemClock},
@@ -158,6 +158,52 @@ fn a_slow_source_delays_no_other_and_its_late_result_is_used_for_no_sample() {
         samples[back + 1].clocks,
         Reading::Value(clocks(Reason::NotListed)),
         "every second again"
+    );
+    assert_eq!(running.stop(SECOND).detached, 0);
+}
+
+#[test]
+fn a_gated_source_is_read_only_while_its_gate_is_open() {
+    let clock = Arc::new(FakeClock::new());
+    let reads = Arc::new(AtomicU32::new(0));
+    let gate = Gate::new();
+    let gated = {
+        let reads = Arc::clone(&reads);
+        Source::clocks(move || {
+            reads.fetch_add(1, Ordering::AcqRel);
+            clocks(Reason::NotListed)
+        })
+        .gated(gate.clone())
+    };
+    let (running, received) = Sampler::start(
+        vec![gated, fast_load()],
+        Arc::clone(&clock) as Arc<dyn Clock>,
+    )
+    .unwrap();
+    let closed = run(&clock, &running, &received, 3);
+    assert_eq!(reads.load(Ordering::Acquire), 0, "no read while closed");
+    gate.set(true);
+    let open = run(&clock, &running, &received, 3);
+    gate.set(false);
+    // A read sent before the gate closed still returns into the next sample.
+    let _ = run(&clock, &running, &received, 1);
+    let read_open = reads.load(Ordering::Acquire);
+    let closed_again = run(&clock, &running, &received, 3);
+
+    for sample in closed.iter().chain(&closed_again) {
+        assert_eq!(sample.clocks, Reading::NoValue(Reason::NotSampled));
+        assert!(
+            matches!(sample.load, Reading::Value(_)),
+            "the ungated source goes on"
+        );
+    }
+    for sample in &open[1..] {
+        assert_eq!(sample.clocks, Reading::Value(clocks(Reason::NotListed)));
+    }
+    assert_eq!(
+        reads.load(Ordering::Acquire),
+        read_open,
+        "no read once closed again"
     );
     assert_eq!(running.stop(SECOND).detached, 0);
 }

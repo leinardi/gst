@@ -95,6 +95,7 @@ fn outline(build: Option<MlucasBuild>, silence: Option<Duration>) -> Outline {
         cards: None,
         graph: None,
         result: None,
+        sensors: None,
     }
 }
 

@@ -22,7 +22,7 @@ use std::{
     cell::Cell,
     collections::VecDeque,
     io,
-    sync::{Arc, mpsc},
+    sync::{Arc, Mutex, PoisonError, mpsc},
     thread::{self, JoinHandle},
     time::Duration,
 };
@@ -35,15 +35,20 @@ use gtk::{
     subclass::prelude::*,
 };
 use machine::{
+    derived::Pair,
     load::CpuTimes,
     power::Power,
-    sampler::{Sample, Sampler},
+    sampler::{Sample, Sampler, SourceKind},
     time::{Clock, SystemClock},
 };
 
 use crate::{
-    demo::Machine,
+    demo::{
+        Machine,
+        feed::{self as demo_feed, IdleSamples},
+    },
     machine_source::{MachineSource, Polled, Sampled},
+    sensor_feed::SensorFeed,
 };
 
 /// The samples the load warning looks back on (ui.md 1161).
@@ -84,6 +89,12 @@ impl LoadWindow {
             }
             _ => None,
         }
+    }
+
+    /// Forgets the loads taken in: a run that has just ended loaded the processor itself, and its
+    /// last seconds are no other program's load.
+    pub(crate) fn forget_load(&mut self) {
+        self.totals.clear();
     }
 
     /// The latest power reading.
@@ -163,20 +174,37 @@ impl Tickets {
     }
 }
 
-/// Forwards what `from` receives to `to` on a thread of its own, until either end closes: the
-/// sampler's channel is a `std` one, and the main loop reads an `async-channel`.
+/// [`forward_observed`] without an observer.
 ///
 /// # Errors
 ///
 /// When the thread cannot be started.
+#[cfg(test)]
 pub(crate) fn forward<T: Send + 'static>(
     from: mpsc::Receiver<T>,
     to: async_channel::Sender<T>,
+) -> io::Result<JoinHandle<()>> {
+    forward_observed(from, to, |_| {})
+}
+
+/// Forwards what `from` receives to `to` on a thread of its own, until either end closes: the
+/// sampler's channel is a `std` one, and the main loop reads an `async-channel`. `observe` is
+/// called on each item on that thread before it is sent on: the application's samples feed the
+/// sensors' statistics there, off the main thread.
+///
+/// # Errors
+///
+/// When the thread cannot be started.
+pub(crate) fn forward_observed<T: Send + 'static>(
+    from: mpsc::Receiver<T>,
+    to: async_channel::Sender<T>,
+    mut observe: impl FnMut(&T) + Send + 'static,
 ) -> io::Result<JoinHandle<()>> {
     thread::Builder::new()
         .name("gst-conditions".to_owned())
         .spawn(move || {
             for item in from {
+                observe(&item);
                 if to.send_blocking(item).is_err() {
                     break;
                 }
@@ -187,15 +215,16 @@ pub(crate) fn forward<T: Send + 'static>(
 mod imp {
     use std::{
         cell::{Cell, RefCell},
-        sync::{Arc, LazyLock},
+        sync::{Arc, LazyLock, Mutex},
         thread::JoinHandle,
     };
 
     use gtk::{gio, glib, glib::subclass::Signal, subclass::prelude::*};
-    use machine::sampler::Sampler;
+    use machine::sampler::{Gate, Sampler};
 
     use super::{LoadWindow, Tickets};
     use crate::machine_source::{MachineSource, Polled};
+    use crate::sensor_feed::SensorFeed;
 
     #[derive(Debug, Default)]
     pub struct Conditions {
@@ -210,6 +239,18 @@ mod imp {
         pub(super) sampler: RefCell<Option<(Sampler, JoinHandle<()>)>>,
         pub(super) power_monitor:
             RefCell<Option<(gio::PowerProfileMonitor, glib::SignalHandlerId)>>,
+        /// The sensors' statistics and recent values, fed by the forwarding thread (or by the
+        /// demo's samples) and read by the views.
+        pub(super) feed: Arc<Mutex<SensorFeed>>,
+        /// The demo machine's samples, one a second, while a demo machine is read.
+        pub(super) demo_feed: RefCell<Option<glib::JoinHandle<()>>>,
+        /// The demo's samples stop after the history: a capture is the same every time.
+        pub(super) demo_frozen: Cell<bool>,
+        /// The derived power's pair, kept across a change of machine and applied to each new feed.
+        pub(super) pair: RefCell<Option<machine::derived::Pair>>,
+        /// Open while the Sensors view is shown: the clocks and the counters, which only its
+        /// Processor card shows, are read behind it.
+        pub(super) detail: Gate,
     }
 
     #[glib::object_subclass]
@@ -258,6 +299,13 @@ impl Conditions {
     /// machine before is dropped, and the next refresh reads the new one.
     pub(crate) fn set_source(&self, source: Arc<MachineSource>) {
         let imp = self.imp();
+        // Another machine: its sensors start afresh, the derived power with the same pair.
+        {
+            let mut feed = self.lock_feed();
+            *feed = SensorFeed::new();
+            feed.set_pair(imp.pair.borrow().as_ref());
+        }
+        self.start_demo_feed(&source);
         imp.source.replace(Some(source));
         imp.tickets.invalidate();
         imp.polled.set(None);
@@ -287,15 +335,35 @@ impl Conditions {
         let Some(source) = self.source() else {
             return;
         };
-        // A demo machine's power profile, battery and load are the review controls'.
+        // A demo machine's power profile, battery and load are the review controls', and its
+        // sensors the demo's samples.
         if source.demo_switches().is_some() {
+            self.start_demo_feed(&source);
             return;
         }
         self.follow_power_saver();
-        let started = Sampler::start(source.sampler_sources(), Arc::new(SystemClock::new()))
-            .and_then(|(sampler, samples)| {
+        let feed = Arc::clone(&self.imp().feed);
+        let detail = &self.imp().detail;
+        let sources = source
+            .sampler_sources()
+            .into_iter()
+            .map(|source| match source.kind() {
+                SourceKind::Clocks | SourceKind::Counters => source.gated(detail.clone()),
+                SourceKind::Load
+                | SourceKind::Sensors
+                | SourceKind::Pressure
+                | SourceKind::Power => source,
+            })
+            .collect();
+        let started =
+            Sampler::start(sources, Arc::new(SystemClock::new())).and_then(|(sampler, samples)| {
                 let (sender, receiver) = async_channel::bounded(4);
-                forward(samples, sender).map(|thread| (sampler, thread, receiver))
+                forward_observed(samples, sender, move |sample| {
+                    feed.lock()
+                        .unwrap_or_else(PoisonError::into_inner)
+                        .push(sample);
+                })
+                .map(|thread| (sampler, thread, receiver))
             });
         let (sampler, thread, receiver) = match started {
             Ok(started) => started,
@@ -315,6 +383,91 @@ impl Conditions {
                 }
             }
         ));
+    }
+
+    /// Reads the clocks and the counters while `shown`: the Sensors view is on screen.
+    pub(crate) fn set_sensors_shown(&self, shown: bool) {
+        self.imp().detail.set(shown);
+    }
+
+    /// The sensors' statistics and recent values, for the views.
+    pub(crate) fn sensor_feed(&self) -> Arc<Mutex<SensorFeed>> {
+        Arc::clone(&self.imp().feed)
+    }
+
+    fn lock_feed(&self) -> std::sync::MutexGuard<'_, SensorFeed> {
+        self.imp()
+            .feed
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// Follows the derived power's pair: a new pair starts its statistics afresh; the same pair
+    /// changes nothing.
+    pub(crate) fn set_derived_pair(&self, pair: Option<&Pair>) {
+        self.imp().pair.replace(pair.cloned());
+        let changed = self.lock_feed().set_pair(pair);
+        if changed {
+            self.emit_by_name::<()>("changed", &[]);
+        }
+    }
+
+    /// "Reset Minimum, Average and Maximum".
+    pub(crate) fn reset_statistics(&self) {
+        self.lock_feed().reset();
+        self.emit_by_name::<()>("changed", &[]);
+    }
+
+    /// Stops a demo machine's samples after its history, for the captures.
+    pub(crate) fn freeze_demo_feed(&self) {
+        self.imp().demo_frozen.set(true);
+    }
+
+    /// Feeds the sensors of a demo machine: its history at once, read off the main thread, then a
+    /// sample a second unless frozen. Nothing for this machine.
+    fn start_demo_feed(&self, source: &Arc<MachineSource>) {
+        if let Some(previous) = self.imp().demo_feed.take() {
+            previous.abort();
+        }
+        if source.demo_switches().is_none() {
+            return;
+        }
+        let source = Arc::clone(source);
+        let pair = self.imp().pair.borrow().clone();
+        let feeding = glib::spawn_future_local(clone!(
+            #[weak(rename_to = conditions)]
+            self,
+            async move {
+                // The pair comes first, so that the derived power has its history too.
+                let Ok((samples, filled)) = gio::spawn_blocking(move || {
+                    let samples = IdleSamples::new(&source.facts().snapshot);
+                    let mut feed = SensorFeed::new();
+                    feed.set_pair(pair.as_ref());
+                    demo_feed::fill(&mut feed, &samples);
+                    (samples, feed)
+                })
+                .await
+                else {
+                    tracing::error!("Demo: reading the machine's sensors panicked");
+                    return;
+                };
+                {
+                    let mut feed = conditions.lock_feed();
+                    *feed = filled;
+                    // The pair may have changed meanwhile.
+                    feed.set_pair(conditions.imp().pair.borrow().as_ref());
+                }
+                conditions.emit_by_name::<()>("changed", &[]);
+                let mut second = demo_feed::HISTORY.as_secs();
+                while !conditions.imp().demo_frozen.get() {
+                    glib::timeout_future(REFRESH).await;
+                    second += 1;
+                    conditions.lock_feed().push(&samples.sample(second));
+                    conditions.emit_by_name::<()>("changed", &[]);
+                }
+            }
+        ));
+        self.imp().demo_feed.replace(Some(feeding));
     }
 
     fn follow_power_saver(&self) {
@@ -343,6 +496,9 @@ impl Conditions {
         self.set_active(false);
         if let Some((monitor, handler)) = self.imp().power_monitor.take() {
             monitor.disconnect(handler);
+        }
+        if let Some(feeding) = self.imp().demo_feed.take() {
+            feeding.abort();
         }
         // Dropping the sampler stops it without blocking the main loop.
         self.imp().sampler.take().map(|(_sampler, thread)| thread)
@@ -405,6 +561,9 @@ impl Conditions {
     /// next lock poll (rule 20).
     pub(crate) fn set_own_run(&self, busy: bool) {
         if self.imp().own_run.replace(busy) != busy {
+            if !busy {
+                self.imp().window.borrow_mut().forget_load();
+            }
             self.emit_by_name::<()>("changed", &[]);
         }
     }
@@ -692,6 +851,35 @@ mod tests {
             thread::sleep(Duration::from_millis(200));
             while context.iteration(false) {}
             assert!(conditions.imp().polled.get().is_none());
+        });
+    }
+
+    #[test]
+    fn the_derived_pair_survives_a_change_of_machine() {
+        with_context(|_| {
+            let tree = Tree::new();
+            meminfo(&tree, 60);
+            let runtime = TempDir::new().expect("a temporary directory");
+            let conditions = Conditions::new(source(&tree, runtime.path()));
+            let pair = Pair {
+                current: machine::sensors::SensorId {
+                    driver: "nct6798".to_owned(),
+                    device: "/sys/devices/platform/nct6775.656".to_owned(),
+                    channel: "curr1".to_owned(),
+                },
+                voltage: machine::sensors::SensorId {
+                    driver: "nct6798".to_owned(),
+                    device: "/sys/devices/platform/nct6775.656".to_owned(),
+                    channel: "in0".to_owned(),
+                },
+            };
+            conditions.set_derived_pair(Some(&pair));
+            let other = Tree::new();
+            meminfo(&other, 60);
+            conditions.set_source(source(&other, runtime.path()));
+            let feed = conditions.sensor_feed();
+            let feed = feed.lock().unwrap_or_else(PoisonError::into_inner);
+            assert_eq!(feed.derived_pair(), Some(&pair));
         });
     }
 }

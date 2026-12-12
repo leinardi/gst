@@ -367,8 +367,12 @@ pub(crate) fn stop_at(unit: TemperatureUnit) -> String {
     }
 }
 
-/// The title of the device a temperature sensor belongs to, by its driver: "Processor",
-/// "Motherboard", "Memory modules"; a driver GST does not know is named as it is.
+/// The drivers of memory modules' sensors: one device a module, shown as one group.
+pub(crate) const MEMORY_DRIVERS: [&str; 3] = ["spd5118", "jc42", "ee1004"];
+
+/// The title of the device a sensor belongs to, by its driver: "Processor", "Motherboard",
+/// "Memory modules" (ui.md, "Sensors of each machine"); a driver GST does not know is named as it
+/// is.
 pub(crate) fn device_title(driver: &str) -> String {
     match driver {
         driver if engine::plan::PROCESSOR_TEMPERATURE_DRIVERS.contains(&driver) => {
@@ -381,12 +385,17 @@ pub(crate) fn device_title(driver: &str) -> String {
         {
             gettextrs::gettext("Motherboard")
         }
-        "spd5118" | "jc42" | "ee1004" => gettextrs::gettext("Memory modules"),
-        "nvme" => gettextrs::gettext("Drive"),
+        driver if MEMORY_DRIVERS.contains(&driver) => gettextrs::gettext("Memory modules"),
+        "nvme" => gettextrs::gettext("NVMe drive"),
         "amdgpu" | "nouveau" | "i915" | "xe" | "radeon" => gettextrs::gettext("Graphics card"),
-        "acpitz" => gettextrs::gettext("System"),
+        "acpitz" => gettextrs::gettext("ACPI thermal zone"),
         "acpi_power_meter" | "power_meter" => gettextrs::gettext("Power meter"),
-        "iwlwifi_1" | "iwlwifi" | "mt7921_phy0" => gettextrs::gettext("Wireless"),
+        "thinkpad" | "dell_smm" => gettextrs::gettext("Laptop"),
+        driver if driver.starts_with("iwlwifi") || driver.starts_with("mt7921") => {
+            gettextrs::gettext("Wi-Fi")
+        }
+        driver if driver.starts_with("BAT") => gettextrs::gettext("Battery"),
+        driver if driver.starts_with("r8169") => gettextrs::gettext("Network chip"),
         other => other.to_owned(),
     }
 }

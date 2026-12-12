@@ -3,6 +3,10 @@
   <!-- The prefix is the base app path (no .Devel). It must match `resource-base-path`. -->
   <gresource prefix="/com/leinardi/gst">
     <file compressed="true">style.css</file>
+    <file compressed="true" preprocess="xml-stripblanks">metainfo.xml</file>
+    <!-- At the base path, where libadwaita looks for it. -->
+    <file compressed="true" preprocess="xml-stripblanks">shortcuts-dialog.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences-dialog.ui">preferences-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/setup-page.ui">setup-page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/sequence-page.ui">sequence-page.ui</file>
@@ -19,6 +23,9 @@
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/interrupted-card.ui">interrupted-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/quick-check-card.ui">quick-check-card.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/run-view.ui">run-view.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/sensors-view.ui">sensors-view.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/hardware-view.ui">hardware-view.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/derived-power-dialog.ui">derived-power-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-combined-symbolic.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-cool-symbolic.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-cores-symbolic.svg</file>

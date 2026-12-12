@@ -116,6 +116,14 @@ impl MachineSource {
         }
     }
 
+    /// The machine's facts without probing the engines: what the Sensors view is drawn on. It
+    /// reads the machine, so it runs off the main thread.
+    pub(crate) fn snapshot(&self) -> Snapshot {
+        match self {
+            Self::Live { root, .. } | Self::Demo { root, .. } => Snapshot::read(root),
+        }
+    }
+
     /// This machine, with the engines and the lock of `paths`.
     pub(crate) fn live(paths: &Paths) -> Self {
         Self::Live {
@@ -200,12 +208,23 @@ impl MachineSource {
         }
     }
 
-    /// The sources the sampler reads for the warnings: the load and the power supplies.
+    /// The sources the application's sampler reads: the load and the power supplies for the
+    /// warnings, the sensors, clocks and counters for the Sensors view (memory pressure is read
+    /// only by a run's own sampler).
     pub(crate) fn sampler_sources(&self) -> Vec<Source> {
         match self {
             Self::Live { root, .. } => Source::of(root)
                 .into_iter()
-                .filter(|source| matches!(source.kind(), SourceKind::Load | SourceKind::Power))
+                .filter(|source| {
+                    matches!(
+                        source.kind(),
+                        SourceKind::Load
+                            | SourceKind::Power
+                            | SourceKind::Sensors
+                            | SourceKind::Clocks
+                            | SourceKind::Counters
+                    )
+                })
                 .collect(),
             // The review controls set the load and the power of a demo machine.
             Self::Demo { .. } => Vec::new(),
@@ -215,38 +234,6 @@ impl MachineSource {
 
 /// The conditions of a demo machine: the review controls' switches, and its free memory.
 fn demo_conditions(machine: Machine, switches: &Switches, polled: Polled) -> safety::Conditions {
-    let supply = |name: &str, kind: &str, online: Option<bool>, status: Option<&str>| PowerSupply {
-        name: name.to_owned(),
-        kind: Reading::Value(kind.to_owned()),
-        scope: Reading::NoValue(Reason::NoSuchFile),
-        online: online.map_or(Reading::NoValue(Reason::NoSuchFile), Reading::Value),
-        status: status.map_or(Reading::NoValue(Reason::NoSuchFile), |status| {
-            Reading::Value(status.to_owned())
-        }),
-        current_ua: Reading::NoValue(Reason::NoSuchFile),
-        voltage_uv: Reading::NoValue(Reason::NoSuchFile),
-        power_uw: Reading::NoValue(Reason::NoSuchFile),
-    };
-    // "On Battery" works on the laptops B and C only (ui.md 849).
-    let power = machine.laptop().then(|| {
-        let on_battery = switches.get(Switch::OnBattery);
-        Power {
-            supplies: Reading::Value(vec![
-                supply("AC", "Mains", Some(!on_battery), None),
-                supply(
-                    "BAT0",
-                    "Battery",
-                    None,
-                    Some(if on_battery {
-                        "Discharging"
-                    } else {
-                        "Charging"
-                    }),
-                ),
-            ]),
-            zones: Reading::NoValue(Reason::NoSuchFile),
-        }
-    });
     // "Other Programs Load the Processor": nine tenths of the time busy over the window.
     let busy = |share: u64| CpuTimes {
         user: share,
@@ -259,12 +246,51 @@ fn demo_conditions(machine: Machine, switches: &Switches, polled: Polled) -> saf
     ));
     safety::Conditions {
         power_saver: switches.get(Switch::PowerSaver),
-        power,
+        power: demo_power(machine, switches.get(Switch::OnBattery)),
         load,
         memory: polled.memory,
         tests_memory: false,
         running: polled.running,
     }
+}
+
+/// The power supplies of a demo machine, on battery or on mains: "On Battery" works on the
+/// laptops B and C only (ui.md 849), whose batteries read as ui.md's Processor card says.
+pub(crate) fn demo_power(machine: Machine, on_battery: bool) -> Option<Power> {
+    let supply =
+        |name: &str, kind: &str, online: Option<bool>, status: Option<(&str, u8)>| PowerSupply {
+            name: name.to_owned(),
+            kind: Reading::Value(kind.to_owned()),
+            scope: Reading::NoValue(Reason::NoSuchFile),
+            online: online.map_or(Reading::NoValue(Reason::NoSuchFile), Reading::Value),
+            status: status.map_or(Reading::NoValue(Reason::NoSuchFile), |(status, _)| {
+                Reading::Value(status.to_owned())
+            }),
+            current_ua: Reading::NoValue(Reason::NoSuchFile),
+            voltage_uv: Reading::NoValue(Reason::NoSuchFile),
+            power_uw: Reading::NoValue(Reason::NoSuchFile),
+            capacity: status.map_or(Reading::NoValue(Reason::NoSuchFile), |(_, capacity)| {
+                Reading::Value(capacity)
+            }),
+            path: Reading::NoValue(Reason::NoSuchFile),
+        };
+    machine.laptop().then(|| Power {
+        supplies: Reading::Value(vec![
+            supply("AC", "Mains", Some(!on_battery), None),
+            supply(
+                "BAT0",
+                "Battery",
+                None,
+                Some(match (on_battery, machine) {
+                    (true, Machine::OlderLaptop) => ("Discharging", 78),
+                    (true, _) => ("Discharging", 71),
+                    (false, Machine::OlderLaptop) => ("Not charging", 80),
+                    (false, _) => ("Charging", 84),
+                }),
+            ),
+        ]),
+        zones: Reading::NoValue(Reason::NoSuchFile),
+    })
 }
 
 #[cfg(test)]
@@ -299,7 +325,11 @@ mod tests {
                 .all(|engine| !facts.inventory.has(*engine)),
             "no engine is installed there"
         );
-        assert_eq!(source.sampler_sources().len(), 2);
+        assert_eq!(
+            source.sampler_sources().len(),
+            5,
+            "load, power, sensors, clocks and counters"
+        );
         assert!(
             facts.snapshot.topology.cpus.is_empty(),
             "the tree has no CPU"

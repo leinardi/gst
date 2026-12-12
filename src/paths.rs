@@ -28,6 +28,8 @@ use engine::{
 pub(crate) struct Paths {
     /// The user's sequences: `$XDG_CONFIG_HOME/gst/sequences/`, `gst-devel` for Devel.
     pub(crate) sequences: PathBuf,
+    /// The sensor settings: `$XDG_CONFIG_HOME/gst/sensors.toml`, `gst-devel` for Devel.
+    pub(crate) sensors: PathBuf,
     /// The run records: `engine::record::runs_dir`.
     pub(crate) runs: PathBuf,
     /// The runtime directory of the active-run lock, when `XDG_RUNTIME_DIR` is usable.
@@ -57,11 +59,11 @@ impl Paths {
         libexec: PathBuf,
         profile: Profile,
     ) -> Self {
+        let config = config_home.join(record::app_dir_name(profile));
         Self {
             libexec,
-            sequences: config_home
-                .join(record::app_dir_name(profile))
-                .join("sequences"),
+            sequences: config.join("sequences"),
+            sensors: config.join("sensors.toml"),
             runs: record::runs_dir(data_home, profile),
             runtime,
         }
@@ -93,6 +95,10 @@ mod tests {
             Profile::Default,
         );
         assert_eq!(stable.sequences, Path::new("/home/u/.config/gst/sequences"));
+        assert_eq!(
+            stable.sensors,
+            Path::new("/home/u/.config/gst/sensors.toml")
+        );
         assert_eq!(stable.runs, Path::new("/home/u/.local/share/gst/runs"));
         let devel = Paths::under(
             config,
@@ -106,6 +112,10 @@ mod tests {
             Path::new("/home/u/.config/gst-devel/sequences")
         );
         assert_eq!(devel.runs, Path::new("/home/u/.local/share/gst-devel/runs"));
+        assert_eq!(
+            devel.sensors,
+            Path::new("/home/u/.config/gst-devel/sensors.toml")
+        );
         assert_eq!(devel.runtime.as_deref(), Some(Path::new("/run/user/1000")));
     }
 }

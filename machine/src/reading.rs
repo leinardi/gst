@@ -112,6 +112,8 @@ pub enum Reason {
     ReadLessOften,
     /// No source of the sampler reads it.
     NotSampled,
+    /// Several channels share the identity that names it, and none is picked for it.
+    Ambiguous,
 }
 
 impl From<Failure> for Reason {
@@ -149,6 +151,7 @@ impl fmt::Display for Reason {
             Self::StillReading => formatter.write_str("no value now (still reading)"),
             Self::ReadLessOften => formatter.write_str("read less often after a slow read"),
             Self::NotSampled => formatter.write_str("not sampled"),
+            Self::Ambiguous => formatter.write_str("several channels share its identity"),
         }
     }
 }

@@ -19,10 +19,14 @@
 //! and the review controls in a "Demo" section of the primary menu (docs/architecture.md, "The demo
 //! mode"). It is a development tool: its menu, like the harness, speaks English only. With
 //! `--capture <dir>` it saves the shots of its manifest as PNGs and exits ([`capture`]); with
-//! `--store` as well, the store listing's screenshots instead.
+//! `--store` as well, the store listing's screenshots instead. `--view` and `--dialog` open a view
+//! other than the Test view, and a dialog over it, once the state is applied ([`pages`]).
 
 pub(crate) mod capture;
 pub(crate) mod controls;
+pub(crate) mod feed;
+pub(crate) mod pages;
+pub(crate) mod pins;
 pub(crate) mod player;
 pub(crate) mod script;
 pub(crate) mod seed;
@@ -181,6 +185,9 @@ pub(crate) enum Milestone {
     M4a,
     /// The run.
     M4b,
+    /// The Sensors and Hardware views and the dialogs of the primary menu: the demo's pages
+    /// (`View`, `Dialog`).
+    M6a,
     /// Background, tray, notifications.
     M7,
 }
@@ -314,6 +321,88 @@ impl State {
     }
 }
 
+/// The view of the window a demo page shows (ui.md, "Window and navigation").
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum View {
+    /// The Test view, where every state shows.
+    #[default]
+    Test,
+    /// The Sensors view.
+    Sensors,
+    /// The Hardware view.
+    Hardware,
+}
+
+impl View {
+    /// The three, in the view switcher's order.
+    pub(crate) const ALL: [Self; 3] = [Self::Test, Self::Sensors, Self::Hardware];
+
+    /// Its name on the command line, in a shot's name and as the target of `win.show-view`.
+    pub(crate) const fn id(self) -> &'static str {
+        match self {
+            Self::Test => "test",
+            Self::Sensors => "sensors",
+            Self::Hardware => "hardware",
+        }
+    }
+
+    /// The view of `id`.
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|view| view.id() == id)
+    }
+}
+
+/// A dialog a demo page shows over its view.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum Dialog {
+    /// "Derived Power", over the Sensors view.
+    DerivedPower,
+    /// Preferences.
+    Preferences,
+    /// Keyboard Shortcuts.
+    Shortcuts,
+    /// About GST.
+    About,
+    /// "Rename Sensor", over the Sensors view.
+    RenameSensor,
+}
+
+impl Dialog {
+    /// The five, in the order of `--dialog`'s usage.
+    pub(crate) const ALL: [Self; 5] = [
+        Self::DerivedPower,
+        Self::Preferences,
+        Self::Shortcuts,
+        Self::About,
+        Self::RenameSensor,
+    ];
+
+    /// Its name on the command line and in a shot's name.
+    pub(crate) const fn id(self) -> &'static str {
+        match self {
+            Self::DerivedPower => "derived-power",
+            Self::Preferences => "preferences",
+            Self::Shortcuts => "shortcuts",
+            Self::About => "about",
+            Self::RenameSensor => "rename-sensor",
+        }
+    }
+
+    /// The dialog of `id`.
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|dialog| dialog.id() == id)
+    }
+
+    /// The view it opens over, if it needs one: the Sensors view for the dialogs of its rows.
+    /// The dialogs of the primary menu open over any view.
+    pub(crate) const fn view(self) -> Option<View> {
+        match self {
+            Self::DerivedPower | Self::RenameSensor => Some(View::Sensors),
+            Self::Preferences | Self::Shortcuts | Self::About => None,
+        }
+    }
+}
+
 /// The demo asked for on the command line.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Args {
@@ -321,21 +410,28 @@ pub(crate) struct Args {
     pub(crate) machine: Machine,
     /// The state.
     pub(crate) state: State,
+    /// The view shown once the state is applied.
+    pub(crate) view: View,
+    /// The dialog opened over it, if any.
+    pub(crate) dialog: Option<Dialog>,
 }
 
 impl Default for Args {
-    /// What the prototype opens on: machine A, "2 · Idle, with a history".
+    /// What the prototype opens on: machine A, "2 · Idle, with a history", on the Test view.
     fn default() -> Self {
         Self {
             machine: Machine::Desktop,
             state: State::IDLE,
+            view: View::Test,
+            dialog: None,
         }
     }
 }
 
 /// The demo's command line.
 const USAGE: &str = concat!(
-    "gst demo [--machine a|b|c|d|e] [--state <n>] ",
+    "gst demo [--machine a|b|c|d|e] [--state <n>] [--view sensors|hardware] ",
+    "[--dialog derived-power|preferences|shortcuts|about|rename-sensor] ",
     "[--capture <dir> [--never-ready] | --list-shots] [--store]"
 );
 
@@ -380,6 +476,12 @@ pub(crate) enum ArgsError {
     Machine(String),
     /// `--state` without a number from 1 to 19.
     State(String),
+    /// `--view` without `sensors` or `hardware`.
+    View(String),
+    /// `--dialog` without one of its five names.
+    Dialog(String),
+    /// `--view` with a dialog that opens over another view.
+    DialogView(Dialog, View),
     /// `--capture` without a directory.
     CaptureDir,
     /// `--never-ready` without `--capture`.
@@ -402,6 +504,24 @@ impl fmt::Display for ArgsError {
                 write!(formatter, "--machine takes a, b, c, d or e, not {value:?}")
             }
             Self::State(value) => write!(formatter, "--state takes 1 to 19, not {value:?}"),
+            Self::View(value) => {
+                write!(formatter, "--view takes sensors or hardware, not {value:?}")
+            }
+            Self::Dialog(value) => write!(
+                formatter,
+                concat!(
+                    "--dialog takes derived-power, preferences, shortcuts, about or ",
+                    "rename-sensor, not {value:?}"
+                ),
+                value = value
+            ),
+            Self::DialogView(dialog, view) => write!(
+                formatter,
+                "--dialog {} opens over the {} view, not the {} view",
+                dialog.id(),
+                dialog.view().unwrap_or_default().id(),
+                view.id()
+            ),
             Self::CaptureDir => formatter.write_str("--capture takes a directory"),
             Self::NeverReadyAlone => formatter.write_str("--never-ready needs --capture"),
             Self::CaptureAndList => {
@@ -430,6 +550,7 @@ pub(crate) fn arguments(args: &[String], devel: bool) -> Option<Result<Request, 
 
 fn parse(args: &[String]) -> Result<Request, ArgsError> {
     let mut parsed = Args::default();
+    let mut view = None;
     let mut capture: Option<PathBuf> = None;
     let mut never_ready = false;
     let mut list_shots = false;
@@ -475,6 +596,19 @@ fn parse(args: &[String]) -> Result<Request, ArgsError> {
                     .and_then(State::new)
                     .ok_or_else(|| ArgsError::State(value.clone()))?;
             }
+            "--view" => {
+                let value = value();
+                view = Some(
+                    View::from_id(&value)
+                        .filter(|view| *view != View::Test)
+                        .ok_or_else(|| ArgsError::View(value.clone()))?,
+                );
+            }
+            "--dialog" => {
+                let value = value();
+                parsed.dialog =
+                    Some(Dialog::from_id(&value).ok_or_else(|| ArgsError::Dialog(value.clone()))?);
+            }
             "--capture" => {
                 let value = value();
                 if value.is_empty() || value.starts_with('-') {
@@ -488,6 +622,14 @@ fn parse(args: &[String]) -> Result<Request, ArgsError> {
             args.next();
         }
     }
+    // A dialog opens over its own view; --view, when given, has to be that one.
+    let needed = parsed.dialog.and_then(Dialog::view);
+    if let (Some(dialog), Some(needed), Some(view)) = (parsed.dialog, needed, view)
+        && needed != view
+    {
+        return Err(ArgsError::DialogView(dialog, view));
+    }
+    parsed.view = view.or(needed).unwrap_or_default();
     let mode = match (capture, list_shots) {
         (Some(_), true) => return Err(ArgsError::CaptureAndList),
         (Some(dir), false) => Mode::Capture(Capture {
@@ -738,18 +880,36 @@ pub(crate) enum Case {
     /// State 8, "Running, errors found", as a Memory run with wrong words of one pattern test
     /// and round: the memory error's row and its bit histogram.
     MemoryErrors,
+    /// A with derived power set up, on the VRM current and the second "CPU Core Voltage": its
+    /// Sensors view, dialogs and runs.
+    DerivedPower,
+    /// A with "CPU Fan" hidden and "Show Hidden Sensors" on.
+    HiddenFan,
 }
 
 impl Case {
     /// Every case.
-    pub(crate) const ALL: [Self; 2] = [Self::Plain, Self::MemoryErrors];
+    pub(crate) const ALL: [Self; 4] = [
+        Self::Plain,
+        Self::MemoryErrors,
+        Self::DerivedPower,
+        Self::HiddenFan,
+    ];
 
     /// Its value in the action's target and the shot's scenario.
     pub(crate) const fn id(self) -> &'static str {
         match self {
             Self::Plain => "",
             Self::MemoryErrors => "memory-error",
+            Self::DerivedPower => "derived",
+            Self::HiddenFan => "hidden",
         }
+    }
+
+    /// Whether it changes the sensor settings: the demo sets them when the case is applied and
+    /// sets them back when another case is.
+    pub(crate) const fn edits_sensors(self) -> bool {
+        matches!(self, Self::DerivedPower | Self::HiddenFan)
     }
 
     /// The case of `id`.

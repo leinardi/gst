@@ -43,12 +43,16 @@ use crate::{
     machine_source::MachineSource,
     paths::Paths,
     run::{End, StressRun},
+    sensor_settings::{SensorSettings, Store},
     sequences::Queue,
     window::{self, Window},
-    words::run::verdict as verdict_words,
+    words::{about as about_words, run::verdict as verdict_words},
 };
 
 use engine::session::StopRequest;
+
+/// The version of a build the release workflow has not versioned yet.
+const UNRELEASED_VERSION: &str = "0.0.0";
 
 /// The demo mode, when the application runs in it.
 #[derive(Debug)]
@@ -83,6 +87,12 @@ pub(crate) struct DemoMode {
     capture_started: Cell<bool>,
     /// Whether the capture failed, so that the process exits with 1.
     capture_failed: Cell<bool>,
+    /// What the sensor cases set on A, read with the sensor settings.
+    sensor_cases: std::cell::RefCell<Option<demo::pins::SensorCases>>,
+    /// The case whose sensor settings are in place: `Case::Plain` when the demo set none.
+    sensor_case: Cell<Case>,
+    /// Whether the page of `--view` and `--dialog` was opened: once, on the first state.
+    page_opened: Cell<bool>,
 }
 
 mod imp {
@@ -94,7 +104,10 @@ mod imp {
     use adw::subclass::prelude::*;
     use gtk::{gio, glib, prelude::*};
 
-    use crate::{conditions::Conditions, config, paths::Paths, sequences::Queue, window::Window};
+    use crate::{
+        conditions::Conditions, config, paths::Paths, sensor_settings::Store, sequences::Queue,
+        window::Window,
+    };
 
     #[derive(Debug, Default)]
     pub struct Application {
@@ -104,7 +117,10 @@ mod imp {
         pub(super) conditions: OnceCell<Conditions>,
         /// The queue that saves and deletes the user's sequences.
         pub(super) sequences: OnceCell<Queue>,
-        /// Held while the queue has work, so the application does not end before it is written.
+        /// The sensor settings, once read off the main thread.
+        pub(super) sensor_settings: RefCell<Option<Store>>,
+        /// Held while the queue or the sensor settings' writer has work, so the application does
+        /// not end before it is written.
         pub(super) hold: RefCell<Option<gio::ApplicationHoldGuard>>,
         /// The demo mode of Devel builds; set once by [`super::Application::demo`].
         pub(super) demo: OnceCell<super::DemoMode>,
@@ -114,6 +130,8 @@ mod imp {
         pub(super) run_hold: RefCell<Option<gio::ApplicationHoldGuard>>,
         /// "Quit" was asked for during a run: the application quits once it has ended.
         pub(super) quitting: std::cell::Cell<bool>,
+        /// The Preferences dialog while it is open, so the action shows it instead of a second.
+        pub(super) preferences: glib::WeakRef<crate::widgets::PreferencesDialog>,
     }
 
     #[glib::object_subclass]
@@ -123,7 +141,15 @@ mod imp {
         type ParentType = adw::Application;
     }
 
-    impl ObjectImpl for Application {}
+    impl ObjectImpl for Application {
+        fn signals() -> &'static [glib::subclass::Signal] {
+            static SIGNALS: std::sync::LazyLock<Vec<glib::subclass::Signal>> =
+                std::sync::LazyLock::new(|| {
+                    vec![glib::subclass::Signal::builder("sensor-settings-changed").build()]
+                });
+            SIGNALS.as_ref()
+        }
+    }
 
     impl ApplicationImpl for Application {
         // Runs once per process: register actions and accelerators here.
@@ -146,8 +172,12 @@ mod imp {
                     tracing::error!("The queue of the sequences could not start: {error}");
                 }
             }
+            app.load_sensor_settings();
             app.setup_demo();
             if app.capture().is_some() {
+                if let Some(conditions) = self.conditions.get() {
+                    conditions.freeze_demo_feed();
+                }
                 crate::demo::capture::pin_look();
             }
         }
@@ -156,6 +186,10 @@ mod imp {
             if let Some(conditions) = self.conditions.get() {
                 // The forwarding thread ends with the sampler; nothing waits for it.
                 drop(conditions.stop());
+            }
+            // The last edit of the sensor settings is written before the process ends.
+            if let Some(store) = self.sensor_settings.take() {
+                store.finish();
             }
             self.parent_shutdown();
         }
@@ -230,6 +264,9 @@ impl Application {
                 writers: Arc::default(),
                 capture_started: Cell::new(false),
                 capture_failed: Cell::new(false),
+                sensor_cases: std::cell::RefCell::new(None),
+                sensor_case: Cell::new(Case::Plain),
+                page_opened: Cell::new(false),
             })
             .ok();
         app
@@ -409,18 +446,123 @@ impl Application {
     /// The queue of the sequences, holding the application up until it has written what was sent.
     pub(crate) fn sequences(&self) -> Option<&Queue> {
         let queue = self.imp().sequences.get()?;
-        self.hold_while_writing(queue);
+        self.hold_while_writing();
         Some(queue)
     }
 
-    /// Holds the application until `queue` is idle, looking again every tenth of a second.
-    fn hold_while_writing(&self, queue: &Queue) {
+    /// Reads the sensor settings off the main thread; until then there are none to show or edit.
+    fn load_sensor_settings(&self) {
+        let path = self.paths().sensors.clone();
+        // The demo's machines start with their default pins, read from their recordings; a real
+        // machine starts with none.
+        let recordings: Vec<(Machine, std::path::PathBuf)> = self
+            .imp()
+            .demo
+            .get()
+            .map(|demo| {
+                Machine::ALL
+                    .into_iter()
+                    .map(|machine| (machine, demo.session.recording(machine)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = app)]
+            self,
+            async move {
+                let open = move || {
+                    let mut pins = Vec::new();
+                    let mut cases = None;
+                    for (machine, dir) in &recordings {
+                        let Some(root) = demo::load(dir)
+                            .inspect_err(|error| tracing::warn!("Demo: {error}"))
+                            .ok()
+                        else {
+                            continue;
+                        };
+                        let snapshot = machine::Snapshot::read(&root);
+                        pins.extend(demo::pins::pins_of(*machine, &snapshot));
+                        cases = cases.or_else(|| demo::pins::cases_of(*machine, &snapshot));
+                    }
+                    (Store::open(path, pins), cases)
+                };
+                if let Ok((store, cases)) = gio::spawn_blocking(open).await {
+                    if let Some(conditions) = app.conditions() {
+                        conditions.set_derived_pair(store.settings().derived());
+                    }
+                    app.imp().sensor_settings.replace(Some(store));
+                    app.emit_by_name::<()>("sensor-settings-changed", &[]);
+                    if let Some(demo) = app.imp().demo.get() {
+                        demo.sensor_cases.replace(cases);
+                        app.apply_demo_sensors(demo.controls.case_value());
+                    }
+                } else {
+                    tracing::error!("Reading the sensor settings panicked");
+                }
+            }
+        ));
+    }
+
+    /// The sensor settings of the session, once read.
+    pub(crate) fn sensor_settings(&self) -> Option<SensorSettings> {
+        self.imp()
+            .sensor_settings
+            .borrow()
+            .as_ref()
+            .map(|store| store.settings().clone())
+    }
+
+    /// Edits the sensor settings with `change` and saves them, holding the application until
+    /// they are written; `None` before they are read.
+    pub(crate) fn edit_sensor_settings<R>(
+        &self,
+        change: impl FnOnce(&mut SensorSettings) -> R,
+    ) -> Option<R> {
+        let (result, pair) = {
+            let mut store = self.imp().sensor_settings.borrow_mut();
+            let store = store.as_mut()?;
+            let result = store.edit(change);
+            (result, store.settings().derived().cloned())
+        };
+        // The derived power's statistics follow its pair.
+        if let Some(conditions) = self.conditions() {
+            conditions.set_derived_pair(pair.as_ref());
+        }
+        self.hold_while_writing();
+        self.emit_by_name::<()>("sensor-settings-changed", &[]);
+        Some(result)
+    }
+
+    /// Calls `changed` after each edit of the sensor settings, and once they are read.
+    pub(crate) fn connect_sensor_settings_changed<F: Fn() + 'static>(
+        &self,
+        changed: F,
+    ) -> glib::SignalHandlerId {
+        self.connect_local("sensor-settings-changed", false, move |_| {
+            changed();
+            None
+        })
+    }
+
+    /// The writes sent to the sequences' queue and the sensor settings' writer and not yet done.
+    fn outstanding_writes(&self) -> usize {
+        let imp = self.imp();
+        let sequences = imp.sequences.get().map_or(0, Queue::outstanding);
+        let sensors = imp
+            .sensor_settings
+            .borrow()
+            .as_ref()
+            .map_or(0, Store::outstanding);
+        sequences + sensors
+    }
+
+    /// Holds the application until every write is done, looking again every tenth of a second.
+    fn hold_while_writing(&self) {
         let imp = self.imp();
         if imp.hold.borrow().is_some() {
             return;
         }
         imp.hold.replace(Some(self.hold()));
-        let queue = queue.clone();
         glib::timeout_add_local(
             std::time::Duration::from_millis(100),
             clone!(
@@ -429,7 +571,7 @@ impl Application {
                 #[upgrade_or]
                 glib::ControlFlow::Break,
                 move || {
-                    if queue.outstanding() > 0 {
+                    if app.outstanding_writes() > 0 {
                         return glib::ControlFlow::Continue;
                     }
                     app.imp().hold.take();
@@ -437,6 +579,105 @@ impl Application {
                 }
             ),
         );
+    }
+
+    /// Whether a window shows a dialog: no shortcut acts then (rule 7).
+    pub(crate) fn dialog_open(&self) -> bool {
+        self.windows()
+            .iter()
+            .filter_map(|window| window.downcast_ref::<Window>())
+            .any(Window::dialog_open)
+    }
+
+    /// Opens Preferences over the active window, or shows it again while it is open.
+    fn show_preferences(&self) {
+        let imp = self.imp();
+        let dialog = imp.preferences.upgrade().unwrap_or_else(|| {
+            let dialog = crate::widgets::PreferencesDialog::new(self);
+            imp.preferences.set(Some(&dialog));
+            dialog
+        });
+        dialog.present(self.active_window().as_ref());
+    }
+
+    /// The Preferences dialog while it is open, for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn preferences(&self) -> Option<crate::widgets::PreferencesDialog> {
+        self.imp().preferences.upgrade()
+    }
+
+    /// Opens the Keyboard Shortcuts dialog over the active window.
+    fn show_shortcuts(&self) {
+        let builder = gtk::Builder::from_resource(&format!(
+            "{}/shortcuts-dialog.ui",
+            config::RESOURCE_BASE_PATH
+        ));
+        let Some(dialog) = builder.object::<adw::ShortcutsDialog>("shortcuts_dialog") else {
+            tracing::error!("The resources hold no shortcuts dialog");
+            return;
+        };
+        dialog.present(self.active_window().as_ref());
+    }
+
+    /// Opens the About dialog over the active window: what the metainfo says, the engines and
+    /// their licences.
+    fn show_about(&self) {
+        // The metainfo's <release> entries hold the plain version; a Devel build appends a suffix
+        // that from_appdata() would not find, and an unreleased build has no entry at all.
+        let release = config::VERSION.split('-').next().unwrap_or(config::VERSION);
+        let release_notes = (release != UNRELEASED_VERSION).then_some(release);
+        let dialog = adw::AboutDialog::from_appdata(
+            &format!("{}/metainfo.xml", config::RESOURCE_BASE_PATH),
+            release_notes,
+        );
+        dialog.set_application_icon(config::APP_ID);
+        dialog.set_version(config::VERSION);
+        dialog.set_comments(&about_words::comments());
+        dialog.set_developers(&["Roberto Leinardi https://github.com/leinardi"]);
+        dialog.set_copyright(&about_words::copyright());
+        let versions = crate::words::kinds::built_versions(config::VERSION);
+        let mlucas = format!(
+            "{} https://github.com/primesearch/Mlucas",
+            about_words::mlucas(&versions)
+        );
+        let opendcdiag = format!(
+            "{} https://github.com/opendcdiag/opendcdiag",
+            about_words::opendcdiag(&versions)
+        );
+        dialog.add_acknowledgement_section(
+            Some(&about_words::test_engines()),
+            &[mlucas.as_str(), opendcdiag.as_str()],
+        );
+        dialog.add_legal_section(
+            &about_words::mlucas_legal(),
+            Some("© Ernst W. Mayer"),
+            gtk::License::Gpl20,
+            None,
+        );
+        dialog.add_legal_section(
+            "OpenDCDiag",
+            Some("© Intel Corporation"),
+            gtk::License::Apache20,
+            None,
+        );
+        dialog.set_translator_credits(&about_words::translator_credits());
+        dialog.present(self.active_window().as_ref());
+    }
+
+    /// "Reset Names, Hidden Sensors and Pins": the initial pins again, no name and nothing
+    /// hidden; false before the sensor settings are read.
+    pub(crate) fn reset_sensor_settings(&self) -> bool {
+        let initial = self
+            .imp()
+            .sensor_settings
+            .borrow()
+            .as_ref()
+            .map(|store| store.initial_pins().to_vec());
+        let Some(initial) = initial else {
+            return false;
+        };
+        self.edit_sensor_settings(|settings| settings.reset(&initial))
+            .is_some()
     }
 
     /// Where the application keeps its files.
@@ -524,12 +765,7 @@ impl Application {
         let quit = gio::ActionEntry::builder("quit")
             .activate(|app: &Self, _, _| {
                 // Rule 7: no shortcut acts while a dialog is open.
-                let dialog_open = app
-                    .windows()
-                    .iter()
-                    .filter_map(|window| window.downcast_ref::<Window>())
-                    .any(Window::dialog_open);
-                if dialog_open {
+                if app.dialog_open() {
                     return;
                 }
                 // Until M7's dialog: a quit during a run stops it, logged as a quit, hides the
@@ -550,12 +786,39 @@ impl Application {
                 }
             })
             .build();
-        self.add_action_entries([quit]);
+        let preferences = gio::ActionEntry::builder("preferences")
+            .activate(|app: &Self, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                if !app.dialog_open() {
+                    app.show_preferences();
+                }
+            })
+            .build();
+        // Replaces the action libadwaita adds for shortcuts-dialog.ui, which would open the
+        // dialog over another one.
+        let shortcuts = gio::ActionEntry::builder("shortcuts")
+            .activate(|app: &Self, _, _| {
+                if !app.dialog_open() {
+                    app.show_shortcuts();
+                }
+            })
+            .build();
+        let about = gio::ActionEntry::builder("about")
+            .activate(|app: &Self, _, _| {
+                if !app.dialog_open() {
+                    app.show_about();
+                }
+            })
+            .build();
+        self.add_action_entries([quit, preferences, shortcuts, about]);
 
         self.set_accels_for_action("app.quit", &["<Control>q"]);
+        self.set_accels_for_action("app.preferences", &["<Control>comma"]);
+        self.set_accels_for_action("app.shortcuts", &["<Control>question"]);
         self.set_accels_for_action("win.close", &["<Control>w"]);
         self.set_accels_for_action("win.start-quick-check", &["<Control>Return"]);
         self.set_accels_for_action("win.stop-test", &["<Control>period"]);
+        self.set_accels_for_action("win.copy-hardware", &["<Shift><Control>c"]);
         for (index, view) in window::VIEWS.iter().enumerate() {
             let accel = format!("<Alt>{}", index + 1);
             self.set_accels_for_action(&format!("win.show-view::{view}"), &[accel.as_str()]);

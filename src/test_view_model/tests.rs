@@ -83,6 +83,7 @@ fn the_virtual_machine_cannot_run_the_diagnostic_or_the_cooling_test() {
         &[],
         &now(),
         TemperatureUnit::Celsius,
+        &SensorSettings::default(),
     );
     let unavailable: Vec<_> = model
         .tests
@@ -113,6 +114,7 @@ fn the_desktop_shows_every_test_and_the_first_start_wording() {
         &[],
         &now(),
         TemperatureUnit::Celsius,
+        &SensorSettings::default(),
     );
     assert!(model.tests.iter().all(|row| row.available));
     assert_eq!(
@@ -175,6 +177,7 @@ fn a_history_ends_the_first_start_and_captions_the_last_quick_check() {
         &[],
         &now(),
         TemperatureUnit::Celsius,
+        &SensorSettings::default(),
     );
     assert_eq!(model.quick_check.title, "Check This Machine");
     assert_eq!(
@@ -205,6 +208,7 @@ fn a_user_s_sequence_follows_the_built_ins_with_its_own_icon() {
         std::slice::from_ref(&stored),
         &now(),
         TemperatureUnit::Celsius,
+        &SensorSettings::default(),
     );
     let row = model.sequences.last().expect("the user's row");
     assert_eq!(row.name, "Undervolt Check");
@@ -222,6 +226,11 @@ fn a_user_s_sequence_follows_the_built_ins_with_its_own_icon() {
 
 /// The card of the interrupted run the demo's state 13 seeds on `machine`.
 fn interrupted_card(machine: Machine) -> InterruptedCard {
+    interrupted_card_named(machine, &SensorSettings::default())
+}
+
+/// The same, with the user's `names`.
+fn interrupted_card_named(machine: Machine, names: &SensorSettings) -> InterruptedCard {
     let runs = tempfile::TempDir::new().expect("a temporary directory");
     let facts = facts(machine);
     // The demo's time, Tuesday 1 December 2026, 10:15 in Berlin.
@@ -230,12 +239,23 @@ fn interrupted_card(machine: Machine) -> InterruptedCard {
         runs.path(),
         &facts.snapshot,
         &[crate::demo::seed::interrupted(machine, now_ms)],
+        &engine::session::SensorChoice {
+            pinned: crate::demo::pins::pins_of(machine, &facts.snapshot),
+            derived: None,
+        },
     )
     .expect("the run is written");
     let history = crate::history_index::scan(runs.path(), "");
-    build(&facts, &history, &[], &now(), TemperatureUnit::Celsius)
-        .interrupted
-        .expect("the card")
+    build(
+        &facts,
+        &history,
+        &[],
+        &now(),
+        TemperatureUnit::Celsius,
+        names,
+    )
+    .interrupted
+    .expect("the card")
 }
 
 #[test]
@@ -263,8 +283,41 @@ fn the_interrupted_card_names_the_run_where_it_was_and_its_last_values() {
             ("Last Tctl", "70.4 °C"),
             ("Last Core 5 clock", "3.75 GHz"),
             ("Last CPU Core Voltage", "1.395 V"),
+            ("Last Water In", "32.0 °C"),
+            ("Last CPU VRM Temperature", "41.0 °C"),
         ]
     );
+}
+
+#[test]
+fn the_interrupted_card_names_the_pinned_sensors_as_the_user_does() {
+    // ui.md 961 to 969: the first two pinned sensors, by the user's names, in the unit shown.
+    let snapshot = Machine::Desktop.snapshot();
+    let mut names = SensorSettings::default();
+    let target = names
+        .target(
+            &snapshot.sensors,
+            &crate::demo::pins::pins_of(Machine::Desktop, &snapshot)[0],
+            "Water In",
+        )
+        .expect("a sensor of its own");
+    names.rename(&target, "Loop In");
+    let card = interrupted_card_named(Machine::Desktop, &names).card;
+    assert!(
+        card.pairs
+            .iter()
+            .any(|(label, value)| label == "Last Loop In" && value == "32.0 °C"),
+        "{:?}",
+        card.pairs
+    );
+    // C: a pinned fan reads in RPM.
+    let card = interrupted_card(Machine::OlderLaptop).card;
+    let (_, value) = card
+        .pairs
+        .iter()
+        .find(|(label, _)| label == "Last fan1")
+        .expect("the pinned fan's last value");
+    assert!(value.ends_with(" RPM"), "{value}");
 }
 
 #[test]

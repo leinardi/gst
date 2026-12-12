@@ -176,9 +176,12 @@ fn the_readout_and_the_caption() {
                 stroke: Stroke::First,
             }],
             note: None,
+            limited: true,
+            pinned: false,
         }],
         package: None,
         limit: None,
+        derived: None,
     };
     let mut lines = BTreeMap::new();
     lines.insert(Line::MeanClock, series(100, 50, 90_300));
@@ -194,14 +197,14 @@ fn the_readout_and_the_caption() {
         tooltip: String::new(),
     };
     assert_eq!(
-        caption(true, std::slice::from_ref(&throttle)),
+        caption(&frame, true, std::slice::from_ref(&throttle)),
         concat!(
             "The strip above shows the whole run: click it to move the view. ",
             "Marks at the top: throttling. Point at the graph for the values at a moment."
         )
     );
     assert_eq!(
-        caption(false, &[]),
+        caption(&frame, false, &[]),
         "Point at the graph for the values at a moment."
     );
     assert!(!strip(&frame, View::with_range(Range::FiveMinutes)));

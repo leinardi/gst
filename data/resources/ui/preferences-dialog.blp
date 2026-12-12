@@ -1,0 +1,93 @@
+using Gtk 4.0;
+using Adw 1;
+// Adapted from GX52's data/resources/ui/preferences-dialog.blp (same author and licence) at 3ff21b7.
+// The Preferences dialog (ui.md, "Preferences dialog"). The pages and groups of later milestones
+// (History, Sharing Results, Background, Notifications) come with them. The temperature stop and the
+// "Derived Power" row follow the machine (preferences_dialog.rs).
+template $StressPreferencesDialog: Adw.PreferencesDialog {
+  Adw.PreferencesPage {
+    name: "general";
+    title: _("General");
+    icon-name: "preferences-system-symbolic";
+
+    Adw.PreferencesGroup {
+      title: _("Units");
+
+      Adw.ComboRow temperature_unit {
+        title: _("Temperature");
+
+        model: StringList {
+          strings [
+            _("Celsius (°C)"),
+            _("Fahrenheit (°F)"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Safety Stops");
+      description: _("A safety stop ends a run as aborted. It is not a hardware fault.");
+      // Shown once the machine is read: its title and whether it can be on follow the machine.
+      Adw.SwitchRow temperature_stop {
+        visible: false;
+      }
+
+      Adw.SpinRow temperature_limit {
+        visible: false;
+        digits: 0;
+
+        adjustment: Adjustment {
+          lower: 50;
+          upper: 110;
+          step-increment: 1;
+          page-increment: 5;
+        };
+      }
+
+      Adw.SwitchRow stop_on_battery {
+        title: _("Stop When a Laptop Switches to Battery");
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Errors");
+
+      Adw.ComboRow when_error_found {
+        title: _("When an Error Is Found");
+
+        model: StringList {
+          strings [
+            _("Continue, to find every failing core"),
+            _("Stop at the first error"),
+          ]
+        };
+      }
+    }
+  }
+
+  Adw.PreferencesPage {
+    name: "data";
+    title: _("Data");
+    icon-name: "document-open-recent-symbolic";
+
+    Adw.PreferencesGroup {
+      title: _("Sensors");
+
+      Adw.ActionRow derived_power {
+        title: _("Derived Power");
+
+        [suffix]
+        Button derived_button {
+          valign: center;
+          visible: false;
+          action-name: "win.derived-power";
+        }
+      }
+
+      Adw.ButtonRow reset_sensors {
+        title: _("Reset Names, Hidden Sensors and Pins");
+      }
+    }
+  }
+}

@@ -53,6 +53,30 @@ pub struct PowerSupply {
     pub voltage_uv: Reading<i64>,
     /// `power_now`, in µW, where the supply reports it.
     pub power_uw: Reading<i64>,
+    /// `capacity` of a battery, in percent.
+    ///
+    /// Not serialised, nor is [`Self::path`]: the published snapshots of the captures are kept
+    /// byte for byte as captured, and the records' snapshots need neither.
+    #[serde(skip)]
+    pub capacity: Reading<u8>,
+    /// Its directory below `/sys/devices`, links resolved: a hwmon device at or below it belongs
+    /// to this supply.
+    #[serde(skip)]
+    pub path: Reading<String>,
+}
+
+impl PowerSupply {
+    /// Whether it is a battery (`type` `Battery`), the machine's or a device's.
+    #[must_use]
+    pub fn is_battery(&self) -> bool {
+        self.kind.value().is_some_and(|kind| kind == "Battery")
+    }
+
+    /// Whether it is a battery of the machine, not of a device (`scope` `Device`).
+    #[must_use]
+    pub fn is_system_battery(&self) -> bool {
+        self.is_battery() && self.scope.value().is_none_or(|scope| scope != "Device")
+    }
 }
 
 /// A powercap zone.
@@ -141,6 +165,8 @@ impl PowerSupply {
             current_ua: read_attribute(root, &format!("{dir}/current_now")),
             voltage_uv: read_attribute(root, &format!("{dir}/voltage_now")),
             power_uw: read_attribute(root, &format!("{dir}/power_now")),
+            capacity: read_attribute(root, &format!("{dir}/capacity")),
+            path: root.real_path(&dir).into(),
             name,
         }
     }

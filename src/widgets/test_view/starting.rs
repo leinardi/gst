@@ -128,6 +128,12 @@ impl TestView {
             .map(crate::conditions::Conditions::sampled)
             .unwrap_or_default();
         let preferences = settings::preferences(&gio::Settings::new(config::APP_ID));
+        // The pins and the derived pair the run starts with; a pair set up later applies to the
+        // next run.
+        let sensors = app
+            .sensor_settings()
+            .map(|settings| settings.choice())
+            .unwrap_or_default();
         let started_unix_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
         let cache = std::sync::Arc::clone(&self.imp().facts);
         glib::spawn_future_local(clone!(
@@ -141,7 +147,8 @@ impl TestView {
                     let input = match start {
                         Start::Test(test) => StartInput::test(test, safety),
                         Start::Sequence(sequence) => StartInput::sequence(sequence, safety),
-                    };
+                    }
+                    .with_sensors(sensors);
                     start::prepare(&input, &facts, &conditions, started_unix_ms)
                 })
                 .await;

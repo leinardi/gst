@@ -1,0 +1,143 @@
+using Gtk 4.0;
+using Adw 1;
+// The Hardware view (ui.md, "Hardware view"): groups of read-only rows, the structure of the
+// processor, the slots and the modules, and the button "Copy as Text". The view fills the titles
+// and the rows from its view model.
+template $StressHardwareView: Adw.Bin {
+  child: ScrolledWindow {
+    hscrollbar-policy: never;
+
+    child: Adw.Clamp {
+      maximum-size: 860;
+
+      child: Box {
+        orientation: vertical;
+        spacing: 24;
+        margin-top: 18;
+        margin-bottom: 24;
+        margin-start: 12;
+        margin-end: 12;
+
+        Adw.PreferencesGroup processor {}
+
+        Box structure_card {
+          orientation: vertical;
+          spacing: 12;
+
+          styles [
+            "card",
+            "sensors-card",
+          ]
+
+          Box {
+            orientation: vertical;
+            spacing: 2;
+
+            Label structure_heading {
+              xalign: 0;
+
+              styles [
+                "heading",
+              ]
+            }
+
+            Label structure_caption {
+              xalign: 0;
+              wrap: true;
+
+              styles [
+                "caption",
+                "dim-label",
+              ]
+            }
+          }
+
+          $StressCpuMap structure_map {}
+        }
+
+        Adw.PreferencesGroup instruction_sets {}
+
+        Adw.PreferencesGroup memory {}
+
+        Box slots_card {
+          orientation: vertical;
+          spacing: 12;
+
+          styles [
+            "card",
+            "sensors-card",
+          ]
+
+          Box {
+            orientation: vertical;
+            spacing: 2;
+
+            Label slots_heading {
+              xalign: 0;
+
+              styles [
+                "heading",
+              ]
+            }
+
+            Label slots_caption {
+              xalign: 0;
+              wrap: true;
+
+              styles [
+                "caption",
+                "dim-label",
+              ]
+            }
+          }
+
+          FlowBox slot_tiles {
+            selection-mode: none;
+            homogeneous: true;
+            column-spacing: 8;
+            row-spacing: 8;
+            max-children-per-line: 16;
+
+            styles [
+              "slot-tiles",
+            ]
+          }
+        }
+
+        Box no_slots {
+          spacing: 8;
+          visible: false;
+
+          styles [
+            "dim-label",
+          ]
+
+          Image {
+            icon-name: "dialog-information-symbolic";
+            accessible-role: presentation;
+          }
+
+          Label no_slots_label {
+            xalign: 0;
+            wrap: true;
+          }
+        }
+
+        Adw.PreferencesGroup modules {
+          Adw.SwitchRow show_serials {}
+        }
+
+        Adw.PreferencesGroup machine {}
+
+        Button copy {
+          halign: center;
+          action-name: "win.copy-hardware";
+
+          styles [
+            "pill",
+          ]
+        }
+      };
+    };
+  };
+}

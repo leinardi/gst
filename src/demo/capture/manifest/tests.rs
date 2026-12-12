@@ -33,6 +33,8 @@ fn every_entry_makes_four_shots_a_machine_in_order() {
         state: State::FIRST_START,
         machines: &[Machine::Workstation, Machine::Virtual],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     }];
     let names: Vec<String> = shots(&ENTRY)
         .expect("valid")
@@ -61,17 +63,23 @@ fn a_machine_the_state_excludes_is_rejected() {
         state: State::UNAVAILABLE,
         machines: &[Machine::Virtual, Machine::Desktop],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     }];
     const ON_E: [Entry; 1] = [Entry {
         state: State::UNAVAILABLE,
         machines: &[Machine::Virtual],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     }];
     // "Cooling test, not settled in time" shows on A only.
     const NOT_SETTLED: [Entry; 1] = [Entry {
         state: State::NOT_SETTLED,
         machines: &[Machine::Workstation],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     }];
     assert_eq!(
         shots(&ON_A),
@@ -97,11 +105,15 @@ fn the_states_of_a_run_are_taken_and_those_of_m7_wait() {
         state: State::new_const(9),
         machines: &[Machine::Desktop],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     }];
     const TRAY: [Entry; 1] = [Entry {
         state: State::new_const(16),
         machines: &[Machine::Desktop],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     }];
     assert_eq!(shots(&STOPPING).map(|shots| shots.len()), Ok(4));
     assert_eq!(
@@ -117,11 +129,15 @@ fn two_scenarios_of_one_state_and_machine_are_two_shots() {
             state: State::new_const(8),
             machines: &[Machine::Desktop],
             scenario: None,
+            view: View::Test,
+            dialog: None,
         },
         Entry {
             state: State::new_const(8),
             machines: &[Machine::Desktop],
             scenario: Some("memory-error"),
+            view: View::Test,
+            dialog: None,
         },
     ];
     const TWICE: [Entry; 2] = [SCENARIOS[1], SCENARIOS[1]];
@@ -150,11 +166,15 @@ fn a_state_listed_twice_on_a_machine_is_rejected() {
             state: State::IDLE,
             machines: &[Machine::Desktop],
             scenario: None,
+            view: View::Test,
+            dialog: None,
         },
         Entry {
             state: State::IDLE,
             machines: &[Machine::OlderLaptop, Machine::Desktop],
             scenario: None,
+            view: View::Test,
+            dialog: None,
         },
     ];
     assert_eq!(
@@ -215,5 +235,173 @@ fn a_store_shot_is_in_the_listing_s_window_and_light() {
     for store in STORE {
         assert_eq!(store.shot().width, Width::Listing, "{}", store.name);
         assert_eq!(store.shot().look, Look::Light, "{}", store.name);
+    }
+}
+
+#[test]
+fn the_pages_are_task_8_s_table() {
+    let shots = shots(MANIFEST).expect("the manifest is valid");
+    let pages = |view: View, dialog: Option<Dialog>, scenario: Option<&str>| -> Vec<Machine> {
+        let mut machines: Vec<Machine> = shots
+            .iter()
+            .filter(|shot| {
+                shot.view == view
+                    && shot.dialog == dialog
+                    && shot.scenario == scenario
+                    && (shot.page() || scenario == Some(DERIVED))
+            })
+            .map(|shot| shot.machine)
+            .collect();
+        machines.dedup();
+        machines
+    };
+    let only_a = vec![Machine::Desktop];
+    let every = Machine::ALL.to_vec();
+    // The Sensors view on A to E, A with a sensor hidden and with its fans at zero shown.
+    assert_eq!(pages(View::Sensors, None, None), every);
+    assert_eq!(pages(View::Sensors, None, Some(HIDDEN)), only_a);
+    assert_eq!(pages(View::Sensors, None, Some(FANS)), only_a);
+    assert_eq!(pages(View::Sensors, None, Some(DERIVED)), only_a);
+    assert_eq!(pages(View::Hardware, None, None), every);
+    // The Derived Power and Rename dialogs on A, without and with derived power.
+    for dialog in [Dialog::DerivedPower, Dialog::RenameSensor] {
+        assert_eq!(
+            pages(View::Sensors, Some(dialog), None),
+            only_a,
+            "{dialog:?}"
+        );
+        assert_eq!(
+            pages(View::Sensors, Some(dialog), Some(DERIVED)),
+            only_a,
+            "{dialog:?}"
+        );
+    }
+    // Preferences on A to E, both pages; Shortcuts and About on A.
+    assert_eq!(pages(View::Test, Some(Dialog::Preferences), None), every);
+    assert_eq!(
+        pages(View::Test, Some(Dialog::Preferences), Some(DATA)),
+        every
+    );
+    assert_eq!(pages(View::Test, Some(Dialog::Shortcuts), None), only_a);
+    assert_eq!(pages(View::Test, Some(Dialog::About), None), only_a);
+    // States 7 and 10 on A with derived power; on the others as they are.
+    let derived_runs: Vec<State> = shots
+        .iter()
+        .filter(|shot| shot.scenario == Some(DERIVED) && !shot.page())
+        .map(|shot| shot.state)
+        .collect();
+    assert!(derived_runs.contains(&State::RUNNING) && derived_runs.contains(&State::PASSED));
+    for state in [State::RUNNING, State::PASSED] {
+        assert!(Machine::ALL.iter().all(|machine| shots.iter().any(|shot| {
+            shot.state == state && shot.machine == *machine && shot.scenario.is_none()
+        })));
+    }
+    // Every page is a shot of state 2 and of M6a; the derived runs are runs.
+    for shot in &shots {
+        if shot.page() {
+            assert_eq!(shot.state, State::IDLE, "{}", shot.name());
+            assert_eq!(shot.milestone(), Milestone::M6a, "{}", shot.name());
+        }
+    }
+    assert!(names_of(&shots).contains(&"02-sensors-rename-sensor-derived-a-wide-light".to_owned()));
+    assert!(names_of(&shots).contains(&"02-preferences-data-e-narrow-dark".to_owned()));
+    assert!(names_of(&shots).contains(&"07-derived-a-wide-light".to_owned()));
+}
+
+fn names_of(shots: &[Shot]) -> Vec<String> {
+    shots.iter().map(|shot| shot.name()).collect()
+}
+
+#[test]
+fn a_page_outside_the_table_is_refused() {
+    const DESKTOP: &[Machine] = &[Machine::Desktop];
+    // The Derived Power dialog where it is not offered, Rename where there is no sensor, a dialog
+    // over the wrong view, a scenario of A on B, a page in another state, About on C, derived
+    // power in a run that is not running or passed or not on A, and a Preferences page elsewhere.
+    type Outside = (State, Machine, View, Option<Dialog>, Option<&'static str>);
+    let outside: [Outside; 9] = [
+        (
+            State::IDLE,
+            Machine::HybridLaptop,
+            View::Sensors,
+            Some(Dialog::DerivedPower),
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::Virtual,
+            View::Sensors,
+            Some(Dialog::RenameSensor),
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::Desktop,
+            View::Test,
+            Some(Dialog::RenameSensor),
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::HybridLaptop,
+            View::Sensors,
+            None,
+            Some(HIDDEN),
+        ),
+        (State::RUNNING, Machine::Desktop, View::Sensors, None, None),
+        (
+            State::IDLE,
+            Machine::OlderLaptop,
+            View::Test,
+            Some(Dialog::About),
+            None,
+        ),
+        (
+            State::FAILING,
+            Machine::Desktop,
+            View::Test,
+            None,
+            Some(DERIVED),
+        ),
+        (
+            State::RUNNING,
+            Machine::Workstation,
+            View::Test,
+            None,
+            Some(DERIVED),
+        ),
+        (
+            State::IDLE,
+            Machine::Desktop,
+            View::Hardware,
+            None,
+            Some(DATA),
+        ),
+    ];
+    for (state, machine, view, dialog, scenario) in outside {
+        let machines = Machine::ALL
+            .iter()
+            .position(|each| *each == machine)
+            .map_or(DESKTOP, |index| &Machine::ALL[index..=index]);
+        let entries = [Entry {
+            state,
+            machines,
+            scenario,
+            view,
+            dialog,
+        }];
+        assert_eq!(
+            shots(&entries),
+            Err(ManifestError::NotInTable(
+                Page {
+                    state,
+                    view,
+                    dialog,
+                    scenario,
+                },
+                machine
+            )),
+            "{entries:?}"
+        );
     }
 }

@@ -201,6 +201,7 @@ mod tests {
             versions: BTreeMap::new(),
             snapshot: serde_json::Value::Null,
             origin,
+            sensors: None,
         }
     }
 

@@ -356,10 +356,10 @@ fn the_statistics_take_the_first_four_other_temperatures() {
         names,
         [
             ("Tctl", "Processor"),
-            ("Composite", "Drive"),
-            ("Sensor 1", "Drive"),
-            ("Sensor 2", "Drive"),
-            ("temp1", "r8169_0_500:00"),
+            ("Composite", "NVMe drive"),
+            ("Sensor 1", "NVMe drive"),
+            ("Sensor 2", "NVMe drive"),
+            ("temp1", "Network chip"),
         ]
     );
 }
@@ -645,5 +645,34 @@ fn no_cooling_card_without_a_cooling_result() {
             unit: CELSIUS,
         }),
         None
+    );
+}
+
+#[test]
+fn the_user_s_names_reach_the_cooling_rows() {
+    // Rule 5: a renamed sensor is named by the user in the rows of a finished run.
+    let (frame, cards) = frames(Machine::Desktop, Kind::AllCores);
+    let mut snapshot = Snapshot::default();
+    for sensor in &frame.sensors {
+        snapshot
+            .statistics
+            .insert(sensor.line.clone(), Statistic::of(40_000));
+    }
+    let composite = frame
+        .sensors
+        .iter()
+        .find(|sensor| sensor.name == "Composite")
+        .expect("the drive's sensor");
+    let sensors = Machine::Desktop.snapshot().sensors;
+    let mut settings = crate::sensor_settings::SensorSettings::default();
+    let target = settings
+        .target(&sensors, &composite.id, "Composite")
+        .expect("a target");
+    settings.rename(&target, "SSD");
+    let named = frame.named(&settings);
+    let rows = statistics(&named, &cards.named(&settings), &snapshot, CELSIUS).expect("rows");
+    assert_eq!(
+        (rows[1].name.as_str(), rows[1].device.as_str()),
+        ("SSD", "NVMe drive")
     );
 }

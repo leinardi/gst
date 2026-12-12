@@ -19,6 +19,7 @@
 pub mod cooling;
 pub mod driver;
 pub mod estimate;
+pub mod files;
 pub mod inventory;
 pub mod lock;
 pub mod plan;

@@ -13,8 +13,9 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! A labelled value of the run's cards (ui.md 1885 to 1976): a dimmed label, the value or a
-//! placeholder that says why there is none, and a dimmed line, changed only when they change.
+//! A labelled value of the run's cards (ui.md 1885 to 1976): a dimmed label with an optional tag,
+//! the value or a placeholder that says why there is none, a dimmed line and an optional button,
+//! changed only when they change.
 
 use std::cell::RefCell;
 
@@ -30,8 +31,10 @@ const MAX_WIDTH_CHARS: i32 = 24;
 pub(crate) struct PartView {
     root: gtk::Box,
     label: gtk::Label,
+    tag: gtk::Label,
     value: gtk::Label,
     line: gtk::Label,
+    button: gtk::Button,
     shown: RefCell<Option<Part>>,
 }
 
@@ -50,6 +53,14 @@ impl PartView {
             .max_width_chars(MAX_WIDTH_CHARS)
             .css_classes(["caption", "dim-label"])
             .build();
+        let tag = gtk::Label::builder()
+            .visible(false)
+            .valign(gtk::Align::Center)
+            .css_classes(["caption", "tag"])
+            .build();
+        let heading = gtk::Box::builder().spacing(6).build();
+        heading.append(&label);
+        heading.append(&tag);
         let value = gtk::Label::builder()
             .xalign(0.0)
             .wrap(true)
@@ -62,14 +73,23 @@ impl PartView {
             .max_width_chars(MAX_WIDTH_CHARS)
             .css_classes(["caption", "dim-label"])
             .build();
-        root.append(&label);
+        let button = gtk::Button::builder()
+            .visible(false)
+            .halign(gtk::Align::Start)
+            .margin_top(6)
+            .css_classes(["pill", "small"])
+            .build();
+        root.append(&heading);
         root.append(&value);
         root.append(&line);
+        root.append(&button);
         Self {
             root,
             label,
+            tag,
             value,
             line,
+            button,
             shown: RefCell::new(None),
         }
     }
@@ -89,6 +109,8 @@ impl PartView {
             return;
         }
         self.label.set_label(&part.label);
+        self.tag.set_label(part.tag.as_deref().unwrap_or_default());
+        self.tag.set_visible(part.tag.is_some());
         self.value.set_label(&part.value);
         if part.placeholder {
             self.value.add_css_class("placeholder");
@@ -97,6 +119,14 @@ impl PartView {
         }
         self.line.set_label(&part.line);
         self.line.set_visible(!part.line.is_empty());
+        if let Some((label, action)) = &part.button {
+            self.button.set_label(label);
+            self.button.set_action_name(Some(action));
+            self.button.set_visible(true);
+        } else {
+            self.button.set_action_name(None);
+            self.button.set_visible(false);
+        }
         self.shown.replace(Some(part.clone()));
     }
 }

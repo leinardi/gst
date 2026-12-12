@@ -199,8 +199,7 @@ impl SequencePage {
         self.imp().total.label()
     }
 
-    /// The row "Name", for the demo's check.
-    #[cfg(test)]
+    /// The row "Name", for the demo's check and the capture's readiness.
     pub(crate) fn name_row(&self) -> adw::EntryRow {
         self.imp().name.get()
     }

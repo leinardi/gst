@@ -20,7 +20,7 @@
 
 use std::fmt;
 
-use crate::demo::{Case, Machine, Milestone, State, controls::Style};
+use crate::demo::{Case, Dialog, Machine, Milestone, State, View, controls::Style};
 
 /// The scenario of the graph's shots: the run view scrolled to its graph card.
 pub(crate) const GRAPH: &str = "graph";
@@ -41,6 +41,20 @@ pub(crate) const RESULT: &str = "result";
 /// limit, scrolled to its card with the note "Inferred from behaviour".
 pub(crate) const INFERRED: &str = "inferred";
 
+/// The scenario of A with derived power set up (`Case::DerivedPower`): its Sensors view, the
+/// Derived Power dialog with "Turn Off", the Rename dialog of the derived sensor, and its runs.
+pub(crate) const DERIVED: &str = Case::DerivedPower.id();
+
+/// The scenario of A with "CPU Fan" hidden and "Show Hidden Sensors" on (`Case::HiddenFan`): the
+/// Sensors view at the fans at zero, shown, among which "CPU Fan" reads 0 RPM, dimmed.
+pub(crate) const HIDDEN: &str = Case::HiddenFan.id();
+
+/// The scenario of A's Sensors view with its fans at zero shown ("Show").
+pub(crate) const FANS: &str = "fans";
+
+/// The scenario of Preferences on its Data page.
+pub(crate) const DATA: &str = "data";
+
 /// One state of the manifest and the machines it is captured on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Entry {
@@ -51,6 +65,10 @@ pub(crate) struct Entry {
     /// A named scenario of the state, apart from the state and the machine: none for the state as
     /// it is.
     pub(crate) scenario: Option<&'static str>,
+    /// The view shown: the Test view for the states themselves.
+    pub(crate) view: View,
+    /// The dialog open over the view, if any.
+    pub(crate) dialog: Option<Dialog>,
 }
 
 /// The manifest: each task of M4a and M4b adds the states it builds (docs/internal/roadmap.md). The Test
@@ -67,42 +85,58 @@ pub(crate) struct Entry {
 /// wrong words and their bit histogram; the finished run's sections and the Cooling result (task
 /// 10) add the run view scrolled to its end, where its sections are, in states 10 and 13 on each
 /// machine, state 18 on A to D at its top and at its end, its cooling card on A scrolled into view
-/// with its inferred limit, and state 19 on A at its top and at its end.
+/// with its inferred limit, and state 19 on A at its top and at its end. The demo's pages of M6a
+/// (task 8) show, over state 2, the other views and the dialogs, each where it exists (`in_table`),
+/// and A's runs in states 7 and 10 with derived power.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::IDLE,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::CONFIGURING,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::EDITING,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::WARNINGS,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::PREPARING,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::RUNNING,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     // The data cases of a run (task 7): a value missing, where E has no sensor and no clock; a
     // limit unknown, where A and D report none and none is set.
@@ -110,11 +144,15 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::RUNNING,
         machines: &[Machine::Virtual],
         scenario: Some("value-missing"),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::RUNNING,
         machines: &[Machine::Desktop, Machine::Workstation],
         scenario: Some("limit-unknown"),
+        view: View::Test,
+        dialog: None,
     },
     // The graph (task 8), scrolled into view: running, running with errors, passed, and the
     // Cooling run that did not settle (always on A).
@@ -122,16 +160,22 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::RUNNING,
         machines: &Machine::ALL,
         scenario: Some(GRAPH),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::FAILING,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::FAILING,
         machines: &Machine::ALL,
         scenario: Some(GRAPH),
+        view: View::Test,
+        dialog: None,
     },
     // The errors and the events (task 9), scrolled into view with the first error open: running
     // with errors, and failed.
@@ -139,68 +183,94 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::FAILING,
         machines: &Machine::ALL,
         scenario: Some(ERRORS),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::STOPPING,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::PASSED,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::PASSED,
         machines: &Machine::ALL,
         scenario: Some(GRAPH),
+        view: View::Test,
+        dialog: None,
     },
     // The sections of a finished run (task 10), scrolled into view.
     Entry {
         state: State::PASSED,
         machines: &Machine::ALL,
         scenario: Some(RESULT),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::FAILED,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::FAILED,
         machines: &Machine::ALL,
         scenario: Some(ERRORS),
+        view: View::Test,
+        dialog: None,
     },
     // The memory error's row and its bit histogram (task 9), on A.
     Entry {
         state: State::FAILING,
         machines: &[Machine::Desktop],
         scenario: Some(MEMORY_ERROR),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::STOPPED,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::ABORTED,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::ABORTED,
         machines: &Machine::ALL,
         scenario: Some(RESULT),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::INTERRUPTED,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::UNAVAILABLE,
         machines: &[Machine::Virtual],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     // The Cooling result (task 10): on A to D, where the test exists, at the top and with its
     // sections; on A its card with the inferred limit.
@@ -213,6 +283,8 @@ pub(crate) const MANIFEST: &[Entry] = &[
             Machine::Workstation,
         ],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::COOLING,
@@ -223,26 +295,145 @@ pub(crate) const MANIFEST: &[Entry] = &[
             Machine::Workstation,
         ],
         scenario: Some(RESULT),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::COOLING,
         machines: &[Machine::Desktop],
         scenario: Some(INFERRED),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::NOT_SETTLED,
         machines: &[Machine::Desktop],
         scenario: None,
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::NOT_SETTLED,
         machines: &[Machine::Desktop],
         scenario: Some(GRAPH),
+        view: View::Test,
+        dialog: None,
     },
     Entry {
         state: State::NOT_SETTLED,
         machines: &[Machine::Desktop],
         scenario: Some(RESULT),
+        view: View::Test,
+        dialog: None,
+    },
+    // The demo's pages (M6a, task 8): the Sensors and Hardware views on every machine, A's
+    // Sensors view with a sensor hidden and with its fans at zero shown; the Derived Power and
+    // Rename dialogs on A, without and with derived power; Preferences on every machine, both
+    // pages; Keyboard Shortcuts and About on A; A's runs with derived power.
+    Entry {
+        state: State::IDLE,
+        machines: &Machine::ALL,
+        scenario: None,
+        view: View::Sensors,
+        dialog: None,
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(HIDDEN),
+        view: View::Sensors,
+        dialog: None,
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(FANS),
+        view: View::Sensors,
+        dialog: None,
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &Machine::ALL,
+        scenario: None,
+        view: View::Hardware,
+        dialog: None,
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: None,
+        view: View::Sensors,
+        dialog: Some(Dialog::DerivedPower),
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: None,
+        view: View::Sensors,
+        dialog: Some(Dialog::RenameSensor),
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(DERIVED),
+        view: View::Sensors,
+        dialog: None,
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(DERIVED),
+        view: View::Sensors,
+        dialog: Some(Dialog::DerivedPower),
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(DERIVED),
+        view: View::Sensors,
+        dialog: Some(Dialog::RenameSensor),
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &Machine::ALL,
+        scenario: None,
+        view: View::Test,
+        dialog: Some(Dialog::Preferences),
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &Machine::ALL,
+        scenario: Some(DATA),
+        view: View::Test,
+        dialog: Some(Dialog::Preferences),
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: None,
+        view: View::Test,
+        dialog: Some(Dialog::Shortcuts),
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: None,
+        view: View::Test,
+        dialog: Some(Dialog::About),
+    },
+    Entry {
+        state: State::RUNNING,
+        machines: &[Machine::Desktop],
+        scenario: Some(DERIVED),
+        view: View::Test,
+        dialog: None,
+    },
+    Entry {
+        state: State::PASSED,
+        machines: &[Machine::Desktop],
+        scenario: Some(DERIVED),
+        view: View::Test,
+        dialog: None,
     },
 ];
 
@@ -276,6 +467,8 @@ impl StoreShot {
         Shot {
             state: self.state,
             scenario: self.scenario,
+            view: View::Test,
+            dialog: None,
             machine: self.machine,
             width: Width::Listing,
             look: Look::Light,
@@ -401,6 +594,10 @@ pub(crate) struct Shot {
     pub(crate) state: State,
     /// The named scenario of the state, if any.
     pub(crate) scenario: Option<&'static str>,
+    /// The view shown.
+    pub(crate) view: View,
+    /// The dialog open over it, if any.
+    pub(crate) dialog: Option<Dialog>,
     /// The machine.
     pub(crate) machine: Machine,
     /// The width.
@@ -415,16 +612,40 @@ impl Shot {
         self.scenario.and_then(Case::from_id).unwrap_or_default()
     }
 
-    /// Its PNG's name without the extension: `<state>-<machine>-<width>-<style>`, or
-    /// `<state>-<scenario>-<machine>-<width>-<style>` for a named scenario, the state's number in the
-    /// review control's list on two digits.
+    /// Whether it shows a demo page: a view other than the Test view, or a dialog.
+    pub(crate) fn page(self) -> bool {
+        self.view != View::Test || self.dialog.is_some()
+    }
+
+    /// The milestone that shows it: M6a for a demo page, else its state's.
+    pub(crate) fn milestone(self) -> Milestone {
+        if self.page() {
+            Milestone::M6a
+        } else {
+            self.state.milestone()
+        }
+    }
+
+    /// Its PNG's name without the extension: `<state>-<machine>-<width>-<style>`, with the view
+    /// other than the Test view, the dialog and the named scenario after the state, in that order
+    /// (`02-sensors-rename-sensor-derived-a-wide-light`), the state's number in the review
+    /// control's list on two digits.
     pub(crate) fn name(self) -> String {
+        let view = if self.view == View::Test {
+            String::new()
+        } else {
+            format!("-{}", self.view.id())
+        };
+        let dialog = self
+            .dialog
+            .map(|dialog| format!("-{}", dialog.id()))
+            .unwrap_or_default();
         let scenario = self
             .scenario
             .map(|scenario| format!("-{scenario}"))
             .unwrap_or_default();
         format!(
-            "{:02}{scenario}-{}-{}-{}",
+            "{:02}{view}{dialog}{scenario}-{}-{}-{}",
             self.state.number(),
             self.machine.letter(),
             self.width.name(),
@@ -442,6 +663,22 @@ pub(crate) enum ManifestError {
     NotYet(State),
     /// The state, or one of its machines, is listed twice under the same scenario.
     Twice(State, Machine, Option<&'static str>),
+    /// The view, dialog and scenario are not a combination of task 8's table on the machine in
+    /// that state: the dialog does not exist there, or shows nothing new.
+    NotInTable(Page, Machine),
+}
+
+/// The page of an entry on a machine, as [`ManifestError::NotInTable`] names it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Page {
+    /// The state.
+    pub(crate) state: State,
+    /// The view.
+    pub(crate) view: View,
+    /// The dialog.
+    pub(crate) dialog: Option<Dialog>,
+    /// The named scenario.
+    pub(crate) scenario: Option<&'static str>,
 }
 
 impl fmt::Display for ManifestError {
@@ -461,6 +698,19 @@ impl fmt::Display for ManifestError {
                     state.title()
                 )
             }
+            Self::NotInTable(page, machine) => write!(
+                formatter,
+                "the {} view{}{} in “{}” on {} is not in the demo's table",
+                page.view.id(),
+                page.dialog
+                    .map(|dialog| format!(" with the dialog {}", dialog.id()))
+                    .unwrap_or_default(),
+                page.scenario
+                    .map(|scenario| format!(" ({scenario})"))
+                    .unwrap_or_default(),
+                page.state.title(),
+                machine.title()
+            ),
             Self::Twice(state, machine, scenario) => write!(
                 formatter,
                 "“{}”{} on {} is listed twice",
@@ -480,7 +730,8 @@ impl fmt::Display for ManifestError {
 /// # Errors
 ///
 /// [`ManifestError`] for an entry whose state never shows on one of its machines, arrives with a
-/// later milestone (M7), or comes twice under the same scenario.
+/// later milestone (M7), shows a page outside task 8's table (`in_table`), or comes twice under
+/// the same view, dialog and scenario.
 pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
     let mut shots = Vec::new();
     let mut seen = Vec::new();
@@ -492,7 +743,24 @@ pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
             if entry.state.machine(machine) != machine {
                 return Err(ManifestError::Excluded(entry.state, machine));
             }
-            let key = (entry.state, machine, entry.scenario);
+            if !in_table(entry, machine) {
+                return Err(ManifestError::NotInTable(
+                    Page {
+                        state: entry.state,
+                        view: entry.view,
+                        dialog: entry.dialog,
+                        scenario: entry.scenario,
+                    },
+                    machine,
+                ));
+            }
+            let key = (
+                entry.state,
+                machine,
+                entry.scenario,
+                entry.view,
+                entry.dialog,
+            );
             if seen.contains(&key) {
                 return Err(ManifestError::Twice(entry.state, machine, entry.scenario));
             }
@@ -502,6 +770,8 @@ pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
                     shots.push(Shot {
                         state: entry.state,
                         scenario: entry.scenario,
+                        view: entry.view,
+                        dialog: entry.dialog,
                         machine,
                         width,
                         look,
@@ -511,6 +781,38 @@ pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
         }
     }
     Ok(shots)
+}
+
+/// Whether `entry` shows on `machine` a combination of task 8's table (docs/internal/roadmap.md,
+/// M6a): the Sensors and Hardware views on every machine, and on A the Sensors view with a hidden
+/// sensor shown and with its fans at zero shown; the Derived Power and Rename dialogs on A only,
+/// the one machine that offers derived power, without and with it set up; Preferences on every
+/// machine, on either page; Keyboard Shortcuts and About on A, being the same everywhere; and A's
+/// runs in states 7 and 10 with derived power. The pages show over state 2. The Test view's own
+/// scenarios are the states' and are not checked here.
+fn in_table(entry: &Entry, machine: Machine) -> bool {
+    let on_a = machine == Machine::Desktop;
+    if entry.view == View::Test && entry.dialog.is_none() {
+        return match entry.scenario {
+            Some(DERIVED) => on_a && matches!(entry.state, State::RUNNING | State::PASSED),
+            Some(HIDDEN | FANS | DATA) => false,
+            _ => true,
+        };
+    }
+    // A page: over state 2, on every machine or on A only.
+    let everywhere = match (entry.view, entry.dialog, entry.scenario) {
+        (View::Sensors | View::Hardware, None, None)
+        | (View::Test, Some(Dialog::Preferences), None | Some(DATA)) => true,
+        (View::Sensors, None, Some(HIDDEN | FANS | DERIVED))
+        | (
+            View::Sensors,
+            Some(Dialog::DerivedPower | Dialog::RenameSensor),
+            None | Some(DERIVED),
+        )
+        | (View::Test, Some(Dialog::Shortcuts | Dialog::About), None) => false,
+        _ => return false,
+    };
+    entry.state == State::IDLE && (everywhere || on_a)
 }
 
 #[cfg(test)]

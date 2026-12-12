@@ -22,6 +22,7 @@ use engine::{
     safety::{Limit, LimitSource},
     test::Pattern,
 };
+use machine::sensors::ChannelKind;
 
 use super::{ghz, temperature, temperature_short};
 use crate::{
@@ -596,6 +597,18 @@ pub(crate) fn watts_tenths(microwatts: i64) -> String {
         "{value} W",
         &[("value", &format::decimal(micro(microwatts), 1))],
     )
+}
+
+/// A sensor's value as the views write it: "52.0 °C", "1,248 RPM", "1.387 V", "8.9 A",
+/// "12.3 W".
+pub(crate) fn sensor_value(kind: ChannelKind, value: i64, unit: TemperatureUnit) -> String {
+    match kind {
+        ChannelKind::Temperature => temperature(value, unit),
+        ChannelKind::Fan => rpm(u64::try_from(value).unwrap_or(0)),
+        ChannelKind::Voltage => volts(value),
+        ChannelKind::Current => amperes(value),
+        ChannelKind::Power => watts_tenths(value),
+    }
 }
 
 #[cfg(test)]

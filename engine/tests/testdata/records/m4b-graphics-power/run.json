@@ -1,0 +1,308 @@
+{
+  "format": 1,
+  "title": "All Cores",
+  "setup": {
+    "steps": [
+      {
+        "kind": "all_cores",
+        "layout": {
+          "selected": {
+            "cpus": [
+              0
+            ]
+          }
+        }
+      }
+    ],
+    "on_failure": "go_on",
+    "cpus": [
+      0
+    ],
+    "cores": {}
+  },
+  "safety": {
+    "limit": null,
+    "stop_on_battery": false,
+    "temperatures": []
+  },
+  "first_error": "go_on",
+  "started_unix_ms": 1764000000000,
+  "versions": {
+    "gst": "0.99.0"
+  },
+  "snapshot": {
+    "clocks": {
+      "cpus": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      }
+    },
+    "counters": {
+      "edac": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "interrupts": {
+        "deferred_error": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "machine_check": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "thermal": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        }
+      },
+      "machine_check_banks": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "throttle": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      }
+    },
+    "features": {
+      "cpu": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "diagnostic": "unknown",
+      "mlucas": null,
+      "vulnerabilities": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      }
+    },
+    "load": {
+      "cpus": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "total": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      }
+    },
+    "memory": {
+      "images": {
+        "value": []
+      },
+      "info": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "pressure": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "slots": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      }
+    },
+    "power": {
+      "supplies": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "zones": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      }
+    },
+    "sensors": {
+      "devices": {
+        "value": [
+          {
+            "channels": {
+              "value": [
+                {
+                  "id": {
+                    "channel": "temp1",
+                    "device": "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0",
+                    "driver": "amdgpu"
+                  },
+                  "index": 1,
+                  "kind": "temperature",
+                  "label": {
+                    "value": "edge"
+                  },
+                  "limits": [],
+                  "value": {
+                    "value": 52000
+                  }
+                },
+                {
+                  "id": {
+                    "channel": "power1",
+                    "device": "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0",
+                    "driver": "amdgpu"
+                  },
+                  "index": 1,
+                  "kind": "power",
+                  "label": {
+                    "no_value": {
+                      "reason": "no_such_file"
+                    }
+                  },
+                  "limits": [],
+                  "value": {
+                    "value": 45000000
+                  }
+                }
+              ]
+            },
+            "device": {
+              "value": "/sys/devices/pci0000:00/0000:00:03.1/0000:0b:00.0"
+            },
+            "driver": {
+              "value": "amdgpu"
+            },
+            "hwmon": "hwmon3"
+          }
+        ]
+      }
+    },
+    "system": {
+      "dmi": {
+        "bios_date": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "bios_vendor": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "bios_version": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "board_name": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "board_serial": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "board_vendor": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "board_version": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "chassis_serial": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "chassis_type": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "product_family": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "product_name": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "product_serial": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "product_uuid": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "product_version": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        },
+        "sys_vendor": {
+          "no_value": {
+            "reason": "no_such_file"
+          }
+        }
+      },
+      "drives": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "graphics": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "kernel": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "os": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      }
+    },
+    "topology": {
+      "caches": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "cpus": [],
+      "kinds": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "online": {
+        "no_value": {
+          "reason": "no_such_file"
+        }
+      },
+      "preference": null
+    }
+  },
+  "origin": {
+    "test": "all_cores"
+  }
+}

@@ -20,7 +20,7 @@
 //! page holds the four views, which keeps its size in `GSettings`.
 
 use adw::{prelude::*, subclass::prelude::*};
-use gtk::{gio, glib};
+use gtk::{gio, glib, glib::clone};
 
 use crate::{
     application::Application, config, widgets::TestView, words::run::verdict as verdict_words,
@@ -37,7 +37,10 @@ mod imp {
     use adw::subclass::prelude::*;
     use gtk::{gio, glib, prelude::*};
 
-    use crate::{config, widgets::TestView};
+    use crate::{
+        config,
+        widgets::{HardwareView, SensorsView, TestView},
+    };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
     #[template(resource = "/com/leinardi/gst/ui/window.ui")]
@@ -56,6 +59,16 @@ mod imp {
         pub test_view: TemplateChild<TestView>,
         #[template_child]
         pub banner: TemplateChild<adw::Banner>,
+        #[template_child]
+        pub sensors_view: TemplateChild<SensorsView>,
+        #[template_child]
+        pub reset_statistics: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub show_hidden: TemplateChild<gtk::ToggleButton>,
+        #[template_child]
+        pub hardware_view: TemplateChild<HardwareView>,
+        #[template_child]
+        pub copy_hardware: TemplateChild<gtk::Button>,
         /// The handlers on the application's run.
         pub run_handlers: std::cell::RefCell<
             Option<(
@@ -81,7 +94,21 @@ mod imp {
 
         fn class_init(klass: &mut Self::Class) {
             TestView::ensure_type();
+            SensorsView::ensure_type();
+            HardwareView::ensure_type();
             klass.bind_template();
+            klass.install_action("win.copy-hardware", None, |window, _, _| {
+                // Rule 7: no shortcut acts while a dialog is open.
+                if !window.dialog_open() {
+                    window.copy_hardware();
+                }
+            });
+            klass.install_action("win.reset-statistics", None, |window, _, _| {
+                window.imp().sensors_view.reset_statistics();
+            });
+            klass.install_action("win.derived-power", None, |window, _, _| {
+                window.open_derived_power();
+            });
             klass.install_action(
                 "win.show-view",
                 Some(glib::VariantTy::STRING),
@@ -142,6 +169,7 @@ mod imp {
             });
             self.stack.set_visible_child_name(super::VIEWS[0]);
             self.stack.notify("visible-child");
+            obj.follow_sensors_view();
             // The conditions of the warnings are read again while a start is reachable: the Test
             // view, or a page pushed over it.
             let window = obj.downgrade();
@@ -235,6 +263,8 @@ impl Window {
     pub fn new(app: &Application) -> Self {
         let window: Self = glib::Object::builder().property("application", app).build();
         window.imp().test_view.bind(app);
+        window.imp().sensors_view.bind(app);
+        window.imp().hardware_view.bind(app);
         window.follow_run(app);
         // The demo mode's review controls lead the primary menu. Here and not in constructed():
         // GtkWindow:application is set only after construction.
@@ -323,6 +353,124 @@ impl Window {
         self.imp().toast_overlay.add_toast(toast);
     }
 
+    /// Opens the Derived Power dialog on the machine as it is now; nothing where the setup is not
+    /// offered (ui.md, "The dialog"). The machine is read off the main thread.
+    pub(crate) fn open_derived_power(&self) {
+        let Some(app) = self.application().and_downcast::<Application>() else {
+            return;
+        };
+        let Some(source) = app
+            .conditions()
+            .and_then(crate::conditions::Conditions::source)
+        else {
+            return;
+        };
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = window)]
+            self,
+            async move {
+                let Ok(snapshot) = gio::spawn_blocking(move || source.snapshot()).await else {
+                    tracing::error!("Reading the machine for the Derived Power dialog panicked");
+                    return;
+                };
+                let machine::derived::Offer::Available { currents, voltages } =
+                    machine::derived::offer(&snapshot.sensors, &snapshot.power)
+                else {
+                    return;
+                };
+                let Some(app) = window.application().and_downcast::<Application>() else {
+                    return;
+                };
+                let (Some(conditions), Some(settings)) = (app.conditions(), app.sensor_settings())
+                else {
+                    return;
+                };
+                let dialog = crate::widgets::DerivedPowerDialog::new(
+                    &window,
+                    conditions,
+                    snapshot.sensors,
+                    (currents, voltages),
+                    settings,
+                );
+                dialog.present(Some(&window));
+            }
+        ));
+    }
+
+    /// Shows `toast` over the window: a toast with a button, as "Undo" of a hidden sensor.
+    pub(crate) fn add_toast(&self, toast: adw::Toast) {
+        #[cfg(test)]
+        self.imp().last_toast.replace(Some(toast.clone()));
+        self.imp().toast_overlay.add_toast(toast);
+    }
+
+    /// The Sensors view.
+    pub(crate) fn sensors_view(&self) -> crate::widgets::SensorsView {
+        self.imp().sensors_view.get()
+    }
+
+    /// The Hardware view and its header button, for the demo.
+    pub(crate) fn hardware_view(&self) -> (crate::widgets::HardwareView, gtk::Button) {
+        let imp = self.imp();
+        (imp.hardware_view.get(), imp.copy_hardware.get())
+    }
+
+    /// Shows the Sensors view's header buttons on that view of a machine with sensors, and
+    /// follows "Show Hidden Sensors" in the toggle's icon and tooltip.
+    fn follow_sensors_view(&self) {
+        let imp = self.imp();
+        let update = clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                let imp = window.imp();
+                let shown = imp.stack.visible_child_name().as_deref() == Some(VIEWS[1])
+                    && imp.sensors_view.has_sensors();
+                imp.reset_statistics.set_visible(shown);
+                imp.show_hidden.set_visible(shown);
+                imp.copy_hardware
+                    .set_visible(imp.stack.visible_child_name().as_deref() == Some(VIEWS[2]));
+            }
+        );
+        let on_view = update.clone();
+        imp.stack
+            .connect_visible_child_name_notify(move |_| on_view());
+        imp.sensors_view
+            .connect_notify_local(Some("has-sensors"), move |_, _| update());
+        imp.show_hidden.connect_active_notify(|toggle| {
+            let (icon, tooltip) = if toggle.is_active() {
+                (
+                    "view-reveal-symbolic",
+                    gettextrs::gettext("Hide Hidden Sensors"),
+                )
+            } else {
+                (
+                    "view-conceal-symbolic",
+                    gettextrs::gettext("Show Hidden Sensors"),
+                )
+            };
+            toggle.set_icon_name(icon);
+            toggle.set_tooltip_text(Some(&tooltip));
+            toggle.update_property(&[gtk::accessible::Property::Label(&tooltip)]);
+        });
+    }
+
+    /// Copies the hardware text to the clipboard and says so (ui.md, "Copy as Text").
+    fn copy_hardware(&self) {
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = window)]
+            self,
+            async move {
+                let Some(text) = window.imp().hardware_view.text().await else {
+                    tracing::warn!("No hardware text to copy: the machine could not be read");
+                    return;
+                };
+                window.clipboard().set_text(&text);
+                window.toast(&crate::words::hardware::copied());
+            }
+        ));
+    }
+
     /// Whether the window was closed during a run and waits for its end to close.
     pub(crate) fn closing(&self) -> bool {
         self.imp().closing.get()
@@ -344,17 +492,21 @@ impl Window {
         self.imp().last_toast.borrow().clone()
     }
 
-    /// Reads the conditions of the warnings again every second while a start is reachable.
+    /// Reads the conditions of the warnings again every second while a start is reachable, and the
+    /// clocks and counters while the Sensors view is shown.
     fn update_conditions(&self) {
         let imp = self.imp();
-        let reachable = imp.stack.visible_child_name().as_deref() == Some(VIEWS[0])
-            || imp.navigation_view.navigation_stack().n_items() > 1;
+        let view = imp.stack.visible_child_name();
+        let pushed = imp.navigation_view.navigation_stack().n_items() > 1;
+        let reachable = view.as_deref() == Some(VIEWS[0]) || pushed;
+        let sensors_shown = view.as_deref() == Some(VIEWS[1]) && !pushed;
         let conditions = self
             .application()
             .and_downcast::<Application>()
             .and_then(|app| app.conditions().cloned());
         if let Some(conditions) = conditions {
             conditions.set_active(reachable && self.is_mapped());
+            conditions.set_sensors_shown(sensors_shown && self.is_mapped());
         }
     }
 
@@ -375,6 +527,16 @@ impl Window {
         let imp = self.imp();
         imp.stack.visible_child_name().as_deref() == Some(VIEWS[0])
             && imp.navigation_view.navigation_stack().n_items() == 1
+    }
+
+    /// Whether `view` is the view selected, for the demo.
+    pub(crate) fn shows_view(&self, view: &str) -> bool {
+        self.imp().stack.visible_child_name().as_deref() == Some(view)
+    }
+
+    /// Turns "Show Hidden Sensors" on or off, as a click would, for the demo.
+    pub(crate) fn set_show_hidden(&self, shown: bool) {
+        self.imp().show_hidden.set_active(shown);
     }
 
     /// Whether the Test view is the view selected, whatever page is pushed over it.

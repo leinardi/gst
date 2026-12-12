@@ -24,7 +24,7 @@ use std::time::Duration;
 use gtk::{gdk, glib, graphene, gsk, pango, prelude::*, subclass::prelude::*};
 
 use crate::{
-    run_view_model::graph::{self as model, GraphInput, MarkKind, Panel, Quantity, Stroke, View},
+    run_view_model::graph::{self as model, GraphInput, MarkKind, Panel, Stroke, View},
     words::run::graph as words,
 };
 
@@ -828,12 +828,21 @@ impl Graph {
             values.clone().map(|column| column.0).min(),
             values.map(|column| column.1).max(),
         ) else {
-            note(&words::no_value_in_time());
+            // A pinned sensor without a value says so; any other panel, that the time shown has
+            // none.
+            let silent = panel.pinned
+                && panel
+                    .lines
+                    .iter()
+                    .all(|line| input.silent.contains(&line.line));
+            note(&if silent {
+                words::no_sensor_value()
+            } else {
+                words::no_value_in_time()
+            });
             return;
         };
-        let limit = (panel.quantity == Quantity::Temperature)
-            .then_some(input.frame.limit)
-            .flatten();
+        let limit = panel.limited.then_some(input.frame.limit).flatten();
         let scale = model::scale(
             panel.quantity,
             lowest,

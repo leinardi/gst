@@ -70,6 +70,10 @@ pub struct X86Cpu {
     pub microcode: Option<String>,
     /// The flags every logical CPU has.
     pub flags: BTreeSet<String>,
+    /// The same flags in the kernel's order, as the first CPU lists them. Not serialised: the
+    /// published snapshots of the captures are kept byte for byte as captured.
+    #[serde(skip)]
+    pub flags_in_order: Vec<String>,
 }
 
 /// An aarch64 processor.
@@ -193,6 +197,16 @@ fn common_words(blocks: &[BTreeMap<&str, &str>], key: &str) -> BTreeSet<String> 
     common.into_iter().map(str::to_owned).collect()
 }
 
+/// The words of `common` in the order `list` gives them.
+fn in_order(list: Option<&&str>, common: &BTreeSet<String>) -> Vec<String> {
+    list.map_or_else(Vec::new, |list| {
+        list.split_whitespace()
+            .filter(|word| common.contains(*word))
+            .map(str::to_owned)
+            .collect()
+    })
+}
+
 /// The processor described by `text`, the whole of `/proc/cpuinfo`; `None` when it describes
 /// neither an x86-64 nor an aarch64 processor in the expected form.
 #[must_use]
@@ -208,6 +222,7 @@ pub fn parse_cpuinfo(text: &str) -> Option<CpuInfo> {
             model: number(first.get("model")?)?,
             stepping: first.get("stepping").and_then(|value| number(value)),
             microcode: first.get("microcode").map(|value| (*value).to_owned()),
+            flags_in_order: in_order(first.get("flags"), &common_words(&blocks, "flags")),
             flags: common_words(&blocks, "flags"),
         }));
     }
@@ -268,6 +283,21 @@ mod tests {
              model name\t: Test CPU\nflags\t\t: {flags}\n"
         ))
         .unwrap()
+    }
+
+    #[test]
+    fn the_flags_keep_the_kernel_s_order_and_only_the_common_ones() {
+        let info = parse_cpuinfo(
+            "processor\t: 0\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 85\n\
+             flags\t\t: fpu sse2 hypervisor avx2 fma\n\n\
+             processor\t: 1\nvendor_id\t: GenuineIntel\ncpu family\t: 6\nmodel\t\t: 85\n\
+             flags\t\t: avx2 fma fpu sse2\n",
+        );
+        let Some(CpuInfo::X86_64(cpu)) = info else {
+            panic!("an x86-64 processor: {info:?}");
+        };
+        assert_eq!(cpu.flags_in_order, ["fpu", "sse2", "avx2", "fma"]);
+        assert!(!cpu.flags.contains("hypervisor"));
     }
 
     #[test]

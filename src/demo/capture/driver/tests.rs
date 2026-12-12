@@ -36,9 +36,15 @@ fn driver() -> Driver {
     )
 }
 
-/// Reports the shot ready and lets the frames pass, an idle wait among them: the action after
-/// the last frame.
+/// Reports the shot ready, lets the frames pass, an idle wait among them, and reports it ready
+/// again: the action after that.
 fn ready_and_frames(driver: &mut Driver, at: Duration) -> Action {
+    assert_eq!(driver.step(Input::Polled(Ok(())), at), Action::WaitFrame);
+    assert_eq!(driver.step(Input::Idle, at), Action::WaitFrame);
+    for _ in 1..FRAMES_BEFORE_CAPTURE {
+        assert_eq!(driver.step(Input::Frame, at), Action::WaitFrame);
+    }
+    assert!(matches!(driver.step(Input::Frame, at), Action::Poll(_)));
     assert_eq!(driver.step(Input::Polled(Ok(())), at), Action::WaitFrame);
     assert_eq!(driver.step(Input::Idle, at), Action::WaitFrame);
     for _ in 1..FRAMES_BEFORE_CAPTURE {
@@ -65,9 +71,61 @@ fn every_shot_is_set_up_polled_framed_and_captured_in_order() {
 }
 
 #[test]
+fn a_shot_no_longer_ready_after_its_frames_is_polled_and_framed_again() {
+    let mut driver = driver();
+    driver.step(Input::Start, Duration::ZERO);
+    assert_eq!(
+        driver.step(Input::Polled(Ok(())), SECOND),
+        Action::WaitFrame
+    );
+    for _ in 1..FRAMES_BEFORE_CAPTURE {
+        assert_eq!(driver.step(Input::Frame, SECOND), Action::WaitFrame);
+    }
+    assert_eq!(driver.step(Input::Frame, SECOND), Action::Poll(0));
+    assert_eq!(
+        driver.step(Input::Polled(Err("scrolled to the graph")), SECOND),
+        Action::Poll(0)
+    );
+    assert_eq!(
+        ready_and_frames(&mut driver, 2 * SECOND),
+        Action::Capture(0)
+    );
+    // Its timeout still counts from its set-up.
+    let mut late = self::driver();
+    late.step(Input::Start, Duration::ZERO);
+    late.step(Input::Polled(Ok(())), SECOND);
+    for _ in 0..FRAMES_BEFORE_CAPTURE {
+        late.step(Input::Frame, SECOND);
+    }
+    assert!(matches!(
+        late.step(Input::Polled(Err("scrolled to the graph")), 6 * SECOND),
+        Action::Fail { shot, condition: "scrolled to the graph" } if shot == "02-a-wide-light"
+    ));
+}
+
+#[test]
+fn a_blank_capture_is_polled_and_captured_again() {
+    let mut driver = driver();
+    driver.step(Input::Start, Duration::ZERO);
+    assert_eq!(ready_and_frames(&mut driver, SECOND), Action::Capture(0));
+    assert_eq!(
+        driver.step(Input::Polled(Err("the window drew its content")), SECOND),
+        Action::Poll(0)
+    );
+    assert_eq!(
+        ready_and_frames(&mut driver, 2 * SECOND),
+        Action::Capture(0)
+    );
+    assert_eq!(driver.step(Input::Captured, 2 * SECOND), Action::SetUp(1));
+}
+
+#[test]
 fn a_shot_that_never_gets_ready_fails_after_its_own_timeout() {
     let mut driver = driver();
     driver.step(Input::Start, Duration::ZERO);
+    driver.step(Input::Polled(Ok(())), SECOND);
+    driver.step(Input::Frame, SECOND);
+    driver.step(Input::Frame, SECOND);
     driver.step(Input::Polled(Ok(())), SECOND);
     driver.step(Input::Frame, SECOND);
     driver.step(Input::Frame, SECOND);

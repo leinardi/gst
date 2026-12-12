@@ -21,11 +21,15 @@
 //! The UI never shows an engine type's `Display`, which is English for logs and the harness: it
 //! shows these words.
 
+pub(crate) mod about;
 pub(crate) mod cpu_map;
 pub(crate) mod format;
+pub(crate) mod hardware;
 pub(crate) mod interrupted;
 pub(crate) mod kinds;
+pub(crate) mod preferences;
 pub(crate) mod run;
+pub(crate) mod sensors;
 pub(crate) mod sequences;
 pub(crate) mod setup;
 pub(crate) mod test_view;

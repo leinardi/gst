@@ -30,6 +30,7 @@ use jiff::{Timestamp, ZonedDateTime};
 use crate::{
     history_index::{HistoryIndex, LastRun},
     machine_source::Facts,
+    sensor_settings::SensorSettings,
     sequences::{self, Stored},
     words::{format::TemperatureUnit, interrupted, kinds, sequences as sequence_words, test_view},
 };
@@ -214,6 +215,7 @@ pub(crate) fn build(
     user: &[Stored],
     now: &ZonedDateTime,
     unit: TemperatureUnit,
+    names: &SensorSettings,
 ) -> Model {
     // An affinity that could not be read allows every CPU: the run itself finds out.
     let mask = facts.mask.clone().unwrap_or_else(|| {
@@ -281,7 +283,7 @@ pub(crate) fn build(
     Model {
         interrupted: history.interrupted.as_ref().map(|run| InterruptedCard {
             name: run.name.clone(),
-            card: interrupted::card(&run.loaded, now, unit),
+            card: interrupted::card(&run.loaded, now, unit, names),
         }),
         quick_check,
         tests,

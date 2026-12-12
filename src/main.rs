@@ -24,11 +24,14 @@ mod config;
 mod cpu_choice;
 mod cpu_map;
 mod demo;
+mod derived_power_model;
+mod hardware_view_model;
 mod harness;
 mod history_index;
 mod i18n;
 mod machine_source;
 mod paths;
+mod preferences_model;
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the run view reads it from M4b's task 5 on")
@@ -37,6 +40,10 @@ mod run;
 #[cfg(test)]
 mod run_check;
 mod run_view_model;
+mod sensor_feed;
+mod sensor_names;
+mod sensor_settings;
+mod sensors_view_model;
 mod sequence_model;
 mod sequences;
 mod settings;
