@@ -15,7 +15,7 @@
 
 //! The power source (`power_supply`) and the configured power limits (`powercap`).
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     reading::{Reading, Reason, read_attribute, read_string},
@@ -26,7 +26,7 @@ const POWER_SUPPLY: &str = "/sys/class/power_supply";
 const POWERCAP: &str = "/sys/class/powercap";
 
 /// The power source and the power limits.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Power {
     /// Every power supply: mains, batteries, USB and the batteries of devices.
     pub supplies: Reading<Vec<PowerSupply>>,
@@ -35,7 +35,7 @@ pub struct Power {
 }
 
 /// A power supply, as the kernel reports it; no value is derived from the others.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PowerSupply {
     /// Its name: `AC`, `BAT0`.
     pub name: String,
@@ -57,11 +57,11 @@ pub struct PowerSupply {
     ///
     /// Not serialised, nor is [`Self::path`]: the published snapshots of the captures are kept
     /// byte for byte as captured, and the records' snapshots need neither.
-    #[serde(skip)]
+    #[serde(skip, default = "crate::reading::not_recorded")]
     pub capacity: Reading<u8>,
     /// Its directory below `/sys/devices`, links resolved: a hwmon device at or below it belongs
     /// to this supply.
-    #[serde(skip)]
+    #[serde(skip, default = "crate::reading::not_recorded")]
     pub path: Reading<String>,
 }
 
@@ -80,7 +80,7 @@ impl PowerSupply {
 }
 
 /// A powercap zone.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PowerZone {
     /// Its directory name: `intel-rapl:0`.
     pub id: String,
@@ -95,7 +95,7 @@ pub struct PowerZone {
 }
 
 /// One limit of a powercap zone.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PowerConstraint {
     /// Its number, `N` in `constraint_N_*`.
     pub index: u32,

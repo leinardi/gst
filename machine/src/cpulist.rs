@@ -18,7 +18,7 @@
 
 use std::{fmt, ops::RangeInclusive, str::FromStr};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// A set of logical CPU numbers, kept as the sorted, merged ranges of the list.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
@@ -164,6 +164,13 @@ impl fmt::Display for CpuList {
 impl Serialize for CpuList {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         serializer.collect_str(self)
+    }
+}
+
+impl<'de> Deserialize<'de> for CpuList {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        text.parse().map_err(serde::de::Error::custom)
     }
 }
 

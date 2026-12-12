@@ -31,6 +31,9 @@
     "/etc/os-release": {
       "outcome": "absent"
     },
+    "/proc/sys/kernel/hostname": {
+      "outcome": "absent"
+    },
     "/sys/devices/cpu_atom/cpus": {
       "outcome": "absent"
     },

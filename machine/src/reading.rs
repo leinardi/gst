@@ -17,14 +17,14 @@
 
 use std::fmt;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use std::str::FromStr;
 
 use crate::root::{Bound, Failure, Root};
 
 /// A value, or no value with the reason.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Reading<T> {
     /// The value.
@@ -62,6 +62,12 @@ impl<T> Reading<T> {
     }
 }
 
+/// The reading of a field a snapshot leaves out of its serialisation, once read back: a replayed
+/// record never saw it.
+pub(crate) const fn not_recorded<T>() -> Reading<T> {
+    Reading::NoValue(Reason::NotRecorded)
+}
+
 impl<T> From<Result<T, Failure>> for Reading<T> {
     fn from(outcome: Result<T, Failure>) -> Self {
         match outcome {
@@ -73,7 +79,7 @@ impl<T> From<Result<T, Failure>> for Reading<T> {
 
 /// Why an item has no value. The interface translates it; `Display` is the English text for logs
 /// and the harness.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(tag = "reason", rename_all = "snake_case")]
 pub enum Reason {
     /// The file does not exist.

@@ -22,7 +22,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     reading::{Reading, Reason, read_attribute, read_string},
@@ -32,14 +32,14 @@ use crate::{
 const HWMON: &str = "/sys/class/hwmon";
 
 /// Every hwmon device.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Sensors {
     /// The devices, in the order of their `hwmonN` names.
     pub devices: Reading<Vec<SensorDevice>>,
 }
 
 /// One hwmon device.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SensorDevice {
     /// Its `hwmonN` name, for this boot only.
     pub hwmon: String,
@@ -53,7 +53,7 @@ pub struct SensorDevice {
 }
 
 /// What a channel measures.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ChannelKind {
     /// `tempN`, in millidegrees Celsius.
@@ -69,7 +69,7 @@ pub enum ChannelKind {
 }
 
 /// The stable identity of a sensor.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct SensorId {
     /// The driver.
     pub driver: String,
@@ -80,7 +80,7 @@ pub struct SensorId {
 }
 
 /// One channel of a device.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Channel {
     /// Its identity, when the driver and the device are known.
     pub id: Option<SensorId>,
@@ -98,7 +98,7 @@ pub struct Channel {
 }
 
 /// Which limit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum LimitKind {
     /// `_lcrit`: critical low.
@@ -129,7 +129,7 @@ impl LimitKind {
 }
 
 /// A limit of a channel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Limit {
     /// Which limit.
     pub kind: LimitKind,
@@ -140,7 +140,7 @@ pub struct Limit {
 }
 
 /// Why a limit does not count.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Discard {
     /// Outside what is plausible for a limit of its kind.

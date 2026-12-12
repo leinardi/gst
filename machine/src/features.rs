@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     reading::{Reading, Reason},
@@ -31,7 +31,7 @@ const VULNERABILITIES: &str = "/sys/devices/system/cpu/vulnerabilities";
 const DIAGNOSTIC_FLAGS: [&str; 3] = ["avx2", "bmi2", "fma"];
 
 /// What the processor is and can do.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Features {
     /// The processor as `/proc/cpuinfo` describes it.
     pub cpu: Reading<CpuInfo>,
@@ -44,7 +44,7 @@ pub struct Features {
 }
 
 /// The processor as `/proc/cpuinfo` describes it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CpuInfo {
     /// An x86-64 processor.
@@ -54,7 +54,7 @@ pub enum CpuInfo {
 }
 
 /// An x86-64 processor.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct X86Cpu {
     /// `vendor_id`: `AuthenticAMD`, `GenuineIntel`.
     pub vendor: String,
@@ -77,7 +77,7 @@ pub struct X86Cpu {
 }
 
 /// An aarch64 processor.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ArmCpu {
     /// `CPU implementer`: `0x41` is Arm.
     pub implementer: u32,
@@ -92,7 +92,7 @@ pub struct ArmCpu {
 }
 
 /// A build of Mlucas, by the instructions it uses.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MlucasBuild {
     /// x86-64 with `avx512f`.
@@ -106,7 +106,7 @@ pub enum MlucasBuild {
 }
 
 /// Whether the processor diagnostic can run.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Diagnostic {
     /// It can.

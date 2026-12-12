@@ -39,7 +39,7 @@ use std::{
     time::Duration,
 };
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     clock::Clocks,
@@ -61,7 +61,7 @@ pub const TICK: Duration = Duration::from_secs(1);
 pub const MAX_INTERVAL: u64 = 16;
 
 /// What the sampler read in one second.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Sample {
     /// Its number, from 0.
     pub tick: u64,
@@ -93,7 +93,7 @@ enum Part {
 }
 
 /// The field of the sample a source fills.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SourceKind {
     /// [`Sample::clocks`].

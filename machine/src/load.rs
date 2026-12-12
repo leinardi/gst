@@ -18,7 +18,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     cpulist::CpuList,
@@ -30,7 +30,7 @@ const STAT: &str = "/proc/stat";
 
 /// The raw counters of `/proc/stat`. One reading has no utilisation; [`utilisation`] is the
 /// difference of two.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Load {
     /// The counters of the whole machine (the `cpu` row).
     pub total: Reading<CpuTimes>,
@@ -39,7 +39,7 @@ pub struct Load {
 }
 
 /// The time a CPU spent in each state, in clock ticks (`USER_HZ`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CpuTimes {
     /// Normal processes in user mode.
     pub user: u64,

@@ -17,7 +17,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     cpulist::CpuList,
@@ -43,7 +43,7 @@ pub(crate) fn read_online(root: &Root) -> Reading<CpuList> {
 }
 
 /// The structure of the processor.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Topology {
     /// The logical CPUs online.
     pub online: Reading<CpuList>,
@@ -60,7 +60,7 @@ pub struct Topology {
 }
 
 /// One logical CPU.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct LogicalCpu {
     /// Its number.
     pub id: u32,
@@ -79,7 +79,7 @@ pub struct LogicalCpu {
 }
 
 /// A cache and the CPUs that share it.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Cache {
     /// 1, 2, 3.
     pub level: u8,
@@ -92,7 +92,7 @@ pub struct Cache {
 }
 
 /// What a cache holds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CacheKind {
     /// Data.
@@ -104,7 +104,7 @@ pub enum CacheKind {
 }
 
 /// The kinds of cores of the processor.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum CoreKinds {
     /// One kind of core.
@@ -124,7 +124,7 @@ pub enum CoreKinds {
 }
 
 /// The logical CPUs of one highest clock.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ClockGroup {
     /// `cpuinfo_max_freq`, in kHz.
     pub max_freq_khz: u64,
@@ -133,7 +133,7 @@ pub struct ClockGroup {
 }
 
 /// A core: the logical CPUs of one core of one package.
-#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub struct Core {
     /// The package.
     pub package: u32,

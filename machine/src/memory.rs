@@ -20,7 +20,7 @@
 //! ("SPD found, slot unknown"), never paired by order: a laptop can expose one image for two
 //! modules.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     private::Private,
@@ -64,7 +64,7 @@ pub(crate) const UDEV_DEVICE_FIELDS: [&str; 16] = [
 ];
 
 /// The memory of the machine.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Memory {
     /// Totals and swap (`/proc/meminfo`).
     pub info: Reading<MemInfo>,
@@ -77,7 +77,7 @@ pub struct Memory {
 }
 
 /// Totals and swap, in bytes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemInfo {
     /// `MemTotal`.
     pub total_bytes: u64,
@@ -90,7 +90,7 @@ pub struct MemInfo {
 }
 
 /// The pressure stall information of memory.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Pressure {
     /// Some task stalled.
     pub some: PressureLine,
@@ -99,7 +99,7 @@ pub struct Pressure {
 }
 
 /// One line of pressure stall information.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct PressureLine {
     /// The share of the last 10 s, in hundredths of a percent.
     pub avg10_hundredths: u32,
@@ -112,7 +112,7 @@ pub struct PressureLine {
 }
 
 /// A slot of the firmware's memory array.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Slot {
     /// `N` in `MEMORY_DEVICE_N_*`.
     pub index: u32,
@@ -127,7 +127,7 @@ pub struct Slot {
 }
 
 /// What the firmware says about a module.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Module {
     /// `SIZE`, in bytes.
     pub size_bytes: Option<u64>,
@@ -170,7 +170,7 @@ impl Module {
 }
 
 /// An SPD image found below a driver.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SpdImage {
     /// The driver: `ee1004`, `spd5118`.
     pub driver: String,
