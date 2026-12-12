@@ -43,7 +43,9 @@ use crate::{
     inventory::{CpuMask, Inventory},
     lock::{self, AcquireError, ActiveRun},
     plan::{self, Plan, Span, Unavailable},
-    record::{self, Origin, Recorder, RunInfo, RunSensors, SaveError, WriterDone},
+    record::{
+        self, Definition, Origin, Recorder, RunInfo, RunPrivate, RunSensors, SaveError, WriterDone,
+    },
     safety::{self, Safety, TemperaturePreference},
     sequence::OnFailure,
     state::{Layout, Outcome, Setup, StepSetup},
@@ -110,6 +112,8 @@ impl SensorChoice {
 pub struct Planned {
     /// What `run.json` holds.
     pub info: RunInfo,
+    /// What `private.json` holds.
+    pub private: RunPrivate,
     /// Each step's plan, or why it cannot run here: then it is skipped.
     pub plans: Vec<Result<Plan, Unavailable>>,
 }
@@ -183,8 +187,16 @@ impl Planned {
                 tracing::warn!(%error, "the snapshot could not be serialised for the record");
                 serde_json::Value::Null
             }),
+            definition: Some(Definition {
+                tests: request.tests.clone(),
+                on_failure: request.on_failure,
+            }),
         };
-        Self { info, plans }
+        Self {
+            info,
+            private: RunPrivate::of(snapshot),
+            plans,
+        }
     }
 
     /// Why nothing of it can run here: the reason of its first step, when no step can.
@@ -383,8 +395,8 @@ pub fn run(
         return Err(StartError::Refused(reason.clone()));
     }
     let lock = ActiveRun::acquire(&environment.runtime).map_err(StartError::Lock)?;
-    let mut recorder =
-        Recorder::create(&environment.runs, &planned.info).map_err(StartError::Record)?;
+    let mut recorder = Recorder::create(&environment.runs, &planned.info, &planned.private)
+        .map_err(StartError::Record)?;
     let mut generation = 0;
     while let Some(step) = recorder.state().next_step() {
         let Some(Ok(plan)) = planned.plans.get(step) else {

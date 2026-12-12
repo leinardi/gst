@@ -601,8 +601,13 @@ impl Reducer {
     }
 
     /// Memory rounds `first` to `last` ended at `at`: one report can cover several, which share
-    /// its time evenly; the next round opens unless the last one is done.
+    /// its time evenly; the next round opens unless the last one is done. A report of more than
+    /// [`BUCKETS`] rounds, which no worker sends, gets bands for its last [`BUCKETS`] only, the
+    /// first of them from the report's start: whatever a record says, a report adds a bounded
+    /// number of bands.
     fn rounds(&mut self, at: Duration, first: u64, last: u64) {
+        let cap = u64::try_from(BUCKETS).unwrap_or(u64::MAX);
+        let first = first.max(last.saturating_sub(cap - 1)).min(last);
         let start = match self.bands.last() {
             Some(band) => band.end.unwrap_or(band.start),
             None => at,
@@ -629,11 +634,14 @@ impl Reducer {
                 None
             }
         });
-        if rounds.is_none_or(|rounds| last < rounds) {
+        // The round after the last, unless it was the last; none after the highest round there is.
+        if rounds.is_none_or(|rounds| last < rounds)
+            && let Some(next) = last.checked_add(1)
+        {
             Arc::make_mut(&mut self.bands).push(Band {
                 start: at,
                 end: None,
-                label: BandLabel::Round(last + 1),
+                label: BandLabel::Round(next),
             });
         }
     }

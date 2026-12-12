@@ -145,7 +145,9 @@ fn planned(plans: Vec<Result<Plan, Unavailable>>) -> Planned {
         })
         .collect();
     Planned {
+        private: engine::record::RunPrivate::default(),
         info: RunInfo {
+            definition: None,
             origin: None,
             format: FORMAT,
             title: "Steps".to_owned(),

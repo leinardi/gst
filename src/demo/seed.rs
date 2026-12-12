@@ -309,7 +309,8 @@ fn write_run(
         sensors: sensors.clone(),
     };
     let planned = Planned::new(&request, snapshot, inventory, mask);
-    let mut recorder = Recorder::create(runs, &planned.info)?;
+    let mut recorder =
+        Recorder::create(runs, &planned.info, &engine::record::RunPrivate::default())?;
     let event = |at: Duration, kind| RunEvent {
         generation: 1,
         at,

@@ -107,15 +107,16 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     until(Duration::from_secs(30), "machine E", || {
         applied.get() > before && conditions.demo_machine() == Some(Machine::Virtual)
     });
-    let runs: Vec<_> = std::fs::read_dir(&app.paths().runs)
-        .expect("the runs")
-        .collect();
-    assert_eq!(runs.len(), 2, "E's history alone");
+    assert_eq!(
+        engine::record::list(&app.paths().runs).len(),
+        2,
+        "E's history alone"
+    );
 
     // State: "1 · First start" leaves no history.
     app.activate_action("demo-state", Some(&1_u32.to_variant()));
     until(Duration::from_secs(30), "the first start", || {
-        std::fs::read_dir(&app.paths().runs).is_ok_and(|mut runs| runs.next().is_none())
+        engine::record::list(&app.paths().runs).is_empty()
     });
 
     // Narrow window, and back.
@@ -1344,8 +1345,10 @@ fn pass(time: Duration) {
 fn records(app: &Application) -> Vec<(std::path::PathBuf, engine::record::Loaded)> {
     std::fs::read_dir(&app.paths().runs)
         .expect("the runs")
+        .map(|entry| entry.expect("an entry"))
+        .filter(|entry| engine::record::is_run_name(&entry.file_name().to_string_lossy()))
         .map(|entry| {
-            let directory = entry.expect("an entry").path();
+            let directory = entry.path();
             let loaded = engine::record::load(&directory)
                 .unwrap_or_else(|error| panic!("{}: {error}", directory.display()));
             (directory, loaded)

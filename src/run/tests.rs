@@ -349,7 +349,9 @@ fn cooling_planned() -> Planned {
     let mut setup = setup();
     setup.steps[0].kind = Kind::Cooling;
     Planned {
+        private: engine::record::RunPrivate::default(),
         info: RunInfo {
+            definition: None,
             origin: None,
             format: FORMAT,
             title: "Cooling".to_owned(),
@@ -714,6 +716,62 @@ fn the_reducer_counts_throttling_once_a_core_and_each_steps_mean_clock() {
     // The next step starts its own.
     reducer.take(&event(secs(4), EventKind::Started));
     assert_eq!(reducer.snapshot(secs(4)).step_clock, None);
+}
+
+#[test]
+fn a_report_of_endless_rounds_adds_a_bounded_number_of_bands() {
+    // A timed memory test has no ceiling: a record could claim any range of rounds.
+    let mut memory = setup();
+    memory.steps[0].layout = Some(engine::state::Layout::Memory {
+        threads: 2,
+        rounds: None,
+        patterns: Vec::new(),
+    });
+    let mut reducer = reduce::Reducer::new(memory, None);
+    for event in [
+        event(secs(0), EventKind::Started),
+        event(
+            secs(1),
+            EventKind::MemoryTaken {
+                bytes: 1 << 30,
+                locked_bytes: 1 << 30,
+            },
+        ),
+        event(
+            secs(9),
+            EventKind::MemoryRound {
+                first: 1,
+                last: u64::MAX - 1,
+            },
+        ),
+    ] {
+        reducer.take(&event);
+    }
+    let bands = reducer.snapshot(secs(9)).bands;
+    assert!(bands.len() <= reduce::BUCKETS + 1, "{} bands", bands.len());
+    assert_eq!(
+        bands.last().map(|band| band.label),
+        Some(reduce::BandLabel::Round(u64::MAX))
+    );
+    // The highest round there is: no round opens after it.
+    reducer.take(&event(
+        secs(10),
+        EventKind::MemoryRound {
+            first: u64::MAX,
+            last: u64::MAX,
+        },
+    ));
+    let bands = reducer.snapshot(secs(10)).bands;
+    assert!(
+        bands.len() <= 2 * reduce::BUCKETS + 1,
+        "{} bands",
+        bands.len()
+    );
+    let last = bands.last().expect("a band");
+    assert_eq!(
+        (last.label, last.end),
+        (reduce::BandLabel::Round(u64::MAX), Some(secs(10)))
+    );
 }
 
 #[test]

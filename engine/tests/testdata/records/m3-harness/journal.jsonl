@@ -1,0 +1,7 @@
+{"line":"event","generation":1,"at":{"secs":0,"nanos":21256552},"kind":"started"}
+{"line":"checkpoint","at":{"secs":0,"nanos":21256552},"temperature":null,"clock_khz":null,"core_voltage":null}
+{"line":"event","generation":1,"at":{"secs":0,"nanos":22549752},"kind":{"engine_started":{"unit":{"cpu":0},"pid":1380409,"fft_kilo":8}}}
+{"line":"event","generation":1,"at":{"secs":0,"nanos":22797802},"kind":{"engine_started":{"unit":{"cpu":1},"pid":1380410,"fft_kilo":8}}}
+{"line":"event","generation":1,"at":{"secs":6,"nanos":61595964},"kind":{"ended":{"unit":{"cpu":0},"result":"passed"}}}
+{"line":"event","generation":1,"at":{"secs":6,"nanos":61603624},"kind":{"ended":{"unit":{"cpu":1},"result":"passed"}}}
+{"line":"event","generation":1,"at":{"secs":6,"nanos":61603834},"kind":"finished"}

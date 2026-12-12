@@ -291,11 +291,18 @@ impl Player {
     fn recorder(&self) -> io::Result<Recorder> {
         #[cfg(test)]
         if SLOW_WRITER.load(std::sync::atomic::Ordering::Acquire) {
-            return Recorder::create_with(&self.runs, &self.scenario.planned.info, |directory| {
-                Ok(Box::new(Slow(engine::record::FileSink::open(directory)?)))
-            });
+            return Recorder::create_with(
+                &self.runs,
+                &self.scenario.planned.info,
+                &engine::record::RunPrivate::default(),
+                |directory| Ok(Box::new(Slow(engine::record::FileSink::open(directory)?))),
+            );
         }
-        Recorder::create(&self.runs, &self.scenario.planned.info)
+        Recorder::create(
+            &self.runs,
+            &self.scenario.planned.info,
+            &engine::record::RunPrivate::default(),
+        )
     }
 }
 

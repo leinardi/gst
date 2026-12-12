@@ -64,7 +64,9 @@ fn the_seeded_records_load_to_the_verdicts_written() {
         write_runs(runs.path(), &snapshot(machine), &seeded, &pins).expect("written");
         let mut loaded: Vec<record::Loaded> = fs::read_dir(runs.path())
             .expect("listed")
-            .map(|entry| record::load(&entry.expect("an entry").path()).expect("loads"))
+            .map(|entry| entry.expect("an entry"))
+            .filter(|entry| record::is_run_name(&entry.file_name().to_string_lossy()))
+            .map(|entry| record::load(&entry.path()).expect("loads"))
             .collect();
         loaded.sort_by_key(|record| std::cmp::Reverse(record.info.started_unix_ms));
         assert_eq!(loaded.len(), seeded.len(), "{machine:?}");

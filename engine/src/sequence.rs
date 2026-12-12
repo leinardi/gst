@@ -100,7 +100,9 @@ pub enum OnFailure {
 }
 
 /// The built-in sequences (rule 10).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum BuiltIn {
     /// "Quick Check".

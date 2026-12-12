@@ -136,7 +136,10 @@ impl fmt::Display for Kind {
 }
 
 /// A fixed time of a test, in whole minutes: 1 to 2880 (the row "Minutes").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "u64")]
 pub struct Minutes(u16);
 
 impl Minutes {
@@ -180,7 +183,10 @@ impl Minutes {
 }
 
 /// A number of rounds: 1 to 100 (the row "Rounds").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "u64")]
 pub struct Rounds(u8);
 
 impl Rounds {
@@ -216,7 +222,7 @@ impl Rounds {
 }
 
 /// How long a test runs (the row "Run").
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Length {
     /// For a fixed time: the three fixed choices and "For a custom time" alike.
@@ -293,8 +299,8 @@ impl fmt::Display for InstructionSet {
 }
 
 /// The logical CPUs a test runs on (the row "Logical CPUs").
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
-#[serde(rename_all = "snake_case")]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case", try_from = "CpuChoiceRead")]
 pub enum CpuChoice {
     /// All of them ("All {n}").
     #[default]
@@ -325,7 +331,7 @@ impl CpuChoice {
 }
 
 /// The group "Processor" of All Cores and of Processor and Memory.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct Processor {
     /// "Computation Size".
     pub size: ComputationSize,
@@ -336,7 +342,10 @@ pub struct Processor {
 }
 
 /// "Time on Each Core": 0.5 to 30 minutes in steps of 0.5, kept in half minutes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "u64")]
 pub struct CoreTime(u8);
 
 impl CoreTime {
@@ -423,7 +432,7 @@ pub struct CoreRef {
 }
 
 /// The group "Core by Core".
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct CoreByCoreOptions {
     /// "Time on Each Core".
     pub time_on_each_core: CoreTime,
@@ -437,7 +446,10 @@ pub struct CoreByCoreOptions {
 
 /// "Memory to Test": at least 1 GiB, in steps of 0.5 GiB, kept in half GiB. The upper end is the
 /// machine's (what is free less the headroom), so the plan caps it, not this value.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "u64")]
 pub struct MemorySize(u32);
 
 impl MemorySize {
@@ -473,7 +485,10 @@ impl MemorySize {
 
 /// "Threads" of the memory test, at most the 8192 CPUs a kernel can have; the plan caps it to the
 /// CPUs the process may use.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "u64")]
 pub struct Threads(u32);
 
 impl Threads {
@@ -555,7 +570,8 @@ impl Pattern {
 }
 
 /// "Pattern Tests": one to eight different tests, in the order they run.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "Vec<Pattern>")]
 pub struct Patterns(Vec<Pattern>);
 
 impl Patterns {
@@ -590,7 +606,7 @@ impl Default for Patterns {
 }
 
 /// The group "Memory". `None` is the default: most of what is free, and one thread per core.
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub struct MemoryOptions {
     /// "Memory to Test".
     pub size: Option<MemorySize>,
@@ -601,7 +617,10 @@ pub struct MemoryOptions {
 }
 
 /// "Maximum Time" of Cooling: 10 to 180 minutes in steps of 5.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(try_from = "u64")]
 pub struct CoolingMaximum(u8);
 
 impl CoolingMaximum {
@@ -645,7 +664,7 @@ impl Default for CoolingMaximum {
 }
 
 /// "Settled When".
-#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum SettleSensor {
     /// "Automatic: the slowest sensor".
@@ -656,7 +675,7 @@ pub enum SettleSensor {
 }
 
 /// The options of each kind.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Options {
     /// All Cores.
@@ -739,7 +758,8 @@ impl Options {
 }
 
 /// A test: its kind, how long it runs and its options.
-#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+#[serde(try_from = "TestRead")]
 pub struct Test {
     length: Length,
     /// While the test runs until stopped: the rounds (Core by Core, Memory) or the time (the
@@ -877,6 +897,121 @@ impl Test {
                 Length::Minutes(_) | Length::UntilStopped => Length::Minutes(Minutes::HOUR),
             });
         self.with_length(length).unwrap_or_else(|_| self.clone())
+    }
+}
+
+/// Read back from a record, checked as [`Minutes`]'s constructor checks it, in the unit it is
+/// serialised in.
+impl TryFrom<u64> for Minutes {
+    type Error = OptionError;
+
+    fn try_from(minutes: u64) -> Result<Self, Self::Error> {
+        Self::new(minutes)
+    }
+}
+
+/// Read back from a record, checked as [`Rounds`]'s constructor checks it, in the unit it is
+/// serialised in.
+impl TryFrom<u64> for Rounds {
+    type Error = OptionError;
+
+    fn try_from(rounds: u64) -> Result<Self, Self::Error> {
+        Self::new(rounds)
+    }
+}
+
+/// Read back from a record, checked as [`CoreTime`]'s constructor checks it, in the unit it is
+/// serialised in.
+impl TryFrom<u64> for CoreTime {
+    type Error = OptionError;
+
+    fn try_from(halves: u64) -> Result<Self, Self::Error> {
+        Self::from_secs(halves.saturating_mul(30))
+    }
+}
+
+/// Read back from a record, checked as [`MemorySize`]'s constructor checks it, in the unit it is
+/// serialised in.
+impl TryFrom<u64> for MemorySize {
+    type Error = OptionError;
+
+    fn try_from(halves: u64) -> Result<Self, Self::Error> {
+        Self::from_half_gib(halves)
+    }
+}
+
+/// Read back from a record, checked as [`Threads`]'s constructor checks it, in the unit it is
+/// serialised in.
+impl TryFrom<u64> for Threads {
+    type Error = OptionError;
+
+    fn try_from(threads: u64) -> Result<Self, Self::Error> {
+        Self::new(threads)
+    }
+}
+
+/// Read back from a record, checked as [`CoolingMaximum`]'s constructor checks it, in the unit it is
+/// serialised in.
+impl TryFrom<u64> for CoolingMaximum {
+    type Error = OptionError;
+
+    fn try_from(minutes: u64) -> Result<Self, Self::Error> {
+        Self::new(minutes)
+    }
+}
+
+/// Read back from a record, checked as [`Patterns::new`] checks it.
+impl TryFrom<Vec<Pattern>> for Patterns {
+    type Error = OptionError;
+
+    fn try_from(patterns: Vec<Pattern>) -> Result<Self, Self::Error> {
+        Self::new(patterns)
+    }
+}
+
+/// A [`CpuChoice`] as it is serialised, read back before it is checked.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum CpuChoiceRead {
+    All,
+    Only(CpuList),
+}
+
+impl TryFrom<CpuChoiceRead> for CpuChoice {
+    type Error = OptionError;
+
+    fn try_from(read: CpuChoiceRead) -> Result<Self, Self::Error> {
+        match read {
+            CpuChoiceRead::All => Ok(Self::All),
+            CpuChoiceRead::Only(cpus) => Self::only(cpus),
+        }
+    }
+}
+
+/// A [`Test`] as it is serialised, read back before it is checked.
+#[derive(serde::Deserialize)]
+struct TestRead {
+    length: Length,
+    kept: Option<Length>,
+    options: Options,
+}
+
+impl TryFrom<TestRead> for Test {
+    type Error = OptionError;
+
+    /// Checked as [`Test::new`] checks it; the length it keeps only while it runs until stopped,
+    /// and only of the kind [`Test::with_length`] keeps.
+    fn try_from(read: TestRead) -> Result<Self, Self::Error> {
+        let mut test = Self::new(read.length, read.options)?;
+        if test.runs_until_stopped() {
+            let has_rounds = test.kind().has_rounds();
+            test.kept = read.kept.filter(|kept| match kept {
+                Length::Rounds(_) => has_rounds,
+                Length::Minutes(_) => !has_rounds,
+                Length::UntilStopped => false,
+            });
+        }
+        Ok(test)
     }
 }
 

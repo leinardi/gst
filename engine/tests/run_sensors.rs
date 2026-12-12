@@ -93,6 +93,7 @@ fn pair() -> Pair {
 
 fn info(snapshot: &Snapshot, sensors: Option<RunSensors>) -> RunInfo {
     RunInfo {
+        definition: None,
         format: FORMAT,
         title: "All Cores".to_owned(),
         setup: Setup {
@@ -136,7 +137,8 @@ fn sample(snapshot: &Snapshot) -> Sample {
 /// Records a run of eleven seconds of `samples` (one checkpoint at 10 s), then leaves it as an
 /// interrupted run does; the record's directory.
 fn interrupted_run(runs: &Path, info: &RunInfo, samples: &[Sample]) -> std::path::PathBuf {
-    let mut recorder = Recorder::create(runs, info).unwrap();
+    let mut recorder =
+        Recorder::create(runs, info, &engine::record::RunPrivate::default()).unwrap();
     let event = |second: u64, kind| RunEvent {
         generation: 1,
         at: Duration::from_secs(second),

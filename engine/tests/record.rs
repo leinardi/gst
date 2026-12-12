@@ -161,6 +161,7 @@ fn selected(kind: Kind, cpus: &[u32]) -> StepSetup {
 
 fn info(steps: Vec<StepSetup>, cpus: u32, limit: Option<Limit>) -> RunInfo {
     RunInfo {
+        definition: None,
         origin: None,
         format: FORMAT,
         title: "All Cores".to_owned(),
@@ -309,7 +310,12 @@ fn shown(state: &RunState) -> String {
 fn replay_equals_the_live_state() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     let samples = (0..3)
         .map(|tick| sample(70_000 + tick * 500, 2, 2))
         .collect();
@@ -362,7 +368,12 @@ fn eight_hours_on_32_cpus_stay_a_few_megabytes() {
         32,
         None,
     );
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     let event = |second: u64, kind| RunEvent {
         generation: 1,
         at: Duration::from_secs(second),
@@ -469,7 +480,12 @@ fn cut_record(bench: &Bench) -> (PathBuf, Vec<u8>, usize) {
         },
     ];
     let info = info(steps, 2, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     let turn = |core: u32, started: bool| {
         let core_ref = CoreRef { package: 0, core };
         if started {
@@ -569,7 +585,12 @@ fn a_cut_journal_loads_as_interrupted_or_failed_then_interrupted() {
 fn a_locked_record_loads_as_live_and_an_ended_one_with_its_verdict() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0])], 1, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     recorder.record(&RunEvent {
         generation: 1,
         at: Duration::ZERO,
@@ -603,7 +624,12 @@ fn a_locked_record_loads_as_live_and_an_ended_one_with_its_verdict() {
 fn an_abandoned_record_loads_as_interrupted_with_no_result() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     let event = |at: u64, kind| RunEvent {
         generation: 1,
         at: Duration::from_secs(at),
@@ -667,9 +693,12 @@ fn a_stuck_writer_holds_up_neither_a_safety_stop_nor_the_end() {
         source: LimitSource::User,
     });
     let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, limit);
-    let mut recorder = Recorder::create_with(&bench.path("runs"), &info, |_| {
-        Ok(Box::new(Stuck) as Box<dyn Sink>)
-    })
+    let mut recorder = Recorder::create_with(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+        |_| Ok(Box::new(Stuck) as Box<dyn Sink>),
+    )
     .must();
     let clock = SystemClock::new();
     let events = bench.run(
@@ -763,13 +792,18 @@ impl Sink for Gated {
 fn gated(bench: &Bench, info: &RunInfo, held: Held) -> (Recorder, Gate) {
     let gate: Gate = Arc::new((Mutex::new(false), Condvar::new()));
     let sink_gate = Arc::clone(&gate);
-    let recorder = Recorder::create_with(&bench.path("runs"), info, move |directory| {
-        Ok(Box::new(Gated {
-            files: FileSink::open(directory)?,
-            gate: sink_gate,
-            held,
-        }) as Box<dyn Sink>)
-    })
+    let recorder = Recorder::create_with(
+        &bench.path("runs"),
+        info,
+        &engine::record::RunPrivate::default(),
+        move |directory| {
+            Ok(Box::new(Gated {
+                files: FileSink::open(directory)?,
+                gate: sink_gate,
+                held,
+            }) as Box<dyn Sink>)
+        },
+    )
     .must();
     (recorder, gate)
 }
@@ -837,7 +871,12 @@ fn a_writer_released_late_publishes_the_verdict_already_reported() {
 fn the_writer_is_done_at_once_after_a_normal_save() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0])], 1, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     for (second, kind) in [
         EventKind::Started,
         EventKind::Ended {
@@ -924,7 +963,12 @@ fn a_slow_writer_that_recovers_keeps_the_errors_and_the_end() {
 fn two_channels_of_one_identity_keep_their_own_columns() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0])], 1, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     // A driver that registers two hwmon devices under one device: the same identities.
     let mut twin = sample(70_000, 0, 1);
     let Reading::Value(sensors) = &mut twin.sensors else {
