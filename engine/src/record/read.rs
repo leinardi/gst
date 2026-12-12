@@ -26,11 +26,14 @@ use std::{
     time::Duration,
 };
 
-use machine::sensors::SensorId;
+use machine::{
+    derived,
+    sensors::{ChannelKind, SensorId},
+};
 
 use super::{
-    Checkpoint, JOURNAL, Line, LoadError, MAX_FILE, RESULT, RUN, ResultFile, RunInfo, SAMPLES,
-    SAVE_BOUND,
+    Checkpoint, Clock, JOURNAL, Latest, Line, LoadError, MAX_FILE, OwnSensors, RESULT, RUN,
+    ResultFile, Row, RunInfo, SAMPLES, SAMPLES_HEADER, SAVE_BOUND, Throttled,
 };
 use crate::{
     state::{Layout, RunState},
@@ -82,6 +85,8 @@ pub(super) fn read_result(directory: &Path) -> Result<Option<ResultFile>, LoadEr
 pub(super) struct Journal {
     /// The valid lines, in order.
     pub(super) lines: Vec<Line>,
+    /// The number of each line, in step with `lines`; none in a record older than the numbers.
+    pub(super) seqs: Vec<Option<u64>>,
     /// The lines past them, ignored.
     pub(super) ignored_lines: usize,
 }
@@ -98,18 +103,39 @@ pub(super) fn read_journal(
     let mut journal = Journal::default();
     let mut lines = bytes.split_inclusive(|byte| *byte == b'\n');
     for line in lines.by_ref() {
-        let parsed = line
-            .strip_suffix(b"\n")
-            .and_then(|line| serde_json::from_slice::<Line>(line).ok())
-            .filter(|parsed| validator.take(parsed));
-        let Some(parsed) = parsed else {
+        // The number is read on its own: a line's fields are not flattened into another type, which
+        // would read the CPUs' map keys as text.
+        let parsed = line.strip_suffix(b"\n").and_then(|line| {
+            let parsed = serde_json::from_slice::<Line>(line).ok()?;
+            let seq = serde_json::from_slice::<Seq>(line).ok()?.seq;
+            (numbered_after(&journal.seqs, seq) && validator.take(&parsed)).then_some((parsed, seq))
+        });
+        let Some((parsed, seq)) = parsed else {
             journal.ignored_lines = 1;
             break;
         };
+        journal.seqs.push(seq);
         journal.lines.push(parsed);
     }
     journal.ignored_lines += lines.count();
     Ok(journal)
+}
+
+/// The number of a journal line, read on its own.
+#[derive(serde::Deserialize)]
+struct Seq {
+    #[serde(default)]
+    seq: Option<u64>,
+}
+
+/// Whether a line numbered `seq` may follow the lines numbered `before`: the numbers grow, and a
+/// record has them on every line or on none.
+fn numbered_after(before: &[Option<u64>], seq: Option<u64>) -> bool {
+    match (before.last(), seq) {
+        (None, _) | (Some(None), None) => true,
+        (Some(Some(last)), Some(seq)) => seq > *last,
+        (Some(None), Some(_)) | (Some(Some(_)), None) => false,
+    }
 }
 
 /// The events of a past run: the journal's valid prefix, checked by [`validate_events`].
@@ -117,8 +143,14 @@ pub(super) fn read_journal(
 pub struct Events {
     /// The events, in the journal's order.
     pub events: Vec<RunEvent>,
+    /// The number of each event, in step with `events`; none in a record older than the numbers.
+    pub seqs: Vec<Option<u64>>,
+    /// Each step's last values of each CPU, with their numbers, in order.
+    pub latest: Vec<(Option<u64>, Latest)>,
     /// The checkpoints, in order.
     pub checkpoints: Vec<Checkpoint>,
+    /// The number of each checkpoint, in step with `checkpoints`; none likewise.
+    pub checkpoint_seqs: Vec<Option<u64>>,
     /// The lines past the valid prefix, ignored.
     pub ignored_lines: usize,
 }
@@ -137,10 +169,17 @@ pub fn events(directory: &Path) -> Result<Events, LoadError> {
         ignored_lines: journal.ignored_lines,
         ..Events::default()
     };
-    for line in journal.lines {
+    for (line, seq) in journal.lines.into_iter().zip(journal.seqs) {
         match line {
-            Line::Event(event) => events.events.push(event),
-            Line::Checkpoint(checkpoint) => events.checkpoints.push(checkpoint),
+            Line::Event(event) => {
+                events.events.push(event);
+                events.seqs.push(seq);
+            }
+            Line::Checkpoint(checkpoint) => {
+                events.checkpoints.push(checkpoint);
+                events.checkpoint_seqs.push(seq);
+            }
+            Line::Latest(latest) => events.latest.push((seq, latest)),
         }
     }
     Ok(events)
@@ -198,7 +237,20 @@ impl<'info> Validator<'info> {
         match line {
             Line::Event(event) => self.event(event),
             Line::Checkpoint(checkpoint) => self.checkpoint(checkpoint),
+            Line::Latest(latest) => self.latest(latest),
         }
+    }
+
+    /// Each CPU's last values: at the run's latest time, and only of the CPUs the setup has.
+    fn latest(&mut self, latest: &Latest) -> bool {
+        self.in_time(latest.at)
+            && latest.at >= self.latest
+            && latest.cpus.iter().all(|cpu| {
+                self.cpus.contains(&cpu.cpu)
+                    && cpu
+                        .load
+                        .is_none_or(|load| load.is_finite() && (0.0..=1.0).contains(&load))
+            })
     }
 
     fn checkpoint(&mut self, checkpoint: &Checkpoint) -> bool {
@@ -323,132 +375,236 @@ impl<'info> Validator<'info> {
     }
 }
 
-/// A column of `samples.csv`, by the identity of its sensor.
+/// One line of `samples.csv` read back.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SampleColumn {
-    /// The sensor.
-    pub id: SensorId,
-    /// Its position among the columns of the same identity, from 0.
-    pub position: usize,
-    /// One value a line; none where the line has none.
-    pub values: Vec<Option<i64>>,
+pub struct SampleRow {
+    /// The seconds into the run.
+    pub seconds: u64,
+    /// When it was taken on the run's clock, in ms; none in a record older than the column.
+    pub ms: Option<u64>,
+    /// Its number in the order of everything the recorder took; none likewise.
+    pub seq: Option<u64>,
+    /// What the window keeps of it.
+    pub row: Row,
 }
 
-/// `samples.csv` read back: its valid prefix, by column.
+/// `samples.csv` read back: its valid prefix.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Samples {
-    /// The seconds into the run of each line.
-    pub seconds: Vec<u64>,
-    /// The mean clock of each line, in kHz.
-    pub clock_mean_khz: Vec<Option<u64>>,
-    /// The sensors' columns.
-    pub columns: Vec<SampleColumn>,
+    /// The lines, in order.
+    pub rows: Vec<SampleRow>,
+    /// Whether the file has every column of [`SAMPLES_HEADER`]: a record older than them has only
+    /// the mean clock, and no highest clock, clock of each kind or throttle counts.
+    pub numbered: bool,
     /// The lines past the valid prefix, ignored.
     pub ignored_lines: usize,
 }
 
-/// Reads `samples.csv` of the record in `directory`: at most [`MAX_READ`] of it, up to the
-/// first line that is cut, has another number of fields than the header, holds something other
-/// than a number, or goes back in time. A file without a valid header gives no samples.
+/// Reads `samples.csv` of the record in `directory`, whose own sensors are `own`: at most
+/// [`MAX_READ`] of it, up to the first line that is cut, has another number of fields than the
+/// header, holds something a column cannot hold, or goes back in time or in number. A file without
+/// a valid header gives no samples.
 ///
 /// # Errors
 ///
 /// The file exists and cannot be read.
-pub fn samples(directory: &Path) -> Result<Samples, LoadError> {
+pub fn samples(directory: &Path, own: &OwnSensors) -> Result<Samples, LoadError> {
     let bytes = read_capped(directory, SAMPLES, MAX_READ)?.unwrap_or_default();
-    Ok(parse_samples(&bytes))
+    Ok(parse_samples(&bytes, own))
 }
 
-fn parse_samples(bytes: &[u8]) -> Samples {
+/// What a sensor's column of `samples.csv` holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Field {
+    /// A channel that is not one of the run's own sensors.
+    Channel(ChannelKind, SensorId),
+    /// One of the run's own sensors, by its place in [`OwnSensors::unique`].
+    Own(usize, ChannelKind),
+    /// The derived power.
+    Derived,
+    /// A column of nothing the reader knows: read as a number, and left.
+    Other,
+}
+
+/// The header's columns: how many come before the sensors', and the sensors'.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Header {
+    numbered: bool,
+    sensors: Vec<Field>,
+}
+
+impl Header {
+    /// How many columns come before the sensors'.
+    fn leading(&self) -> usize {
+        if self.numbered {
+            SAMPLES_HEADER.split(',').count()
+        } else {
+            2
+        }
+    }
+}
+
+fn parse_samples(bytes: &[u8], own: &OwnSensors) -> Samples {
     let mut samples = Samples::default();
     let mut lines = bytes.split_inclusive(|byte| *byte == b'\n');
-    let Some(columns) = lines
+    let Some(header) = lines
         .next()
         .and_then(|line| line.strip_suffix(b"\n"))
         .and_then(|line| std::str::from_utf8(line).ok())
-        .and_then(parse_header)
+        .and_then(|header| parse_header(header, own))
     else {
         return samples;
     };
-    samples.columns = columns;
+    samples.numbered = header.numbered;
     for line in lines.by_ref() {
-        if !parse_row(line, &mut samples) {
-            samples.ignored_lines = 1;
-            break;
+        match parse_row(line, &header, own) {
+            Some(row) if follows(samples.rows.last(), &row) => samples.rows.push(row),
+            Some(_) | None => {
+                samples.ignored_lines = 1;
+                break;
+            }
         }
     }
     samples.ignored_lines += lines.count();
     samples
 }
 
-/// The sensors' columns a header names: `seconds,clock_mean_khz`, then `driver/device/channel`
-/// with `#n` for the second channel of one identity on.
-fn parse_header(header: &str) -> Option<Vec<SampleColumn>> {
-    let mut fields = header.split(',');
-    if fields.next() != Some("seconds") || fields.next() != Some("clock_mean_khz") {
-        return None;
-    }
-    fields
-        .map(|field| {
-            let (name, position) = match field.rsplit_once('#') {
-                Some((name, number)) => {
-                    let number: usize = number.parse().ok()?;
-                    (
-                        name,
-                        number.checked_sub(1).filter(|position| *position > 0)?,
-                    )
-                }
-                None => (field, 0),
-            };
-            let (driver, rest) = name.split_once('/')?;
-            let (device, channel) = rest.rsplit_once('/')?;
-            Some(SampleColumn {
-                id: SensorId {
-                    driver: driver.to_owned(),
-                    device: device.to_owned(),
-                    channel: channel.to_owned(),
-                },
-                position,
-                values: Vec::new(),
-            })
-        })
-        .collect()
+/// Whether `row` may come after `last`: never back in time, and with a greater number.
+fn follows(last: Option<&SampleRow>, row: &SampleRow) -> bool {
+    let Some(last) = last else {
+        return true;
+    };
+    row.seconds >= last.seconds
+        && row.ms >= last.ms
+        && match (last.seq, row.seq) {
+            (Some(last), Some(seq)) => seq > last,
+            (None, None) => true,
+            (Some(_), None) | (None, Some(_)) => false,
+        }
 }
 
-/// Takes one line into `samples`; whether it was valid.
-fn parse_row(line: &[u8], samples: &mut Samples) -> bool {
-    let Some(text) = line
-        .strip_suffix(b"\n")
-        .and_then(|line| std::str::from_utf8(line).ok())
-    else {
-        return false;
+/// The columns a header names: [`SAMPLES_HEADER`], or in an older record `seconds,clock_mean_khz`
+/// alone; then the sensors' columns, `driver/device/channel` with `#n` for the second channel of
+/// one identity on.
+fn parse_header(header: &str, own: &OwnSensors) -> Option<Header> {
+    let (numbered, rest) = if let Some(rest) = header.strip_prefix(SAMPLES_HEADER) {
+        (true, rest)
+    } else {
+        (false, header.strip_prefix("seconds,clock_mean_khz")?)
     };
-    let fields: Vec<&str> = text.split(',').collect();
-    if fields.len() != samples.columns.len() + 2 {
-        return false;
+    if rest.is_empty() {
+        return Some(Header {
+            numbered,
+            sensors: Vec::new(),
+        });
     }
-    let Ok(seconds) = fields[0].parse::<u64>() else {
-        return false;
-    };
-    if samples.seconds.last().is_some_and(|last| seconds < *last) {
-        return false;
-    }
-    let Ok(clock) = optional::<u64>(fields[1]) else {
-        return false;
-    };
-    let Ok(values) = fields[2..]
+    let derived = derived::sensor_id();
+    let sensors: Vec<Field> = rest
+        .strip_prefix(',')?
+        .split(',')
+        .map(|field| sensor_field(field, own, &derived))
+        .collect::<Option<_>>()?;
+    (sensors
         .iter()
-        .map(|field| optional::<i64>(field))
-        .collect::<Result<Vec<_>, _>>()
-    else {
-        return false;
+        .filter(|field| **field == Field::Derived)
+        .count()
+        <= 1)
+        .then_some(Header { numbered, sensors })
+}
+
+/// A sensor's column.
+fn sensor_field(field: &str, own: &OwnSensors, derived: &SensorId) -> Option<Field> {
+    let (name, position) = match field.rsplit_once('#') {
+        Some((name, number)) => {
+            let number: usize = number.parse().ok()?;
+            (
+                name,
+                number.checked_sub(1).filter(|position| *position > 0)?,
+            )
+        }
+        None => (field, 0),
     };
-    samples.seconds.push(seconds);
-    samples.clock_mean_khz.push(clock);
-    for (column, value) in samples.columns.iter_mut().zip(values) {
-        column.values.push(value);
+    let (driver, rest) = name.split_once('/')?;
+    let (device, channel) = rest.rsplit_once('/')?;
+    let id = SensorId {
+        driver: driver.to_owned(),
+        device: device.to_owned(),
+        channel: channel.to_owned(),
+    };
+    if id == *derived {
+        return Some(if own.pair.is_some() && position == 0 {
+            Field::Derived
+        } else {
+            Field::Other
+        });
     }
-    true
+    let Some(kind) = ChannelKind::of_channel(&id.channel) else {
+        return Some(Field::Other);
+    };
+    Some(match own.unique.iter().position(|unique| *unique == id) {
+        Some(place) if position == 0 => Field::Own(place, kind),
+        Some(_) => Field::Other,
+        None => Field::Channel(kind, id),
+    })
+}
+
+/// One line read against `header`; none when it is not valid.
+fn parse_row(line: &[u8], header: &Header, own: &OwnSensors) -> Option<SampleRow> {
+    let text = line
+        .strip_suffix(b"\n")
+        .and_then(|line| std::str::from_utf8(line).ok())?;
+    let cells: Vec<&str> = text.split(',').collect();
+    let leading = header.leading();
+    if cells.len() != leading + header.sensors.len() {
+        return None;
+    }
+    let number = |index: usize| optional::<u64>(cells[index]).ok();
+    let mut sample = SampleRow {
+        seconds: cells[0].parse().ok()?,
+        ms: None,
+        seq: None,
+        row: Row {
+            own: own.unique.iter().map(|id| (id.clone(), None)).collect(),
+            clock: Clock {
+                mean: number(1)?,
+                ..Clock::default()
+            },
+            ..Row::default()
+        },
+    };
+    if header.numbered {
+        sample.ms = Some(number(2)??);
+        sample.seq = Some(number(3)??);
+        sample.row.clock.highest = number(4)?;
+        sample.row.clock.performance = number(5)?;
+        sample.row.clock.efficiency = number(6)?;
+        sample.row.throttled = match (number(7)?, number(8)?) {
+            (Some(events), Some(ms)) => Some(Throttled {
+                events,
+                time: Duration::from_millis(ms),
+            }),
+            (None, None) => None,
+            (Some(_), None) | (None, Some(_)) => return None,
+        };
+    }
+    for (field, cell) in header.sensors.iter().zip(&cells[leading..]) {
+        let value = optional::<i64>(cell).ok()?;
+        match field {
+            Field::Channel(kind, id) => {
+                if let Some(value) = value {
+                    sample.row.channels.push((*kind, id.clone(), value));
+                }
+            }
+            Field::Own(place, kind) => {
+                if let Some(slot) = sample.row.own.get_mut(*place) {
+                    slot.1 = value.map(|value| (*kind, value));
+                }
+            }
+            Field::Derived => sample.row.derived = value,
+            Field::Other => {}
+        }
+    }
+    Some(sample)
 }
 
 /// An empty field as no value, else a number; an error for anything else.
@@ -464,30 +620,48 @@ fn optional<T: std::str::FromStr>(field: &str) -> Result<Option<T>, T::Err> {
 mod tests {
     use super::*;
 
+    fn own() -> OwnSensors {
+        OwnSensors::default()
+    }
+
     #[test]
     fn a_header_names_its_columns_by_identity() {
-        let columns = parse_header("seconds,clock_mean_khz,k10temp/pci0000:00/0000:00:18.3/temp1,nct/platform/nct6775.656/temp2#2")
+        let header = parse_header("seconds,clock_mean_khz,k10temp/pci0000:00/0000:00:18.3/temp1,nct/platform/nct6775.656/temp2#2,nct/platform/nct6775.656/fan1", &own())
             .expect("a header");
-        assert_eq!(columns.len(), 2);
-        assert_eq!(columns[0].id.device, "pci0000:00/0000:00:18.3");
-        assert_eq!(columns[0].id.channel, "temp1");
-        assert_eq!(columns[1].position, 1);
-        assert!(parse_header("seconds,clock_mean_khz,a/b/c#1").is_none());
-        assert!(parse_header("time,clock_mean_khz").is_none());
+        assert!(!header.numbered);
+        assert_eq!(header.sensors.len(), 3);
+        let Field::Channel(kind, id) = &header.sensors[0] else {
+            panic!("a channel: {header:?}");
+        };
+        assert_eq!(*kind, ChannelKind::Temperature);
+        assert_eq!(id.device, "pci0000:00/0000:00:18.3");
+        assert_eq!(id.channel, "temp1");
+        assert!(matches!(
+            &header.sensors[2],
+            Field::Channel(ChannelKind::Fan, _)
+        ));
+        assert!(parse_header("seconds,clock_mean_khz,a/b/c#1", &own()).is_none());
+        assert!(parse_header("time,clock_mean_khz", &own()).is_none());
+        assert!(parse_header("seconds,clock_mean_khz,ms", &own()).is_none());
+        assert!(parse_header(SAMPLES_HEADER, &own()).is_some_and(|header| header.numbered));
     }
 
     #[test]
     fn a_samples_file_cut_at_every_byte_keeps_its_whole_lines() {
         let whole =
             b"seconds,clock_mean_khz,k10temp/pci/temp1\n0,4000000,45000\n1,,46000\n2,4100000,\n";
-        let full = parse_samples(whole);
-        assert_eq!(full.seconds, [0, 1, 2]);
-        assert_eq!(full.columns[0].values, [Some(45_000), Some(46_000), None]);
+        let full = parse_samples(whole, &own());
+        assert!(!full.numbered);
+        let seconds: Vec<u64> = full.rows.iter().map(|row| row.seconds).collect();
+        assert_eq!(seconds, [0, 1, 2]);
+        assert_eq!(full.rows[2].row.clock.mean, Some(4_100_000));
+        assert_eq!(full.rows[1].row.channels[0].2, 46_000);
+        assert!(full.rows[2].row.channels.is_empty());
         for cut in 0..whole.len() {
-            let samples = parse_samples(&whole[..cut]);
+            let samples = parse_samples(&whole[..cut], &own());
             let complete = whole[..cut].split(|byte| *byte == b'\n').count() - 1;
             assert_eq!(
-                samples.seconds.len(),
+                samples.rows.len(),
                 complete.saturating_sub(1),
                 "cut at {cut}"
             );
@@ -497,10 +671,43 @@ mod tests {
 
     #[test]
     fn a_line_that_goes_back_or_holds_text_ends_the_prefix() {
-        let samples = parse_samples(b"seconds,clock_mean_khz,a/b/c\n5,1,1\n4,1,1\n6,1,1\n");
-        assert_eq!(samples.seconds, [5]);
+        let samples = parse_samples(
+            b"seconds,clock_mean_khz,a/b/temp1\n5,1,1\n4,1,1\n6,1,1\n",
+            &own(),
+        );
+        assert_eq!(samples.rows.len(), 1);
         assert_eq!(samples.ignored_lines, 2);
-        let samples = parse_samples(b"seconds,clock_mean_khz,a/b/c\n5,1,x\n");
-        assert!(samples.seconds.is_empty());
+        let samples = parse_samples(b"seconds,clock_mean_khz,a/b/temp1\n5,1,x\n", &own());
+        assert!(samples.rows.is_empty());
+        let numbered = format!("{SAMPLES_HEADER}\n0,,1000,4,,,,,\n1,,2000,4,,,,,\n");
+        let samples = parse_samples(numbered.as_bytes(), &own());
+        assert_eq!(samples.rows.len(), 1, "a number again ends it");
+        let half = format!("{SAMPLES_HEADER}\n0,,1000,4,,,,7,\n");
+        assert!(parse_samples(half.as_bytes(), &own()).rows.is_empty());
+    }
+
+    #[test]
+    fn the_numbered_columns_read_back() {
+        let file = format!("{SAMPLES_HEADER}\n3,4000000,1500,3,4500000,4200000,3800000,7,12\n");
+        let samples = parse_samples(file.as_bytes(), &own());
+        assert!(samples.numbered);
+        let row = &samples.rows[0];
+        assert_eq!((row.seconds, row.ms, row.seq), (3, Some(1500), Some(3)));
+        assert_eq!(
+            row.row.clock,
+            Clock {
+                mean: Some(4_000_000),
+                highest: Some(4_500_000),
+                performance: Some(4_200_000),
+                efficiency: Some(3_800_000),
+            }
+        );
+        assert_eq!(
+            row.row.throttled,
+            Some(Throttled {
+                events: 7,
+                time: Duration::from_millis(12),
+            })
+        );
     }
 }

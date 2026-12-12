@@ -354,7 +354,7 @@ fn replay_equals_the_live_state() {
     assert_eq!(
         lines.next(),
         Some(
-            "seconds,clock_mean_khz,coretemp/platform/coretemp.0/temp1,coretemp/platform/coretemp.0/temp2,coretemp/platform/coretemp.0/temp3"
+            format!("{},coretemp/platform/coretemp.0/temp1,coretemp/platform/coretemp.0/temp2,coretemp/platform/coretemp.0/temp3", record::SAMPLES_HEADER).as_str()
         )
     );
     assert_eq!(lines.count(), 3);
@@ -1006,8 +1006,12 @@ fn two_channels_of_one_identity_keep_their_own_columns() {
     assert_eq!(
         samples.lines().collect::<Vec<_>>(),
         [
-            "seconds,clock_mean_khz,coretemp/platform/coretemp.0/temp1,coretemp/platform/coretemp.0/temp1#2",
-            "1,4000000,70000,55000",
+            format!(
+                "{},coretemp/platform/coretemp.0/temp1,coretemp/platform/coretemp.0/temp1#2",
+                record::SAMPLES_HEADER
+            )
+            .as_str(),
+            "1,4000000,1000,2,4000000,,,,,70000,55000",
         ]
     );
 }

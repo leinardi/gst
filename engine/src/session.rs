@@ -114,6 +114,9 @@ pub struct Planned {
     pub info: RunInfo,
     /// What `private.json` holds.
     pub private: RunPrivate,
+    /// The processor's reported temperature limit ([`safety::reported_limit`]), for the cooling
+    /// analysis of a run that ends with a Cooling test.
+    pub reported_limit: Option<i64>,
     /// Each step's plan, or why it cannot run here: then it is skipped.
     pub plans: Vec<Result<Plan, Unavailable>>,
 }
@@ -195,6 +198,7 @@ impl Planned {
         Self {
             info,
             private: RunPrivate::of(snapshot),
+            reported_limit: reported,
             plans,
         }
     }
@@ -397,6 +401,9 @@ pub fn run(
     let lock = ActiveRun::acquire(&environment.runtime).map_err(StartError::Lock)?;
     let mut recorder = Recorder::create(&environment.runs, &planned.info, &planned.private)
         .map_err(StartError::Record)?;
+    if let Some(cooling) = LastStepCooling::of(planned, planned.reported_limit) {
+        recorder.analyse_cooling(cooling);
+    }
     let mut generation = 0;
     while let Some(step) = recorder.state().next_step() {
         let Some(Ok(plan)) = planned.plans.get(step) else {

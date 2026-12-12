@@ -527,6 +527,23 @@ impl RunState {
         }
     }
 
+    /// Takes the verdict of a past run's `result.json`, which outweighs its journal: the steps'
+    /// states, the error counts and the outcome become the result's, and a state whose journal
+    /// ended before the run did is done with it, at the result's duration, its log left where the
+    /// journal ended.
+    pub fn conclude(&mut self, outcome: &Outcome, steps: &[StepState], counts: Counts) {
+        for (track, state) in self.tracks.iter_mut().zip(steps) {
+            track.state = state.clone();
+        }
+        self.counts = counts;
+        if self.outcome.is_none() {
+            let started = self.started.unwrap_or_default();
+            self.frozen = Some(started.saturating_add(outcome.duration));
+        }
+        self.outcome = Some(outcome.clone());
+        self.phase = Phase::Done;
+    }
+
     /// The setup it was made with.
     #[must_use]
     pub const fn setup(&self) -> &Setup {

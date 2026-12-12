@@ -21,10 +21,15 @@
 //! owns the files. [`load`] reads a record back: `result.json` when it is there, else the
 //! valid prefix of the journal, replayed. [`list`], [`delete`] and [`retain`] keep the records as
 //! a history; [`events`] and [`samples`] read a past run back for its result page.
+//!
+//! Everything the recorder takes that becomes a line, of the journal or of `samples.csv`, is given
+//! the next number of one counter (`seq`) as it is taken, so a past run's events and samples can
+//! be put back in the order they came in; a number missing is an item that was dropped.
 
 mod history;
 mod private;
 mod read;
+mod row;
 
 pub use self::{
     history::{
@@ -32,11 +37,12 @@ pub use self::{
         list, retain,
     },
     private::{ModuleSerial, RunPrivate, private},
-    read::{Events, MAX_READ, SampleColumn, Samples, events, samples, validate_events},
+    read::{Events, MAX_READ, SampleRow, Samples, events, samples, validate_events},
+    row::{Clock, CpuLatest, Latest, LatestCpu, OwnSensors, Row, SampleReader, Throttled},
 };
 
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     fmt,
     fs::{self, File, OpenOptions},
     io::{self, BufWriter, Write},
@@ -53,12 +59,15 @@ use machine::{
     derived::{self, Offer, Pair},
     sampler::Sample,
     sensors::{Channel, ChannelKind, Resolution, SensorId, Sensors},
+    topology::CoreKinds,
 };
 use rustix::{fs::FlockOperation, io::Errno};
 
 use crate::{
+    cooling::CoolingResult,
     safety::{Safety, package_sensors, package_temperature},
     sequence::{BuiltIn, OnFailure},
+    session::LastStepCooling,
     state::{Counts, ERROR_CAP, Outcome, RunState, Setup, StepState},
     supervisor::{EventKind, FirstError, RunEvent},
     test::{Kind, Test},
@@ -69,6 +78,14 @@ pub const FORMAT: u32 = 1;
 
 /// How often the journal gets a checkpoint, synced: the last values a frozen run leaves.
 pub const CHECKPOINT: Duration = Duration::from_secs(10);
+
+/// The columns of `samples.csv` before the sensors'. `seconds` into the run and the mean clock in
+/// kHz; then, absent in older records, the time on the run's clock in ms, the line's number
+/// (`seq`), the highest clock, the mean clocks of the performance and of the efficiency cores of a
+/// processor with two kinds, and the throttle events and time in ms counted since the run's first
+/// reading of them. A cell left empty has no value.
+pub const SAMPLES_HEADER: &str = "seconds,clock_mean_khz,ms,seq,clock_highest_khz,\
+     clock_performance_khz,clock_efficiency_khz,throttle_events,throttle_ms";
 
 /// How many lines of `samples.csv` are written between two flushes: ten seconds of them.
 pub const SAMPLES_PER_FLUSH: u32 = 10;
@@ -199,6 +216,19 @@ pub struct Definition {
 }
 
 impl RunInfo {
+    /// The logical CPUs of the efficiency cores of the machine the run ran on, on a processor with
+    /// two kinds ([`machine::topology::CoreKinds::efficiency_cpus`]); none when its snapshot does
+    /// not tell.
+    #[must_use]
+    pub fn efficiency(&self) -> BTreeSet<u32> {
+        self.snapshot
+            .get("topology")
+            .and_then(|topology| topology.get("kinds"))
+            .and_then(|kinds| serde_json::from_value::<Reading<CoreKinds>>(kinds.clone()).ok())
+            .and_then(|kinds| kinds.value().map(CoreKinds::efficiency_cpus))
+            .unwrap_or_default()
+    }
+
     /// The run's sensors: those decided at its start, or for an older record no pins and the
     /// power source [`legacy_power`] reads from its snapshot.
     #[must_use]
@@ -355,6 +385,26 @@ pub enum Line {
     Event(RunEvent),
     /// The last values.
     Checkpoint(Checkpoint),
+    /// Each logical CPU's last clock and load, at the end of a step; absent in older records.
+    Latest(Latest),
+}
+
+/// A journal line as written: the line's fields and its number in the order of everything the
+/// recorder took (`seq`), which a record written before the numbers were kept lacks.
+#[derive(serde::Serialize)]
+struct NumberedRef<'line> {
+    seq: u64,
+    #[serde(flatten)]
+    line: &'line Line,
+}
+
+/// What the recorder had to drop because its writer was behind.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Dropped {
+    /// Lines of `samples.csv`.
+    pub samples: u64,
+    /// Lines of the journal.
+    pub lines: u64,
 }
 
 /// `result.json`: the verdict and what the history lists.
@@ -368,6 +418,13 @@ pub struct ResultFile {
     pub steps: Vec<StepState>,
     /// The errors, counted.
     pub counts: Counts,
+    /// What the recorder dropped; absent in a record written before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropped: Option<Dropped>,
+    /// The cooling result of a run whose last step is a Cooling test that completed; absent
+    /// otherwise, and in a record written before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooling: Option<CoolingResult>,
 }
 
 /// Where the writer puts the lines: the files of a record, or a stand-in in tests.
@@ -571,8 +628,8 @@ pub enum SaveError {
 /// A column of `samples.csv`.
 #[derive(Clone, Debug)]
 enum Column {
-    /// A temperature or power channel of the first sample: its identity, and its position among
-    /// the channels of that identity.
+    /// A channel of the first sample: its identity, and its position among the channels of that
+    /// identity.
     Channel { id: SensorId, position: usize },
     /// A pinned sensor, or the measured power source: a value only while its identity names one
     /// channel, never one picked by `hwmonN` order.
@@ -600,9 +657,6 @@ impl Column {
             Self::Channel { id, position } => channels
                 .get(id)
                 .and_then(|channels| channels.get(*position))
-                .filter(|channel| {
-                    matches!(channel.kind, ChannelKind::Temperature | ChannelKind::Power)
-                })
                 .and_then(|channel| channel.value.value().copied()),
             Self::Unique(id) => match sensors.map(|sensors| sensors.resolve(id)) {
                 Some(Resolution::Unique(channel)) => channel.value.value().copied(),
@@ -656,7 +710,13 @@ pub struct Recorder {
     columns: Option<Vec<Column>>,
     /// The run's sensors, decided at its start.
     sensors: RunSensors,
+    /// What becomes of each sample.
+    reader: SampleReader,
     samples_written: u32,
+    /// The number the next line taken gets.
+    seq: u64,
+    /// The cooling analysis of the run's last step, when it is a Cooling test.
+    cooling: Option<LastStepCooling>,
 }
 
 impl fmt::Debug for Recorder {
@@ -770,7 +830,14 @@ impl Recorder {
             progress: None,
             columns: None,
             sensors: info.sensors(),
+            reader: SampleReader::new(
+                OwnSensors::of(&info.sensors()),
+                info.efficiency(),
+                info.setup.cores.clone(),
+            ),
             samples_written: 0,
+            seq: 0,
+            cooling: None,
         })
     }
 
@@ -778,6 +845,12 @@ impl Recorder {
     #[must_use]
     pub fn directory(&self) -> &Path {
         &self.directory
+    }
+
+    /// Keeps the cooling analysis of the run's last step, fed every event recorded from now on,
+    /// and writes its result into `result.json`.
+    pub fn analyse_cooling(&mut self, cooling: LastStepCooling) {
+        self.cooling = Some(cooling);
     }
 
     /// The run's state, from every event recorded.
@@ -799,6 +872,9 @@ impl Recorder {
     /// kept until the writer takes it and synced when it is an error or an end.
     pub fn record(&mut self, event: &RunEvent) {
         self.state.apply(event);
+        if let Some(cooling) = &mut self.cooling {
+            cooling.observe(event);
+        }
         if matches!(event.kind, EventKind::Started) && self.started.is_none() {
             self.started = Some(event.at);
         }
@@ -813,6 +889,10 @@ impl Recorder {
             EventKind::Ended { .. } | EventKind::Finished | EventKind::Interrupted => {
                 if let Some(progress) = self.progress.take() {
                     self.line(&Line::Event(progress), false, Backlog::Always);
+                }
+                if event.kind == EventKind::Finished && !self.reader.latest().is_empty() {
+                    let latest = Latest::of(event.at, self.reader.latest());
+                    self.line(&Line::Latest(latest), false, Backlog::Always);
                 }
                 if event.kind == EventKind::Finished {
                     // The step's self-tests, from the verified reports the journal leaves out.
@@ -953,9 +1033,6 @@ impl Recorder {
                     .enumerate()
                     .map(move |(position, channel)| (*id, position, channel))
             })
-            .filter(|(_, _, channel)| {
-                matches!(channel.kind, ChannelKind::Temperature | ChannelKind::Power)
-            })
             .map(|(id, position, _)| Column::Channel {
                 id: id.clone(),
                 position,
@@ -1006,49 +1083,60 @@ impl Recorder {
             .unwrap_or_default();
         if self.columns.is_none() {
             let columns = self.columns_of(&channels);
-            let mut header = String::from("seconds,clock_mean_khz");
+            let mut header = String::from(SAMPLES_HEADER);
             for column in &columns {
                 header.push(',');
                 header.push_str(&column.name());
             }
             header.push('\n');
             self.columns = Some(columns);
-            self.send_sample(header.into_bytes(), true);
+            // The header is kept like a line that is never dropped: without it no row reads back.
+            self.keep(
+                Message::Samples {
+                    line: header.into_bytes(),
+                    flush: true,
+                },
+                Backlog::Always,
+            );
         }
-        let clocks: Vec<u64> = sample
-            .clocks
-            .value()
-            .and_then(|clocks| clocks.cpus.value())
-            .map(|cpus| {
-                cpus.iter()
-                    .filter_map(|clock| clock.current.value().map(|current| current.khz))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let mean = u64::try_from(clocks.len())
-            .ok()
-            .filter(|count| *count > 0)
-            .map(|count| clocks.iter().sum::<u64>() / count);
-        let mut row = format!(
-            "{},{}",
+        let row = self.reader.read(sample);
+        let seq = self.next_seq();
+        let cell = |value: Option<u64>| value.map(|value| value.to_string()).unwrap_or_default();
+        let mut line = format!(
+            "{},{},{},{seq},{},{},{},{},{}",
             at.saturating_sub(started).as_secs(),
-            mean.map(|mean| mean.to_string()).unwrap_or_default()
+            cell(row.clock.mean),
+            u64::try_from(at.as_millis()).unwrap_or(u64::MAX),
+            cell(row.clock.highest),
+            cell(row.clock.performance),
+            cell(row.clock.efficiency),
+            cell(row.throttled.map(|throttled| throttled.events)),
+            cell(row.throttled.map(|throttled| {
+                u64::try_from(throttled.time.as_millis()).unwrap_or(u64::MAX)
+            })),
         );
         let sensors = sample.sensors.value();
         for column in self.columns.iter().flatten() {
-            row.push(',');
-            let value = column.value(&channels, sensors);
-            if let Some(value) = value {
-                row.push_str(&value.to_string());
+            line.push(',');
+            if let Some(value) = column.value(&channels, sensors) {
+                let _infallible = write!(line, "{value}");
             }
         }
-        row.push('\n');
+        line.push('\n');
         self.samples_written += 1;
         let flush = self.samples_written.is_multiple_of(SAMPLES_PER_FLUSH);
-        self.send_sample(row.into_bytes(), flush);
+        self.send_sample(line.into_bytes(), flush);
+    }
+
+    /// The number the next line taken gets.
+    const fn next_seq(&mut self) -> u64 {
+        let seq = self.seq;
+        self.seq = self.seq.saturating_add(1);
+        seq
     }
 
     fn send_sample(&mut self, line: Vec<u8>, flush: bool) {
+        self.flush();
         // Behind kept lines a sample waits for nothing: it is dropped.
         if !self.pending.is_empty() {
             self.dropped_samples += 1;
@@ -1065,7 +1153,8 @@ impl Recorder {
     /// Keeps a journal line for the writer: a routine line or an error past its bound is dropped
     /// and counted, never a line kept [`Backlog::Always`].
     fn line(&mut self, line: &Line, sync: bool, keep: Backlog) {
-        match serde_json::to_vec(line) {
+        let seq = self.next_seq();
+        match serde_json::to_vec(&NumberedRef { seq, line }) {
             Ok(mut bytes) => {
                 bytes.push(b'\n');
                 let room = match keep {
@@ -1187,6 +1276,11 @@ impl Recorder {
             outcome: outcome.clone(),
             steps: self.state.steps(),
             counts: self.state.counts(),
+            dropped: Some(Dropped {
+                samples: self.dropped_samples,
+                lines: self.dropped_lines,
+            }),
+            cooling: self.cooling.as_ref().and_then(LastStepCooling::result),
         };
         let bytes = serde_json::to_vec_pretty(&result)
             .map_err(|error| SaveError::Failed(error.to_string()))?;
@@ -1422,6 +1516,7 @@ pub fn load(directory: &Path) -> Result<Loaded, LoadError> {
                 last = Some(checkpoint);
                 at
             }
+            Line::Latest(latest) => latest.at,
         };
         last_at = Some(last_at.map_or(at, |last_at| last_at.max(at)));
     }
