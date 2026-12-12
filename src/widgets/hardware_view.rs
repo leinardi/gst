@@ -393,7 +393,36 @@ impl HardwareView {
             Some(machine) => machine,
             None => Self::read(source).await?,
         };
-        Some(model::text(&machine.snapshot, &machine.map, self.serials()))
+        let view = self.view_of(&machine)?;
+        Some(model::text(&view, &machine.map))
+    }
+
+    /// The view of `machine` from the last sample and the settings; none without the application's
+    /// conditions.
+    fn view_of(&self, machine: &Machine) -> Option<View> {
+        let app = self.app()?;
+        let conditions = app.conditions()?;
+        let settings = app.sensor_settings().unwrap_or_default();
+        let unit = self
+            .imp()
+            .settings
+            .get()
+            .map(settings::temperature_unit)
+            .unwrap_or_default();
+        let gathered = conditions.gathered();
+        let feed = conditions.sensor_feed();
+        let feed = feed.lock().unwrap_or_else(PoisonError::into_inner);
+        let sensors = feed.latest().and_then(|sample| sample.sensors.value());
+        Some(model::hardware_view(&Input {
+            snapshot: &machine.snapshot,
+            map: &machine.map,
+            sensors,
+            settings: &settings,
+            unit,
+            power_saver: gathered.power_saver,
+            serials: self.serials(),
+            version: config::VERSION,
+        }))
     }
 
     /// Draws the view again from the machine, the last sample and the settings, while it is
@@ -414,29 +443,10 @@ impl HardwareView {
         let Some(machine) = self.machine(&source) else {
             return;
         };
-        let imp = self.imp();
-        let settings = app.sensor_settings().unwrap_or_default();
-        let unit = imp
-            .settings
-            .get()
-            .map(settings::temperature_unit)
-            .unwrap_or_default();
-        let gathered = conditions.gathered();
-        let feed = conditions.sensor_feed();
-        let view = {
-            let feed = feed.lock().unwrap_or_else(PoisonError::into_inner);
-            let sensors = feed.latest().and_then(|sample| sample.sensors.value());
-            model::hardware_view(&Input {
-                snapshot: &machine.snapshot,
-                map: &machine.map,
-                sensors,
-                settings: &settings,
-                unit,
-                power_saver: gathered.power_saver,
-                serials: self.serials(),
-                version: config::VERSION,
-            })
+        let Some(view) = self.view_of(&machine) else {
+            return;
         };
+        let imp = self.imp();
         let shape = shape(&view);
         if imp.shape.borrow().as_ref() == Some(&shape) {
             self.update_values(&view);
@@ -686,7 +696,10 @@ fn collect_property_rows(widget: &gtk::Widget, found: &mut Vec<adw::ActionRow>) 
 
 /// A property row of `row`.
 fn value_row(row: &Row) -> adw::ActionRow {
-    property_row(&row.label, &row.value.text, row.value.placeholder)
+    let widget = property_row(&row.label, &row.value.text, row.value.placeholder);
+    // Every value can be selected and copied, also those the copied text leaves out.
+    widget.set_subtitle_selectable(true);
+    widget
 }
 
 /// Sets the value of a property row.

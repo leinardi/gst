@@ -345,10 +345,11 @@ fn the_hardware_view_copies_its_text(app: &Application, window: &Window) {
         clipboard_text(window)
     };
     let hidden = copy(false);
-    assert!(hidden.starts_with("Processor\n  13th Gen Intel(R) Core(TM) i7-13700H\n"));
-    assert!(!hidden.contains(", serial "), "{hidden}");
+    assert!(hidden.starts_with("Processor\n  Name: 13th Gen Intel(R) Core(TM) i7-13700H\n"));
+    assert!(hidden.contains("    Serial number: Hidden\n"), "{hidden}");
     let shown = copy(true);
-    assert!(shown.contains(", serial "), "{shown}");
+    assert!(!shown.contains("Serial number: Hidden"), "{shown}");
+    assert!(shown.contains("    Serial number: "), "{shown}");
     view.set_serials_shown(false);
 }
 

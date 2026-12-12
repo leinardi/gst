@@ -20,112 +20,469 @@ use crate::demo::Machine;
 
 /// The text of machine A.
 const DESKTOP: &str = r"Processor
-  AMD Ryzen 9 5950X 16-Core Processor
-  AuthenticAMD, Family 25, model 33, stepping 2
-  1 package, 16 cores, 32 threads
-  Features: SSE2 yes, AVX2 yes, FMA yes, AVX-512 no
-  All 140 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip pku ospke vaes vpclmulqdq rdpid overflow_recov succor smca fsrm debug_swap
+  Name: AMD Ryzen 9 5950X 16-Core Processor
+  Vendor and model: AuthenticAMD · Family 25, model 33, stepping 2
+  Packages, cores and threads: 1 package, 16 cores, 32 threads
+  Kinds of cores: One kind of core
+  Clock range, all cores: 0.58 to 5.09 GHz
+  Preference ranking of the cores: From 236 (cores 0 and 3) down to 166
+  Microcode: 0xa201213
+  Frequency driver and power mode: amd-pstate-epp
+  Configured power limits: Not readable on AMD processors
+  Test variant on this processor: AVX2 workers
+
+Structure
+  Core complex 1: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+  Core complex 2: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+
+Instruction Sets
+  SSE2: Available
+  AVX2: Available
+  FMA: Available
+  AVX-512: Not on this processor
+  All 140 features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip pku ospke vaes vpclmulqdq rdpid overflow_recov succor smca fsrm debug_swap
+  Vulnerability Mitigations: Mitigated: 6 · Not affected: 13 · Vulnerable: 0
+    Gather data sampling: Not affected
+    GhostWrite: Not affected
+    Indirect target selection: Not affected
+    iTLB multihit: Not affected
+    L1TF: Not affected
+    MDS: Not affected
+    Meltdown: Not affected
+    MMIO stale data: Not affected
+    Old microcode: Not affected
+    Register file data sampling: Not affected
+    Retbleed: Not affected
+    Speculative return stack overflow: Mitigation: Safe RET
+    Speculative store bypass: Mitigation: Speculative Store Bypass disabled via prctl
+    Spectre v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+    Spectre v2: Mitigation: Retpolines; IBPB: conditional; IBRS_FW; STIBP: always-on; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected
+    SRBDS: Not affected
+    Transient scheduler attacks: Mitigation: Clear CPU buffers
+    TSX asynchronous abort: Not affected
+    VMScape: Mitigation: IBPB before exit to userspace
 
 Memory
-  60.7 GiB total, 26.1 GiB available, swap 16.0 GiB
-  DIMM_A1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
-  DIMM_A2: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
-  DIMM_B1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
-  DIMM_B2: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
+  Total: 60.7 GiB
+  Available: 26.1 GiB
+  Swap: 16.0 GiB
+  Reports memory errors to the system: No: this machine does not report memory errors to the system
+
+Slots
+  4 of 4 slots filled, from the firmware’s description of the machine
+  DIMM_A1: 16 GiB DDR4
+  DIMM_A2: 16 GiB DDR4
+  DIMM_B1: 16 GiB DDR4
+  DIMM_B2: 16 GiB DDR4
+
+Modules
+  DIMM_A1 · 16 GiB DDR4: 3600 MT/s · Crucial Technology BLM16G40C18U4B.M8FB1
+    Form factor: DIMM
+    Configured speed: 3600 MT/s, the only setting in use that is known
+    Manufacturer: Crucial Technology
+    Part number: BLM16G40C18U4B.M8FB1
+    Rank: Single rank
+    Temperature: 36.0 °C (sensor temp1, no limit)
+    Serial number: Hidden
+    Memory chips: Micron Technology
+    Standard timings, DDR4-2666: 19-19-19-43 at 1.20 V
+    Standard timings, DDR4-2400: 18-18-18-39 at 1.20 V
+    Standard timings, DDR4-2133: 16-16-16-35 at 1.20 V
+    XMP profile 1: DDR4-4000, 18-19-19-39 at 1.35 V
+  DIMM_A2 · 16 GiB DDR4: 3600 MT/s · Crucial Technology BLM16G40C18U4B.M8FB1
+    Form factor: DIMM
+    Configured speed: 3600 MT/s, the only setting in use that is known
+    Manufacturer: Crucial Technology
+    Part number: BLM16G40C18U4B.M8FB1
+    Rank: Single rank
+    Temperature: 36.2 °C (sensor temp1, no limit)
+    Serial number: Hidden
+    Memory chips: Micron Technology
+    Standard timings, DDR4-2666: 19-19-19-43 at 1.20 V
+    Standard timings, DDR4-2400: 18-18-18-39 at 1.20 V
+    Standard timings, DDR4-2133: 16-16-16-35 at 1.20 V
+    XMP profile 1: DDR4-4000, 18-19-19-39 at 1.35 V
+  DIMM_B1 · 16 GiB DDR4: 3600 MT/s · Crucial Technology BLM16G40C18U4B.M8FB1
+    Form factor: DIMM
+    Configured speed: 3600 MT/s, the only setting in use that is known
+    Manufacturer: Crucial Technology
+    Part number: BLM16G40C18U4B.M8FB1
+    Rank: Single rank
+    Temperature: 34.8 °C (sensor temp1, no limit)
+    Serial number: Hidden
+    Memory chips: Micron Technology
+    Standard timings, DDR4-2666: 19-19-19-43 at 1.20 V
+    Standard timings, DDR4-2400: 18-18-18-39 at 1.20 V
+    Standard timings, DDR4-2133: 16-16-16-35 at 1.20 V
+    XMP profile 1: DDR4-4000, 18-19-19-39 at 1.35 V
+  DIMM_B2 · 16 GiB DDR4: 3600 MT/s · Crucial Technology BLM16G40C18U4B.M8FB1
+    Form factor: DIMM
+    Configured speed: 3600 MT/s, the only setting in use that is known
+    Manufacturer: Crucial Technology
+    Part number: BLM16G40C18U4B.M8FB1
+    Rank: Single rank
+    Temperature: 34.2 °C (sensor temp1, no limit)
+    Serial number: Hidden
+    Memory chips: Micron Technology
+    Standard timings, DDR4-2666: 19-19-19-43 at 1.20 V
+    Standard timings, DDR4-2400: 18-18-18-39 at 1.20 V
+    Standard timings, DDR4-2133: 16-16-16-35 at 1.20 V
+    XMP profile 1: DDR4-4000, 18-19-19-39 at 1.35 V
 
 Machine
-  ASUS System Product Name
+  Vendor: ASUS
+  Product: System Product Name (a placeholder from the firmware)
   Board: ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO
   Firmware: American Megatrends Inc. · 5901 · 2025-10-03
-  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic";
+  System: Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  Graphics: AMD graphics (amdgpu)
+  Drives: Samsung SSD 990 PRO 4TB, CT2000MX500SSD1, Samsung SSD 840, SanDisk SDSSDH32
+  Versions: GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0";
 
 /// The text of machine B.
 const HYBRID_LAPTOP: &str = r"Processor
-  13th Gen Intel(R) Core(TM) i7-13700H
-  GenuineIntel, Family 6, model 186, stepping 2
-  1 package, 14 cores, 20 threads
-  Features: SSE2 yes, AVX2 yes, FMA yes, AVX-512 no
-  All 138 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities
+  Name: 13th Gen Intel(R) Core(TM) i7-13700H
+  Vendor and model: GenuineIntel · Family 6, model 186, stepping 2
+  Packages, cores and threads: 1 package, 14 cores, 20 threads
+  Kinds of cores: 6 performance cores (2 threads each), 8 efficiency cores
+  Clock range, performance cores: 0.40 to 5.00 GHz
+  Clock range, efficiency cores: 0.40 to 3.70 GHz
+  Preference ranking of the cores: Performance cores first (64 to 61), efficiency cores 37
+  Microcode: 0x6134
+  Frequency driver and power mode: intel_pstate
+  Configured power limits: Long term 45 W
+  Test variant on this processor: AVX2 workers
+
+Structure
+  Performance cores: L2 1.25 MiB per core, 6 cores
+  Efficiency cluster 1: L2 2 MiB shared, 4 cores
+  Efficiency cluster 2: L2 2 MiB shared, 4 cores
+
+Instruction Sets
+  SSE2: Available
+  AVX2: Available
+  FMA: Available
+  AVX-512: Not on this processor
+  All 138 features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf tsc_known_freq pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb ssbd ibrs ibpb stibp ibrs_enhanced tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid rdseed adx smap clflushopt clwb intel_pt sha_ni xsaveopt xsavec xgetbv1 xsaves split_lock_detect user_shstk avx_vnni dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp hwp_pkg_req hfi vnmi umip pku ospke waitpkg gfni vaes vpclmulqdq rdpid movdiri movdir64b fsrm md_clear serialize arch_lbr ibt flush_l1d arch_capabilities
+  Vulnerability Mitigations: Mitigated: 5 · Not affected: 14 · Vulnerable: 0
+    Gather data sampling: Not affected
+    GhostWrite: Not affected
+    Indirect target selection: Not affected
+    iTLB multihit: Not affected
+    L1TF: Not affected
+    MDS: Not affected
+    Meltdown: Not affected
+    MMIO stale data: Not affected
+    Old microcode: Not affected
+    Register file data sampling: Mitigation: Clear Register File
+    Retbleed: Not affected
+    Speculative return stack overflow: Not affected
+    Speculative store bypass: Mitigation: Speculative Store Bypass disabled via prctl
+    Spectre v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+    Spectre v2: Mitigation: Enhanced / Automatic IBRS; IBPB: conditional; PBRSB-eIBRS: SW sequence; BHI: BHI_DIS_S
+    SRBDS: Not affected
+    Transient scheduler attacks: Not affected
+    TSX asynchronous abort: Not affected
+    VMScape: Mitigation: IBPB before exit to userspace
 
 Memory
-  61.5 GiB total, 59.0 GiB available, swap none
-  Controller0-ChannelA-DIMM0: 32 GiB DDR5 SO-DIMM, 4800 MT/s, Samsung M425R4GA3BB0-CQKOL
-  Controller1-ChannelA-DIMM0: 32 GiB DDR5 SO-DIMM, 4800 MT/s, Samsung M425R4GA3BB0-CQKOL
+  Total: 61.5 GiB
+  Available: 59.0 GiB
+  Swap: None
+  Reports memory errors to the system: Yes, through Intel_client_SoC MC#0. Count: 0
+
+Slots
+  2 of 2 slots filled, from the firmware’s description of the machine
+  Controller0-ChannelA-DIMM0: 32 GiB DDR5
+  Controller1-ChannelA-DIMM0: 32 GiB DDR5
+
+Modules
+  Controller0-ChannelA-DIMM0 · 32 GiB DDR5: 4800 MT/s · Samsung M425R4GA3BB0-CQKOL
+    Form factor: SO-DIMM
+    Configured speed: 4800 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M425R4GA3BB0-CQKOL
+    Rank: Dual rank
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  Controller1-ChannelA-DIMM0 · 32 GiB DDR5: 4800 MT/s · Samsung M425R4GA3BB0-CQKOL
+    Form factor: SO-DIMM
+    Configured speed: 4800 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M425R4GA3BB0-CQKOL
+    Rank: Dual rank
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
 
 Machine
-  TUXEDO TUXEDO InfinityBook Pro Gen8 (MK1)
+  Vendor: TUXEDO
+  Product: TUXEDO InfinityBook Pro Gen8 (MK1)
   Board: NB02 PH4PRX1_PH6PRX1
   Firmware: American Megatrends International, LLC. · N.1.10A04 · 2023-07-11
-  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic";
+  System: Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  Graphics: Intel graphics (i915)
+  Drives: Samsung SSD 990 PRO 2TB
+  Versions: GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0";
 
 /// The text of machine C.
 const OLDER_LAPTOP: &str = r"Processor
-  Intel(R) Core(TM) i7-6600U CPU @ 2.60GHz
-  GenuineIntel, Family 6, model 78, stepping 3
-  1 package, 2 cores, 4 threads
-  Features: SSE2 yes, AVX2 yes, FMA yes, AVX-512 no
-  All 117 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid mpx rdseed adx smap clflushopt intel_pt xsaveopt xsavec xgetbv1 xsaves dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp vnmi md_clear flush_l1d arch_capabilities
+  Name: Intel(R) Core(TM) i7-6600U CPU @ 2.60GHz
+  Vendor and model: GenuineIntel · Family 6, model 78, stepping 3
+  Packages, cores and threads: 1 package, 2 cores, 4 threads
+  Kinds of cores: One kind of core
+  Clock range, all cores: 0.40 to 3.40 GHz
+  Preference ranking of the cores: The system does not rank these cores
+  Microcode: 0xf0
+  Frequency driver and power mode: intel_pstate
+  Configured power limits: 15 W long term, 25 W for the first 32 s
+  Test variant on this processor: AVX2 workers
+
+Structure
+  All cores: L3 4 MiB shared · L2 256 KiB per core, 2 cores
+
+Instruction Sets
+  SSE2: Available
+  AVX2: Available
+  FMA: Available
+  AVX-512: Not on this processor
+  All 117 features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush dts acpi mmx fxsr sse sse2 ss ht tm pbe syscall nx pdpe1gb rdtscp lm constant_tsc art arch_perfmon pebs bts rep_good nopl xtopology nonstop_tsc cpuid aperfmperf pni pclmulqdq dtes64 monitor ds_cpl vmx smx est tm2 ssse3 sdbg fma cx16 xtpr pdcm pcid sse4_1 sse4_2 x2apic movbe popcnt tsc_deadline_timer aes xsave avx f16c rdrand lahf_lm abm 3dnowprefetch cpuid_fault epb pti ssbd ibrs ibpb stibp tpr_shadow flexpriority ept vpid ept_ad fsgsbase tsc_adjust bmi1 avx2 smep bmi2 erms invpcid mpx rdseed adx smap clflushopt intel_pt xsaveopt xsavec xgetbv1 xsaves dtherm ida arat pln pts hwp hwp_notify hwp_act_window hwp_epp vnmi md_clear flush_l1d arch_capabilities
+  Vulnerability Mitigations: Mitigated: 10 · Not affected: 2 · Vulnerable: 1
+    Gather data sampling: Vulnerable: No microcode
+    iTLB multihit: KVM: Mitigation: VMX disabled
+    L1TF: Mitigation: PTE Inversion; VMX: conditional cache flushes, SMT vulnerable
+    MDS: Mitigation: Clear CPU buffers; SMT vulnerable
+    Meltdown: Mitigation: PTI
+    MMIO stale data: Mitigation: Clear CPU buffers; SMT vulnerable
+    Register file data sampling: Not affected
+    Retbleed: Mitigation: IBRS
+    Speculative return stack overflow: Not affected
+    Speculative store bypass: Mitigation: Speculative Store Bypass disabled via prctl
+    Spectre v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+    Spectre v2: Mitigation: IBRS; IBPB: conditional; STIBP: conditional; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected
+    SRBDS: Mitigation: Microcode
+    TSX asynchronous abort: Mitigation: TSX disabled
 
 Memory
-  31.2 GiB total, 28.7 GiB available, swap 2.0 GiB
-  DIMM A: 16 GiB DDR4 SO-DIMM, 2133 MT/s, 04CD000080CE F4-2400C16-16GRS
-  DIMM B: 16 GiB DDR4 SO-DIMM, 2133 MT/s, 04CD000080CE F4-2400C16-16GRS
+  Total: 31.2 GiB
+  Available: 28.7 GiB
+  Swap: 2.0 GiB
+  Reports memory errors to the system: No: this machine does not report memory errors to the system
+
+Slots
+  2 of 2 slots filled, from the firmware’s description of the machine
+  DIMM A: 16 GiB DDR4
+  DIMM B: 16 GiB DDR4
+
+Modules
+  DIMM A · 16 GiB DDR4: 2133 MT/s · 04CD000080CE F4-2400C16-16GRS
+    Form factor: SO-DIMM
+    Configured speed: 2133 MT/s, the only setting in use that is known
+    Manufacturer: 04CD000080CE
+    Part number: F4-2400C16-16GRS
+    Rank: Single rank
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  DIMM B · 16 GiB DDR4: 2133 MT/s · 04CD000080CE F4-2400C16-16GRS
+    Form factor: SO-DIMM
+    Configured speed: 2133 MT/s, the only setting in use that is known
+    Manufacturer: 04CD000080CE
+    Part number: F4-2400C16-16GRS
+    Rank: Single rank
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
 
 Machine
-  Dell Inc. Latitude 7480
+  Vendor: Dell Inc.
+  Product: Latitude 7480
   Board: Dell Inc. 00F6D3
   Firmware: Dell Inc. · 1.24.1 · 2021-12-15
-  Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic";
+  System: Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic
+  Graphics: Intel graphics (i915)
+  Drives: Micron 1100 SATA
+  Versions: GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0";
 
 /// The text of machine D.
 const WORKSTATION: &str = r"Processor
-  AMD EPYC 7543 32-Core Processor
-  AuthenticAMD, Family 25, model 1, stepping 1
-  2 packages, 64 cores, 128 threads
-  Features: SSE2 yes, AVX2 yes, FMA yes, AVX-512 no
-  All 106 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 invpcid_single hw_pstate ssbd mba ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc
+  Name: AMD EPYC 7543 32-Core Processor
+  Vendor and model: AuthenticAMD · Family 25, model 1, stepping 1
+  Packages, cores and threads: 2 packages, 64 cores, 128 threads
+  Kinds of cores: One kind of core
+  Clock range, all cores: 1.50 to 3.70 GHz
+  Preference ranking of the cores: The system does not rank these cores
+  Microcode: 0xa0011d5
+  Frequency driver and power mode: acpi-cpufreq
+  Configured power limits: Not readable on AMD processors
+  Test variant on this processor: AVX2 workers
+
+Structure
+  Package 0
+    Core complex 1: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+    Core complex 2: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+    Core complex 3: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+    Core complex 4: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+  Package 1
+    Core complex 5: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+    Core complex 6: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+    Core complex 7: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+    Core complex 8: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+
+Instruction Sets
+  SSE2: Available
+  AVX2: Available
+  FMA: Available
+  AVX-512: Not on this processor
+  All 106 features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 pcid sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 invpcid_single hw_pstate ssbd mba ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc
 
 Memory
-  256 GiB total, 241 GiB available, swap 8.0 GiB
-  P1-DIMMA1: 32 GiB DDR4 RDIMM, 3200 MT/s, Samsung M393A4K40DB3-CWE
+  Total: 256 GiB
+  Available: 241 GiB
+  Swap: 8.0 GiB
+  Reports memory errors to the system: Yes, through amd64_edac. Count: 0
+
+Slots
+  8 of 16 slots filled, from the firmware’s description of the machine
+  P1-DIMMA1: 32 GiB DDR4
   P1-DIMMB1: empty
-  P1-DIMMC1: 32 GiB DDR4 RDIMM, 3200 MT/s, Samsung M393A4K40DB3-CWE
+  P1-DIMMC1: 32 GiB DDR4
   P1-DIMMD1: empty
-  P1-DIMME1: 32 GiB DDR4 RDIMM, 3200 MT/s, Samsung M393A4K40DB3-CWE
+  P1-DIMME1: 32 GiB DDR4
   P1-DIMMF1: empty
-  P1-DIMMG1: 32 GiB DDR4 RDIMM, 3200 MT/s, Samsung M393A4K40DB3-CWE
+  P1-DIMMG1: 32 GiB DDR4
   P1-DIMMH1: empty
-  P2-DIMMA1: 32 GiB DDR4 RDIMM, 3200 MT/s, Samsung M393A4K40DB3-CWE
+  P2-DIMMA1: 32 GiB DDR4
   P2-DIMMB1: empty
-  P2-DIMMC1: 32 GiB DDR4 RDIMM, 3200 MT/s, Samsung M393A4K40DB3-CWE
+  P2-DIMMC1: 32 GiB DDR4
   P2-DIMMD1: empty
-  P2-DIMME1: 32 GiB DDR4 RDIMM, 3200 MT/s, Samsung M393A4K40DB3-CWE
+  P2-DIMME1: 32 GiB DDR4
   P2-DIMMF1: empty
-  P2-DIMMG1: 32 GiB DDR4 RDIMM, 3200 MT/s, Samsung M393A4K40DB3-CWE
+  P2-DIMMG1: 32 GiB DDR4
   P2-DIMMH1: empty
 
+Modules
+  P1-DIMMA1 · 32 GiB DDR4: 3200 MT/s · Samsung M393A4K40DB3-CWE
+    Form factor: RDIMM
+    Configured speed: 3200 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M393A4K40DB3-CWE
+    Rank: Dual rank, registered
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  P1-DIMMC1 · 32 GiB DDR4: 3200 MT/s · Samsung M393A4K40DB3-CWE
+    Form factor: RDIMM
+    Configured speed: 3200 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M393A4K40DB3-CWE
+    Rank: Dual rank, registered
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  P1-DIMME1 · 32 GiB DDR4: 3200 MT/s · Samsung M393A4K40DB3-CWE
+    Form factor: RDIMM
+    Configured speed: 3200 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M393A4K40DB3-CWE
+    Rank: Dual rank, registered
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  P1-DIMMG1 · 32 GiB DDR4: 3200 MT/s · Samsung M393A4K40DB3-CWE
+    Form factor: RDIMM
+    Configured speed: 3200 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M393A4K40DB3-CWE
+    Rank: Dual rank, registered
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  P2-DIMMA1 · 32 GiB DDR4: 3200 MT/s · Samsung M393A4K40DB3-CWE
+    Form factor: RDIMM
+    Configured speed: 3200 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M393A4K40DB3-CWE
+    Rank: Dual rank, registered
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  P2-DIMMC1 · 32 GiB DDR4: 3200 MT/s · Samsung M393A4K40DB3-CWE
+    Form factor: RDIMM
+    Configured speed: 3200 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M393A4K40DB3-CWE
+    Rank: Dual rank, registered
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  P2-DIMME1 · 32 GiB DDR4: 3200 MT/s · Samsung M393A4K40DB3-CWE
+    Form factor: RDIMM
+    Configured speed: 3200 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M393A4K40DB3-CWE
+    Rank: Dual rank, registered
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+  P2-DIMMG1 · 32 GiB DDR4: 3200 MT/s · Samsung M393A4K40DB3-CWE
+    Form factor: RDIMM
+    Configured speed: 3200 MT/s, the only setting in use that is known
+    Manufacturer: Samsung
+    Part number: M393A4K40DB3-CWE
+    Rank: Dual rank, registered
+    Temperature: This module has no sensor
+    Serial number: Hidden
+    Declared by the module (SPD): Not exposed by the kernel for these modules
+
 Machine
-  Supermicro AS -2024US-TRT
+  Vendor: Supermicro
+  Product: AS -2024US-TRT
   Board: Supermicro H12DSU-iN
   Firmware: American Megatrends International, LLC. · 2.8 · 2025-01-16
-  Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo";
+  System: Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
+  Versions: GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0";
 
 /// The text of machine E.
 const VIRTUAL: &str = r"Processor
-  QEMU Virtual CPU version 2.5+
-  AuthenticAMD, Family 15, model 107, stepping 1
-  1 package, 2 cores, 2 threads
-  Features: SSE2 yes, AVX2 no, FMA no, AVX-512 no
-  All 41 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 syscall nx lm rep_good nopl cpuid extd_apicid tsc_known_freq pni cx16 x2apic hypervisor lahf_lm cmp_legacy svm 3dnowprefetch vmmcall arat npt
+  Name: QEMU Virtual CPU version 2.5+
+  Vendor and model: AuthenticAMD · Family 15, model 107, stepping 1
+  Packages, cores and threads: 1 package, 2 cores, 2 threads
+  Kinds of cores: One kind of core
+  Clock range: Not exposed in this virtual machine
+  Preference ranking of the cores: The system does not rank these cores
+  Microcode: Not exposed in this virtual machine
+  Frequency driver and power mode: Not exposed in this virtual machine
+  Configured power limits: Not available in this virtual machine
+  Test variant on this processor: SSE2 workers. The diagnostic test needs AVX2.
+
+Structure
+  Virtual processors: Cache layout not exposed, 2 cores
+
+Instruction Sets
+  SSE2: Available
+  AVX2: Not on this processor
+  FMA: Not on this processor
+  AVX-512: Not on this processor
+  All 41 features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 syscall nx lm rep_good nopl cpuid extd_apicid tsc_known_freq pni cx16 x2apic hypervisor lahf_lm cmp_legacy svm 3dnowprefetch vmmcall arat npt
 
 Memory
-  4.0 GiB total, 2.9 GiB available, swap none
+  Total: 4.0 GiB
+  Available: 2.9 GiB
+  Swap: None
+  Reports memory errors to the system: Not available in this virtual machine
+
+Slots
+  The firmware of this virtual machine describes no memory modules.
 
 Machine
-  QEMU Standard PC (Q35 + ICH9, 2009)
-  Board: not described
+  Vendor: QEMU
+  Product: Standard PC (Q35 + ICH9, 2009)
+  Board: Not described by the firmware
   Firmware: SeaBIOS · 1.16.3-debian-1.16.3-2 · 2014-04-01
-  Ubuntu 24.04.3 LTS, kernel 6.17.0-demo";
+  System: Ubuntu 24.04.3 LTS, kernel 6.17.0-demo
+  Versions: GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0";
 
 /// The view of a demo machine.
 fn view_with(machine: Machine, settings: &SensorSettings, serials: Serials) -> HardwareView {
@@ -148,9 +505,11 @@ fn view_of(machine: Machine) -> HardwareView {
 }
 
 fn text_of(machine: Machine, serials: Serials) -> String {
-    let snapshot = machine.snapshot();
-    let map = MapFrame::new(&snapshot);
-    text(&snapshot, &map, serials)
+    let map = MapFrame::new(&machine.snapshot());
+    text(
+        &view_with(machine, &SensorSettings::default(), serials),
+        &map,
+    )
 }
 
 fn value<'view>(rows: &'view [Row], label: &str) -> &'view Value {
@@ -230,34 +589,70 @@ fn the_text_of_each_machine_is_the_documented_one() {
 }
 
 #[test]
-fn the_text_has_three_sections_and_no_trailing_line_break() {
+fn the_text_has_the_view_s_groups_and_no_trailing_line_break() {
     for machine in Machine::ALL {
         let text = text_of(machine, Serials::Hidden);
         assert!(!text.ends_with('\n'), "{machine:?}");
-        let sections: Vec<&str> = text.split("\n\n").collect();
-        assert_eq!(sections.len(), 3, "{machine:?}");
-        for (section, title) in sections.iter().zip(["Processor", "Memory", "Machine"]) {
-            let mut lines = section.lines();
-            assert_eq!(lines.next(), Some(title));
-            assert!(
-                lines.all(|line| line.starts_with("  ") && !line.starts_with("   ")),
-                "{machine:?} {title}"
-            );
+        let titles: Vec<&str> = text
+            .split("\n\n")
+            .map(|section| {
+                let mut lines = section.lines();
+                let title = lines.next().expect("a title");
+                assert!(
+                    lines.all(|line| line.starts_with("  ") && !line.starts_with("      ")),
+                    "{machine:?} {title}"
+                );
+                title
+            })
+            .collect();
+        let mut expected = vec![
+            "Processor",
+            "Structure",
+            "Instruction Sets",
+            "Memory",
+            "Slots",
+            "Modules",
+            "Machine",
+        ];
+        if machine == Machine::Virtual {
+            expected.retain(|title| *title != "Modules");
         }
+        assert_eq!(titles, expected, "{machine:?}");
     }
 }
 
 #[test]
-fn the_features_line_lists_every_flag_of_the_row() {
-    let view = view_of(Machine::Desktop);
-    let text = text_of(Machine::Desktop, Serials::Hidden);
-    let line = text
-        .lines()
-        .find(|line| line.starts_with("  All "))
-        .expect("a features line");
-    assert_eq!(view.instruction_sets.all_title, "All 140 features");
-    assert!(line.starts_with("  All 140 instruction-set features: fpu vme de pse tsc"));
-    assert!(line.ends_with(&view.instruction_sets.all));
+fn the_text_has_every_row_of_the_view() {
+    for machine in Machine::ALL {
+        let view = view_of(machine);
+        let text = text_of(machine, Serials::Hidden);
+        let mut rows: Vec<&Row> = view
+            .processor
+            .iter()
+            .chain(&view.memory)
+            .chain(&view.machine)
+            .collect();
+        if let Some((_, mitigations)) = &view.instruction_sets.mitigations {
+            rows.extend(mitigations);
+        }
+        if let Slots::Described { modules, .. } = &view.slots {
+            for module in modules {
+                rows.extend(&module.rows);
+                if let Declared::Rows(declared) = &module.declared {
+                    rows.extend(declared);
+                }
+            }
+        }
+        for row in rows {
+            let line = format!("{}: {}", row.label, row.value.text);
+            assert!(text.contains(&line), "{machine:?}: {line}");
+        }
+        let sets = &view.instruction_sets;
+        assert!(
+            text.contains(&format!("  {}: {}\n", sets.all_title, sets.all)),
+            "{machine:?}"
+        );
+    }
 }
 
 #[test]
@@ -265,8 +660,7 @@ fn no_private_value_is_in_the_text_while_the_serials_are_hidden() {
     let mut checked = 0;
     for machine in Machine::ALL {
         let snapshot = machine.snapshot();
-        let map = MapFrame::new(&snapshot);
-        let hidden = text(&snapshot, &map, Serials::Hidden);
+        let hidden = text_of(machine, Serials::Hidden);
         for value in private_values(&snapshot) {
             assert!(!hidden.contains(&value), "{machine:?}: {value}");
             checked += 1;
@@ -293,7 +687,10 @@ fn the_serials_are_in_the_text_and_the_view_only_while_shown() {
         Serials::Shown,
     );
     for (serial, module) in serials.iter().zip(modules(&view)) {
-        assert!(shown.contains(&format!(", serial {serial}")), "{serial}");
+        assert!(
+            shown.contains(&format!("Serial number: {serial}")),
+            "{serial}"
+        );
         assert_eq!(value(&module.rows, "Serial number").text, *serial);
     }
     for module in modules(&view_of(Machine::HybridLaptop)) {
@@ -507,7 +904,17 @@ fn no_private_value_of_this_machine_is_in_its_text() {
     use machine::Root;
     let snapshot = Snapshot::read(&Root::live("/"));
     let map = MapFrame::new(&snapshot);
-    let hidden = text(&snapshot, &map, Serials::Hidden);
+    let view = hardware_view(&Input {
+        snapshot: &snapshot,
+        map: &map,
+        sensors: None,
+        settings: &SensorSettings::default(),
+        unit: TemperatureUnit::Celsius,
+        power_saver: false,
+        serials: Serials::Hidden,
+        version: "1.0.0",
+    });
+    let hidden = text(&view, &map);
     let mut values = private_values(&snapshot);
     if let Ok(host) = std::fs::read_to_string("/proc/sys/kernel/hostname") {
         values.push(host.trim().to_owned());

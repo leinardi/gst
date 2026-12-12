@@ -35,8 +35,9 @@ use crate::{
     sensor_names::Named,
     sensor_settings::SensorSettings,
     words::{
+        cpu_map as cpu_map_words,
         format::{self, TemperatureUnit},
-        hardware::{self as words, ClockKind, Label, Missing, Ranking},
+        hardware::{self as words, ClockKind, Heading, Label, Missing, Ranking},
         kinds,
         run::map as map_words,
         sensors as sensor_words,
@@ -1114,101 +1115,88 @@ fn machine(input: &Input<'_>) -> Vec<Row> {
     rows
 }
 
-/// The text "Copy as Text" copies (ui.md, "Copy as Text"): no host name ever, and the serial
-/// numbers only when `serials` shows them. `gst hardware` prints it too.
-pub(crate) fn text(snapshot: &Snapshot, map: &MapFrame, serials: Serials) -> String {
-    let cpu = x86(snapshot);
-    let layout = &map.layout;
-    let mut processor = Vec::new();
-    if let Some(cpu) = cpu {
-        processor.push(cpu.name.clone());
-        processor.push(words::text_vendor_and_model(
-            &cpu.vendor,
-            cpu.family,
-            cpu.model,
-            cpu.stepping,
-        ));
-    }
-    processor.push(words::packages_cores_threads(
-        layout.packages.len() as u64,
-        layout.cores().count() as u64,
-        layout.cells().count() as u64,
-    ));
-    let has = |flag: &str| cpu.is_some_and(|cpu| cpu.flags.contains(flag));
-    let sets: Vec<(&str, bool)> = SETS.iter().map(|(name, flag)| (*name, has(flag))).collect();
-    processor.push(words::text_features(&sets));
-    if let Some(cpu) = cpu {
-        processor.push(words::text_all_features(&cpu.flags_in_order));
-    }
-    let info = snapshot.memory.info.value();
-    let mut memory = Vec::new();
-    if let Some(info) = info {
-        let swap = info
-            .swap_total_bytes
-            .filter(|swap| *swap > 0)
-            .map(format::size);
-        memory.push(words::text_memory(
-            &format::size(info.total_bytes),
-            &info
-                .available_bytes
-                .map_or_else(|| format::MISSING.to_owned(), format::size),
-            swap.as_deref(),
-        ));
-    }
-    for slot in described_slots(snapshot) {
-        let name = slot_name(slot);
-        memory.push(match &slot.module {
-            Some(module) => {
-                let first = [
-                    module_size(module),
-                    module_type(module),
-                    form_factor(module).unwrap_or_default(),
-                ]
-                .into_iter()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>()
-                .join(" ");
-                let parts: Vec<String> = [
-                    Some(first),
-                    module.configured_speed_mts.map(words::speed),
-                    Some(maker_and_part(module)),
-                ]
-                .into_iter()
-                .flatten()
-                .filter(|part| !part.is_empty())
-                .collect();
-                let serial = match serials {
-                    Serials::Hidden => None,
-                    Serials::Shown => module.serial.expose().clone(),
-                };
-                words::text_module(&name, &parts, serial.as_deref())
-            }
-            None => words::text_empty_slot(&name),
-        });
-    }
-    let dmi = &snapshot.system.dmi;
-    let mut machine = Vec::new();
-    let names: Vec<String> = [&dmi.sys_vendor, &dmi.product_name]
-        .into_iter()
-        .filter_map(firmware_text)
-        .map(|(text, _)| text)
+/// The text "Copy as Text" copies (ui.md, "Copy as Text"): every group of `view` in its order,
+/// each row as its label and its value, so the serial numbers only while the view shows them, and
+/// never the host name. `map` is the machine's, for the groups of cores.
+pub(crate) fn text(view: &HardwareView, map: &MapFrame) -> String {
+    let rows = |rows: &[Row], indent: &str| -> Vec<String> {
+        rows.iter()
+            .map(|row| format!("{indent}{}", words::text_row(&row.label, &row.value.text)))
+            .collect()
+    };
+    let mut sections = vec![
+        (
+            words::heading(Heading::Processor),
+            rows(&view.processor, ""),
+        ),
+        (words::structure().0, structure_text(map)),
+    ];
+    let sets = &view.instruction_sets;
+    let mut lines: Vec<String> = sets
+        .sets
+        .iter()
+        .map(|set| words::text_row(set.name, &words::instruction_set(set.available)))
         .collect();
-    if !names.is_empty() {
-        machine.push(names.join(" "));
+    lines.push(words::text_row(&sets.all_title, &sets.all));
+    if let Some((subtitle, mitigations)) = &sets.mitigations {
+        lines.push(words::text_row(&words::mitigations(), subtitle));
+        lines.extend(rows(mitigations, "  "));
     }
-    machine.push(words::text_board(board(dmi).as_deref()));
-    if let Some(firmware) = firmware(dmi) {
-        machine.push(words::text_firmware(&firmware));
+    sections.push((words::heading(Heading::InstructionSets), lines));
+    sections.push((words::heading(Heading::Memory), rows(&view.memory, "")));
+    match &view.slots {
+        Slots::Described {
+            caption,
+            tiles,
+            modules,
+        } => {
+            let mut lines = vec![caption.clone()];
+            lines.extend(tiles.iter().map(|tile| tile.tooltip.clone()));
+            sections.push((words::slots().0, lines));
+            let mut lines = Vec::new();
+            for module in modules {
+                lines.push(words::text_row(&module.title, &module.subtitle));
+                lines.extend(rows(&module.rows, "  "));
+                match &module.declared {
+                    Declared::Rows(declared) => lines.extend(rows(declared, "  ")),
+                    Declared::NotExposed(title, subtitle) => {
+                        lines.push(format!("  {}", words::text_row(title, subtitle)));
+                    }
+                }
+            }
+            if !lines.is_empty() {
+                sections.push((words::heading(Heading::Modules), lines));
+            }
+        }
+        Slots::None(note) => sections.push((words::slots().0, vec![note.clone()])),
     }
-    if let Some(system) = system(snapshot) {
-        machine.push(system);
+    sections.push((words::heading(Heading::Machine), rows(&view.machine, "")));
+    words::Text { sections }.render()
+}
+
+/// The card "Structure" in the copied text: a line per group of cores, under its package's title
+/// where the machine has more than one.
+fn structure_text(map: &MapFrame) -> Vec<String> {
+    let packages = &map.layout.packages;
+    let several = packages.len() > 1;
+    let mut lines = Vec::new();
+    for package in packages {
+        if several {
+            lines.push(cpu_map_words::package_title(package));
+        }
+        let indent = if several { "  " } else { "" };
+        for group in &package.groups {
+            lines.push(format!(
+                "{indent}{}",
+                words::text_group(
+                    &cpu_map_words::group_title(group),
+                    &cpu_map_words::group_caption(group),
+                    group.cores.len() as u64,
+                )
+            ));
+        }
     }
-    words::Text {
-        processor,
-        memory,
-        machine,
-    }
-    .render()
+    lines
 }
 
 #[cfg(test)]

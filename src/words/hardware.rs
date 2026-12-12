@@ -813,117 +813,49 @@ pub(crate) fn copied() -> String {
     gettextrs::gettext("Hardware information copied")
 }
 
-/// What "Copy as Text" copies, line by line.
+/// What "Copy as Text" copies: its sections, each a title and its lines.
 pub(crate) struct Text {
-    /// The processor's lines.
-    pub(crate) processor: Vec<String>,
-    /// The memory's lines.
-    pub(crate) memory: Vec<String>,
-    /// The machine's lines.
-    pub(crate) machine: Vec<String>,
+    /// The sections in the view's order; a line indented one level deeper starts with two spaces.
+    pub(crate) sections: Vec<(String, Vec<String>)>,
 }
 
 impl Text {
-    /// The text: three sections, a blank line between them, each line indented by two spaces
-    /// under its section's title, and no trailing line break.
+    /// The text: a blank line between the sections, each line indented by two spaces under its
+    /// section's title, and no trailing line break.
     pub(crate) fn render(&self) -> String {
-        [
-            (Heading::Processor, &self.processor),
-            (Heading::Memory, &self.memory),
-            (Heading::Machine, &self.machine),
-        ]
-        .iter()
-        .map(|(title, lines)| {
-            std::iter::once(heading(*title))
-                .chain(lines.iter().map(|line| format!("  {line}")))
-                .collect::<Vec<_>>()
-                .join("\n")
-        })
-        .collect::<Vec<_>>()
-        .join("\n\n")
+        self.sections
+            .iter()
+            .map(|(title, lines)| {
+                std::iter::once(title.clone())
+                    .chain(lines.iter().map(|line| format!("  {line}")))
+                    .collect::<Vec<_>>()
+                    .join("\n")
+            })
+            .collect::<Vec<_>>()
+            .join("\n\n")
     }
 }
 
-/// `AuthenticAMD, Family 25, model 33, stepping 0`, the text's second line.
-pub(crate) fn text_vendor_and_model(
-    vendor: &str,
-    family: u32,
-    model: u32,
-    stepping: Option<u32>,
-) -> String {
+/// A row in the copied text: "Microcode: 0x0a201210".
+pub(crate) fn text_row(label: &str, value: &str) -> String {
     gettext_f(
-        "{vendor}, {model}",
-        &[
-            ("vendor", vendor),
-            ("model", &family_model(family, model, stepping)),
-        ],
+        // Translators: a row of the Hardware view in the copied text, as in "Microcode: 0x0a201210".
+        "{label}: {value}",
+        &[("label", label), ("value", value)],
     )
 }
 
-/// "Features: SSE2 yes, AVX2 yes, FMA yes, AVX-512 no".
-pub(crate) fn text_features(sets: &[(&str, bool)]) -> String {
-    let sets: Vec<String> = sets
-        .iter()
-        .map(|(name, available)| {
-            if *available {
-                gettext_f("{set} yes", &[("set", name)])
-            } else {
-                gettext_f("{set} no", &[("set", name)])
-            }
-        })
-        .collect();
-    gettext_f("Features: {sets}", &[("sets", &sets.join(", "))])
-}
-
-/// "All 104 instruction-set features: fpu vme de …".
-pub(crate) fn text_all_features(flags: &[String]) -> String {
+/// A group of cores in the copied text: "Core complex 1: L3 32 MiB shared · L2 512 KiB per core,
+/// 8 cores".
+pub(crate) fn text_group(title: &str, caption: &str, cores: u64) -> String {
     ngettext_f(
-        "All {count} instruction-set feature: {flags}",
-        "All {count} instruction-set features: {flags}",
-        flags.len() as u64,
+        "{group}: {caches}, {count} core",
+        "{group}: {caches}, {count} cores",
+        cores,
         &[
-            ("count", &flags.len().to_string()),
-            ("flags", &flags.join(" ")),
+            ("group", title),
+            ("caches", caption),
+            ("count", &cores.to_string()),
         ],
     )
-}
-
-/// "64.0 GiB total, 34.2 GiB available, swap 16.0 GiB".
-pub(crate) fn text_memory(total: &str, available: &str, swap: Option<&str>) -> String {
-    let swap = swap.map_or_else(
-        || gettextrs::gettext("swap none"),
-        |swap| gettext_f("swap {size}", &[("size", swap)]),
-    );
-    gettext_f(
-        "{total} total, {available} available, {swap}",
-        &[("total", total), ("available", available), ("swap", &swap)],
-    )
-}
-
-/// `DIMM_A1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BL16G36C16U4B.M16FE1`, with
-/// ", serial {serial}" where it is shown.
-pub(crate) fn text_module(slot: &str, parts: &[String], serial: Option<&str>) -> String {
-    let mut line = format!("{slot}: {}", parts.join(", "));
-    if let Some(serial) = serial {
-        line.push_str(&gettext_f(", serial {serial}", &[("serial", serial)]));
-    }
-    line
-}
-
-/// `DIMM_A1: empty`.
-pub(crate) fn text_empty_slot(slot: &str) -> String {
-    gettext_f("{slot}: empty", &[("slot", slot)])
-}
-
-/// `Board: ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO`, or `Board: not described`.
-pub(crate) fn text_board(board: Option<&str>) -> String {
-    board.map_or_else(
-        || gettextrs::gettext("Board: not described"),
-        |board| gettext_f("Board: {board}", &[("board", board)]),
-    )
-}
-
-/// "Firmware: American Megatrends Inc. · 4603 · 2021-09-14".
-pub(crate) fn text_firmware(firmware: &str) -> String {
-    gettext_f("Firmware: {firmware}", &[("firmware", firmware)])
 }

@@ -3192,59 +3192,168 @@ A pill GtkButton "Copy as Text", centred at the end of the view. It, the header 
 main menu item all copy the same text to the clipboard and show the toast "Hardware information
 copied". Serial numbers are included only while "Show Serial Numbers" is on.
 
-The text has three sections separated by one empty line. Section titles start at the first column;
-every other line is indented by two spaces. There is no trailing line break.
+The text holds everything the view shows, in its order, so that a report can carry all of it;
+every value in the view can also be selected and copied on its own. Its sections are the view's
+groups and cards, separated by one empty line: "Processor", "Structure", "Instruction Sets",
+"Memory", "Slots", "Modules" (left out where no slot is filled) and "Machine". Section titles start
+at the first column, every other line is indented by two spaces, and the rows a row holds (the
+mitigations, a module's rows) by four. There is no trailing line break.
 
 ```text
 Processor
-  {name}
-  {vendor}, Family {f}, model {m}, stepping {s}
-  {packages, cores and threads}
-  Features: SSE2 {yes|no}, AVX2 {yes|no}, FMA {yes|no}, AVX-512 {yes|no}
-  All {n} instruction-set features: {every flag, separated by spaces}
+  {label}: {value}, one line per row of the group
+
+Structure
+  {group of cores}: {its caption}, {n} cores, under "{package title}" where there are several
+
+Instruction Sets
+  {set}: Available|Not on this processor, for SSE2, AVX2, FMA and AVX-512
+  All {n} features: {every flag, separated by spaces}
+  Vulnerability Mitigations: Mitigated: {a} · Not affected: {b} · Vulnerable: {c}
+    {vulnerability}: {the kernel's text}
 
 Memory
-  {total} total, {available} available, swap {size|none}
-  {slot name}: {size} GiB {type} {form factor}, {speed}, {manufacturer} {part number}[, serial {serial}]
-  {slot name}: empty
+  {label}: {value}, one line per row of the group
+
+Slots
+  {filled} of {total} slots filled, from the firmware’s description of the machine
+  {full slot name}: {size} GiB {type}|empty, as the tiles' tooltips
+
+Modules
+  {module title}: {module subtitle}
+    {label}: {value}, one line per row of the module, "Serial number: Hidden" while the switch is off
 
 Machine
-  {vendor} {product}
-  Board: {board|not described}
-  Firmware: {vendor} · {version} · {date}
-  {distribution}, kernel {kernel release}
+  {label}: {value}, one line per row of the group
 ```
 
-There is one slot line per slot the firmware describes, filled or empty, in the firmware's order and
-with the full slot name, and none on a machine without slots. The features line lists the same flags
-as the row under "All {n} features", on one line. The demo's machine A with serial numbers off, as
-the golden test of the view model checks it:
+A value that cannot be read is written as the phrase the view shows in its place. Where the
+firmware describes no slots (E), the section "Slots" holds the note that replaces the card. The
+demo's machine A with serial numbers off, as the golden test of the view model checks it:
 
 ```text
 Processor
-  AMD Ryzen 9 5950X 16-Core Processor
-  AuthenticAMD, Family 25, model 33, stepping 2
-  1 package, 16 cores, 32 threads
-  Features: SSE2 yes, AVX2 yes, FMA yes, AVX-512 no
-  All 140 instruction-set features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip pku ospke vaes vpclmulqdq rdpid overflow_recov succor smca fsrm debug_swap
+  Name: AMD Ryzen 9 5950X 16-Core Processor
+  Vendor and model: AuthenticAMD · Family 25, model 33, stepping 2
+  Packages, cores and threads: 1 package, 16 cores, 32 threads
+  Kinds of cores: One kind of core
+  Clock range, all cores: 0.58 to 5.09 GHz
+  Preference ranking of the cores: From 236 (cores 0 and 3) down to 166
+  Microcode: 0xa201213
+  Frequency driver and power mode: amd-pstate-epp
+  Configured power limits: Not readable on AMD processors
+  Test variant on this processor: AVX2 workers
+
+Structure
+  Core complex 1: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+  Core complex 2: L3 32 MiB shared · L2 512 KiB per core, 8 cores
+
+Instruction Sets
+  SSE2: Available
+  AVX2: Available
+  FMA: Available
+  AVX-512: Not on this processor
+  All 140 features: fpu vme de pse tsc msr pae mce cx8 apic sep mtrr pge mca cmov pat pse36 clflush mmx fxsr sse sse2 ht syscall nx mmxext fxsr_opt pdpe1gb rdtscp lm constant_tsc rep_good nopl xtopology nonstop_tsc cpuid extd_apicid aperfmperf rapl pni pclmulqdq monitor ssse3 fma cx16 sse4_1 sse4_2 x2apic movbe popcnt aes xsave avx f16c rdrand lahf_lm cmp_legacy svm extapic cr8_legacy abm sse4a misalignsse 3dnowprefetch osvw ibs skinit wdt tce topoext perfctr_core perfctr_nb bpext perfctr_llc mwaitx cpb cat_l3 cdp_l3 hw_pstate ssbd mba ibrs ibpb stibp vmmcall fsgsbase bmi1 avx2 smep bmi2 erms invpcid cqm rdt_a rdseed adx smap clflushopt clwb sha_ni xsaveopt xsavec xgetbv1 xsaves cqm_llc cqm_occup_llc cqm_mbm_total cqm_mbm_local user_shstk clzero irperf xsaveerptr rdpru wbnoinvd arat npt lbrv svm_lock nrip_save tsc_scale vmcb_clean flushbyasid decodeassists pausefilter pfthreshold avic v_vmsave_vmload vgif v_spec_ctrl umip pku ospke vaes vpclmulqdq rdpid overflow_recov succor smca fsrm debug_swap
+  Vulnerability Mitigations: Mitigated: 6 · Not affected: 13 · Vulnerable: 0
+    Gather data sampling: Not affected
+    GhostWrite: Not affected
+    Indirect target selection: Not affected
+    iTLB multihit: Not affected
+    L1TF: Not affected
+    MDS: Not affected
+    Meltdown: Not affected
+    MMIO stale data: Not affected
+    Old microcode: Not affected
+    Register file data sampling: Not affected
+    Retbleed: Not affected
+    Speculative return stack overflow: Mitigation: Safe RET
+    Speculative store bypass: Mitigation: Speculative Store Bypass disabled via prctl
+    Spectre v1: Mitigation: usercopy/swapgs barriers and __user pointer sanitization
+    Spectre v2: Mitigation: Retpolines; IBPB: conditional; IBRS_FW; STIBP: always-on; RSB filling; PBRSB-eIBRS: Not affected; BHI: Not affected
+    SRBDS: Not affected
+    Transient scheduler attacks: Mitigation: Clear CPU buffers
+    TSX asynchronous abort: Not affected
+    VMScape: Mitigation: IBPB before exit to userspace
 
 Memory
-  60.7 GiB total, 26.1 GiB available, swap 16.0 GiB
-  DIMM_A1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
-  DIMM_A2: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
-  DIMM_B1: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
-  DIMM_B2: 16 GiB DDR4 DIMM, 3600 MT/s, Crucial Technology BLM16G40C18U4B.M8FB1
+  Total: 60.7 GiB
+  Available: 26.1 GiB
+  Swap: 16.0 GiB
+  Reports memory errors to the system: No: this machine does not report memory errors to the system
+
+Slots
+  4 of 4 slots filled, from the firmware’s description of the machine
+  DIMM_A1: 16 GiB DDR4
+  DIMM_A2: 16 GiB DDR4
+  DIMM_B1: 16 GiB DDR4
+  DIMM_B2: 16 GiB DDR4
+
+Modules
+  DIMM_A1 · 16 GiB DDR4: 3600 MT/s · Crucial Technology BLM16G40C18U4B.M8FB1
+    Form factor: DIMM
+    Configured speed: 3600 MT/s, the only setting in use that is known
+    Manufacturer: Crucial Technology
+    Part number: BLM16G40C18U4B.M8FB1
+    Rank: Single rank
+    Temperature: 36.0 °C (sensor temp1, no limit)
+    Serial number: Hidden
+    Memory chips: Micron Technology
+    Standard timings, DDR4-2666: 19-19-19-43 at 1.20 V
+    Standard timings, DDR4-2400: 18-18-18-39 at 1.20 V
+    Standard timings, DDR4-2133: 16-16-16-35 at 1.20 V
+    XMP profile 1: DDR4-4000, 18-19-19-39 at 1.35 V
+  DIMM_A2 · 16 GiB DDR4: 3600 MT/s · Crucial Technology BLM16G40C18U4B.M8FB1
+    Form factor: DIMM
+    Configured speed: 3600 MT/s, the only setting in use that is known
+    Manufacturer: Crucial Technology
+    Part number: BLM16G40C18U4B.M8FB1
+    Rank: Single rank
+    Temperature: 36.2 °C (sensor temp1, no limit)
+    Serial number: Hidden
+    Memory chips: Micron Technology
+    Standard timings, DDR4-2666: 19-19-19-43 at 1.20 V
+    Standard timings, DDR4-2400: 18-18-18-39 at 1.20 V
+    Standard timings, DDR4-2133: 16-16-16-35 at 1.20 V
+    XMP profile 1: DDR4-4000, 18-19-19-39 at 1.35 V
+  DIMM_B1 · 16 GiB DDR4: 3600 MT/s · Crucial Technology BLM16G40C18U4B.M8FB1
+    Form factor: DIMM
+    Configured speed: 3600 MT/s, the only setting in use that is known
+    Manufacturer: Crucial Technology
+    Part number: BLM16G40C18U4B.M8FB1
+    Rank: Single rank
+    Temperature: 34.8 °C (sensor temp1, no limit)
+    Serial number: Hidden
+    Memory chips: Micron Technology
+    Standard timings, DDR4-2666: 19-19-19-43 at 1.20 V
+    Standard timings, DDR4-2400: 18-18-18-39 at 1.20 V
+    Standard timings, DDR4-2133: 16-16-16-35 at 1.20 V
+    XMP profile 1: DDR4-4000, 18-19-19-39 at 1.35 V
+  DIMM_B2 · 16 GiB DDR4: 3600 MT/s · Crucial Technology BLM16G40C18U4B.M8FB1
+    Form factor: DIMM
+    Configured speed: 3600 MT/s, the only setting in use that is known
+    Manufacturer: Crucial Technology
+    Part number: BLM16G40C18U4B.M8FB1
+    Rank: Single rank
+    Temperature: 34.2 °C (sensor temp1, no limit)
+    Serial number: Hidden
+    Memory chips: Micron Technology
+    Standard timings, DDR4-2666: 19-19-19-43 at 1.20 V
+    Standard timings, DDR4-2400: 18-18-18-39 at 1.20 V
+    Standard timings, DDR4-2133: 16-16-16-35 at 1.20 V
+    XMP profile 1: DDR4-4000, 18-19-19-39 at 1.35 V
 
 Machine
-  ASUS System Product Name
+  Vendor: ASUS
+  Product: System Product Name (a placeholder from the firmware)
   Board: ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO
   Firmware: American Megatrends Inc. · 5901 · 2025-10-03
-  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  System: Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  Graphics: AMD graphics (amdgpu)
+  Drives: Samsung SSD 990 PRO 4TB, CT2000MX500SSD1, Samsung SSD 840, SanDisk SDSSDH32
+  Versions: GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0
 ```
 
-With serial numbers on, a filled slot line ends with ", serial E1A4C3F2". Other cases: an empty slot
-reads " P1-DIMMB1: empty" (D); B and E write "swap none"; E has no slot lines and writes " Board:
-not described".
+With serial numbers on, a module's row reads "Serial number: E1A4C3F2".
 
 (Main 194, 1716-1730, 2186, 2371, 2393, 2401)
 
