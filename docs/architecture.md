@@ -620,13 +620,31 @@ and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/g
 | `journal.jsonl` | `RunEvent`s, one per line: phases, steps of a sequence, turns of cores, errors, throttling, safety stops, and a progress checkpoint every few seconds | Appended; flushed to disk at every error and at every checkpoint |
 | `samples.csv` | One line per second, columns declared in the first line | Appended; flushed every few seconds |
 | `result.json` | Verdict, per step for a sequence, and the summary shown in the history list | Once, at the end |
+| `private.json` | The host name and each memory module's slot and serial number (`RunPrivate`), mode 0600 | Once, at the start |
+| `live.lock`, `writer.lock` | Held by the live run, and by the writer until its last write | Created at the start |
 
 A directory without `result.json` that no live run owns is an interrupted run: its journal says what
 was running when it ended. Progress is recorded as checkpoints, not per report, so that eight hours
 on 32 CPUs stay a few megabytes.
 
 `engine::record` writes and reads it. The directory is `runs/<start in Unix milliseconds>`
-(`gst-devel` instead of `gst` for the development build), with `live.lock` beside the files.
+(`gst-devel` instead of `gst` for the development build), with `live.lock` and `writer.lock`
+beside the files.
+
+`run.json` holds no private value. `private.json` keeps the values a shared result may name, as
+they were when the run started: the host name (`/proc/sys/kernel/hostname`, read into the
+snapshot as a `Private` that is never serialised) and each module's slot and serial number, so
+that a result shared after a failing module was swapped names the module that was tested.
+`RunPrivate::of` is the one function of `engine` that reads a `Private` value (the
+`private_values` meta-test). A record without it (one written before M6b) has no serial numbers
+and no host name to share. `run.json` also keeps the run's `definition` (`Definition`: every
+step's test with its options as chosen, the CPU choice, the requested memory, and what a failed
+step does), the input a new start plans from ("Run Again"), since the setup cannot rebuild it; a
+record without one, or with one that does not check out as `engine::test` checks a test, reads it
+as none and loads the same. The snapshot reads back into a `machine::Snapshot` (every type of it
+deserialises; a private field comes back without its value, a field the snapshot leaves out of its
+JSON as not recorded); a snapshot that does not read back leaves a result without its hardware,
+and never stops the record from loading.
 
 `run.json` (`RunInfo`) carries the run's `origin` when its caller gave one: `{"test": "<kind>"}`
 for a test started on its own, `{"built_in": "quick_check"}` or `"overnight"` for a built-in
@@ -676,9 +694,27 @@ every addition is optional.
   synced. A failure to write it is logged and does not hold up `result.json`.
   Eight simulated hours on 32 CPUs, with a restart of each CPU every minute, write a journal of
   2.4 MB and samples of 2.6 MB.
-- **Durability at the start**: before any engine runs the directory and `live.lock` are created,
-  the lock taken at once so that the record never looks ended, then `run.json`, an empty journal
-  and `samples.csv` are created and synced, then the directory and `runs/`.
+- **Durability at the start**: before any engine runs the record is built where no listing
+  looks, in `runs/.creating-<name>`, under `runs/.history.lock` held shared: `live.lock` and
+  `writer.lock` are created and locked at once, then `run.json`, `private.json`, an empty
+  journal and `samples.csv` are created and synced, then the directory. It is then renamed to
+  `runs/<name>` without replacing anything (`renameat2` with `RENAME_NOREPLACE`; a name taken
+  meanwhile moves on to `-2` and on) and `runs/` is synced, so a record appears whole, already
+  live; the locks are on open descriptors and survive the rename. A file system that takes no
+  flags on a rename (NFS and eCryptfs answer `EINVAL`) gets a plain rename, still under the
+  history's lock: a directory is never renamed onto one that holds anything, and a record always
+  holds its files, so a taken name is still refused. A start that crashed leaves its
+  `.creating-` directory, which the next listing removes once nobody holds its `live.lock`; a
+  start that fails once its record is published (`runs/` not synced, the writer's files not
+  opened, its thread not spawned) takes the record out again while it still holds its locks, so
+  no record of a run that never began is listed as interrupted.
+- **The writer's lease**: `writer.lock` is locked on the caller's thread when the record is made
+  and moved into the writer thread when it is spawned, which unlocks it only after its last write
+  (the sink and its buffered samples gone). With `live.lock` held by the recorder until `finish`,
+  one of the two is held from the start to the writer's last line, including a `result.json`
+  published past the save bound. A record without `writer.lock` was written before the lease;
+  only `live.lock` counts for it, and a GST from before M6b still writing beside this one is not
+  supported.
 - **The end**: `Recorder::finish` hands the writer `result.json` and waits at most the save bound,
   5 s (`SAVE_BOUND`). It releases the record's lock whatever happens: the lock is held on a
   descriptor of the recorder's, never the writer's. Past the bound it reports "The record was not
@@ -691,10 +727,41 @@ every addition is optional.
 - **Loading** (`record::load`): a record whose `live.lock` is held is live. Otherwise
   `result.json`, when present and parseable, is authoritative; else the valid prefix of the
   journal is, replayed: a line without its newline, or that does not parse, ends the prefix and is
-  counted with the lines after it, never a load error. Such a record ends at its last line as
+  counted with the lines after it, never a load error. The journal and `samples.csv` are read up
+  to 64 MiB (`MAX_READ`), and every line is checked before any reducer sees it
+  (`validate_events`): its time lies between the run's start (the first line, a start) and the
+  end `result.json` gives plus the save bound; the lines the recorder writes in order never go
+  back in time (the memory worker's progress is exempt: the recorder holds it back and writes it
+  after newer lines, or again at a checkpoint, with its own time); the steps, the turns' cores and
+  the CPUs exist in the record's setup; a memory round has `1 <= first <= last` and, where the
+  step's layout has a ceiling, `last` within it. The first line that fails ends the prefix like
+  one that does not parse. The reducer of the result page draws at most `BUCKETS` bands for one
+  report of rounds, whatever it claims. `record::events` and `record::samples` read a past run
+  the same way: the valid events and checkpoints, and `samples.csv` by the identity of each
+  column, up to the first line that is cut, has another number of fields, holds something other
+  than a number, or goes back in time. Such a record ends at its last line as
   Interrupted, or Failed "then interrupted" after an error (rule 47), with the time and the step
   and turn of that line. This is also what a failed save leaves: History shows the record as its
   files prove it, and a journal that reached the run's end replays to the verdict itself.
+- **The history** (`record::list`, `delete`, `retain`): `list` gives every record newest
+  first with a `Summary` (live, ended or without a result; the outcome with an aborted run's
+  reason and the duration; the errors counted; the steps). A record with `result.json` costs two
+  small reads (`run.json` and `result.json`); only one without is replayed. 500 records with a
+  result list in 28 ms (debug build, the development machine). A record that does not read is
+  logged once and left out, and one deleted while it was read is no broken one. Every directory
+  whose name starts with a dot is skipped. `delete` takes `runs/.history.lock` exclusively, so a
+  window and a `gst` command delete in turn, then the record's `live.lock` and `writer.lock`
+  without waiting: a record whose run or writer holds either is refused. Holding all three it
+  renames the record to `runs/.deleting-<name>`, syncs `runs/` and removes it, so a crash halfway
+  leaves nothing a listing would show as interrupted. When nobody holds the history's lock, `list`
+  removes the leftovers: a `.deleting-` or `.creating-` directory (never a symbolic link) whose
+  name is one the record gives a run (`record::is_run_name`), the second only once its
+  `live.lock` is free. `retain` (rule 48) deletes, through `delete`, the runs that started
+  before now less "Keep Runs" (a month is 30 days, 3 months 91, a year 365), never a live run or
+  one whose writer holds its lease, and never the newest of the other runs of each key: the
+  origin (a test, a built-in sequence, a user's sequence by name) or, for a record without one,
+  the title. A live run is protected on its own and is not the newest of its key, so it cannot cost
+  the only finished run of its kind its place.
 
 ### A run
 
@@ -1058,10 +1125,10 @@ What the Test view reads comes off the main thread:
   sampler: its recorded values, varied by a fixed pattern (`src/demo/feed.rs`), fill twelve
   minutes and five seconds of history at once, read off the main thread, then come one a second,
   except in a capture, where they stop after the history so that a shot is the same every time.
-- **The history** (`src/history_index.rs`): one scan of the runs directory gives the last
-  standalone run of each test and the last Quick Check, by origin, and the newest record when it
-  is interrupted and was not dismissed; a newer completed run means no card. A record that does
-  not load is skipped and logged once.
+- **The history** (`src/history_index.rs`): one `record::list` of the runs directory gives the
+  last standalone run of each test and the last Quick Check, by origin, and the newest record when
+  it is interrupted and was not dismissed, loaded for its card; a newer completed run means no
+  card. A record that does not load is skipped and logged once.
 - **The sequences** (`src/sequences.rs`): the built-ins and the user's files, sorted, a broken file
   left out and logged. Saves and deletions go through one queue on a thread of its own, debounced by
   500 ms per file and run in order: a deletion cancels the file's pending save once the file is gone
@@ -1700,6 +1767,11 @@ Left open on purpose, each settled by the first task that needs it:
   row out. The date a module was made and the kernel's order of the processor's flags are read with
   the snapshot but not serialised, since a recording redacts the date and the sorted set already
   holds the flags.
+- **The private values of a run** (M6b). A record keeps the host name and each module's slot and
+  serial number in `private.json` beside `run.json` (mode 0600, optional, format 1), taken at the
+  start, so that a result shared later names the modules that were tested and not those in the
+  machine today. `run.json` stays free of private values, and a record without the file has no
+  serial lines and no host name to share.
 - **A graphics card's name** (M6a). GST carries no list of PCI devices, so "Graphics" names a card
   by the maker of its vendor id and its driver, "AMD graphics (amdgpu)", or "Graphics ({driver})"
   for another maker, rather than the marketing names of the prototype.
