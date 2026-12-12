@@ -1542,7 +1542,8 @@ pub fn load(directory: &Path) -> Result<Loaded, LoadError> {
     })
 }
 
-/// Whether a live run holds the record: its lock cannot be taken.
-fn is_live(directory: &Path) -> bool {
+/// Whether a live run holds the record in `directory`: its lock cannot be taken.
+#[must_use]
+pub fn is_live(directory: &Path) -> bool {
     history::is_held(directory, LIVE)
 }
