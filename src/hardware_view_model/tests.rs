@@ -497,6 +497,7 @@ fn view_with(machine: Machine, settings: &SensorSettings, serials: Serials) -> H
         power_saver: false,
         serials,
         version: "1.0.0",
+        installed: Installed::ALL,
     })
 }
 
@@ -913,6 +914,7 @@ fn no_private_value_of_this_machine_is_in_its_text() {
         power_saver: false,
         serials: Serials::Hidden,
         version: "1.0.0",
+        installed: Installed::ALL,
     });
     let hidden = text(&view, &map);
     let mut values = private_values(&snapshot);
@@ -923,4 +925,49 @@ fn no_private_value_of_this_machine_is_in_its_text() {
     for value in values {
         assert!(!hidden.contains(&value), "{value}");
     }
+}
+
+#[test]
+fn the_versions_row_marks_an_engine_that_is_not_installed() {
+    // ui.md, "Group \"Machine\" and the versions row".
+    let snapshot = Machine::Desktop.snapshot();
+    let map = MapFrame::new(&snapshot);
+    let view = hardware_view(&Input {
+        snapshot: &snapshot,
+        map: &map,
+        sensors: None,
+        settings: &SensorSettings::default(),
+        unit: TemperatureUnit::Celsius,
+        power_saver: false,
+        serials: Serials::Hidden,
+        version: "1.0.0",
+        installed: Installed {
+            mlucas: false,
+            opendcdiag: true,
+            memory: false,
+        },
+    });
+    assert_eq!(
+        value(&view.machine, "Versions").text,
+        "GST 1.0.0 · Mlucas: not installed · OpenDCDiag (snapshot bb5eb89) · GST memory engine: not installed"
+    );
+}
+
+#[test]
+fn an_inventory_gives_the_engines_installed() {
+    use engine::inventory::{Engine, Inventory};
+    use machine::features::MlucasBuild;
+    let dir = std::path::Path::new("/app/libexec");
+    assert_eq!(
+        Installed::of(&Inventory::with(dir, [Engine::Mlucas(MlucasBuild::Sse2)])),
+        Installed {
+            mlucas: true,
+            opendcdiag: !cfg!(target_arch = "x86_64"),
+            memory: false,
+        }
+    );
+    assert_eq!(
+        Installed::of(&Inventory::with(dir, Engine::ALL)),
+        Installed::ALL
+    );
 }

@@ -28,6 +28,21 @@ template $StressPreferencesDialog: Adw.PreferencesDialog {
     Adw.PreferencesGroup {
       title: _("Safety Stops");
       description: _("A safety stop ends a run as aborted. It is not a hardware fault.");
+      // Shown until the machine is read, where the temperature stop will be (ui.md, "Loading").
+      Adw.ActionRow checking {
+        title: _("Checking This Machine");
+        subtitle: _("The temperature stop offered depends on the processor’s limit and sensors");
+
+        [suffix]
+        Spinner checking_spinner {
+          valign: center;
+
+          accessibility {
+            label: _("Checking this machine");
+          }
+        }
+      }
+
       // Shown once the machine is read: its title and whether it can be on follow the machine.
       Adw.SwitchRow temperature_stop {
         visible: false;
@@ -76,6 +91,16 @@ template $StressPreferencesDialog: Adw.PreferencesDialog {
 
       Adw.ActionRow derived_power {
         title: _("Derived Power");
+        // Shown until the machine is read.
+
+        [suffix]
+        Spinner derived_spinner {
+          valign: center;
+
+          accessibility {
+            label: _("Checking this machine");
+          }
+        }
 
         [suffix]
         Button derived_button {

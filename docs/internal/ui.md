@@ -95,6 +95,47 @@ original gaps is in the history of this file (commit 9e6e0d4).
    when narrow is a menu in the header bar with every column, so the default order by date can be
    restored.
 
+### Loading
+
+Settled after M6a from the prototype's design notes ("Loading"), after a review in which content
+filled in late without a sign: nothing appears late without a sign that it is coming.
+
+- The machine is read once and the views share the read (`MachineReads`): the snapshot, then the
+  engines installed and the CPUs GST may use. The view that asks first reads it, another that asks
+  meanwhile waits for that read, and every later visit draws at once. The Test view asks at the
+  start; Sensors, Hardware, Preferences and the Derived Power dialog ask when they are first
+  opened, so they read nothing at the start of their own.
+- Where the layout is known, it stays in place and the part being read shows a spinner:
+  - Test view: every test and sequence row in place with its summary (a sequence's subtitle without
+    its length, "Built in · All Cores, Memory") and a spinner in place of its arrow; the rows open
+    nothing. The quick-check card has its text without the length and the caption "Checking this
+    machine and its test engines…", and "Start Quick Check" is insensitive. The history and the
+    user's sequences are read first, so the card for an interrupted run and the user's sequences
+    are in place too.
+  - Preferences, group "Safety Stops": the row "Checking This Machine", subtitle "The temperature
+    stop offered depends on the processor’s limit and sensors", with a spinner, stands where the
+    temperature stop will be. "Stop When a Laptop Switches to Battery" is shown on every machine, so
+    it stays. On the page "Data" the row "Derived Power" shows a spinner in place of its subtitle and
+    button.
+  - The setup page needs no such row, unlike the prototype's: it opens only once the machine's
+    facts are read, and until then the rows that open it wait.
+- Where the layout depends on what is read, the view is a status page with a spinner until it is
+  ready. Sensors: "Reading the Sensors", "GST is asking the kernel for every temperature, fan,
+  voltage and power sensor.", until the machine is read and the first sample of its sensors has
+  come (without it the view would say there are none). Hardware: "Reading the Hardware", "GST is
+  reading the processor, the memory modules and the firmware.", until the machine and its engines
+  are read. Once drawn, a view does not go back to its status page. The Sensors view's header
+  buttons come with its sensors; "Copy as Text", the header button and the menu item, is
+  insensitive while the Hardware view waits.
+- A button whose action waits for data shows a spinner in place of its label, keeps its size, and
+  ignores another click; its dialog opens only once it can be filled in, rather than open empty
+  and fill in: "Set Up…", "Change…" and "Set Up Derived Power…" of the derived power. As the machine
+  is usually read by then, the wait is rare.
+- The spinners are GtkSpinner and turn only while animations are on, as the spinner of "Stopping…"
+  (M4b): with reduced motion, and in the demo's capture, they are invisible and the text tells the
+  state alone.
+- No shimmering placeholders: they are not a GNOME convention.
+
 ### Tests and sequences
 
 10. **Built-in sequences** are Quick Check and Overnight. "Undervolt Check" is sample data and is
@@ -997,7 +1038,12 @@ card with the accessible label "Quick check". (Main 49-57, 1826-1829)
    11 s" on A, "12 min 16 s" on B, "12 min 19 s" on C, "16 min 31 s" on D, "10 min 19 s" on E.
 4. A caption, only when this machine's history holds a run of the Quick Check: "Last quick check:
    {verdict word in lower case}, {date}", for example "Last quick check: passed, Wed 18 Nov 22:51".
-   The verdict words are "Passed", "Failed", "Stopped", "Aborted" and "Interrupted".
+   The verdict words are "Passed", "Failed", "Stopped", "Aborted" and "Interrupted". In its place,
+   when a step of the Quick Check cannot run here: "The quick check skips {tests}. {reason}", the
+   titles joined by " and " and the reason of the first ("The quick check skips Memory. The GST
+   memory engine is not installed."); when no step can, "Not available on this machine. {reason}",
+   the text has no length and the button is insensitive; while the machine is read, the caption of
+   "Loading" (settled after M6a).
 5. A pill button in the suggested style, "Start Quick Check". It is disabled while a test runs.
 
 In a narrow window the card stacks its parts vertically, centres the text and stretches the button
@@ -1011,6 +1057,26 @@ The Keyboard Shortcuts dialog lists "Start the Quick Check" with Ctrl+Return, an
 the same as the button, also while a test runs: the dialog then lists "A test is already running"
 and cannot start anything. The shortcut also acts while another dialog is open. (Main 460, 2382,
 2491)
+
+#### No test engine
+
+Settled after M6a from the prototype. When the machine has no test engine at all (no build of
+Mlucas, no OpenDCDiag and no memory engine where GST looks for them), the quick-check card and the
+groups "Tests" and "Sequences" are replaced by a compact AdwStatusPage: icon `application-x-addon`,
+title "No Test Engines Installed", description "GST runs its tests with separate engine programs,
+and none of them was found in {directory}. The GST Flatpak from Flathub includes them all. Sensors
+and Hardware work without them." Under it a pill button in the suggested style, "Check Again", looks
+for the engines again (the machine's snapshot is kept), and a group "Test Engines" lists one row per
+engine with the icon `action-unavailable`, the engine's name as title and "Not installed · runs
+{tests}" as subtitle: "Mlucas" (All Cores, Core by Core, Cooling, Processor and Memory),
+"OpenDCDiag" (Processor Diagnostic; only on x86-64, the one architecture it is built for) and "GST
+memory engine" (Memory, Processor and Memory). The card for an interrupted run stays above it.
+
+The prototype's "Install them from the same place you installed GST" was a placeholder: the Flatpak
+carries every engine, so only a build installed without them shows this page, and the directory
+tells its builder where they belong. "Check Again" has no spinner: looking for the engines examines
+a few files and takes no visible time. When only some engines are missing, the tests stay, each
+unavailable one with its reason (below).
 
 #### Group "Tests"
 
@@ -2559,6 +2625,9 @@ sensors. It uses the full content width. Its content, in order:
 
 (Main 75-144, 1960-1991)
 
+Until the machine is read and the first sample of its sensors has come, the view is the status page
+"Reading the Sensors" ("Loading").
+
 #### Empty state
 
 When the machine has no sensor at all (machine E), an AdwStatusPage in its compact form is shown
@@ -2899,6 +2968,9 @@ sensor.
    offered, on D "Not available. This machine measures power: Processors." A suffix GtkButton, "Set
    Up…" or "Change…" when set up, exists only when the setup is
    offered.
+
+Every button that opens the dialog shows a spinner in place of its label while the machine is read
+for it, as "Loading" says (settled after M6a).
 4. The menu of the "Derived power" row in the Sensors view: "Change Inputs…" and "Remove".
 5. Prototype only: the review control "Derived Power Set Up" in the group "Machine Data" switches
    the state on and off without the dialog; it is disabled where the setup is not offered.
@@ -2989,7 +3061,8 @@ value of the row dimmed, normal weight). Rows called "property row" below are
 AdwActionRow with the property style (label small above, value below). Content in order: group
 "Processor", card "Structure", group "Instruction Sets", group "Memory", then the card "Slots" and
 the group "Modules" (or one note when the firmware describes no slots), group "Machine", and the
-button "Copy as Text".
+button "Copy as Text". Until the machine and its engines are read, the view is the status page
+"Reading the Hardware" ("Loading").
 
 (Main 146-197, 2004-2041; gst.css 274-275)
 
@@ -3182,7 +3255,9 @@ An AdwPreferencesGroup titled "Machine" with these property rows:
 - "Drives": the names joined with ", ", "Micron 7450 PRO 1.92TB, Micron 7450 PRO 1.92TB".
 - "Versions": "GST {version} · {Mlucas version} · {OpenDCDiag version} · {memory engine version}";
   in the prototype "GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) ·
-  OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0".
+  OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0". An engine that is not installed reads
+  "{engine}: not installed" instead, "Mlucas: not installed" or "GST memory engine: not installed";
+  OpenDCDiag only on x86-64, where it is built (settled after M6a).
 
 (Main 191-193, 921-922, 2036-2038)
 
@@ -3461,7 +3536,9 @@ errors so far" or ": <n> error found" / ": <n> errors found", for example "Core 
 When there is no run, the view shows only an AdwStatusPage with the icon `document-open-recent`, the
 title "No Runs Yet" and the description "Every test you run is kept here with its full result:
 errors, graphs, events and the hardware it ran on." This is the case at the first start (preset 1),
-after "Clear History…" and after the last result is deleted. (Main 201-203, 2053, 2114)
+after "Clear History…" and after the last result is deleted. (Main 201-203, 2053, 2114) The
+application shows it from before M6b, once the history is read and holds no run; with runs, the
+view stays empty until M6b builds it.
 
 #### Caption and retention
 
@@ -3873,7 +3950,8 @@ applies at once. (Main 418-456, 2065-2068, 2473-2487)
 fault."
 
 - An AdwSwitchRow for the temperature stop, which depends on the machine (Main 1422-1423,
-  1896-1898, 2475-2476):
+  1896-1898, 2475-2476); until the machine is read, the row "Checking This Machine" of "Loading"
+  stands in its place:
   - The processor reports a limit (B and C, 100 °C): title "Stop at the Processor’s Limit", subtitle
     "This processor reports a limit of 100.0 °C." (in Fahrenheit "212.0 °F"). On by default. No
     further row.

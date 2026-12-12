@@ -40,22 +40,7 @@ pub(crate) fn name(sequence: &Sequence) -> String {
 /// The subtitle of the sequence's row: "Built in · All Cores, Memory · about 12 min" (ui.md 1085
 /// to 1091). Unavailable steps keep their titles; `estimate` leaves them out.
 pub(crate) fn subtitle(sequence: &Sequence, estimate: &SequenceEstimate) -> String {
-    let titles: Vec<String> = sequence
-        .steps()
-        .iter()
-        .map(|step| kinds::title(step.kind()))
-        .collect();
-    let mut steps = titles.join(&gettextrs::gettext(", "));
-    let repeat = u64::from(sequence.repeat().get());
-    if repeat > 1 {
-        steps = ngettext_f(
-            // Translators: the steps of a sequence and how often it runs through them.
-            "{steps}, repeated {n} time",
-            "{steps}, repeated {n} times",
-            repeat,
-            &[("steps", &steps), ("n", &repeat.to_string())],
-        );
-    }
+    let steps = steps(sequence);
     let length = if runs_nothing(sequence, estimate) {
         gettextrs::gettext("not available on this machine")
     } else {
@@ -78,6 +63,44 @@ pub(crate) fn subtitle(sequence: &Sequence, estimate: &SequenceEstimate) -> Stri
             &[("steps", &steps), ("length", &length)],
         )
     }
+}
+
+/// The subtitle of a sequence's row while the machine is read, without its length: "Built in · All
+/// Cores, Memory" (ui.md, "Loading").
+pub(crate) fn subtitle_without_length(sequence: &Sequence) -> String {
+    let steps = steps(sequence);
+    if sequence.built_in().is_some() {
+        gettext_f(
+            // Translators: the subtitle of a built-in sequence while the machine is read, as in
+            // "Built in · All Cores, Memory".
+            "Built in · {steps}",
+            &[("steps", &steps)],
+        )
+    } else {
+        steps
+    }
+}
+
+/// The titles of a sequence's steps, and how often it repeats them: "All Cores, Memory, repeated 2
+/// times".
+fn steps(sequence: &Sequence) -> String {
+    let titles: Vec<String> = sequence
+        .steps()
+        .iter()
+        .map(|step| kinds::title(step.kind()))
+        .collect();
+    let mut steps = titles.join(&gettextrs::gettext(", "));
+    let repeat = u64::from(sequence.repeat().get());
+    if repeat > 1 {
+        steps = ngettext_f(
+            // Translators: the steps of a sequence and how often it runs through them.
+            "{steps}, repeated {n} time",
+            "{steps}, repeated {n} times",
+            repeat,
+            &[("steps", &steps), ("n", &repeat.to_string())],
+        );
+    }
+    steps
 }
 
 /// Whether no step of the sequence can run here: every step is skipped, so there is no estimate.

@@ -20,7 +20,7 @@
 use std::{cell::Cell, path::PathBuf};
 
 use engine::{
-    inventory::CpuMask,
+    inventory::{CpuMask, Engine, Inventory},
     plan::{Plan, Unavailable},
     sequence::{BuiltIn, Sequence},
     test::{Kind, Test},
@@ -38,6 +38,13 @@ use crate::{
 /// What the Test view shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Model {
+    /// The machine and its engines are still being read: the rows wait with a spinner and open
+    /// nothing, and the quick check cannot start (ui.md, "Loading").
+    pub(crate) checking: bool,
+    /// The page shown instead of the tests when no test engine is installed.
+    pub(crate) no_engines: Option<NoEngines>,
+    /// The history holds no run: the History view shows its empty state.
+    pub(crate) no_runs: bool,
     /// The card "The Last Test Did Not Finish", when the newest run was cut.
     pub(crate) interrupted: Option<InterruptedCard>,
     /// The quick-check card.
@@ -64,8 +71,20 @@ pub(crate) struct QuickCheckCard {
     pub(crate) title: String,
     /// The dimmed text.
     pub(crate) text: String,
-    /// "Last quick check: …", when the history has one.
+    /// "Last quick check: …", when the history has one; or that the machine is being read, that
+    /// the quick check cannot run here, or which of its steps it skips.
     pub(crate) caption: Option<String>,
+    /// Whether "Start Quick Check" can be pressed.
+    pub(crate) startable: bool,
+}
+
+/// The page "No Test Engines Installed".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct NoEngines {
+    /// The status page's description, with the directory GST looked in.
+    pub(crate) description: String,
+    /// The engines, each with the tests it runs: a title and a subtitle.
+    pub(crate) engines: Vec<(String, String)>,
 }
 
 /// A row of the group "Tests".
@@ -81,6 +100,8 @@ pub(crate) struct TestRow {
     pub(crate) icon: &'static str,
     /// Whether it can run on this machine.
     pub(crate) available: bool,
+    /// The row waits for the machine to be read: a spinner, and it opens nothing.
+    pub(crate) checking: bool,
 }
 
 /// Which sequence a row is.
@@ -128,6 +149,8 @@ pub(crate) struct SequenceRow {
     pub(crate) icon: &'static str,
     /// The sequence.
     pub(crate) sequence: Sequence,
+    /// The row waits for the machine to be read: a spinner, and it opens nothing.
+    pub(crate) checking: bool,
 }
 
 impl SequenceRow {
@@ -161,6 +184,12 @@ impl Loads {
             self.answered.set(ticket);
         }
         last
+    }
+
+    /// Whether `ticket` is still the last load asked for, without answering it: a load may show
+    /// what it has so far.
+    pub(crate) fn is_last(&self, ticket: u64) -> bool {
+        ticket == self.asked.get()
     }
 
     /// Whether the last load asked for has been shown.
@@ -233,17 +262,33 @@ pub(crate) fn build(
     let first_start = !history.has_runs;
     let quick_check = Sequence::quick_check();
     let estimate = quick_check.estimate(plan);
+    let skipped: Vec<(Kind, Unavailable)> = quick_check
+        .steps()
+        .iter()
+        .filter_map(|step| plan(step).err().map(|why| (step.kind(), why)))
+        .collect();
+    let runs_nothing = skipped.len() == quick_check.steps().len();
+    let caption = if let Some((_, why)) = skipped.first().filter(|_| runs_nothing) {
+        Some(test_view::not_available(why))
+    } else if let Some((_, why)) = skipped.first() {
+        let titles: Vec<String> = skipped
+            .iter()
+            .map(|(kind, _)| kinds::title(*kind))
+            .collect();
+        Some(test_view::quick_check_skips(&titles, why))
+    } else {
+        history.last_quick_check.as_ref().map(|last| {
+            test_view::last_quick_check(&last.verdict, timestamp(last.started_unix_ms), now)
+        })
+    };
     let quick_check = QuickCheckCard {
         title: test_view::quick_check_title(first_start),
         text: test_view::quick_check_text(
             first_start,
-            (estimate.skipped < quick_check.steps().len())
-                .then_some(estimate.total)
-                .flatten(),
+            (!runs_nothing).then_some(estimate.total).flatten(),
         ),
-        caption: history.last_quick_check.as_ref().map(|last| {
-            test_view::last_quick_check(&last.verdict, timestamp(last.started_unix_ms), now)
-        }),
+        caption,
+        startable: !runs_nothing,
     };
     let tests = Kind::ALL
         .into_iter()
@@ -256,6 +301,32 @@ pub(crate) fn build(
             )
         })
         .collect();
+    let sequences = sequence_ids(user)
+        .map(|(id, sequence)| SequenceRow {
+            subtitle: sequence_words::subtitle(&sequence, &sequence.estimate(plan)),
+            name: sequence_words::name(&sequence),
+            icon: sequence_icon(&sequence),
+            id,
+            sequence,
+            checking: false,
+        })
+        .collect();
+    Model {
+        checking: false,
+        no_engines: no_engines(&facts.inventory),
+        no_runs: !history.has_runs,
+        interrupted: history.interrupted.as_ref().map(|run| InterruptedCard {
+            name: run.name.clone(),
+            card: interrupted::card(&run.loaded, now, unit, names),
+        }),
+        quick_check,
+        tests,
+        sequences,
+    }
+}
+
+/// The built-in sequences, then the user's `user`, each with its id.
+fn sequence_ids(user: &[Stored]) -> impl Iterator<Item = (SequenceId, Sequence)> + '_ {
     let built_ins = sequences::built_ins().into_iter().map(|sequence| {
         let id = SequenceId::BuiltIn(sequence.built_in().unwrap_or(BuiltIn::QuickCheck));
         (id, sequence)
@@ -266,28 +337,15 @@ pub(crate) fn build(
             stored.sequence.clone(),
         )
     });
-    let sequences = built_ins
-        .chain(users)
-        .map(|(id, sequence)| SequenceRow {
-            subtitle: sequence_words::subtitle(&sequence, &sequence.estimate(plan)),
-            name: sequence_words::name(&sequence),
-            icon: if sequence.built_in() == Some(BuiltIn::QuickCheck) {
-                "gst-quick-symbolic"
-            } else {
-                "view-list-ordered-symbolic"
-            },
-            id,
-            sequence,
-        })
-        .collect();
-    Model {
-        interrupted: history.interrupted.as_ref().map(|run| InterruptedCard {
-            name: run.name.clone(),
-            card: interrupted::card(&run.loaded, now, unit, names),
-        }),
-        quick_check,
-        tests,
-        sequences,
+    built_ins.chain(users)
+}
+
+/// The icon of a sequence's row (ui.md 1114).
+fn sequence_icon(sequence: &Sequence) -> &'static str {
+    if sequence.built_in() == Some(BuiltIn::QuickCheck) {
+        "gst-quick-symbolic"
+    } else {
+        "view-list-ordered-symbolic"
     }
 }
 
@@ -312,7 +370,94 @@ pub(crate) fn test_row(
             test_icon(kind)
         },
         available: unavailable.is_none(),
+        checking: false,
     }
+}
+
+/// What the Test view shows while the machine and its engines are being read, from `history` and
+/// the user's sequences `user`: every row in place with its summary and a spinner, the quick check
+/// without its length and unable to start (ui.md, "Loading").
+pub(crate) fn checking(
+    history: &HistoryIndex,
+    user: &[Stored],
+    now: &ZonedDateTime,
+    unit: TemperatureUnit,
+    names: &SensorSettings,
+) -> Model {
+    let first_start = !history.has_runs;
+    let tests = Kind::ALL
+        .into_iter()
+        .map(|kind| TestRow {
+            kind,
+            title: kinds::title(kind),
+            subtitle: kinds::summary(kind),
+            icon: test_icon(kind),
+            available: false,
+            checking: true,
+        })
+        .collect();
+    let sequences = sequence_ids(user)
+        .map(|(id, sequence)| SequenceRow {
+            subtitle: sequence_words::subtitle_without_length(&sequence),
+            name: sequence_words::name(&sequence),
+            icon: sequence_icon(&sequence),
+            id,
+            sequence,
+            checking: true,
+        })
+        .collect();
+    Model {
+        checking: true,
+        no_engines: None,
+        no_runs: !history.has_runs,
+        interrupted: history.interrupted.as_ref().map(|run| InterruptedCard {
+            name: run.name.clone(),
+            card: interrupted::card(&run.loaded, now, unit, names),
+        }),
+        quick_check: QuickCheckCard {
+            title: test_view::quick_check_title(first_start),
+            text: test_view::quick_check_text(first_start, None),
+            caption: Some(test_view::checking_caption()),
+            startable: false,
+        },
+        tests,
+        sequences,
+    }
+}
+
+/// The page "No Test Engines Installed" when `inventory` holds no engine at all (ui.md, "No test
+/// engine").
+pub(crate) fn no_engines(inventory: &Inventory) -> Option<NoEngines> {
+    if Engine::ALL.into_iter().any(|engine| inventory.has(engine)) {
+        return None;
+    }
+    let titles =
+        |tests: &[Kind]| -> Vec<String> { tests.iter().map(|kind| kinds::title(*kind)).collect() };
+    let mut engines = vec![(
+        "Mlucas".to_owned(),
+        test_view::engine_runs(&titles(&[
+            Kind::AllCores,
+            Kind::CoreByCore,
+            Kind::Cooling,
+            Kind::ProcessorAndMemory,
+        ])),
+    )];
+    if cfg!(target_arch = "x86_64") {
+        engines.push((
+            "OpenDCDiag".to_owned(),
+            test_view::engine_runs(&titles(&[Kind::ProcessorDiagnostic])),
+        ));
+    }
+    engines.push((
+        kinds::memory_engine(),
+        test_view::engine_runs(&titles(&[Kind::Memory, Kind::ProcessorAndMemory])),
+    ));
+    let program = inventory.path(Engine::Ramtest);
+    let directory = program.parent().unwrap_or(&program);
+    Some(NoEngines {
+        description: test_view::no_engines_description(&directory.display().to_string()),
+        engines,
+    })
 }
 
 #[cfg(test)]

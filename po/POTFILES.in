@@ -8,6 +8,7 @@ data/resources/ui/cpu-map.blp
 data/resources/ui/derived-power-dialog.blp
 data/resources/ui/errors-section.blp
 data/resources/ui/events-section.blp
+data/resources/ui/hardware-view.blp
 data/resources/ui/interrupted-card.blp
 data/resources/ui/memory-card.blp
 data/resources/ui/package-card.blp

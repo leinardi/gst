@@ -122,12 +122,17 @@ template $StressWindow: Adw.ApplicationWindow {
               name: "history";
               title: _("History");
               icon-name: "document-open-recent-symbolic";
-
-              child: ScrolledWindow {
-                hscrollbar-policy: never;
-
-                child: Adw.Clamp {
-                  maximum-size: 1180;
+              // Until M6b's view, only its empty state (ui.md, "Empty state"), once the history is
+              // read and holds no run. It hides inside a bin: the stack skips a page whose child is
+              // hidden.
+              child: Adw.Bin {
+                child: Adw.StatusPage history_empty {
+                  visible: bind test_view.no-runs;
+                  icon-name: "document-open-recent-symbolic";
+                  title: _("No Runs Yet");
+                  description: _(
+                    "Every test you run is kept here with its full result: errors, graphs, events and the hardware it ran on."
+                  );
                 };
               };
             }

@@ -46,6 +46,15 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                           </div>
                         </section>
                       </sc-if>
+                      <sc-if value="{{ch.noEngines}}" hint-placeholder-val="{{ false }}">
+                        <x-import component-from-global-scope="Adw.StatusPage" icon="application-x-addon" title="No Test Engines Installed" description="GST runs its tests with separate engine programs, and none of them was found in /app/libexec. The GST Flatpak from Flathub includes them all. Sensors and Hardware work without them." compact="{{yes}}">
+                          <x-import component-from-global-scope="Adw.Button" label="Check Again" shape="pill" variant="suggested" on-click="{{ch.engines.onCheck}}"></x-import>
+                        </x-import>
+                        <x-import component-from-global-scope="Adw.PreferencesGroup" title="Test Engines">
+                          <sc-for list="{{ch.engines.rows}}" as="x" hint-placeholder-count="3"><x-import component-from-global-scope="Adw.ActionRow" title="{{x.title}}" subtitle="{{x.subtitle}}" icon="action-unavailable"></x-import></sc-for>
+                        </x-import>
+                      </sc-if>
+                      <sc-if value="{{ch.hasEngines}}" hint-placeholder-val="{{ true }}">
                       <section class="card gs-hero" aria-label="Quick check">
                         <div class="gs-hero-icon"><x-import component-from-global-scope="Adw.Icon" name="gst-quick" size="32"></x-import></div>
                         <div class="gs-hero-text">
@@ -57,14 +66,15 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                       </section>
                       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Tests" description="Each test checks its own results: a wrong answer, a crash or a hang is an error, named by the core it ran on.">
                         <sc-for list="{{ch.testRows}}" as="t" hint-placeholder-count="6">
-                          <x-import component-from-global-scope="Adw.ActionRow" title="{{t.title}}" subtitle="{{t.subtitle}}" icon="{{t.icon}}" navigation="{{yes}}" on-activate="{{t.open}}"></x-import>
+                          <x-import component-from-global-scope="Adw.ActionRow" title="{{t.title}}" subtitle="{{t.subtitle}}" icon="{{t.icon}}" navigation="{{t.nav}}" on-activate="{{t.open}}" suffix="{{t.suffix}}"></x-import>
                         </sc-for>
                       </x-import>
                       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Sequences" description="Tests that run one after another, each with its own options." suffix="{{ch.seqAdd}}">
                         <sc-for list="{{ch.seqRows}}" as="q" hint-placeholder-count="3">
-                          <x-import component-from-global-scope="Adw.ActionRow" title="{{q.title}}" subtitle="{{q.subtitle}}" icon="{{q.icon}}" navigation="{{yes}}" on-activate="{{q.open}}" suffix="{{q.suffix}}"></x-import>
+                          <x-import component-from-global-scope="Adw.ActionRow" title="{{q.title}}" subtitle="{{q.subtitle}}" icon="{{q.icon}}" navigation="{{q.nav}}" on-activate="{{q.open}}" suffix="{{q.suffix}}"></x-import>
                         </sc-for>
                       </x-import>
+                      </sc-if>
                     </div>
                   </sc-if>
                   <sc-if value="{{showRun}}" hint-placeholder-val="{{ false }}">
@@ -74,6 +84,10 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
 
                 <sc-if value="{{vSensors}}" hint-placeholder-val="{{ false }}">
                   <div class="gs-view">
+                    <sc-if value="{{sens.loading}}" hint-placeholder-val="{{ false }}">
+                      <x-import component-from-global-scope="Adw.StatusPage" spinner="{{yes}}" title="Reading the Sensors" description="GST is asking the kernel for every temperature, fan, voltage and power sensor." compact="{{yes}}"></x-import>
+                    </sc-if>
+                    <sc-if value="{{sens.ready}}" hint-placeholder-val="{{ true }}">
                     <sc-if value="{{sens.none}}" hint-placeholder-val="{{ false }}">
                       <x-import component-from-global-scope="Adw.StatusPage" icon="gst-thermometer" title="No Sensors on This Machine" description="The system exposes no temperature, fan, voltage or power sensor here, which is usual in a virtual machine. Tests still run, and still check every result." compact="{{yes}}"></x-import>
                     </sc-if>
@@ -90,7 +104,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                       <sc-if value="{{sens.power.show}}" hint-placeholder-val="{{ false }}">
                         <div class="gs-powerrow">
                           <div class="gs-col gs-grow" style="gap: 2px"><span class="heading">{{sens.power.title}}</span><span class="caption gs-dim">{{sens.power.text}}</span></div>
-                          <x-import component-from-global-scope="Adw.Button" label="{{sens.power.btn}}" on-click="{{sens.power.onSetup}}"></x-import>
+                          <x-import component-from-global-scope="Adw.Button" label="{{sens.power.btn}}" class-name="{{sens.power.btnCls}}" on-click="{{sens.power.onSetup}}"><sc-if value="{{sens.power.loading}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Spinner" size="16" label="Reading the sensors"></x-import></sc-if></x-import>
                         </div>
                       </sc-if>
                     </section>
@@ -140,10 +154,16 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
                         </section>
                       </sc-for>
                     </sc-if>
+                    </sc-if>
                   </div>
                 </sc-if>
 
                 <sc-if value="{{vHardware}}" hint-placeholder-val="{{ false }}">
+                  <sc-if value="{{hwLoading}}" hint-placeholder-val="{{ false }}">
+                    <div class="gs-view">
+                      <x-import component-from-global-scope="Adw.StatusPage" spinner="{{yes}}" title="Reading the Hardware" description="GST is reading the processor, the memory modules and the firmware." compact="{{yes}}"></x-import>
+                    </div>
+                  </sc-if>
                   <sc-if value="{{hasHw}}" hint-placeholder-val="{{ false }}">
                     <div class="gs-view is-mid">
                       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Processor">
@@ -421,8 +441,15 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
               <x-import component-from-global-scope="Adw.ComboRow" title="Temperature" items="{{unitItems}}" selected="{{unitSel}}" on-select="{{onUnit}}"></x-import>
             </x-import>
             <x-import component-from-global-scope="Adw.PreferencesGroup" title="Safety Stops" description="A safety stop ends a run as aborted. It is not a hardware fault.">
+              <sc-if value="{{pChecking}}" hint-placeholder-val="{{ false }}">
+                <x-import component-from-global-scope="Adw.ActionRow" title="Checking This Machine" subtitle="The temperature stop offered depends on the processor’s limit and sensors">
+                  <x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.Spinner" size="16" label="Checking this machine"></x-import></x-import>
+                </x-import>
+              </sc-if>
+              <sc-if value="{{pReady}}" hint-placeholder-val="{{ true }}">
               <x-import component-from-global-scope="Adw.SwitchRow" title="{{pLimitTitle}}" subtitle="{{pLimitSub}}" active="{{pLimitOn}}" disabled="{{pLimitDisabled}}" on-toggle="{{onLimitOn}}"></x-import>
               <sc-if value="{{pLimitHasValue}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.SpinRow" title="{{pLimit.title}}" value="{{pLimit.value}}" min="{{pLimit.min}}" max="{{pLimit.max}}" on-change="{{onLimitValue}}"></x-import></sc-if>
+              </sc-if>
               <x-import component-from-global-scope="Adw.SwitchRow" title="Stop When a Laptop Switches to Battery" active="{{prefs.stopOnBattery}}" on-toggle="{{onStopBattery}}"></x-import>
             </x-import>
             <x-import component-from-global-scope="Adw.PreferencesGroup" title="Errors">
@@ -447,9 +474,16 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
               <x-import component-from-global-scope="Adw.SwitchRow" title="Include the Host Name" active="{{exportHost}}" on-toggle="{{onExportHost}}"></x-import>
             </x-import>
             <x-import component-from-global-scope="Adw.PreferencesGroup" title="Sensors">
+              <sc-if value="{{powerPending}}" hint-placeholder-val="{{ false }}">
+                <x-import component-from-global-scope="Adw.ActionRow" title="Derived Power">
+                  <x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.Spinner" size="16" label="Reading this machine"></x-import></x-import>
+                </x-import>
+              </sc-if>
+              <sc-if value="{{powerRead}}" hint-placeholder-val="{{ true }}">
               <x-import component-from-global-scope="Adw.ActionRow" title="Derived Power" subtitle="{{prefsPowerSub}}">
-                <sc-if value="{{powerCan}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.Button" label="{{prefsPowerBtn}}" valign="center" on-click="{{openPower}}"></x-import></x-import></sc-if>
+                <sc-if value="{{powerCan}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.Button" label="{{prefsPowerBtn}}" valign="center" class-name="{{prefsPowerCls}}" on-click="{{openPower}}"><sc-if value="{{prefsPowerLoading}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Spinner" size="16" label="Reading the sensors"></x-import></sc-if></x-import></x-import></sc-if>
               </x-import>
+              </sc-if>
               <x-import component-from-global-scope="Adw.ButtonRow" title="Reset Names, Hidden Sensors and Pins" on-activate="{{onResetSensors}}"></x-import>
             </x-import>
           </x-import>
@@ -542,6 +576,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
         <x-import component-from-global-scope="Adw.ButtonRow" title="Close the Window" disabled="{{windowHidden}}" on-activate="{{closeWindow}}"></x-import>
         <x-import component-from-global-scope="Adw.SwitchRow" title="Tray Available" subtitle="Off: GNOME without an extension" active="{{trayHost}}" on-toggle="{{onTrayHost}}"></x-import>
         <x-import component-from-global-scope="Adw.SwitchRow" title="Background Running Allowed" subtitle="Off: the user denied it" active="{{bgAllowed}}" on-toggle="{{onBgAllowed}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Animations" subtitle="Off: reduced motion. Spinners are hidden and their text tells the state" active="{{animations}}" on-toggle="{{onAnimations}}"></x-import>
         <x-import component-from-global-scope="Adw.ActionRow" title="Style">
           <x-import component-from-global-scope="Adw.Slot" name="suffix"><x-import component-from-global-scope="Adw.ToggleGroup" items="{{themeItems}}" selected="{{themeIdx}}" on-select="{{onTheme}}" label="Style" valign="center"></x-import></x-import>
         </x-import>
@@ -550,6 +585,14 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
 
       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Machine Data">
         <x-import component-from-global-scope="Adw.SwitchRow" title="Derived Power Set Up" subtitle="{{reviewDerivedSub}}" active="{{reviewDerived}}" disabled="{{reviewDerivedDisabled}}" on-toggle="{{onReviewDerived}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Mlucas Installed" subtitle="All Cores, Core by Core, Cooling, Processor and Memory" active="{{engMlucas}}" on-toggle="{{onEngMlucas}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="OpenDCDiag Installed" subtitle="Processor Diagnostic" active="{{engDcdiag}}" on-toggle="{{onEngDcdiag}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="GST Memory Engine Installed" subtitle="Memory, Processor and Memory" active="{{engMem}}" on-toggle="{{onEngMem}}"></x-import>
+      </x-import>
+
+      <x-import component-from-global-scope="Adw.PreferencesGroup" title="Loading" description="How long the machine takes to answer. On a real machine engines, sensors and hardware take a few seconds to read.">
+        <x-import component-from-global-scope="Adw.ComboRow" title="Loading Time" subtitle="Also for the dialogs that wait for data" items="{{loadItems}}" selected="{{loadSel}}" on-select="{{onLoadMode}}"></x-import>
+        <x-import component-from-global-scope="Adw.ButtonRow" title="Start GST Again" on-activate="{{restartApp}}"></x-import>
       </x-import>
 
       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Simulation" description="Simulated time can run faster. Sensors and workers report once a second.">
@@ -581,8 +624,10 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
       </x-import>
     </div>
   </aside>
+<sc-if value="{{noAnim}}" hint-placeholder-val="{{ false }}"><style>.adw-spinner{display:none !important}.gs-loadbtn.is-loading .adw-button__label{visibility:visible}.gs-loadbtn.is-loading{opacity:.55}</style></sc-if>
 </div>
 </x-dc>
+
 <script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1716,"height":920}}'>
 var APP_ICON = 'assets/c227fe26cde2eb1e56347caf2cfc4f8a.svg';
 function S16(p) { return '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">' + p + '</svg>'; }
@@ -920,10 +965,22 @@ var TESTS = {
 };
 var ENGINES = { mlucas: 'Mlucas 21.0.2 (development snapshot de5f779, with GST’s patches)', dcdiag: 'OpenDCDiag (snapshot f428e9a)', mem: 'GST memory engine 1.0.0' };
 var VERSIONS = 'GST 1.0.0 · ' + ENGINES.mlucas + ' · ' + ENGINES.dcdiag + ' · ' + ENGINES.mem;
+/* which test engines are installed: GST finds them when it starts, and again on "Check Again" */
+var ENGINE_OK = { mlucas: true, dcdiag: true, mem: true };
+var ENGINE_NAME = { mlucas: 'Mlucas', dcdiag: 'OpenDCDiag', mem: 'GST memory engine' };
+var ENGINE_TESTS = { mlucas: 'All Cores, Core by Core, Cooling, and Processor and Memory', dcdiag: 'Processor Diagnostic', mem: 'Memory, and Processor and Memory' };
+function enginesOf(test) { return test === 'diag' ? ['dcdiag'] : test === 'memory' ? ['mem'] : test === 'cpumem' ? ['mlucas', 'mem'] : ['mlucas']; }
+function anyEngine() { return ENGINE_OK.mlucas || ENGINE_OK.dcdiag || ENGINE_OK.mem; }
+/* OpenDCDiag exists only for x86-64; every machine of the prototype is one */
+function isX86(M) { return (M.arch || 'x86-64') === 'x86-64'; }
+function engineNames(keys) { return keys.map(function (k, i) { return (i ? 'the ' : 'The ') + (k === 'mem' ? 'GST memory engine' : ENGINE_NAME[k] + ' engine'); }).join(' and '); }
+function versionsText() { return 'GST 1.0.0 · ' + ['mlucas', 'dcdiag', 'mem'].map(function (k) { return ENGINE_OK[k] ? ENGINES[k] : ENGINE_NAME[k] + ': not installed'; }).join(' · '); }
 function engineOf(test) { return test === 'diag' ? ENGINES.dcdiag : test === 'memory' ? ENGINES.mem : test === 'cpumem' ? ENGINES.mlucas + ' and ' + ENGINES.mem : ENGINES.mlucas; }
 var TEST_KEYS = ['cpu-all', 'core', 'diag', 'memory', 'cooling', 'cpumem'];
 var KIND = { 'cpu-all': 'all', core: 'core', diag: 'diag', memory: 'mem', cooling: 'cool', cpumem: 'cpumem' };
 function unavailable(M, test) {
+  var miss = enginesOf(test).filter(function (k) { return !ENGINE_OK[k]; });
+  if (miss.length) return engineNames(miss) + (miss.length > 1 ? ' are' : ' is') + ' not installed.';
   if (test === 'diag' && !M.cpu.feats.AVX2) return 'Needs a 64-bit x86 processor with AVX2. This one has SSE2 only.';
   if (test === 'cooling' && !M.heat) return 'Needs a processor temperature sensor, and this machine has none.';
   return null;
@@ -1528,6 +1585,7 @@ function buildRV(s, M, r, self, where) {
   else { var cm = statsOver(function (tt) { var k = clockStats(M, ctxAt(M, r, tt)); return k.mean; }, 0, r.t); pk.clock = fmtGHz(cm.avg); pk.clockLbl = 'GHz, mean over the run · highest moment ' + fmtGHz(cm.max); }
   var cands = canDerive(M);
   pk.powerCls = 'gs-mid' + (hasPower(M) ? '' : PH);
+  pk.setupLoading = s.pending === 'power'; pk.setupCls = 'gs-loadbtn' + (s.pending === 'power' ? ' is-loading' : '');
   if (M.power === 'sensor') {
     var psn2 = M.sensors[M.powerSensor];
     if (live) pk.power = Math.round(powerW(M, ctx)) + ' W'; else { var pw0 = statsOver(function (tt) { return powerW(M, ctxAt(M, r, tt)); }, 0, r.t); pk.power = Math.round(pw0.avg) + ' W'; }
@@ -1808,25 +1866,33 @@ function warningsFor(s, M, test) {
 function buildChooser(s, M, self) {
   var running = !!liveRun(s), mine = s.history.filter(function (h) { return h.mk === M.key; });
   function lastOf(f) { for (var i = 0; i < mine.length; i++) if (f(mine[i])) return mine[i]; return null; }
-  var o = {};
+  var o = {}, checking = !s.ready.machine, spin = [{ type: 'Spinner', label: 'Checking the test engine' }];
+  /* while GST looks for its engines the rows keep their place, with a spinner instead of the arrow */
+  o.noEngines = !checking && !anyEngine(); o.hasEngines = !o.noEngines;
+  o.engines = { rows: ['mlucas', 'dcdiag', 'mem'].filter(function (k) { return k !== 'dcdiag' || isX86(M); }).map(function (k) { return { title: ENGINE_NAME[k], subtitle: 'Not installed · runs ' + ENGINE_TESTS[k] }; }),
+    onCheck: function () { self.checkEngines(); } };
   o.testRows = TEST_KEYS.map(function (k) {
-    var T = TESTS[k], why = unavailable(M, k), last = lastOf(function (h) { return !h.isSeq && h.steps[0].test === k; });
-    return { title: T.title, subtitle: why ? 'Not available on this machine. ' + why : T.sub + (last ? ' Last run: ' + VERDICT[last.verdict].word.toLowerCase() + ', ' + fmtDate(last.startedAt).replace(/^(Today|Yesterday)/, function (m) { return m.toLowerCase(); }) + '.' : ''),
+    var T = TESTS[k];
+    if (checking) return { title: T.title, subtitle: T.sub, icon: T.icon, nav: false, suffix: spin, open: function () {} };
+    var why = unavailable(M, k), last = lastOf(function (h) { return !h.isSeq && h.steps[0].test === k; });
+    return { nav: true, suffix: [], title: T.title, subtitle: why ? 'Not available on this machine. ' + why : T.sub + (last ? ' Last run: ' + VERDICT[last.verdict].word.toLowerCase() + ', ' + fmtDate(last.startedAt).replace(/^(Today|Yesterday)/, function (m) { return m.toLowerCase(); }) + '.' : ''),
       icon: why ? 'action-unavailable' : T.icon, open: function () { self.openSetup(k); } };
   });
   o.seqRows = s.sequences.map(function (q) {
+    if (checking) return { title: q.name, subtitle: (q.builtIn ? 'Built in · ' : '') + q.steps.map(function (st) { return TESTS[st.test].title; }).join(', '), icon: q.id === 'quick' ? 'gst-quick' : 'view-list-ordered', nav: false, suffix: spin, open: function () {} };
     var est = seqEst(M, q);
-    return { title: q.name, subtitle: (q.builtIn ? 'Built in · ' : '') + q.steps.map(function (st) { return TESTS[st.test].title; }).join(', ') + (q.repeat > 1 ? ', repeated ' + q.repeat + ' times' : '') + ' · ' + (est == null ? 'until stopped' : 'about ' + fmtDurShort(est)),
+    return { nav: true, title: q.name, subtitle: (q.builtIn ? 'Built in · ' : '') + q.steps.map(function (st) { return TESTS[st.test].title; }).join(', ') + (q.repeat > 1 ? ', repeated ' + q.repeat + ' times' : '') + ' · ' + (est == null ? 'until stopped' : 'about ' + fmtDurShort(est)),
       icon: q.id === 'quick' ? 'gst-quick' : 'view-list-ordered', open: function () { self.openSeq(q.id); },
       suffix: [{ type: 'MenuButton', icon: 'view-more', variant: 'flat', tooltip: 'Sequence Menu', valign: 'center', popupHalign: 'end',
         menu: [{ section: [{ label: 'Start', action: 'seq.start' }] }, { section: [{ label: q.builtIn ? 'View' : 'Edit', action: 'seq.edit' }, { label: 'Duplicate', action: 'seq.dup' }, { label: 'Delete', action: 'seq.del' }] }],
         actions: { 'seq.start': { enabled: !running, activate: function () { self.askStartSeq(q.id); } }, 'seq.edit': { activate: function () { self.openSeq(q.id); } }, 'seq.dup': { activate: function () { self.dupSeq(q.id); } }, 'seq.del': { enabled: !q.builtIn, activate: function () { self.askDelSeq(q.id); } } } }] };
   });
   o.seqAdd = { type: 'Button', icon: 'list-add', variant: 'flat', tooltip: 'New Sequence', onClick: function () { self.newSeq(); } };
-  var q0 = s.sequences.filter(function (x) { return x.id === 'quick'; })[0], qe = seqEst(M, q0), lq = lastOf(function (h) { return h.isSeq && h.title === 'Quick Check'; });
+  var q0 = s.sequences.filter(function (x) { return x.id === 'quick'; })[0], qe = seqEst(M, q0) || 0, qWhy = checking ? null : q0.steps.every(function (x) { return unavailable(M, x.test); }) ? unavailable(M, q0.steps[0].test) : null, qSkip = checking || qWhy ? [] : q0.steps.filter(function (x) { return unavailable(M, x.test); }), lq = lastOf(function (h) { return h.isSeq && h.title === 'Quick Check'; });
   o.hero = { title: s.firstStart ? 'Is Anything Broken in This Machine?' : 'Check This Machine',
     text: (s.firstStart ? 'GST loads the processor and the memory and checks every result: a wrong answer, a crash or a hang is an error. ' : '') + 'The quick check runs every core for 10 minutes, then one round of the memory test. About ' + fmtDurShort(qe) + ', then a plain answer.',
-    last: lq ? 'Last quick check: ' + VERDICT[lq.verdict].word.toLowerCase() + ', ' + fmtDate(lq.startedAt) : '', hasLast: !!lq, disabled: running, onStart: function () { self.quickStart(); } };
+    last: checking ? 'Checking this machine and its test engines…' : qWhy ? 'Not available on this machine. ' + qWhy : qSkip.length ? 'The quick check skips ' + qSkip.map(function (x) { return TESTS[x.test].title; }).join(' and ') + '. ' + unavailable(M, qSkip[0].test) : lq ? 'Last quick check: ' + VERDICT[lq.verdict].word.toLowerCase() + ', ' + fmtDate(lq.startedAt) : '',
+    hasLast: checking || !!qWhy || qSkip.length > 0 || !!lq, disabled: running || checking || !!qWhy, onStart: function () { self.quickStart(); } };
   var ir = s.interrupted ? s.history.filter(function (h) { return h.id === s.interrupted; })[0] : null;
   o.int = { show: !!ir };
   if (ir) o.int = { show: true, title: 'The Last Test Did Not Finish', text: 'The machine froze or restarted while “' + ir.title + '” was running. GST found its log when it started again. ' + (ir.verdict === 'fail' ? 'It had already found an error, so the run is failed.' : 'For someone tuning a processor, that is a result too.'),
@@ -1958,13 +2024,14 @@ function sensorRows(s, M, self, list) {
   });
 }
 function buildSensors(s, M, self) {
-  var o = { has: M.sensorList.length > 0, none: M.sensorList.length === 0 }, ctx = clockCtx(s, M, s.clock);
+  if (!(s.ready.machine && s.ready.sample)) return { loading: true, ready: false, has: false, none: false, groups: [], hasPins: false, noPins: false, power: { show: false } };
+  var o = { loading: false, ready: true, has: M.sensorList.length > 0, none: M.sensorList.length === 0 }, ctx = clockCtx(s, M, s.clock);
   o.cpuMap = buildMap(M, { states: null, value: function (cpu) { return M.mhz ? fmtGHz(cpuMhz(M, ctx, cpu)) : ''; }, unit: 'GHz', narrow: s.narrow, coreTemp: M.perCoreTemp ? function (ci) { return coreTemp(M, ctx, ci); } : null, note: M.mhz ? 'Clock of every logical CPU in GHz' + (M.perCoreTemp ? ', temperature per core' : '') + '.' : 'This machine exposes no clock information.' });
   var thr = M.throttle ? '0 events since boot, package and every core' : null;
   o.cpuFacts = [['Frequency driver', M.cpu.driver || 'Not exposed in this virtual machine', !M.cpu.driver], ['Power mode', modeOf(s, M) || 'Not exposed in this virtual machine', !M.cpu.mode]].concat(M.laptop ? [['Battery', battText(M, SIM.battery)]] : [])
     .concat(thr ? [['Throttling', thr]] : []).concat([['Machine checks', M.kernel.mce ? '0 since boot' : 'Not counted on this machine', !M.kernel.mce], ['Memory errors', M.mem.ecc ? '0 since boot' : 'Not reported by this machine', !M.mem.ecc]]).map(function (x) { return { k: x[0], v: x[1], cls: x[2] ? 'gs-placeholder' : '' }; });
   var cands = canDerive(M);
-  o.power = { show: cands && !DERIV, title: DERIV ? 'Derived Power: ' + Math.round(powerW(M, ctx)) + ' W' : 'Power: Not Measured',
+  o.power = { loading: s.pending === 'power', btnCls: 'gs-loadbtn' + (s.pending === 'power' ? ' is-loading' : ''), show: cands && !DERIV, title: DERIV ? 'Derived Power: ' + Math.round(powerW(M, ctx)) + ' W' : 'Power: Not Measured',
     text: DERIV ? derivedText(M, s.renames) + '. Shown as power wherever power appears, tagged Derived.' : 'This machine has no power sensor. If you know which current and voltage sensors belong to the processor’s regulator, GST can show their product.',
     btn: DERIV ? 'Change…' : 'Set Up…', onSetup: function () { self.openPower(); } };
   var hiddenN = M.sensorList.filter(function (x) { return s.hidden[x.id]; }).length;
@@ -2003,7 +2070,8 @@ function buildPowerDlg(s, M, self) {
 }
 function prow(k, v, why) { return { label: k, value: v != null ? v : why, missing: v == null, cls: v == null ? 'gs-placeholder' : '' }; }
 function buildHardware(s, M, self) {
-  var cpu = M.cpu, o = {};
+  if (!s.ready.machine) return { loading: true, ready: false };
+  var cpu = M.cpu, o = { loading: false, ready: true };
   var feats = Object.keys(cpu.feats).map(function (k) { return { name: k, ok: cpu.feats[k], text: cpu.feats[k] ? 'Yes' : 'No', icon: cpu.feats[k] ? 'object-select' : 'action-unavailable' }; });
   o.cpuRows = [prow('Name', cpu.name), prow('Vendor and model', cpu.vendor + ' · ' + cpu.fms), prow('Packages, cores and threads', cpu.counts), prow('Kinds of cores', cpu.kinds)]
     .concat(cpu.clocks ? cpu.clocks.map(function (x) { return prow('Clock range, ' + x[0].toLowerCase(), x[1]); }) : [prow('Clock range', null, cpu.clocksWhy)])
@@ -2035,7 +2103,7 @@ function buildHardware(s, M, self) {
   o.serials = s.serials; o.onSerials = function (v) { self.setState({ serials: v }); };
   var b = M.board;
   o.machineRows = [prow('Vendor', b.vendor + (b.vendorPh ? ' (a placeholder from the firmware)' : '')), prow('Product', b.product + (b.productPh ? ' (a placeholder from the firmware)' : '')), prow('Board', b.board, b.boardWhy),
-    prow('Firmware', b.fw), prow('System', b.distro + ', kernel ' + b.kernel), prow('Graphics', b.gpus.join(', ')), prow('Drives', b.drives.join(', ')), prow('Versions', VERSIONS)];
+    prow('Firmware', b.fw), prow('System', b.distro + ', kernel ' + b.kernel), prow('Graphics', b.gpus.join(', ')), prow('Drives', b.drives.join(', ')), prow('Versions', versionsText())];
   o.onCopy = function () { self.copyHw(); };
   return o;
 }
@@ -2075,6 +2143,7 @@ class Component extends DCLogic {
       if (['constructor', 'renderVals', 'componentDidMount', 'componentWillUnmount'].indexOf(n) < 0 && typeof self[n] === 'function') self[n] = self[n].bind(self);
     });
     var base = { mk: 'A', theme: 'light', narrow: false, speed: 1, clock: 1000, sequences: seedSeqs(), pins: { A: MA.pins.slice(), B: MB.pins.slice(), C: MC.pins.slice(), D: [], E: [] },
+      ready: { machine: true, sample: true }, pending: null, animations: true, loadMode: 'slow', engines: { mlucas: true, dcdiag: true, mem: true },
       renames: {}, hidden: {}, derived: {}, sessionStart: 0, seqName0: null, powerDlg: null, showHidden: false, showZero: {}, statsFrom: {}, prefs: basePrefs(), presetIdx: 1, histSort: { col: 'date', dir: -1 }, serials: false, modOpen: {}, patOpen: false, drag: null, notifs: [] };
     this.state = Object.assign(base, this.presetState('A', 'idle', base));
   }
@@ -2091,10 +2160,11 @@ class Component extends DCLogic {
         return name === q.name ? q : Object.assign({}, q, { name: name });
       }) });
     }
-    return super.setState(upd, cb);
+    var res = super.setState(upd, cb);
+    return res;
   }
   componentDidMount() { var self = this; try { window.Adw.registerIcons(ICONS); } catch (e) {} this._tick = setInterval(function () { self.tick(); }, 1000); }
-  componentWillUnmount() { clearInterval(this._tick); clearTimeout(this._tt); clearTimeout(this._pn); }
+  componentWillUnmount() { this.clearLoads(); clearInterval(this._tick); clearTimeout(this._tt); clearTimeout(this._pn); }
 
   /* ---------- presets ---------- */
   presetState(mk, key, cur) {
@@ -2345,8 +2415,43 @@ class Component extends DCLogic {
   }
 
   /* ---------- derived power ---------- */
-  openPower() { var s = this.state, M = MACH[s.mk], c = powerCands(M), d = s.derived[M.key] || M.powerPair || {}; if (!canDerive(M)) return;
-    this.setState({ powerDlg: { curr: M.sensors[d.curr] ? d.curr : c.curr[0].id, volt: M.sensors[d.volt] ? d.volt : c.volt[0].id } }); }
+  /* the dialog opens once its data is read, already filled in; until then the button shows a spinner */
+  openPower() {
+    var s = this.state, M = MACH[s.mk]; if (!canDerive(M) || s.pending === 'power') return;
+    var go = () => { var s2 = this.state, M2 = MACH[s2.mk], c = powerCands(M2), d = s2.derived[M2.key] || M2.powerPair || {}; if (!canDerive(M2)) { this.setState({ pending: null }); return; }
+      this.setState({ pending: null, powerDlg: { curr: M2.sensors[d.curr] ? d.curr : c.curr[0].id, volt: M2.sensors[d.volt] ? d.volt : c.volt[0].id } }); };
+    this.wait('power', 1200, go);
+  }
+
+  /* ---------- loading (prototype: how long the real machine takes to answer) ---------- */
+  clearLoads() { (this._loads || []).forEach(function (t) { clearTimeout(t); }); this._loads = []; this._viewLoading = {}; }
+  later(ms, fn) { var t = setTimeout(fn, ms); if (t && t.unref) t.unref(); (this._loads = this._loads || []).push(t); }
+  wait(key, ms, fn) {
+    var mode = this.state.loadMode; this._pendingFn = fn;
+    if (mode === 'instant') { fn(); return; }
+    this.setState({ pending: key });
+    if (mode === 'slow') this.later(ms, () => { if (this.state.pending === key) fn(); });
+  }
+  /* looking for the engines only checks a few files: instant */
+  checkEngines() { this.toast(anyEngine() ? 'Test engines found' : 'No test engine found'); }
+  /* GST reads the machine once, at start, and every view shares that read; Sensors also waits for the first sample */
+  restartApp() {
+    var s = this.state;
+    if (liveRun(s)) { this.note('Stop the test first: starting GST again would end it.'); return; }
+    this.clearLoads();
+    var mode = s.loadMode, now = mode === 'instant';
+    this.setState({ ready: { machine: now, sample: now }, pending: null, powerDlg: null, nav: ['main'], view: 'test', alert: null, windowShown: true, appRunning: true, run: s.run && s.run.phase === 'done' ? null : s.run });
+    if (mode === 'slow') {
+      this.later(1600, () => { this.setState({ ready: Object.assign({}, this.state.ready, { machine: true }) }); });
+      this.later(2500, () => { this.setState({ ready: Object.assign({}, this.state.ready, { sample: true }) }); });
+    }
+  }
+  onLoadMode(i) {
+    var mode = ['instant', 'slow', 'never'][i], s = this.state; this.clearLoads(); this.setState({ loadMode: mode });
+    /* leaving "Never ends" finishes what was waiting */
+    if (mode !== 'never') { this.setState({ ready: { machine: true, sample: true } }); if (s.pending && this._pendingFn) this._pendingFn(); }
+  }
+  onEngine(k, v) { var e = Object.assign({}, this.state.engines); e[k] = v; this.setState({ engines: e }); }
   setDerived(d) { var s = this.state, x = Object.assign({}, s.derived); if (d) x[s.mk] = { curr: d.curr, volt: d.volt }; else delete x[s.mk]; this.setState({ derived: x, powerDlg: null }); this.toast(d ? 'Derived power set up' : 'Derived power turned off'); }
   onReviewDerived(v) { var s = this.state, M = MACH[s.mk]; if (!canDerive(M)) return; var x = Object.assign({}, s.derived); if (v) x[s.mk] = clone(M.powerPair || { curr: powerCands(M).curr[0].id, volt: powerCands(M).volt[0].id }); else delete x[s.mk]; this.setState({ derived: x }); }
 
@@ -2368,7 +2473,7 @@ class Component extends DCLogic {
   renameSensor(id, v) { var sn = MACH[this.state.mk].sensors[id], r = Object.assign({}, this.state.renames), x = (v || '').trim(); if (x && !(sn && x === (sn.lbl || sn.inp))) r[id] = x; else delete r[id]; this.setState({ renames: r }); }
   resetStats() { var s = this.state, f = Object.assign({}, s.statsFrom); f[s.mk] = s.clock; this.setState({ statsFrom: f }); this.toast('Statistics reset'); }
   resetSensorPrefs() { var p = Object.assign({}, this.state.pins); p[this.state.mk] = MACH[this.state.mk].pins.slice(); this.setState({ renames: {}, hidden: {}, pins: p }); this.toast('Sensor names, hidden sensors and pins reset'); }
-  copyHw() { var s = this.state; this.copy(hwText(MACH[s.mk], s, s.serials), 'Hardware information copied'); }
+  copyHw() { var s = this.state; if (!s.ready.machine) return; ENGINE_OK = s.engines; this.copy(hwText(MACH[s.mk], s, s.serials), 'Hardware information copied'); }
 
   /* ---------- keyboard ---------- */
   onKey(e) {
@@ -2386,19 +2491,19 @@ class Component extends DCLogic {
   /* ---------- render ---------- */
   renderVals() {
     var s = this.state, self = this, M = MACH[s.mk];
-    UNIT = s.prefs.unit; SIM.battery = !!(M.laptop && s.conds.battery); DERIV = s.derived[s.mk] || null;
+    UNIT = s.prefs.unit; ENGINE_OK = s.engines; SIM.battery = !!(M.laptop && s.conds.battery); DERIV = s.derived[s.mk] || null;
     var r = s.run && s.run.mk === s.mk ? s.run : null, live = !!(r && r.phase !== 'done'), narrow = s.narrow, nErr = r ? errCount(r) : 0;
     var vpages = [{ name: 'test', title: 'Test', icon: 'gst-test', needsAttention: live && nErr > 0 && s.view !== 'test' }, { name: 'sensors', title: 'Sensors', icon: 'gst-thermometer' }, { name: 'hardware', title: 'Hardware', icon: 'computer' }, { name: 'history', title: 'History', icon: 'document-open-recent' }];
     var mainMenu = { type: 'MenuButton', icon: 'open-menu', tooltip: 'Main Menu', primary: true,
       menu: [{ section: [{ label: 'Copy Hardware Information', action: 'win.copyhw', accel: '<Shift><Control>c' }] },
         { section: [{ label: 'Preferences', action: 'app.preferences', accel: '<Control>comma' }, { label: 'Keyboard Shortcuts', action: 'win.shortcuts', accel: '<Control>question' }, { label: 'About GST', action: 'app.about' }] },
         { section: [{ label: 'Quit', action: 'app.quit', accel: '<Control>q' }] }],
-      actions: { 'win.copyhw': { activate: this.copyHw }, 'app.preferences': { activate: function () { self.setState({ prefsOpen: true }); } }, 'win.shortcuts': { activate: function () { self.setState({ shortcutsOpen: true }); } },
+      actions: { 'win.copyhw': { enabled: !!s.ready.machine, activate: this.copyHw }, 'app.preferences': { activate: function () { self.setState({ prefsOpen: true }); } }, 'win.shortcuts': { activate: function () { self.setState({ shortcutsOpen: true }); } },
         'app.about': { activate: function () { self.setState({ aboutOpen: true }); } }, 'app.quit': { activate: this.quit } } };
     var start = [];
-    if (s.view === 'sensors' && M.sensorList.length) start = [{ type: 'Button', icon: 'view-refresh', tooltip: 'Reset Minimum, Average and Maximum', onClick: this.resetStats },
+    if (s.view === 'sensors' && M.sensorList.length && s.ready.machine && s.ready.sample) start = [{ type: 'Button', icon: 'view-refresh', tooltip: 'Reset Minimum, Average and Maximum', onClick: this.resetStats },
       { type: 'ToggleButton', icon: s.showHidden ? 'view-reveal' : 'view-conceal', tooltip: s.showHidden ? 'Hide Hidden Sensors' : 'Show Hidden Sensors', active: s.showHidden, onToggle: function (v) { self.setState({ showHidden: v }); } }];
-    if (s.view === 'hardware') start = [{ type: 'Button', icon: 'edit-copy', tooltip: 'Copy as Text', onClick: this.copyHw }];
+    if (s.view === 'hardware') start = [{ type: 'Button', icon: 'edit-copy', tooltip: 'Copy as Text', disabled: !s.ready.machine, onClick: this.copyHw }];
     var hist = buildHistory(s, M, self);
     if (s.view === 'history') start = [hist.sortMenu];
     var hdr = { type: 'HeaderBar', start: start, end: [mainMenu] };
@@ -2416,7 +2521,7 @@ class Component extends DCLogic {
     var resultTop = [{ type: 'HeaderBar', end: resRun ? [{ type: 'MenuButton', icon: 'view-more', tooltip: 'Result Menu', popupHalign: 'end',
       menu: [{ section: [{ label: 'Share Result…', action: 'res.export' }] }, { section: [{ label: 'Delete Result', action: 'res.del' }] }],
       actions: { 'res.export': { activate: function () { self.openExport(resRun.id); } }, 'res.del': { activate: function () { self.askDeleteResult(resRun.id); } } } }] : [] }];
-    var sensors = s.view === 'sensors' ? buildSensors(s, M, self) : { has: false, none: false, groups: [] };
+    var sensors = s.view === 'sensors' ? buildSensors(s, M, self) : { has: false, none: false, groups: [], loading: false, ready: false };
     var hw = s.view === 'hardware' ? buildHardware(s, M, self) : null;
     var pw = buildPowerDlg(s, M, self);
 
@@ -2434,7 +2539,12 @@ class Component extends DCLogic {
     if (M.heat) { var cx = clockCtx(s, M, s.clock); hot = 'Hottest: ' + sensorName(M.sensors[M.pkgSensor], s.renames) + ' ' + fmtT(pkgT(M, cx)); }
     var trayMenu = [{ section: [{ label: s.windowShown ? 'Hide GST' : 'Show GST', action: 'tray.toggle' }] }, { section: [{ label: status, disabled: true }].concat(hot ? [{ label: hot, disabled: true }] : []) }];
     if (live) trayMenu.push({ section: [{ label: stopping ? 'Stopping…' : 'Stop Test', action: 'tray.stop', disabled: stopping }] });
-    else trayMenu.push({ section: [{ label: 'Start', submenu: [{ section: [{ label: 'Quick Check', action: 'tray.start', target: 'seq:quick' }, { label: 'All Cores, 1 hour', action: 'tray.start', target: 'cpu-all' }, { label: 'Core by Core, 1 round', action: 'tray.start', target: 'core' }, { label: 'Memory, 4 rounds', action: 'tray.start', target: 'memory' }, { label: 'Overnight', action: 'tray.start', target: 'seq:overnight' }] }] }] });
+    else {
+      /* a start the machine cannot run, or cannot run yet, is insensitive */
+      var noStart = function (t) { if (!s.ready.machine) return true; if (t.indexOf('seq:') === 0) { var q = s.sequences.filter(function (x) { return x.id === t.slice(4); })[0]; return !q || q.steps.every(function (x) { return unavailable(M, x.test); }); } return !!unavailable(M, t); };
+      var trayStarts = [['Quick Check', 'seq:quick'], ['All Cores, 1 hour', 'cpu-all'], ['Core by Core, 1 round', 'core'], ['Memory, 4 rounds', 'memory'], ['Overnight', 'seq:overnight']];
+      trayMenu.push({ section: [{ label: 'Start', disabled: !s.ready.machine || !anyEngine(), submenu: [{ section: trayStarts.map(function (x) { return { label: x[0], action: 'tray.start', target: x[1], disabled: noStart(x[1]) }; }) }] }] });
+    }
     trayMenu.push({ section: [{ label: 'Quit', action: 'tray.quit' }] });
     var trayActions = { 'tray.toggle': { activate: function () { if (self.state.windowShown) self.closeWindow(); else self.showWindow(); } }, 'tray.stop': { activate: function () { self.setState({ windowShown: true }); self.askStop(); } },
       'tray.start': { activate: function (t) { self.setState({ windowShown: true }); if (String(t).indexOf('seq:') === 0) self.askStartSeq(String(t).slice(4)); else self.askStart({ test: t, cfg: {} }); } }, 'tray.quit': { activate: this.quit } };
@@ -2462,7 +2572,7 @@ class Component extends DCLogic {
       seqp: seqp, hasSeq: !!seqp.has, seqTitle: seqp.has ? seqp.title : 'Sequence', seqTop: seqp.has ? seqp.top : [{ type: 'HeaderBar' }],
       picker: picker, pickerOpen: !!picker.open,
       resRV: resRV, hasResult: !!resRV, resultTitle: resRun ? resRun.title : 'Result', resultTop: resultTop,
-      sens: sensors, hw: hw || { cpuRows: [], feats: [], memRows: [], slots: [], modules: [], machineRows: [], mitigRows: [] }, hasHw: !!hw, hist: hist,
+      sens: sensors, hw: hw && hw.ready ? hw : { cpuRows: [], feats: [], memRows: [], slots: [], modules: [], machineRows: [], mitigRows: [] }, hasHw: !!(hw && hw.ready), hwLoading: !!(hw && hw.loading), hist: hist,
       onHistoryClear: function () { self.setState({ alert: { id: 'clearhist', heading: 'Clear the History?', body: 'Every result on this machine is deleted, with its errors, graphs and events.', responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Clear History', appearance: 'destructive' }], def: 'cancel', close: 'cancel' }, prefsOpen: false }); },
       alertOpen: !!s.alert, alert: a, alertHasList: !!(a.list && a.list.length), alertList: a.list || [], alertHasEntry: !!a.hasEntry, renameValue: s.renameValue || '', onRenameChange: this.onRenameChange, onRenameActivate: this.onRenameActivate, onAlertResponse: this.onAlertResponse,
       exportOpen: !!exRun, exportText: exText, exportTitle: exRun ? 'Share “' + exRun.title + '”' : 'Share', exportHost: s.prefs.exportHost, exportSerial: s.prefs.exportSerial, exportHostName: M.board.host,
@@ -2482,7 +2592,11 @@ class Component extends DCLogic {
       onResetSensors: this.resetSensorPrefs,
       pw: pw, powerOpen: !!pw.open, powerCan: canDerive(M), powerNone: !canDerive(M),
       prefsPowerSub: DERIV ? 'On: ' + derivedText(M, s.renames) : canDerive(M) ? 'Off. Choose a current and a voltage sensor to show their product as power.' : 'Not available. ' + noDeriveWhy(M, s.renames),
-      prefsPowerBtn: DERIV ? 'Change…' : 'Set Up…', openPower: this.openPower,
+      prefsPowerBtn: DERIV ? 'Change…' : 'Set Up…', openPower: this.openPower, prefsPowerLoading: s.pending === 'power', prefsPowerCls: 'gs-loadbtn' + (s.pending === 'power' ? ' is-loading' : ''),
+      pChecking: !s.ready.machine, pReady: !!s.ready.machine, powerPending: !s.ready.machine, powerRead: !!s.ready.machine, noAnim: !s.animations, animations: !!s.animations, onAnimations: function (v) { self.setState({ animations: v }); },
+      loadItems: [{ label: 'Instant' }, { label: 'A few seconds' }, { label: 'Never ends' }], loadSel: ['instant', 'slow', 'never'].indexOf(s.loadMode), onLoadMode: this.onLoadMode, restartApp: this.restartApp,
+      engMlucas: !!s.engines.mlucas, engDcdiag: !!s.engines.dcdiag, engMem: !!s.engines.mem,
+      onEngMlucas: function (v) { self.onEngine('mlucas', v); }, onEngDcdiag: function (v) { self.onEngine('dcdiag', v); }, onEngMem: function (v) { self.onEngine('mem', v); },
       reviewDerived: !!DERIV, reviewDerivedSub: canDerive(M) ? 'Off: power reads “Not measured”. On: ' + (M.powerPair ? inputName(M.sensors[M.powerPair.curr], s.renames) + ' × ' + inputName(M.sensors[M.powerPair.volt], s.renames) : 'the first current and voltage') : 'Not available. ' + noDeriveWhy(M, s.renames),
       reviewDerivedDisabled: !canDerive(M), onReviewDerived: this.onReviewDerived,
       ackSections: [{ name: 'Test Engines', people: ['Mlucas 21.0.2, development snapshot de5f779, by Ernst W. Mayer, with changes by the GST project https://github.com/primesearch/Mlucas', 'OpenDCDiag, snapshot f428e9a, by Intel Corporation and contributors https://github.com/opendcdiag/opendcdiag'] }],

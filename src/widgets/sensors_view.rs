@@ -27,6 +27,7 @@ use machine::Snapshot;
 
 use crate::{
     application::Application,
+    conditions::Conditions,
     config,
     machine_source::MachineSource,
     run_view_model::map::MapFrame,
@@ -136,6 +137,12 @@ mod imp {
     #[template(resource = "/com/leinardi/gst/ui/sensors-view.ui")]
     pub struct SensorsView {
         #[template_child]
+        pub(super) pages: TemplateChild<gtk::Stack>,
+        #[template_child]
+        pub(super) loading_spinner: TemplateChild<gtk::Spinner>,
+        #[template_child]
+        pub(super) derived_set_up: TemplateChild<gtk::Button>,
+        #[template_child]
         pub(super) empty: TemplateChild<adw::StatusPage>,
         #[template_child]
         pub(super) pinned_card: TemplateChild<gtk::Box>,
@@ -174,6 +181,11 @@ mod imp {
         pub(super) machine: RefCell<Option<Machine>>,
         /// A read of the machine's facts is under way.
         pub(super) reading: Cell<bool>,
+        /// The machine shown has been drawn with its sensors once: the view no longer goes back to
+        /// its loading page.
+        pub(super) ready: Cell<bool>,
+        /// "Set Up…" of the derived power, which shows a spinner while its dialog waits.
+        pub(super) derived_busy: OnceCell<crate::widgets::BusyButton>,
         /// The groups whose fans at zero are shown, for the session.
         pub(super) open_fans: RefCell<BTreeSet<String>>,
         pub(super) shape: RefCell<Option<Vec<GroupShape>>>,
@@ -345,6 +357,10 @@ impl SensorsView {
         imp.empty.set_description(Some(&words::empty_description()));
         imp.derived_heading.set_label(&words::power_not_measured());
         imp.derived_caption.set_label(&words::derived_offer());
+        crate::widgets::spin_while_animated(&imp.loading_spinner);
+        imp.derived_busy
+            .set(crate::widgets::BusyButton::new(&imp.derived_set_up))
+            .ok();
         if let Some(conditions) = app.conditions() {
             let changed = conditions.connect_local(
                 "changed",
@@ -398,13 +414,25 @@ impl SensorsView {
         self.imp().app.upgrade()
     }
 
-    /// The machine shown, once its facts are read; a read is started for a new machine.
-    fn machine(&self, source: &Arc<MachineSource>) -> Option<Machine> {
+    /// The machine shown, once its facts are read; a read is started for a new machine, which the
+    /// views share (`MachineReads`).
+    fn machine(&self, conditions: &Conditions, source: &Arc<MachineSource>) -> Option<Machine> {
         let imp = self.imp();
         if let Some(machine) = imp.machine.borrow().as_ref()
             && Arc::ptr_eq(&machine.source, source)
         {
             return Some(machine.clone());
+        }
+        let reads = conditions.reads();
+        if let Some(snapshot) = reads.snapshot_read(source) {
+            let machine = Machine {
+                source: Arc::clone(source),
+                map: Arc::new(MapFrame::new(&snapshot)),
+                snapshot,
+            };
+            imp.ready.set(false);
+            imp.machine.replace(Some(machine.clone()));
+            return Some(machine);
         }
         if imp.reading.replace(true) {
             return None;
@@ -416,9 +444,9 @@ impl SensorsView {
             async move {
                 let read = Arc::clone(&source);
                 let read = gio::spawn_blocking(move || {
-                    let snapshot = read.snapshot();
+                    let snapshot = reads.snapshot(&read);
                     let map = MapFrame::new(&snapshot);
-                    (Arc::new(snapshot), Arc::new(map))
+                    (snapshot, Arc::new(map))
                 })
                 .await;
                 view.imp().reading.set(false);
@@ -426,6 +454,7 @@ impl SensorsView {
                     tracing::error!("Reading the machine for the Sensors view panicked");
                     return;
                 };
+                view.imp().ready.set(false);
                 view.imp().machine.replace(Some(Machine {
                     source,
                     snapshot,
@@ -451,10 +480,25 @@ impl SensorsView {
         let Some(source) = conditions.source() else {
             return;
         };
-        let Some(machine) = self.machine(&source) else {
+        let imp = self.imp();
+        let Some(machine) = self.machine(conditions, &source) else {
+            imp.pages.set_visible_child_name("loading");
             return;
         };
-        let imp = self.imp();
+        // The sensors are drawn once the first sample of them has come, if one is coming: until
+        // then the view would say there are none (ui.md, "Loading").
+        let sampled = conditions
+            .sensor_feed()
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .latest()
+            .is_some();
+        if !imp.ready.get() && !sampled && conditions.samples_expected() {
+            imp.pages.set_visible_child_name("loading");
+            return;
+        }
+        imp.ready.set(true);
+        imp.pages.set_visible_child_name("content");
         let settings = app.sensor_settings().unwrap_or_default();
         let unit = imp
             .settings

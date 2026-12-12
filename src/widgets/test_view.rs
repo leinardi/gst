@@ -24,7 +24,7 @@ mod run;
 pub(crate) use run::ScrollTo;
 mod starting;
 
-use std::sync::{Arc, Mutex, PoisonError};
+use std::sync::Arc;
 
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{
@@ -35,9 +35,10 @@ use gtk::{
 use crate::{
     application::Application,
     config, history_index,
-    machine_source::{Facts, MachineSource},
+    machine_reads::MachineReads,
+    machine_source::MachineSource,
     sequences, settings, test_view_model,
-    test_view_model::{Model, SequenceRow, TestRow},
+    test_view_model::{Model, NoEngines, SequenceRow, TestRow},
     time,
 };
 
@@ -76,6 +77,12 @@ mod imp {
         #[template_child]
         pub interrupted_card: TemplateChild<InterruptedCard>,
         #[template_child]
+        pub no_engines: TemplateChild<adw::StatusPage>,
+        #[template_child]
+        pub engines_group: TemplateChild<adw::PreferencesGroup>,
+        /// The rows of the engines on the page "No Test Engines Installed".
+        pub(crate) engine_rows: RefCell<Vec<adw::ActionRow>>,
+        #[template_child]
         pub quick_check_card: TemplateChild<QuickCheckCard>,
         #[template_child]
         pub tests_group: TemplateChild<adw::PreferencesGroup>,
@@ -101,10 +108,10 @@ mod imp {
                 glib::SignalHandlerId,
             )>,
         >,
-        /// The facts of the last machine read: the engines' probes run once a machine.
-        pub(crate) facts: super::FactsCache,
         /// Whether the window is narrow.
         pub(crate) narrow: Cell<bool>,
+        /// "no-runs", read-only: the history was read and holds no run.
+        pub(crate) no_runs: Cell<bool>,
         /// The settings whose temperature unit the view follows.
         pub(crate) settings: OnceCell<gio::Settings>,
         /// Whether a start is being prepared or waits in its alert: another is ignored meanwhile.
@@ -176,7 +183,12 @@ mod imp {
         fn properties() -> &'static [glib::ParamSpec] {
             static PROPERTIES: std::sync::LazyLock<Vec<glib::ParamSpec>> =
                 std::sync::LazyLock::new(|| {
-                    vec![glib::ParamSpecBoolean::builder("narrow").build()]
+                    vec![
+                        glib::ParamSpecBoolean::builder("narrow").build(),
+                        glib::ParamSpecBoolean::builder("no-runs")
+                            .read_only()
+                            .build(),
+                    ]
                 });
             PROPERTIES.as_ref()
         }
@@ -190,6 +202,7 @@ mod imp {
         fn property(&self, _id: usize, pspec: &glib::ParamSpec) -> glib::Value {
             match pspec.name() {
                 "narrow" => self.narrow.get().to_value(),
+                "no-runs" => self.no_runs.get().to_value(),
                 _ => glib::Value::from_type(pspec.value_type()),
             }
         }
@@ -210,9 +223,6 @@ impl Default for TestView {
         glib::Object::new()
     }
 }
-
-/// The facts of the last machine read, shared with the loads off the main thread.
-pub(crate) type FactsCache = Arc<Mutex<Option<(Arc<MachineSource>, Arc<Facts>)>>>;
 
 /// The margin around the view's column and the gap between its parts, wide and narrow (ui.md 610).
 const SPACING: (i32, i32) = (24, 12);
@@ -275,6 +285,20 @@ impl TestView {
         self.imp().app.upgrade()
     }
 
+    /// The machine's reads, shared by the views.
+    pub(crate) fn reads(&self) -> Option<Arc<MachineReads>> {
+        self.app()
+            .and_then(|app| app.conditions().map(crate::conditions::Conditions::reads))
+    }
+
+    /// "Check Again" on the page "No Test Engines Installed": the engines are looked for again.
+    pub(crate) fn check_engines(&self) {
+        if let Some(reads) = self.reads() {
+            reads.forget_engines();
+        }
+        self.refresh();
+    }
+
     /// The machine shown.
     fn source(&self) -> Option<Arc<MachineSource>> {
         self.app().and_then(|app| {
@@ -290,14 +314,16 @@ impl TestView {
         let Some(source) = self.source() else {
             return;
         };
+        let Some(reads) = self.reads() else {
+            return;
+        };
         let ticket = self.imp().opening.ask();
-        let cache = Arc::clone(&self.imp().facts);
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
             self,
             async move {
                 let wanted = Arc::clone(&source);
-                let Ok(facts) = gio::spawn_blocking(move || facts(&cache, &wanted)).await else {
+                let Ok(facts) = gio::spawn_blocking(move || reads.facts(&wanted)).await else {
                     tracing::error!("Reading the machine for a setup page panicked");
                     return;
                 };
@@ -339,15 +365,17 @@ impl TestView {
             return;
         };
         let directory = app.paths().sequences.clone();
+        let Some(reads) = self.reads() else {
+            return;
+        };
         let ticket = self.imp().opening.ask();
-        let cache = Arc::clone(&self.imp().facts);
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
             self,
             async move {
                 let wanted = Arc::clone(&source);
                 let read = gio::spawn_blocking(move || {
-                    let facts = facts(&cache, &wanted);
+                    let facts = reads.facts(&wanted);
                     let stored = sequences::load_all(&directory);
                     crate::sequence_model::Editor::open(&id, &stored, facts)
                 })
@@ -391,7 +419,9 @@ impl TestView {
     }
 
     /// Reads the machine, the history and the sequences again, off the main thread, and shows
-    /// them when they come: only the last load asked for is shown.
+    /// them when they come: only the last load asked for is shown. While the machine and its
+    /// engines are read the first time, the rows are shown first, waiting with a spinner (ui.md,
+    /// "Loading").
     pub(crate) fn refresh(&self) {
         let imp = self.imp();
         let Some(app) = self.app() else {
@@ -399,12 +429,13 @@ impl TestView {
         };
         // The verdict is made again in the temperature unit chosen.
         self.update_run();
-        let Some(source) = app
-            .conditions()
-            .and_then(crate::conditions::Conditions::source)
-        else {
+        let Some(conditions) = app.conditions() else {
             return;
         };
+        let Some(source) = conditions.source() else {
+            return;
+        };
+        let reads = conditions.reads();
         let paths = app.paths();
         let runs = paths.runs.clone();
         let directory = paths.sequences.clone();
@@ -413,20 +444,43 @@ impl TestView {
         let unit = settings::temperature_unit(&settings);
         let now = time::now_local();
         let names = app.sensor_settings().unwrap_or_default();
-        let cache = Arc::clone(&imp.facts);
         let ticket = imp.loads.ask();
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
             self,
             async move {
+                // With the facts read already, the model is made in one go.
                 let read_source = Arc::clone(&source);
-                let model = gio::spawn_blocking(move || {
-                    let facts = facts(&cache, &read_source);
+                let read = gio::spawn_blocking(move || {
                     let history = history_index::scan(&runs, &dismissed);
                     let user = sequences::load_all(&directory);
-                    test_view_model::build(&facts, &history, &user, &now, unit, &names)
+                    match reads.facts_read(&read_source) {
+                        Some(facts) => Ok(test_view_model::build(
+                            &facts, &history, &user, &now, unit, &names,
+                        )),
+                        None => Err(Box::new((reads, history, user, now, names))),
+                    }
                 })
                 .await;
+                let model = match read {
+                    Ok(Ok(model)) => Ok(model),
+                    Ok(Err(waiting)) => {
+                        let (reads, history, user, now, names) = *waiting;
+                        if !view.imp().loads.is_last(ticket) {
+                            return;
+                        }
+                        view.show(&test_view_model::checking(
+                            &history, &user, &now, unit, &names,
+                        ));
+                        let read_source = Arc::clone(&source);
+                        gio::spawn_blocking(move || {
+                            let facts = reads.facts(&read_source);
+                            test_view_model::build(&facts, &history, &user, &now, unit, &names)
+                        })
+                        .await
+                    }
+                    Err(panic) => Err(panic),
+                };
                 let imp = view.imp();
                 if !imp.loads.answer(ticket) {
                     return;
@@ -523,6 +577,40 @@ impl TestView {
         self.notify("narrow");
     }
 
+    /// Shows the page "No Test Engines Installed" in place of the quick check and the tests, or
+    /// hides it for `None`.
+    fn show_no_engines(&self, page: Option<&NoEngines>) {
+        let imp = self.imp();
+        imp.no_engines.set_visible(page.is_some());
+        imp.quick_check_card.set_visible(page.is_none());
+        imp.tests_group.set_visible(page.is_none());
+        imp.sequences_group.set_visible(page.is_none());
+        for row in imp.engine_rows.take() {
+            imp.engines_group.remove(&row);
+        }
+        let Some(page) = page else {
+            return;
+        };
+        imp.no_engines.set_description(Some(&page.description));
+        let rows: Vec<adw::ActionRow> = page
+            .engines
+            .iter()
+            .map(|(title, subtitle)| {
+                let row = adw::ActionRow::builder()
+                    .title(title)
+                    .subtitle(subtitle)
+                    .use_markup(false)
+                    .build();
+                row.add_prefix(&decoration(UNAVAILABLE_ICON));
+                row
+            })
+            .collect();
+        for row in &rows {
+            imp.engines_group.add(row);
+        }
+        imp.engine_rows.replace(rows);
+    }
+
     /// Lays `model` out.
     fn show(&self, model: &Model) {
         let imp = self.imp();
@@ -534,6 +622,11 @@ impl TestView {
             None => imp.interrupted_card.set_visible(false),
         }
         imp.quick_check_card.set_model(&model.quick_check);
+        self.action_set_enabled("test.start-quick-check", model.quick_check.startable);
+        self.show_no_engines(model.no_engines.as_ref());
+        if imp.no_runs.replace(model.no_runs) != model.no_runs {
+            self.notify("no-runs");
+        }
         for (group, row) in imp.rows.take() {
             group.remove(&row);
         }
@@ -551,19 +644,6 @@ impl TestView {
     }
 }
 
-/// The facts of `source`, read once a machine.
-pub(super) fn facts(cache: &FactsCache, source: &Arc<MachineSource>) -> Arc<Facts> {
-    let mut cache = cache.lock().unwrap_or_else(PoisonError::into_inner);
-    if let Some((cached, facts)) = cache.as_ref()
-        && Arc::ptr_eq(cached, source)
-    {
-        return Arc::clone(facts);
-    }
-    let facts = Arc::new(source.facts());
-    *cache = Some((Arc::clone(source), Arc::clone(&facts)));
-    facts
-}
-
 /// An activatable row that opens a page: a title, a subtitle, an icon before, an arrow after.
 fn page_row(title: &str, subtitle: &str, icon: &str) -> adw::ActionRow {
     let row = adw::ActionRow::builder()
@@ -575,6 +655,22 @@ fn page_row(title: &str, subtitle: &str, icon: &str) -> adw::ActionRow {
     row.add_prefix(&decoration(icon));
     row
 }
+
+/// `row` while the machine is read: a spinner in place of its arrow, and it opens nothing (ui.md,
+/// "Loading").
+fn waiting(row: adw::ActionRow) -> adw::ActionRow {
+    row.set_activatable(false);
+    let spinner = gtk::Spinner::builder().valign(gtk::Align::Center).build();
+    spinner.update_property(&[gtk::accessible::Property::Label(&gettextrs::gettext(
+        "Checking this machine",
+    ))]);
+    crate::widgets::spin_while_animated(&spinner);
+    row.add_suffix(&spinner);
+    row
+}
+
+/// The icon of a test or an engine that cannot run here.
+const UNAVAILABLE_ICON: &str = "action-unavailable-symbolic";
 
 /// An icon that only decorates: the row's title and subtitle say what it means, so assistive
 /// technology skips it (ui.md, "Principles").
@@ -589,6 +685,9 @@ fn decoration(icon: &str) -> gtk::Image {
 /// cannot run here.
 fn test_row(test: &TestRow) -> adw::ActionRow {
     let row = page_row(&test.title, &test.subtitle, test.icon);
+    if test.checking {
+        return waiting(row);
+    }
     row.add_suffix(&decoration("go-next-symbolic"));
     let index = test_view_model::kind_index(test.kind);
     row.set_action_name(Some("test.open-test"));
@@ -599,6 +698,9 @@ fn test_row(test: &TestRow) -> adw::ActionRow {
 /// The row of a sequence (ui.md 1090 to 1108), with its menu.
 fn sequence_row(sequence: &SequenceRow) -> adw::ActionRow {
     let row = page_row(&sequence.name, &sequence.subtitle, sequence.icon);
+    if sequence.checking {
+        return waiting(row);
+    }
     let target = sequence.id.to_target();
     let menu = actions::sequence_menu(&target, sequence.built_in());
     let button = gtk::MenuButton::builder()

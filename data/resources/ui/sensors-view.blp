@@ -4,187 +4,215 @@ using Adw 1;
 // Processor card, the captions and a group per device. The view fills the facts, the captions and
 // the groups from its view model.
 template $StressSensorsView: Adw.Bin {
-  child: ScrolledWindow {
-    hscrollbar-policy: never;
+  // A status page with a spinner until the machine is read the first time (ui.md, "Loading").
+  child: Stack pages {
+    transition-type: none;
 
-    child: Adw.Clamp {
-      maximum-size: 1180;
+    StackPage {
+      name: "loading";
 
-      child: Box {
-        orientation: vertical;
-        spacing: 18;
-        margin-top: 18;
-        margin-bottom: 18;
-        margin-start: 12;
-        margin-end: 12;
+      child: Adw.StatusPage loading {
+        title: _("Reading the Sensors");
+        description: _("GST is asking the kernel for every temperature, fan, voltage and power sensor.");
 
-        Adw.StatusPage empty {
-          visible: false;
-          icon-name: "gst-thermometer-symbolic";
-
-          styles [
-            "compact",
-          ]
-        }
-
-        Box pinned_card {
-          orientation: vertical;
-          spacing: 12;
-          visible: false;
-
-          styles [
-            "card",
-            "sensors-card",
-          ]
+        child: Spinner loading_spinner {
+          halign: center;
+          width-request: 32;
+          height-request: 32;
 
           accessibility {
-            label: _("Pinned sensors");
+            label: _("Reading the sensors");
           }
+        };
+      };
+    }
 
-          Label {
-            label: _("Pinned Sensors");
-            xalign: 0;
+    StackPage {
+      name: "content";
 
-            styles [
-              "heading",
-            ]
-          }
+      child: ScrolledWindow {
+        hscrollbar-policy: never;
 
-          $StressPinnedGraph pinned_graph {}
+        child: Adw.Clamp {
+          maximum-size: 1180;
 
-          Label {
-            label: _("The last 5 minutes. Pinned sensors also appear in the live view of a test.");
-            xalign: 0;
-            wrap: true;
-
-            styles [
-              "caption",
-              "dim-label",
-            ]
-          }
-        }
-
-        Box hint {
-          spacing: 8;
-          visible: false;
-
-          styles [
-            "dim-label",
-          ]
-
-          Image {
-            icon-name: "view-pin-symbolic";
-            accessible-role: presentation;
-          }
-
-          Label {
-            label: _("Pin a sensor to graph it here and to keep it in view while a test runs.");
-            xalign: 0;
-            wrap: true;
-          }
-        }
-
-        Box processor_card {
-          orientation: vertical;
-          spacing: 12;
-
-          styles [
-            "card",
-            "sensors-card",
-          ]
-
-          accessibility {
-            label: _("Processor");
-          }
-
-          Label {
-            label: _("Processor");
-            xalign: 0;
-
-            styles [
-              "heading",
-            ]
-          }
-
-          $StressCpuMap processor_map {}
-
-          Box facts {
+          child: Box {
             orientation: vertical;
-            spacing: 6;
-          }
+            spacing: 18;
+            margin-top: 18;
+            margin-bottom: 18;
+            margin-start: 12;
+            margin-end: 12;
 
-          Separator derived_separator {
-            visible: false;
-          }
-
-          Box derived_offer {
-            orientation: vertical;
-            spacing: 4;
-            visible: false;
-
-            Label derived_heading {
-              xalign: 0;
+            Adw.StatusPage empty {
+              visible: false;
+              icon-name: "gst-thermometer-symbolic";
 
               styles [
-                "heading",
+                "compact",
               ]
             }
 
-            Label derived_caption {
-              xalign: 0;
-              wrap: true;
+            Box pinned_card {
+              orientation: vertical;
+              spacing: 12;
+              visible: false;
 
               styles [
-                "caption",
+                "card",
+                "sensors-card",
+              ]
+
+              accessibility {
+                label: _("Pinned sensors");
+              }
+
+              Label {
+                label: _("Pinned Sensors");
+                xalign: 0;
+
+                styles [
+                  "heading",
+                ]
+              }
+
+              $StressPinnedGraph pinned_graph {}
+
+              Label {
+                label: _("The last 5 minutes. Pinned sensors also appear in the live view of a test.");
+                xalign: 0;
+                wrap: true;
+
+                styles [
+                  "caption",
+                  "dim-label",
+                ]
+              }
+            }
+
+            Box hint {
+              spacing: 8;
+              visible: false;
+
+              styles [
                 "dim-label",
               ]
+
+              Image {
+                icon-name: "view-pin-symbolic";
+                accessible-role: presentation;
+              }
+
+              Label {
+                label: _("Pin a sensor to graph it here and to keep it in view while a test runs.");
+                xalign: 0;
+                wrap: true;
+              }
             }
 
-            Button derived_set_up {
-              label: _("Set Up…");
-              halign: start;
-              margin-top: 6;
-              action-name: "win.derived-power";
+            Box processor_card {
+              orientation: vertical;
+              spacing: 12;
 
               styles [
-                "pill",
+                "card",
+                "sensors-card",
               ]
+
+              accessibility {
+                label: _("Processor");
+              }
+
+              Label {
+                label: _("Processor");
+                xalign: 0;
+
+                styles [
+                  "heading",
+                ]
+              }
+
+              $StressCpuMap processor_map {}
+
+              Box facts {
+                orientation: vertical;
+                spacing: 6;
+              }
+
+              Separator derived_separator {
+                visible: false;
+              }
+
+              Box derived_offer {
+                orientation: vertical;
+                spacing: 4;
+                visible: false;
+
+                Label derived_heading {
+                  xalign: 0;
+
+                  styles [
+                    "heading",
+                  ]
+                }
+
+                Label derived_caption {
+                  xalign: 0;
+                  wrap: true;
+
+                  styles [
+                    "caption",
+                    "dim-label",
+                  ]
+                }
+
+                Button derived_set_up {
+                  label: _("Set Up…");
+                  halign: start;
+                  margin-top: 6;
+                  action-name: "win.derived-power";
+
+                  styles [
+                    "pill",
+                  ]
+                }
+              }
             }
-          }
-        }
 
-        Box captions {
-          orientation: vertical;
-          spacing: 4;
-          visible: false;
+            Box captions {
+              orientation: vertical;
+              spacing: 4;
+              visible: false;
 
-          Label statistics {
-            xalign: 0;
-            wrap: true;
+              Label statistics {
+                xalign: 0;
+                wrap: true;
 
-            styles [
-              "caption",
-              "dim-label",
-            ]
-          }
+                styles [
+                  "caption",
+                  "dim-label",
+                ]
+              }
 
-          Label hidden_caption {
-            xalign: 0;
-            wrap: true;
-            visible: false;
+              Label hidden_caption {
+                xalign: 0;
+                wrap: true;
+                visible: false;
 
-            styles [
-              "caption",
-              "dim-label",
-            ]
-          }
-        }
+                styles [
+                  "caption",
+                  "dim-label",
+                ]
+              }
+            }
 
-        Box groups {
-          orientation: vertical;
-          spacing: 18;
-        }
+            Box groups {
+              orientation: vertical;
+              spacing: 18;
+            }
+          };
+        };
       };
-    };
+    }
   };
 }

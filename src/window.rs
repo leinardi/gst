@@ -354,22 +354,37 @@ impl Window {
     }
 
     /// Opens the Derived Power dialog on the machine as it is now; nothing where the setup is not
-    /// offered (ui.md, "The dialog"). The machine is read off the main thread.
+    /// offered (ui.md, "The dialog"). The machine is read off the main thread, the first time only;
+    /// meanwhile the buttons that open the dialog show a spinner, and another click is ignored
+    /// (ui.md, "Loading").
     pub(crate) fn open_derived_power(&self) {
         let Some(app) = self.application().and_downcast::<Application>() else {
             return;
         };
-        let Some(source) = app
-            .conditions()
-            .and_then(crate::conditions::Conditions::source)
-        else {
+        let Some(conditions) = app.conditions().cloned() else {
             return;
         };
+        let Some(source) = conditions.source() else {
+            return;
+        };
+        if conditions.derived_power_pending() {
+            return;
+        }
+        let reads = conditions.reads();
+        let read = reads.snapshot_read(&source);
+        conditions.set_derived_power_pending(read.is_none());
         glib::spawn_future_local(clone!(
             #[weak(rename_to = window)]
             self,
+            #[weak]
+            conditions,
             async move {
-                let Ok(snapshot) = gio::spawn_blocking(move || source.snapshot()).await else {
+                let snapshot = match read {
+                    Some(snapshot) => Ok(snapshot),
+                    None => gio::spawn_blocking(move || reads.snapshot(&source)).await,
+                };
+                conditions.set_derived_power_pending(false);
+                let Ok(snapshot) = snapshot else {
                     tracing::error!("Reading the machine for the Derived Power dialog panicked");
                     return;
                 };
@@ -378,17 +393,17 @@ impl Window {
                 else {
                     return;
                 };
-                let Some(app) = window.application().and_downcast::<Application>() else {
-                    return;
-                };
-                let (Some(conditions), Some(settings)) = (app.conditions(), app.sensor_settings())
+                let Some(settings) = window
+                    .application()
+                    .and_downcast::<Application>()
+                    .and_then(|app| app.sensor_settings())
                 else {
                     return;
                 };
                 let dialog = crate::widgets::DerivedPowerDialog::new(
                     &window,
-                    conditions,
-                    snapshot.sensors,
+                    &conditions,
+                    snapshot.sensors.clone(),
                     (currents, voltages),
                     settings,
                 );
@@ -437,6 +452,15 @@ impl Window {
             .connect_visible_child_name_notify(move |_| on_view());
         imp.sensors_view
             .connect_notify_local(Some("has-sensors"), move |_, _| update());
+        // "Copy as Text" waits while the Hardware view waits for the machine (ui.md, "Loading").
+        imp.hardware_view.connect_notify_local(
+            Some("loading"),
+            clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |view, _| window.action_set_enabled("win.copy-hardware", !view.is_loading())
+            ),
+        );
         imp.show_hidden.connect_active_notify(|toggle| {
             let (icon, tooltip) = if toggle.is_active() {
                 (

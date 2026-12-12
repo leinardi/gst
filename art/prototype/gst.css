@@ -312,3 +312,12 @@ button.gs-tr:focus-visible{outline:2px solid var(--focus-ring-color);outline-off
 .gs-hcount{font-size:11px;font-weight:700;fill:var(--error-color);text-anchor:middle;font-family:var(--font-sans)}
 .gs-hlabel{font-size:11px;fill:var(--error-color);text-anchor:middle;font-family:var(--font-sans)}
 .gs-powerrow{display:flex;align-items:center;gap:12px;padding-top:12px;border-top:1px solid var(--card-shade-color);flex-wrap:wrap}
+
+/* a button that waits for data: the spinner takes the label's place, the button keeps its size */
+.gs-loadbtn{position:relative}
+.gs-loadbtn.is-loading{pointer-events:none}
+.gs-loadbtn.is-loading .adw-button__label{visibility:hidden}
+.gs-loadbtn .adw-spinner{position:absolute;left:50%;top:50%;margin:-8px 0 0 -8px}
+
+/* spinners turn only while animations are on; with reduced motion the text beside them tells the state */
+@media (prefers-reduced-motion: reduce){.adw-spinner{display:none !important}.gs-loadbtn.is-loading .adw-button__label{visibility:visible}.gs-loadbtn.is-loading{opacity:.55}}
