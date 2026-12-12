@@ -1045,6 +1045,40 @@ a missing engine (ui.md, "Loading" and "No test engine").
   states that point at a problem (no sensors, an engine that could not start, an Aborted run), and as
   `gst report` on the command line. The issue template asks for it.
 
+The specification is ui.md: rules 3 to 5, 9 and 46 to 51, "Shared formats", "History view",
+"Result page", "Interrupted runs", "Share dialog" and its text format, Preferences' "Data" and
+"About dialog"; and architecture.md: "The run record", "Persistence", "The harness" and "The demo
+mode".
+
+The tasks, each **(code)**:
+
+1. **Records in `engine` and `machine`.** `record::list` with a summary per run, a record that
+   appears whole (built in a staging directory and renamed), a writer lease (`writer.lock`)
+   beside `live.lock`, `delete` under the history lock, `retain` that keeps every live run and
+   the newest finished run of each kind, the readers `events` and `samples` with a size cap and
+   `validate_events` in front of any reducer, `private.json` (the host name and the modules'
+   slots and serial numbers, taken at the start), the run's `definition` in `RunInfo`, and
+   `machine::Snapshot` read back from a record. A record written by M3's harness is committed as
+   a fixture.
+2. **A past result, its page and deleting it.** A past run replayed through the reducer a live run
+   uses, with `result.json` authoritative; the result page from the record alone (rule 4: the
+   safety stops, the power source, the pins and the hardware of then); "Open Result" on the
+   interrupted card; "Run Again"; deleting with its alert.
+3. **The History view and its preferences.** The list, its rows and sections, the interrupted
+   runs, "Clear History", the retention of rule 48 and Preferences' "History" group.
+4. **The shared text, the JSON export and the share dialog.** ui.md's text format, the versioned
+   JSON, the share dialog with its switches, "Share…" on the verdict card and Preferences'
+   "Sharing Results" group.
+5. **The in-memory log and the command line.** The log ring beside standard error; `gst run`,
+   `sensors`, `hardware`, `history` and `report`, parsed by hand with one run-option parser
+   shared with the harness, with documented exit statuses.
+6. **The support report.** The `.tar.gz` archive through the capture tool's redaction and
+   validation, the About dialog's Troubleshooting section, the buttons where a state points at a
+   problem, and the issue template.
+7. **The demo and its shots.** `View::History`, `--result`, the dialogs `share`,
+   `delete-result`, `clear-history` and `report`, the scenario `start-failed`, the seeded
+   runs' private values, and only the combinations of the plan's table, the others refused.
+
 **Done when** the remaining states of section 13 of the brief can be shown in the demo mode, and a
 run recorded by M3's harness opens in the History view. Also, in the installed Flatpak, each command
 agrees with its view: `gst hardware` prints the text the Hardware view copies, `gst sensors` the
