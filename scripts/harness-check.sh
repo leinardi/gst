@@ -27,8 +27,11 @@
 # without a processor temperature sensor. Then a sequence of two steps goes into one record that
 # replays to its verdict, and the dry runs of three starts on the demo's machines prepare what the
 # window prepares (tests/prepared). The runs read the profile's sensors.toml as the window does: a
-# sensor of this machine pinned there must have its value in the checkpoints of All Cores. Everything
-# temporary is removed on exit.
+# sensor of this machine pinned there must have its value in the checkpoints of All Cores. Last, the
+# command line for users: `gst run` and the harness refuse to start while the other runs (status
+# 4), and a `gst run` stopped by Ctrl+C while its standard output is stalled, or closed, is saved
+# within the save bound and exits with the stopped status within the drain bound after it.
+# Everything temporary is removed on exit.
 #
 # Usage: scripts/harness-check.sh <bundle.flatpak> [seconds per kind, default 20]
 
@@ -221,5 +224,188 @@ for dry_run in "${dry_runs[@]}"; do
 	fi
 done
 
+# The command line for users: lock contention in both directions, then Ctrl+C with standard output
+# stalled (a pipe nobody reads) and closed. Each `gst run` holds the lock until stopped.
+gst() {
+	flatpak run --user --die-with-parent --no-documents-portal --command=gst "$APP_ID" "$@"
+}
+
+# Ctrl+C to the sandboxed gst whose command line starts with "gst $1": SIGINT to its pid on the
+# host, as a terminal sends it to the foreground process.
+interrupt() {
+	local pid
+	pid=$(pgrep -n -f -- "^(/app/bin/)?gst $1") || {
+		echo "harness-check: no process gst $1" >&2
+		return 1
+	}
+	kill -INT "$pid"
+}
+
+# Waits up to 60 s for the file $1 to hold a line for which the jq filter $2 is true.
+await_line() {
+	local tries
+	for ((tries = 0; tries < 120; tries++)); do
+		jq -e "$2" "$1" &>/dev/null && return 0
+		sleep 0.5
+	done
+	return 1
+}
+
+# The records of the profile, where `gst run` keeps them as the window does, a name a line: the
+# directories that hold a run.json, those still being created (a name with a dot) left out.
+profile_runs=$HOME/.var/app/$APP_ID/data/gst-devel/runs
+records() {
+	find "$profile_runs" -mindepth 2 -maxdepth 2 -name run.json -printf '%h\n' 2>/dev/null |
+		grep -v '/\.[^/]*$' | sort || true
+}
+
+# Waits up to 60 s for a record of the profile that is not among the lines of $1, and gives it.
+await_record() {
+	local tries record
+	for ((tries = 0; tries < 120; tries++)); do
+		record=$(comm -13 <(printf '%s\n' "$1") <(records) | head -n 1)
+		[[ -n $record ]] && {
+			echo "$record"
+			return 0
+		}
+		sleep 0.5
+	done
+	return 1
+}
+
+# The seconds from $1 to $2, two times of `date +%s.%N`.
+elapsed() {
+	awk -v from="$1" -v to="$2" 'BEGIN { printf "%.1f", to - from }'
+}
+
+# Whether $1 seconds are at most $2.
+within() {
+	awk -v took="$1" -v bound="$2" 'BEGIN { exit !(took <= bound) }'
+}
+
+# The save bound and the printer's drain bound (engine::record::SAVE_BOUND, cli::printer::DRAIN),
+# and the slack of a loaded runner.
+SAVE_BOUND=5
+DRAIN=2
+SLACK=3
+
+# gst run holds the lock: the harness is refused with 4.
+cli_log=$work/cli-run.jsonl
+gst run all-cores --until-stopped --json >"$cli_log" 2>"$work/cli-run.log" &
+cli_job=$!
+if ! await_line "$cli_log" 'select(.event.kind == "started")'; then
+	cat "$work/cli-run.log" >&2
+	echo "harness-check: gst run did not start" >&2
+	failures=$((failures + 1))
+	kill "$cli_job" 2>/dev/null || true
+	wait "$cli_job" || true
+else
+	status=0
+	line=$(harness run all-cores --seconds 5 2>"$work/refused-harness.log") || status=$?
+	if [[ $status -ne 4 || $(jq -r '.refused' <<<"$line") != "A test is already running" ]]; then
+		echo "harness-check: the harness started beside gst run, status $status: $line" >&2
+		failures=$((failures + 1))
+	else
+		echo "harness-check: the harness is refused with status 4 while gst run runs"
+	fi
+	interrupt "run all-cores --until-stopped --json" || kill "$cli_job"
+	status=0
+	wait "$cli_job" || status=$?
+	last=$(tail -n 1 "$cli_log")
+	id=$(jq -r '.end.id' <<<"$last")
+	listed=$(gst history --json | jq -c --arg id "$id" '.runs[] | select(.id == $id)')
+	if [[ $status -ne 3 || $(jq -r '.end.outcome.verdict' <<<"$last") != stopped ||
+		$(jq -r '.outcome.verdict' <<<"$listed") != stopped ]]; then
+		echo "harness-check: gst run stopped with status $status: $last; its history: $listed" >&2
+		failures=$((failures + 1))
+	else
+		echo "harness-check: gst run stopped by Ctrl+C with status 3 and is in the history as $id"
+	fi
+fi
+
+# The harness holds the lock: gst run is refused with 4.
+hold_log=$work/harness-hold.jsonl
+harness run all-cores --until-stopped >"$hold_log" 2>"$work/harness-hold.log" &
+hold_job=$!
+if ! await_line "$hold_log" 'select(.kind == "started")'; then
+	cat "$work/harness-hold.log" >&2
+	echo "harness-check: the harness did not start" >&2
+	failures=$((failures + 1))
+	kill "$hold_job" 2>/dev/null || true
+	wait "$hold_job" || true
+else
+	status=0
+	line=$(gst run all-cores --duration 2m --json 2>"$work/refused-cli.log") || status=$?
+	if [[ $status -ne 4 || $(jq -r '.format, .refused' <<<"$line" | paste -sd ' ') != "1 A test is already running" ]]; then
+		echo "harness-check: gst run started beside the harness, status $status: $line" >&2
+		failures=$((failures + 1))
+	else
+		echo "harness-check: gst run is refused with status 4 while the harness runs"
+	fi
+	interrupt "harness run all-cores --until-stopped" || kill "$hold_job"
+	status=0
+	wait "$hold_job" || status=$?
+	[[ $status -eq 3 ]] || {
+		echo "harness-check: the harness stopped with status $status" >&2
+		failures=$((failures + 1))
+	}
+fi
+
+# Ctrl+C with standard output that takes nothing: $1 names the case, $2 is the pipe the run writes
+# to. The run must stop, its record be saved within the save bound, and the process exit with the
+# stopped status within the drain bound after the save.
+stop_with_output() {
+	local name=$1 pipe=$2 before record status=0 signalled ended saved
+	# The run's record is the one new in the profile's records: no other run is live meanwhile.
+	before=$(records)
+	gst run all-cores --until-stopped --json >"$pipe" 2>"$work/$name.log" &
+	local job=$!
+	if ! record=$(await_record "$before"); then
+		cat "$work/$name.log" >&2
+		echo "harness-check: the run with $name output did not start" >&2
+		failures=$((failures + 1))
+		kill "$job" 2>/dev/null || true
+		return
+	fi
+	sleep 3
+	signalled=$(date +%s.%N)
+	interrupt "run all-cores --until-stopped --json" || kill "$job"
+	wait "$job" || status=$?
+	ended=$(date +%s.%N)
+	if [[ ! -f $record/result.json ]]; then
+		cat "$work/$name.log" >&2
+		echo "harness-check: the run with $name output left no result" >&2
+		failures=$((failures + 1))
+		return
+	fi
+	saved=$(date +%s.%N -r "$record/result.json")
+	local verdict
+	verdict=$(harness replay "$record" | jq -r '.result.verdict')
+	if [[ $status -ne 3 || $verdict != stopped ]] ||
+		! within "$(elapsed "$signalled" "$saved")" "$((SAVE_BOUND + SLACK))" ||
+		! within "$(elapsed "$saved" "$ended")" "$((DRAIN + SLACK))"; then
+		cat "$work/$name.log" >&2
+		echo "harness-check: with $name output: status $status, verdict $verdict, saved $(elapsed "$signalled" "$saved") s after Ctrl+C, exited $(elapsed "$saved" "$ended") s after the save" >&2
+		failures=$((failures + 1))
+		return
+	fi
+	echo "harness-check: with $name output the run stopped, was saved $(elapsed "$signalled" "$saved") s after Ctrl+C and exited $(elapsed "$saved" "$ended") s later with status 3"
+}
+
+# A pipe nobody reads, held open here and filled before the run writes to it, so every write
+# blocks.
+stalled=$work/stalled.fifo
+mkfifo "$stalled"
+exec {held}<>"$stalled"
+dd if=/dev/zero of="$stalled" bs=4096 count=4096 oflag=nonblock conv=notrunc status=none 2>/dev/null || true
+stop_with_output stalled "$stalled"
+exec {held}<&-
+
+# A pipe whose reader is gone: every write fails with EPIPE.
+closed=$work/closed.fifo
+mkfifo "$closed"
+true <"$closed" &
+stop_with_output closed "$closed"
+
 [[ $failures -eq 0 ]] || die "$failures checks failed"
-echo "harness-check: every kind passed or was refused as expected on $arch, and so did a sequence and the dry runs"
+echo "harness-check: every kind passed or was refused as expected on $arch, and so did a sequence, the dry runs, the lock between gst run and the harness, and Ctrl+C with a stalled or closed output"

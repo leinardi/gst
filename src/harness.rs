@@ -18,7 +18,6 @@
 //! translated (docs/architecture.md, "The harness").
 
 use std::{
-    collections::BTreeSet,
     io::{self, Write},
     path::{Path, PathBuf},
     str::FromStr,
@@ -28,35 +27,30 @@ use std::{
 
 use engine::{
     inventory::{CpuMask, Inventory},
-    lock,
-    plan::{self, Span},
-    process,
-    record::{self, Profile, SaveError, Status},
-    safety::{self, TemperaturePreference},
-    sequence::{BuiltIn, Sequence, file as sequence_file},
-    session::{self, Ended, Environment, LastStepCooling, Planned, Request, SensorChoice},
-    state::Verdict,
-    supervisor::{Bounds, EventKind, FirstError, RunEvent},
-    test::{
-        ComputationSize, CoolingMaximum, CoreOrder, CoreRef, CoreThreads, CoreTime, CpuChoice,
-        InstructionSet, Kind, Length, MemorySize, Minutes, Options, Pattern, Patterns, Rounds,
-        SettleSensor, Test, Threads,
-    },
+    lock::{self, AcquireError},
+    plan, process,
+    record::{self, SaveError, Status},
+    safety,
+    safety::TemperaturePreference,
+    session::{self, Ended, Environment, LastStepCooling, Planned, StartError},
+    supervisor::{Bounds, EventKind, FirstError},
+    test::ComputationSize,
     trial::{Outcome as TrialOutcome, Trial, TrialError},
 };
 use gtk::glib;
-use machine::{
-    Root, Snapshot, cpulist::CpuList, features::MlucasBuild, sampler::Source, sensors::SensorId,
-    time::SystemClock,
-};
+use machine::{Root, Snapshot, features::MlucasBuild, sampler::Source, time::SystemClock};
 
 use crate::{
+    cli::{
+        self,
+        printer::{DRAIN, Printer},
+        run_args::{Caller, Problem, RunArgs, now_unix_ms},
+        status::REFUSED,
+    },
     conditions, config,
     demo::{self, Machine, Switch, Switches, controls::switch_property},
     machine_source::{Facts, MachineSource, Sampled},
-    paths::Paths,
-    sensor_settings,
-    start::{self, Prepared, SafetySettings, StartInput},
+    start::{self, Prepared, SafetySettings},
 };
 
 /// The first argument that selects the harness.
@@ -70,8 +64,8 @@ const USAGE: &str = "usage: gst harness machine
                          [--libexec <dir>] [--mislabel <outcome>]
 
 kinds: all-cores, core-by-core, processor-diagnostic, memory, cooling, processor-and-memory
-options: --seconds <n> | --minutes <n> | --rounds <n> (on processor-and-memory, the worker's)
-           | --until-stopped,
+options: --seconds <n> | --minutes <n> | --duration <45m, 2h, 1h30m> | --rounds <n> (on
+           processor-and-memory, the worker's) | --until-stopped,
          --cpus <list>, --size <all|small|medium|large>,
          --instruction-set <automatic|sse2|avx2|avx512>,
          --time-on-each-core <seconds, a multiple of 30>, --skip-cores <package:core,...>,
@@ -80,26 +74,21 @@ options: --seconds <n> | --minutes <n> | --rounds <n> (on processor-and-memory, 
          --patterns <name,...> (own-address, mirror-copy, random, jump, block-sequential,
            moving-inversions, walking-bits, hold; in the order they run),
          --settle-sensor <driver,device,channel>, --maximum-minutes <n>,
-         --stop-at-first-error, --temperature-limit <celsius, as 92 or 93.3>,
-         --no-temperature-stop, --stop-on-battery, --libexec <dir>, --runs <dir>,
+         --stop-at-first-error | --continue-at-first-error,
+         --temperature-limit <celsius, as 92 or 93.3>, --no-temperature-stop,
+         --stop-on-battery | --no-stop-on-battery (the safety settings: by default the stop
+           on, no limit of the user's, no stop on battery, an error does not end the run),
+         --libexec <dir>, --runs <dir>,
          --sensors <file> (the pins and the derived power; else the Devel profile's
            sensors.toml, as the window reads it)
 dry run: --dry-run prints {\"prepared\": {request, warnings}} as one line and starts nothing; it
          samples this machine's load for 10 s first, as the window does; --demo <a|b|c|d|e> with
          --condition <power-saver|on-battery|busy|little-memory> (repeatable) runs it on a demo
          machine with those conditions instead
-exit: 0 passed, 2 failed, 3 another verdict, 4 refused here, 5 record not saved, 1 any other error
+exit: 0 passed, 2 failed, 3 another verdict, 4 refused here or by another run, 5 record not
+      saved, 1 any other error
 trial: prints the raw evidence and the supervisor's outcome; --mislabel, for the campaign's own
        test, prints that outcome instead; exit 0 when it ran, 4 when the build is missing";
-
-/// The temperature stop a user may set, in °C (ui.md, "Safety and Errors": "Stop At").
-const STOP_AT: std::ops::RangeInclusive<i64> = 50..=110;
-
-/// The exit status of `run` by its end (docs/architecture.md, "The harness").
-const FAILED: u8 = 2;
-const OTHER_VERDICT: u8 = 3;
-const REFUSED: u8 = 4;
-const NOT_SAVED: u8 = 5;
 
 /// The harness arguments in the command line `args` (program name first): those after
 /// `harness`, when it is the first argument of a development build.
@@ -113,9 +102,12 @@ pub fn run(args: &[String]) -> glib::ExitCode {
     let result = match args {
         [command] if command == "machine" => print_machine().map(|()| 0),
         [command, directory] if command == "replay" => replay(Path::new(directory)).map(|()| 0),
-        [command, rest @ ..] if command == "run" => {
-            RunArgs::parse(rest).and_then(|run_args| run_test(&run_args))
-        }
+        [command, rest @ ..] if command == "run" => HarnessRun::parse(rest)
+            .map_err(|problem| match problem {
+                Problem::Usage(message) => format!("{message}\n{USAGE}"),
+                Problem::Failed(message) => message,
+            })
+            .and_then(|run_args| run_test(&run_args)),
         [command, rest @ ..] if command == "trial" => {
             TrialArgs::parse(rest).and_then(|trial_args| run_trial(&trial_args))
         }
@@ -149,58 +141,14 @@ fn print_line(value: &serde_json::Value) -> Result<(), String> {
         .map_err(|err| format!("Unable to write to standard output: {err}"))
 }
 
-/// What to run.
-#[derive(Debug, Default, PartialEq)]
-enum What {
-    #[default]
-    Nothing,
-    Test(Kind),
-    /// One of the user's sequences, in its file.
-    Sequence(PathBuf),
-    /// A built-in sequence.
-    BuiltIn(BuiltIn),
-}
-
-/// The arguments of `run`.
-#[derive(Debug, Default, PartialEq)]
-struct RunArgs {
-    what: What,
-    seconds: Option<u64>,
-    length: Option<Length>,
-    cpus: Option<CpuList>,
-    memory: Option<MemorySize>,
-    size: Option<ComputationSize>,
-    instruction_set: Option<InstructionSet>,
-    time_on_each_core: Option<CoreTime>,
-    skip: Option<BTreeSet<CoreRef>>,
-    order: Option<CoreOrder>,
-    both_threads: bool,
-    threads: Option<Threads>,
-    patterns: Option<Patterns>,
-    settle: Option<SettleSensor>,
-    maximum: Option<CoolingMaximum>,
-    first_error: FirstError,
-    temperature: TemperaturePreference,
-    stop_on_battery: bool,
-    libexec: Option<PathBuf>,
-    runs: Option<PathBuf>,
-    /// `--sensors`: the sensor settings the run starts with, instead of the profile's.
-    sensors: Option<PathBuf>,
-    /// `--dry-run`: prints what would start, with its warnings, and starts nothing.
-    dry_run: bool,
-    /// `--demo`: the dry run on a demo machine, with the conditions of `--condition`.
-    demo: Option<Machine>,
-    conditions: Vec<Switch>,
-}
-
-/// A number of an option.
+/// A number of an option of `trial`.
 fn number<T: FromStr>(option: &str, value: Option<&String>) -> Result<T, String> {
     value
         .and_then(|value| value.parse().ok())
         .ok_or_else(|| format!("{option} takes a number\n{USAGE}"))
 }
 
-/// A directory an option names.
+/// A directory an option of `trial` names.
 fn path(option: &str, value: Option<&String>) -> Result<PathBuf, String> {
     value
         .filter(|value| !value.is_empty())
@@ -208,452 +156,71 @@ fn path(option: &str, value: Option<&String>) -> Result<PathBuf, String> {
         .ok_or_else(|| format!("{option} takes a directory\n{USAGE}"))
 }
 
-/// A kind by its name: `all-cores` or `all_cores`.
-fn kind(name: &str) -> Option<Kind> {
-    serde_json::from_value(serde_json::Value::String(name.replace('-', "_"))).ok()
-}
-
-/// A value of an option by its name in the engine's serialisation, dashes or underscores.
-macro_rules! named {
-    ($type:ty, $option:expr, $value:expr, $separator:literal) => {
-        $value
-            .and_then(|value| {
-                serde_json::from_value::<$type>(serde_json::Value::String(
-                    value.replace(['-', '_'], $separator),
-                ))
-                .ok()
-            })
-            .ok_or_else(|| format!("{} takes a name\n{USAGE}", $option))
-    };
-}
-
-/// An amount of memory in GiB with at most one decimal, a multiple of 0.5: `2`, `2.5`.
-/// A temperature limit in degrees Celsius with at most one decimal, as Preferences stores it
-/// (`92`, `93.3`), in thousandths of a degree.
-fn celsius_limit(option: &str, value: Option<&String>) -> Result<i64, String> {
-    let wrong = || {
-        format!(
-            "{option} takes {} to {} °C with at most one decimal, the range of Preferences\n{USAGE}",
-            STOP_AT.start(),
-            STOP_AT.end()
-        )
-    };
-    let value = value.ok_or_else(wrong)?;
-    let (whole, tenth) = value.split_once('.').unwrap_or((value, "0"));
-    let whole: i64 = whole.parse().map_err(|_| wrong())?;
-    let tenth: i64 = match tenth.as_bytes() {
-        [digit @ b'0'..=b'9'] => i64::from(digit - b'0'),
-        _ => return Err(wrong()),
-    };
-    let tenths = whole.saturating_mul(10).saturating_add(tenth);
-    if !(STOP_AT.start() * 10..=STOP_AT.end() * 10).contains(&tenths) {
-        return Err(wrong());
-    }
-    Ok(tenths * 100)
-}
-
-fn memory_gib(option: &str, value: Option<&String>) -> Result<MemorySize, String> {
-    let wrong = || format!("{option} takes GiB in steps of 0.5, as 2 or 2.5\n{USAGE}");
-    let value = value.ok_or_else(wrong)?;
-    let (whole, tenth) = value.split_once('.').unwrap_or((value, "0"));
-    let whole: u64 = whole.parse().map_err(|_| wrong())?;
-    let halves = match tenth {
-        "0" => 0,
-        "5" => 1,
-        _ => return Err(wrong()),
-    };
-    MemorySize::from_half_gib(whole.saturating_mul(2) + halves).map_err(|error| error.to_string())
-}
-
-/// Cores as `<package>:<core>` separated by commas: `0:3,1:3`.
-fn cores(option: &str, value: Option<&String>) -> Result<BTreeSet<CoreRef>, String> {
-    let wrong =
-        || format!("{option} takes cores as <package>:<core>, separated by commas\n{USAGE}");
-    value
-        .ok_or_else(wrong)?
-        .split(',')
-        .filter(|core| !core.is_empty())
-        .map(|core| {
-            let (package, core) = core.split_once(':').ok_or_else(wrong)?;
-            Ok(CoreRef {
-                package: package.parse().map_err(|_| wrong())?,
-                core: core.parse().map_err(|_| wrong())?,
-            })
-        })
-        .collect()
-}
-
-/// Pattern tests by name, in order, separated by commas.
-fn patterns(option: &str, value: Option<&String>) -> Result<Patterns, String> {
-    let names = value.ok_or_else(|| format!("{option} takes pattern tests\n{USAGE}"))?;
-    let patterns = names
-        .split(',')
-        .map(|name| named!(Pattern, option, Some(name), "-"))
-        .collect::<Result<Vec<_>, _>>()?;
-    Patterns::new(patterns).map_err(|error| error.to_string())
-}
-
-/// A temperature sensor as `<driver>,<device>,<channel>`.
-fn sensor(option: &str, value: Option<&String>) -> Result<SettleSensor, String> {
-    let wrong = || format!("{option} takes <driver>,<device>,<channel>\n{USAGE}");
-    let value = value.ok_or_else(wrong)?;
-    match value.splitn(3, ',').collect::<Vec<_>>()[..] {
-        [driver, device, channel] if !channel.is_empty() => Ok(SettleSensor::Sensor(SensorId {
-            driver: driver.to_owned(),
-            device: device.to_owned(),
-            channel: channel.to_owned(),
-        })),
-        _ => Err(wrong()),
-    }
-}
-
 /// A condition of `--condition` by its name: `power-saver`, `on-battery`, `busy`,
 /// `little-memory`.
-fn condition(value: Option<&String>) -> Result<Switch, String> {
+fn condition(value: Option<&String>) -> Result<Switch, Problem> {
     Switch::ALL
         .into_iter()
         .find(|switch| value.is_some_and(|value| value == switch_property(*switch)))
         .ok_or_else(|| {
-            format!("--condition takes power-saver, on-battery, busy or little-memory\n{USAGE}")
+            Problem::Usage(
+                "--condition takes power-saver, on-battery, busy or little-memory".to_owned(),
+            )
         })
 }
 
-impl RunArgs {
-    fn parse(args: &[String]) -> Result<Self, String> {
-        let mut parsed = Self {
-            temperature: TemperaturePreference {
-                enabled: true,
-                user_limit: None,
-            },
-            ..Self::default()
-        };
-        let mut args = args.iter();
-        while let Some(arg) = args.next() {
-            let option = arg.as_str();
+/// The safety settings of the harness's runs before their options: fixed, not the window's
+/// Preferences, so that its checks do not depend on the profile. The temperature stop is on
+/// without a limit of the user's, a switch to battery does not stop the run, and an error does
+/// not end it.
+const SAFETY: SafetySettings = SafetySettings {
+    temperature: TemperaturePreference {
+        enabled: true,
+        user_limit: None,
+    },
+    stop_on_battery: false,
+    first_error: FirstError::GoOn,
+};
+
+/// The arguments of `run`: the run options of `gst run`, and the dry run of the harness's own.
+#[derive(Debug, Default, PartialEq)]
+struct HarnessRun {
+    args: RunArgs,
+    /// `--dry-run`: prints what would start, with its warnings, and starts nothing.
+    dry_run: bool,
+    /// `--demo`: the dry run on a demo machine, with the conditions of `--condition`.
+    demo: Option<Machine>,
+    conditions: Vec<Switch>,
+}
+
+impl HarnessRun {
+    fn parse(args: &[String]) -> Result<Self, Problem> {
+        let (mut dry_run, mut demo, mut conditions) = (false, None, Vec::new());
+        let parsed = RunArgs::parse_with(args, Caller::Harness, |option, values| {
             match option {
-                "--sequence" => {
-                    let file = args.next().ok_or_else(|| USAGE.to_owned())?;
-                    parsed.set_what(What::Sequence(PathBuf::from(file)))?;
+                "--dry-run" => dry_run = true,
+                "--demo" => {
+                    let letter = values.next().map_or("", String::as_str);
+                    demo = Some(Machine::from_letter(letter).ok_or_else(|| {
+                        Problem::Usage("--demo takes a, b, c, d or e".to_owned())
+                    })?);
                 }
-                "--built-in" => {
-                    let built_in = named!(BuiltIn, option, args.next(), "_")?;
-                    parsed.set_what(What::BuiltIn(built_in))?;
-                }
-                "--seconds" => parsed.seconds = Some(number(arg, args.next())?),
-                "--minutes" => {
-                    let minutes = Minutes::new(number(arg, args.next())?)
-                        .map_err(|error| error.to_string())?;
-                    parsed.length = Some(Length::Minutes(minutes));
-                }
-                "--rounds" => {
-                    let rounds = Rounds::new(number(arg, args.next())?)
-                        .map_err(|error| error.to_string())?;
-                    parsed.length = Some(Length::Rounds(rounds));
-                }
-                "--until-stopped" => parsed.length = Some(Length::UntilStopped),
-                "--cpus" => parsed.cpus = Some(number(arg, args.next())?),
-                "--memory-gib" => parsed.memory = Some(memory_gib(arg, args.next())?),
-                _ => parsed.parse_option(option, &mut args)?,
+                "--condition" => conditions.push(condition(values.next())?),
+                _ => return Ok(false),
             }
-        }
-        if parsed.what == What::Nothing {
-            return Err(USAGE.to_owned());
-        }
-        if (parsed.demo.is_some() || !parsed.conditions.is_empty()) && !parsed.dry_run {
-            return Err(format!("--demo and --condition need --dry-run\n{USAGE}"));
-        }
-        Ok(parsed)
-    }
-
-    /// The options of the setup page's groups, the safety and the dry run.
-    fn parse_option(
-        &mut self,
-        option: &str,
-        args: &mut std::slice::Iter<'_, String>,
-    ) -> Result<(), String> {
-        match option {
-            "--size" => self.size = Some(named!(ComputationSize, option, args.next(), "_")?),
-            "--instruction-set" => {
-                self.instruction_set = Some(named!(InstructionSet, option, args.next(), "_")?);
-            }
-            "--time-on-each-core" => {
-                self.time_on_each_core = Some(
-                    CoreTime::from_secs(number(option, args.next())?)
-                        .map_err(|error| error.to_string())?,
-                );
-            }
-            "--skip-cores" => self.skip = Some(cores(option, args.next())?),
-            "--order" => self.order = Some(named!(CoreOrder, option, args.next(), "_")?),
-            "--both-threads" => self.both_threads = true,
-            "--threads" => {
-                self.threads = Some(
-                    Threads::new(number(option, args.next())?)
-                        .map_err(|error| error.to_string())?,
-                );
-            }
-            "--patterns" => self.patterns = Some(patterns(option, args.next())?),
-            "--settle-sensor" => self.settle = Some(sensor(option, args.next())?),
-            "--maximum-minutes" => {
-                self.maximum = Some(
-                    CoolingMaximum::new(number(option, args.next())?)
-                        .map_err(|error| error.to_string())?,
-                );
-            }
-            "--stop-at-first-error" => self.first_error = FirstError::Stop,
-            "--temperature-limit" => {
-                self.temperature.user_limit = Some(celsius_limit(option, args.next())?);
-            }
-            "--no-temperature-stop" => self.temperature.enabled = false,
-            "--stop-on-battery" => self.stop_on_battery = true,
-            "--libexec" => self.libexec = Some(path(option, args.next())?),
-            "--runs" => self.runs = Some(path(option, args.next())?),
-            "--sensors" => {
-                self.sensors = Some(
-                    args.next()
-                        .filter(|value| !value.is_empty())
-                        .map(PathBuf::from)
-                        .ok_or_else(|| {
-                            format!(
-                                "{option} takes a file
-{USAGE}"
-                            )
-                        })?,
-                );
-            }
-            "--dry-run" => self.dry_run = true,
-            "--demo" => {
-                let letter = args.next().map_or("", String::as_str);
-                self.demo = Some(
-                    Machine::from_letter(letter)
-                        .ok_or_else(|| format!("--demo takes a, b, c, d or e\n{USAGE}"))?,
-                );
-            }
-            "--condition" => self.conditions.push(condition(args.next())?),
-            name => match kind(name) {
-                Some(kind) => self.set_what(What::Test(kind))?,
-                None => return Err(format!("unknown argument: {name}\n{USAGE}")),
-            },
-        }
-        Ok(())
-    }
-
-    fn set_what(&mut self, what: What) -> Result<(), String> {
-        if self.what != What::Nothing {
-            return Err(format!("one test or one sequence\n{USAGE}"));
-        }
-        self.what = what;
-        Ok(())
-    }
-
-    /// The test of `kind` with these options over its defaults.
-    fn test(&self, kind: Kind) -> Result<Test, String> {
-        let default = Test::default_for(kind);
-        let mut options = default.options().clone();
-        self.apply_processor(kind, &mut options)?;
-        self.apply_memory(kind, &mut options)?;
-        self.apply_core_by_core(kind, &mut options)?;
-        self.apply_cooling(kind, &mut options)?;
-        let test = default
-            .with_options(options)
-            .map_err(|error| error.to_string())?;
-        match (kind, self.length) {
-            // Its rounds are the worker's, a span of the run (`RunArgs::span`), and Cooling ends
-            // when its temperatures settle.
-            (Kind::ProcessorAndMemory, Some(Length::Rounds(_))) | (_, None) => Ok(test),
-            (Kind::Cooling, Some(_)) => Err(format!(
-                "--minutes, --rounds and --until-stopped do not apply to {kind}: {}",
-                "it ends when its temperatures settle, or at --maximum-minutes"
-            )),
-            // As the row "Run" changes it, so an end given up for "Until stopped" is kept.
-            (_, Some(length)) => test.with_length(length).map_err(|error| error.to_string()),
-        }
-    }
-
-    /// `--cpus`, `--size` and `--instruction-set`.
-    fn apply_processor(&self, kind: Kind, options: &mut Options) -> Result<(), String> {
-        let not_for = |option: &str| Err(format!("{option} does not apply to {kind}"));
-        if let Some(cpus) = &self.cpus {
-            let choice = CpuChoice::only(cpus.clone()).map_err(|error| error.to_string())?;
-            match options {
-                Options::AllCores(processor) | Options::ProcessorAndMemory { processor, .. } => {
-                    processor.cpus = choice;
-                }
-                Options::ProcessorDiagnostic { cpus } => *cpus = choice,
-                Options::CoreByCore { .. } | Options::Memory(_) | Options::Cooling { .. } => {
-                    return not_for("--cpus");
-                }
-            }
-        }
-        if self.size.is_none() && self.instruction_set.is_none() {
-            return Ok(());
-        }
-        let (size, instruction_set) = match options {
-            Options::AllCores(processor) | Options::ProcessorAndMemory { processor, .. } => {
-                (&mut processor.size, &mut processor.instruction_set)
-            }
-            Options::CoreByCore {
-                size,
-                instruction_set,
-                ..
-            } => (size, instruction_set),
-            Options::ProcessorDiagnostic { .. } | Options::Memory(_) | Options::Cooling { .. } => {
-                return not_for("--size and --instruction-set");
-            }
-        };
-        if let Some(chosen) = self.size {
-            *size = chosen;
-        }
-        if let Some(chosen) = self.instruction_set {
-            *instruction_set = chosen;
-        }
-        Ok(())
-    }
-
-    /// `--memory-gib`, `--threads` and `--patterns`.
-    fn apply_memory(&self, kind: Kind, options: &mut Options) -> Result<(), String> {
-        if let Some(size) = self.memory {
-            match options {
-                Options::Memory(memory) => memory.size = Some(size),
-                Options::ProcessorAndMemory { size: memory, .. } => *memory = Some(size),
-                Options::AllCores(_)
-                | Options::CoreByCore { .. }
-                | Options::ProcessorDiagnostic { .. }
-                | Options::Cooling { .. } => {
-                    return Err(format!("--memory-gib does not apply to {kind}"));
-                }
-            }
-        }
-        if self.threads.is_none() && self.patterns.is_none() {
-            return Ok(());
-        }
-        let Options::Memory(memory) = options else {
-            return Err(format!("--threads and --patterns do not apply to {kind}"));
-        };
-        if self.threads.is_some() {
-            memory.threads = self.threads;
-        }
-        if let Some(patterns) = &self.patterns {
-            memory.patterns = patterns.clone();
-        }
-        Ok(())
-    }
-
-    /// `--time-on-each-core`, `--skip-cores`, `--order` and `--both-threads`.
-    fn apply_core_by_core(&self, kind: Kind, options: &mut Options) -> Result<(), String> {
-        let any = self.time_on_each_core.is_some()
-            || self.skip.is_some()
-            || self.order.is_some()
-            || self.both_threads;
-        if !any {
-            return Ok(());
-        }
-        let Options::CoreByCore { cores, .. } = options else {
-            return Err(format!(
-                "--time-on-each-core, --skip-cores, --order and --both-threads do not apply to {kind}"
+            Ok(true)
+        })?;
+        if (demo.is_some() || !conditions.is_empty()) && !dry_run {
+            return Err(Problem::Usage(
+                "--demo and --condition need --dry-run".to_owned(),
             ));
-        };
-        if let Some(time) = self.time_on_each_core {
-            cores.time_on_each_core = time;
         }
-        if let Some(skip) = &self.skip {
-            cores.skip.clone_from(skip);
-        }
-        if let Some(order) = self.order {
-            cores.order = order;
-        }
-        if self.both_threads {
-            cores.threads = CoreThreads::Both;
-        }
-        Ok(())
-    }
-
-    /// `--settle-sensor` and `--maximum-minutes`.
-    fn apply_cooling(&self, kind: Kind, options: &mut Options) -> Result<(), String> {
-        if self.settle.is_none() && self.maximum.is_none() {
-            return Ok(());
-        }
-        let Options::Cooling { maximum, settle } = options else {
-            return Err(format!(
-                "--settle-sensor and --maximum-minutes do not apply to {kind}"
-            ));
-        };
-        if let Some(chosen) = self.maximum {
-            *maximum = chosen;
-        }
-        if let Some(chosen) = &self.settle {
-            settle.clone_from(chosen);
-        }
-        Ok(())
-    }
-
-    /// What every step runs for instead of its own length: `--seconds`, or `--rounds` on Processor
-    /// and Memory, whose memory worker then ends the test after that many rounds (its own options
-    /// have no rounds).
-    fn span(&self) -> Option<Span> {
-        if let Some(seconds) = self.seconds {
-            return Some(Span::Time(Duration::from_secs(seconds)));
-        }
-        match (&self.what, self.length) {
-            (What::Test(Kind::ProcessorAndMemory), Some(Length::Rounds(rounds))) => {
-                Some(Span::Rounds(rounds.get()))
-            }
-            _ => None,
-        }
-    }
-
-    /// The start: the test or the sequence, with the safety options and the span.
-    fn input(&self) -> Result<StartInput, String> {
-        let safety = SafetySettings {
-            temperature: self.temperature,
-            stop_on_battery: self.stop_on_battery,
-            first_error: self.first_error,
-        };
-        let input = match &self.what {
-            What::Test(kind) => StartInput::test(self.test(*kind)?, safety),
-            What::Sequence(path) => {
-                let sequence = sequence_file::load(path)
-                    .map_err(|error| format!("{}: {error}", path.display()))?;
-                StartInput::sequence(sequence, safety)
-            }
-            What::BuiltIn(BuiltIn::QuickCheck) => {
-                StartInput::sequence(Sequence::quick_check(), safety)
-            }
-            What::BuiltIn(BuiltIn::Overnight) => {
-                StartInput::sequence(Sequence::overnight(), safety)
-            }
-            What::Nothing => return Err(USAGE.to_owned()),
-        };
-        Ok(input
-            .with_span(self.span())
-            .with_sensors(self.sensor_choice()?))
-    }
-
-    /// The pins and the derived pair the run starts with: those of `--sensors`, else of the
-    /// Devel profile's `sensors.toml` as the window reads it, none without a file. A file
-    /// `--sensors` names must read; the profile's, like the window's, counts as none when it
-    /// does not.
-    fn sensor_choice(&self) -> Result<SensorChoice, String> {
-        let (path, named) = match &self.sensors {
-            Some(path) => (path.clone(), true),
-            None => (Paths::resolve(Profile::Development).sensors, false),
-        };
-        match sensor_settings::load(&sensor_settings::RealDisk, &path) {
-            sensor_settings::Loaded::Read(settings) => Ok(settings.choice()),
-            sensor_settings::Loaded::Absent if !named => Ok(SensorChoice::default()),
-            sensor_settings::Loaded::Absent => Err(format!("{}: no such file", path.display())),
-            sensor_settings::Loaded::Kept(error) if named => {
-                Err(format!("{}: {error}", path.display()))
-            }
-            sensor_settings::Loaded::Kept(error) => {
-                tracing::warn!("{}: {error}; the run starts without pins", path.display());
-                Ok(SensorChoice::default())
-            }
-        }
-    }
-
-    /// The request, started now.
-    fn request(&self) -> Result<Request, String> {
-        Ok(self.input()?.request(now_unix_ms()))
+        Ok(Self {
+            args: parsed,
+            dry_run,
+            demo,
+            conditions,
+        })
     }
 
     /// The machine of the dry run: a demo machine with the conditions of `--condition`, or this
@@ -670,23 +237,11 @@ impl RunArgs {
             }
             None => Ok(MachineSource::Live {
                 root: Root::live("/"),
-                libexec: self.libexec_dir(),
+                libexec: self.args.libexec_dir(),
                 runtime: lock::runtime_dir(),
             }),
         }
     }
-
-    /// `--libexec`, else `GST_LIBEXEC_DIR`, else where Meson installed the engines.
-    fn libexec_dir(&self) -> PathBuf {
-        self.libexec
-            .clone()
-            .unwrap_or_else(|| process::libexec_dir(Path::new(config::LIBEXECDIR)))
-    }
-}
-
-/// Now, in milliseconds since the Unix epoch.
-fn now_unix_ms() -> u64 {
-    u64::try_from(glib::real_time() / 1000).unwrap_or_default()
 }
 
 /// What the dry run of `args` prepares on `source`, whose facts are `facts`, with the conditions
@@ -697,48 +252,51 @@ fn dry_run_prepared(
     facts: &Facts,
     sampled: &Sampled,
 ) -> Result<Prepared, String> {
-    let input = args.input()?;
+    let input = args.input(SAFETY).map_err(|problem| problem.to_string())?;
     let conditions = source.gather(source.poll(), sampled);
     Ok(start::prepare(&input, facts, &conditions, now_unix_ms()))
 }
 
 /// `--dry-run`: prints the start that `args` asks for as one JSON line, after sampling this
 /// machine's load for the window's 10 s (none on a demo machine), and starts nothing.
-fn dry_run(args: &RunArgs) -> Result<u8, String> {
+fn dry_run(args: &HarnessRun) -> Result<u8, String> {
     let source = args.source()?;
     let sampled = if args.demo.is_some() {
         Sampled::default()
     } else {
         conditions::sample_for_a_window(&source)
     };
-    let prepared = dry_run_prepared(args, &source, &source.facts(), &sampled)?;
+    let prepared = dry_run_prepared(&args.args, &source, &source.facts(), &sampled)?;
     print_line(&prepared.json_line())?;
     Ok(0)
 }
 
-/// Runs a test or a sequence, printing each event as a JSON line and the end as a last line.
-fn run_test(args: &RunArgs) -> Result<u8, String> {
-    if args.dry_run {
-        return dry_run(args);
+/// Runs a test or a sequence, printing each event as a JSON line and the end as a last line,
+/// through the printer of `gst run`: standard output that stalls or closes delays neither the stop
+/// nor the save.
+fn run_test(harness_args: &HarnessRun) -> Result<u8, String> {
+    if harness_args.dry_run {
+        return dry_run(harness_args);
     }
-    let request = args.request()?;
+    let args = &harness_args.args;
+    let request = args
+        .request(SAFETY)
+        .map_err(|problem| problem.to_string())?;
     let libexec = args.libexec_dir();
     let runtime = lock::runtime_dir().ok_or("XDG_RUNTIME_DIR is not set or not a directory")?;
-    let runs = args
-        .runs
-        .clone()
-        .unwrap_or_else(|| record::runs_dir(&glib::user_data_dir(), Profile::Development));
     let snapshot = Snapshot::read(&Root::live("/"));
     let mask = CpuMask::current().map_err(|error| format!("the CPU affinity: {error}"))?;
     let planned = Planned::new(&request, &snapshot, &Inventory::probe(&libexec), &mask);
+    let printer = Printer::stdout().map_err(|error| format!("the printer: {error}"))?;
     if let Some(reason) = planned.refused() {
-        print_line(&serde_json::json!({ "refused": reason.to_string() }))?;
+        let line = serde_json::json!({ "refused": reason.to_string() });
+        printer.finish(vec![line.to_string()], DRAIN);
         return Ok(REFUSED);
     }
     let environment = Environment {
         guard: libexec.join("gst-engine-guard"),
         runtime,
-        runs,
+        runs: args.runs_dir(),
         bounds: Bounds::DEFAULT,
         clock: Arc::new(SystemClock::new()),
         sources: Box::new(|| Source::of(&Root::live("/"))),
@@ -746,34 +304,50 @@ fn run_test(args: &RunArgs) -> Result<u8, String> {
     let stop = session::stop_on_signals().map_err(|error| format!("the signals: {error}"))?;
     let limit = safety::reported_limit(&snapshot.sensors, &planned.info.safety.temperatures);
     let mut analysis = LastStepCooling::of(&planned, limit);
-    let mut printed = Ok(());
     let ended = session::run(&planned, &environment, &stop, |event| {
+        crate::log::run_event(event);
         if let Some(analysis) = &mut analysis {
             analysis.observe(event);
         }
-        if printed.is_ok() {
-            printed = print_event(event);
+        // Samples, one a second, are left to the record.
+        if !matches!(event.kind, EventKind::Sample(_)) {
+            match serde_json::to_string(event) {
+                Ok(line) => printer.line(line),
+                Err(error) => tracing::warn!("An event could not be written: {error}"),
+            }
         }
-    })
-    .map_err(|error| error.to_string())?;
-    printed?;
+    });
+    crate::log::session_returned(ended.as_ref());
+    let ended = match ended {
+        Ok(ended) => ended,
+        Err(error) => {
+            let status = cli::start_status(&error);
+            if let StartError::Lock(AcquireError::Refused(refused)) = &error {
+                let line = serde_json::json!({ "refused": refused.to_string() });
+                printer.finish(vec![line.to_string()], DRAIN);
+                return Ok(status);
+            }
+            printer.finish(Vec::new(), DRAIN);
+            return Err(error.to_string());
+        }
+    };
+    let mut last = Vec::new();
     if let Some(result) = analysis.as_ref().and_then(LastStepCooling::result) {
-        print_line(&serde_json::json!({ "cooling": result }))?;
+        last.push(serde_json::json!({ "cooling": result }).to_string());
     }
-    print_line(&end_line(&ended))?;
+    last.push(end_line(&ended).to_string());
     if let Err(error @ (SaveError::NotWithin(_) | SaveError::Failed(_))) = &ended.saved {
         tracing::error!("{error}");
     }
-    Ok(exit_status(&ended))
-}
-
-/// Why the record was not saved: a bound passed or a write failed. A run that ended without a
-/// verdict has nothing to save, which its outcome (none) already says.
-fn not_saved(ended: &Ended) -> Option<String> {
-    match &ended.saved {
-        Err(error @ (SaveError::NotWithin(_) | SaveError::Failed(_))) => Some(error.to_string()),
-        Ok(_) | Err(SaveError::NotOver) => None,
+    let finished = printer.finish(last, DRAIN);
+    if !finished.complete {
+        tracing::warn!(
+            dropped = finished.dropped,
+            "Standard output did not take the last lines within {} s",
+            DRAIN.as_secs()
+        );
     }
+    Ok(cli::exit_status(&ended))
 }
 
 /// The last line of `run`: the record's directory, the outcome, and why the record was not saved.
@@ -782,32 +356,9 @@ fn end_line(ended: &Ended) -> serde_json::Value {
         "end": {
             "directory": ended.directory,
             "outcome": ended.outcome,
-            "not_saved": not_saved(ended),
+            "not_saved": cli::not_saved(ended),
         }
     })
-}
-
-/// The exit status of `run`: 0 passed, 2 failed, 3 another verdict or none, 5 not saved.
-fn exit_status(ended: &Ended) -> u8 {
-    if not_saved(ended).is_some() {
-        return NOT_SAVED;
-    }
-    match ended.outcome.as_ref().map(|outcome| &outcome.verdict) {
-        Some(Verdict::Passed) => 0,
-        Some(Verdict::Failed) => FAILED,
-        Some(Verdict::Stopped | Verdict::Aborted(_) | Verdict::Interrupted(_)) | None => {
-            OTHER_VERDICT
-        }
-    }
-}
-
-/// An event as a JSON line; samples, one a second, are left to the record.
-fn print_event(event: &RunEvent) -> Result<(), String> {
-    if matches!(event.kind, EventKind::Sample(_)) {
-        return Ok(());
-    }
-    let value = serde_json::to_value(event).map_err(|error| format!("an event: {error}"))?;
-    print_line(&value)
 }
 
 /// The arguments of `trial`.
@@ -946,9 +497,28 @@ fn replay(directory: &Path) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use engine::state::Outcome;
+    use std::path::PathBuf;
+
+    use engine::{
+        plan::Span,
+        sequence::{BuiltIn, Sequence, file as sequence_file},
+        state::{Outcome, Verdict},
+        supervisor::FirstError,
+        test::{
+            ComputationSize, CoreOrder, CoreRef, CoreThreads, Kind, Length, MemorySize, Options,
+            Rounds, SettleSensor, Test,
+        },
+    };
 
     use super::*;
+    use crate::{
+        cli::{
+            exit_status,
+            status::{FAILED, NOT_SAVED, OTHER_VERDICT},
+        },
+        sensor_settings,
+        start::{SafetySettings, StartInput},
+    };
 
     fn strings(args: &[&str]) -> Vec<String> {
         args.iter().map(|arg| (*arg).to_owned()).collect()
@@ -1031,44 +601,6 @@ mod tests {
         }
     }
 
-    #[test]
-    fn run_arguments_become_a_test() {
-        let args = RunArgs::parse(&strings(&[
-            "memory",
-            "--seconds",
-            "20",
-            "--memory-gib",
-            "2",
-            "--rounds",
-            "1",
-            "--no-temperature-stop",
-        ]))
-        .unwrap();
-        assert_eq!(args.what, What::Test(Kind::Memory));
-        let request = args.request().unwrap();
-        assert_eq!(request.span, Some(Span::Time(Duration::from_secs(20))));
-        assert!(!request.temperature.enabled);
-        let test = &request.tests[0];
-        assert_eq!(test.length(), Length::Rounds(Rounds::new(1).unwrap()));
-        let Options::Memory(memory) = test.options() else {
-            panic!("{:?}", test.options());
-        };
-        assert_eq!(memory.size.map(MemorySize::half_gib), Some(4));
-        // Every kind has its name, with dashes or underscores.
-        for kind_ in Kind::ALL {
-            let name = serde_json::to_value(kind_).unwrap();
-            let name = name.as_str().unwrap();
-            assert_eq!(kind(name), Some(kind_));
-            assert_eq!(kind(&name.replace('_', "-")), Some(kind_));
-        }
-        assert!(
-            RunArgs::parse(&strings(&["memory", "--cpus", "0-1"]))
-                .unwrap()
-                .request()
-                .is_err()
-        );
-    }
-
     /// The demo machine `machine` with `switches` on, replayed from the recordings of the source
     /// tree.
     fn demo_source(machine: Machine, switches: &[Switch]) -> MachineSource {
@@ -1102,7 +634,8 @@ mod tests {
 
     /// What `--dry-run` prepares for `args` on `source`, its start time cleared.
     fn cli_prepared(args: &[String], source: &MachineSource, facts: &Facts) -> Prepared {
-        let mut parsed = RunArgs::parse(args).unwrap_or_else(|error| panic!("{args:?}: {error}"));
+        let mut parsed =
+            HarnessRun::parse(args).unwrap_or_else(|error| panic!("{args:?}: {error}"));
         // The window's settings here have no pin: neither does the harness, whatever this
         // profile's sensors.toml holds.
         let sensors = tempfile::TempDir::new().expect("a temporary directory");
@@ -1113,9 +646,9 @@ mod tests {
                 .expect("the settings"),
         )
         .expect("written");
-        parsed.sensors.get_or_insert(file);
+        parsed.args.sensors.get_or_insert(file);
         let mut prepared =
-            dry_run_prepared(&parsed, source, facts, &Sampled::default()).expect("prepared");
+            dry_run_prepared(&parsed.args, source, facts, &Sampled::default()).expect("prepared");
         prepared.request.started_unix_ms = 0;
         prepared
     }
@@ -1385,9 +918,9 @@ mod tests {
         // scripts/harness-check.sh: --seconds on every kind and on the sequence, and on Memory and
         // Processor and Memory one round of 1 GiB.
         let request = |args: &[&str]| {
-            RunArgs::parse(&strings(args))
+            RunArgs::parse(&strings(args), Caller::Harness)
                 .expect("parsed")
-                .request()
+                .request(SAFETY)
                 .expect("a request")
         };
         let all_cores = request(&["all-cores", "--seconds", "20"]);
@@ -1452,38 +985,30 @@ mod tests {
     }
 
     #[test]
-    fn the_new_options_are_parsed_and_refused_where_they_do_not_apply() {
+    fn the_dry_run_s_own_options_are_refused_without_it() {
         for wrong in [
-            &["memory", "--size", "small"][..],
-            &["all-cores", "--patterns", "hold"],
-            &["memory", "--patterns", "hold,hold"],
-            &["memory", "--memory-gib", "2.3"],
-            &["core-by-core", "--time-on-each-core", "45"],
-            &["core-by-core", "--skip-cores", "0-1"],
-            &["cooling", "--order", "random"],
-            &["all-cores", "--condition", "busy"],
+            &["all-cores", "--condition", "busy"][..],
+            &["all-cores", "--demo", "a"],
             &["all-cores", "--dry-run", "--demo", "z"],
-            &["--built-in", "nightly"],
-            &["cooling", "--until-stopped"],
-            &["cooling", "--minutes", "15"],
-            &["all-cores", "--temperature-limit", "93.35"],
-            &["all-cores", "--temperature-limit", "49.9"],
-            &["all-cores", "--temperature-limit", "110.1"],
-            &["all-cores", "--temperature-limit", "93."],
+            &["all-cores", "--dry-run", "--condition", "noisy"],
         ] {
-            let parsed = RunArgs::parse(&strings(wrong)).and_then(|args| args.request());
-            assert!(parsed.is_err(), "{wrong:?}");
-        }
-        for (limit, millidegrees) in [("93.3", 93_300), ("50", 50_000), ("110.0", 110_000)] {
-            let request = RunArgs::parse(&strings(&["all-cores", "--temperature-limit", limit]))
-                .and_then(|args| args.request())
-                .expect("a limit");
-            assert_eq!(
-                request.temperature.user_limit,
-                Some(millidegrees),
-                "{limit}"
+            assert!(
+                matches!(HarnessRun::parse(&strings(wrong)), Err(Problem::Usage(_))),
+                "{wrong:?}"
             );
         }
+        let parsed = HarnessRun::parse(&strings(&[
+            "all-cores",
+            "--dry-run",
+            "--demo",
+            "b",
+            "--condition",
+            "busy",
+        ]))
+        .expect("parsed");
+        assert!(parsed.dry_run);
+        assert_eq!(parsed.demo, Some(Machine::HybridLaptop));
+        assert_eq!(parsed.conditions, vec![Switch::Busy]);
     }
 
     fn ended(verdict: Option<Verdict>, saved: Result<(), SaveError>) -> Ended {

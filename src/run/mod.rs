@@ -47,7 +47,7 @@ use gtk::{
 };
 use machine::time::SystemClock;
 
-pub(crate) use end::End;
+pub(crate) use end::{End, of as end_of};
 pub(crate) use outline::{Outline, StepOutline};
 #[cfg(test)]
 pub(crate) use reduce::CpuLatest;

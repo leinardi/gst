@@ -57,6 +57,7 @@ pub(crate) enum End {
 /// The end of a run that returned `returned`; `step` is the step a live sequence was in (its
 /// number from 1, the steps, its test's title), for a start that fails after the run went live.
 pub(crate) fn of(returned: Result<&Ended, &StartError>, step: Option<(usize, usize, &str)>) -> End {
+    crate::log::session_returned(returned);
     match returned {
         Ok(ended) => End::Finished {
             directory: ended.directory.clone(),

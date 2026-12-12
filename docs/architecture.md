@@ -55,9 +55,12 @@ Rules the compiler enforces through these boundaries:
 - `unsafe_code` is denied for the whole workspace, and every member opts into the workspace lints,
   so an exception is made item by item with `#[expect(unsafe_code, reason = "...")]`. `ramtest` is
   the only member with such items: it maps memory and reads it back in ways the compiler must not
-  optimise away. Every block states its safety argument. `engine` starts and ends processes
-  without any (see [Starting and ending processes](#starting-and-ending-processes)), and the
-  `unsafe_items` meta-test keeps the exceptions in `ramtest`.
+  optimise away. Every block states its safety argument. The application has one, `set_locale` in
+  `src/main.rs`: `gettextrs::setlocale` is an `unsafe fn`, and the commands call it first in
+  `main`, while the process has one thread, so that their words are translated (GTK sets the
+  window's locale in `startup`). `engine` starts and ends processes without any (see
+  [Starting and ending processes](#starting-and-ending-processes)), and the `unsafe_items`
+  meta-test keeps the exceptions in `ramtest` and that one function.
 
 The version is the root package's, set by the release workflow (`scripts/release-bump.sh`) in
 `Cargo.toml`, `Cargo.lock`, `meson.build` and a `<release>` of the metainfo. The other members
@@ -1512,6 +1515,19 @@ input that can be wrong.
 - `thiserror` enums in every crate; no `anyhow`.
 - `tracing` to standard error, filter from `RUST_LOG`, logged once where an error is handled and
   never per sample.
+- An in-memory log beside it (`src/log.rs`) keeps the last 2,000 diagnostic events, formatted
+  when read, for the report's `log.txt` and About's summary. It keeps no log message, since a
+  message carries free text (a sequence's file name, a parser's error): only the events of the
+  target `gst::diagnostic`, each with a fixed name (`run_not_started`, `record_not_saved`,
+  `sensor_file_not_read`, `safety_stop`, `run_aborted`, `printer_dropped_lines`, `started`) and
+  fields of the types that implement `log::Safe`: counts, durations, GST's version, sensor
+  identities and enums, an error as its kind. The `diagnostic!` macro takes nothing else, so a
+  path, a title or a message as a field does not compile. Nothing else writes the target: the
+  `diagnostics` meta-test refuses its name outside `src/log.rs`, and a module whose path would be
+  it. The layer is strict besides: it keeps an event only in the macro's shape (a name as a string,
+  every other field a value of `log::Safe`), and drops whole an event with a message, a second
+  name, or a number, a boolean or an error written by hand. They log at the debug level, so
+  standard error is unchanged unless `RUST_LOG` asks for them.
 - What reaches the user: a toast for something that happened, a banner for a condition that lasts, a
   dialog when a decision is needed, a status page when a view has nothing to show and can say why.
 - A problem with an engine is a result of the run (Aborted, with the reason), not an error dialog.
@@ -1552,8 +1568,68 @@ input that can be wrong.
 | Interface | A development-only demo mode: machines and scripted runs behind the real interface. Its machines are the five of the brief, A to E: three are recordings, the 128-thread workstation and the virtual machine are trees built by hand, since nobody measured one. It is what the review controls of the prototype are, and it makes the screenshots |
 | The repository | The `meta` crate |
 
-Two development-only entry points run before GTK starts, as in GX52: the demo mode, and a harness
-that runs a test from the command line and prints its events.
+Beside the command line for users, two development-only entry points run before GTK starts, as in
+GX52: the demo mode, and a harness that runs a test from the command line and prints its events.
+
+### The command line
+
+`gst <command>` is taken before the harness, the demo and GTK, in every build (`src/cli/`). A
+plain `gst`, or `gst` with GTK's own options, opens the window as before. Each command takes
+`--help`, and `gst help` lists them. Their words (`words::cli`) are translated as the window's: `main`
+sets the locale of the environment before anything else when a command is given (`set_locale`,
+see [Workspace](#workspace)). The directories are the profile's (`paths::profile()`): `gst/` for
+a stable build, `gst-devel/` for Devel.
+
+- `gst run <test> [options]` and `gst run --sequence <name> [options]` run a test or a sequence as
+  the window does: the Test view's options, parsed by `src/cli/run_args.rs`, the one parser of
+  `gst run` and `gst harness run`; `--duration` takes the setup page's time in whole minutes
+  (`45m`, `2h`, `1h30m`). `--sequence` names one of the user's sequences, or a built-in one, by
+  its name, or a sequence file. The safety settings are the window's Preferences (the GSettings
+  schema, its defaults where it is not installed), resolved on the live sensors as a start from
+  the window resolves them (`start::Preferences::resolve_on`); `--stop-at-first-error`,
+  `--continue-at-first-error`, `--temperature-limit` (which also turns the stop on),
+  `--no-temperature-stop`, `--stop-on-battery` and `--no-stop-on-battery` override one each, for
+  that run. The options of the harness's checks (`--built-in`, `--seconds`, `--libexec`,
+  `--runs`, `--sensors`, and `--dry-run`, `--demo`, `--condition`) are refused: `gst run`
+  starts the installed engines, for each step's own length, and keeps its record where the window
+  reads it. The run starts with the window's `sensors.toml` and is recorded in the profile's
+  records with its origin, so it appears in History and in "Last run". Ctrl+C is the Stop button
+  (`stop_on_signals`): the run ends as Stopped and is saved. It is refused while the window or
+  another `gst run` holds the active-run lock, and when nothing of it can run here.
+  - Output: a line per event that matters, the window's words for it (a step started, finished or
+    skipped, an error, a stop, the end), and on a terminal a status line once a second with the
+    banner's words; then the verdict and the record's identifier. With `--json`, JSON lines
+    `{"format": 1, "event": …}` (every event but the samples), `{"format": 1, "cooling": …}`,
+    `{"format": 1, "refused": "<reason>"}` and a last `{"format": 1, "end": {"id", "directory",
+    "outcome", "not_saved", "dropped_lines"}}`.
+  - The printer (`cli::printer`): output never runs on the session's loop. The event callback puts
+    a line on a queue of 1024 and returns; a printer thread writes standard output. When the queue
+    is full, progress lines are dropped and counted. After the record is saved the end line is
+    queued and the printer gets at most 2 s to drain; if standard output has not taken it by then,
+    or is closed (`EPIPE`), the process exits anyway with the verdict's status and the lines not
+    written are lost: the verdict is in the record and in `gst history`. So a stalled pipe delays
+    neither a stop nor a save. `gst harness run` prints through the same printer.
+- `gst sensors [--all] [--watch] [--json]` prints the Sensors view's groups and rows
+  (`sensors_view_model`) with the user's names, the hidden sensors left out unless `--all`.
+  `--watch` samples the sensors once a second and prints them again, in place on a terminal and as
+  a block a second otherwise, with the minimum, average and maximum since it started. `--json`:
+  `{"format": 1, "groups": [{"title", "caption", "rows": [{"name", "sensor", "kind", "value",
+  "minimum", "average", "maximum", "hidden", "text"}]}]}`, the values raw as the kernel gives
+  them and `text` the words of the view.
+- `gst hardware [--serial-numbers] [--json]` prints `hardware_view_model::text`, the text "Copy as
+  Text" copies, without the serial numbers unless `--serial-numbers`. `--json` is `{"format": 1,
+  "snapshot": …}`, the snapshot without its private values (`--serial-numbers` is refused with
+  it).
+- `gst history [--json]` prints the History table, newest first, each run with its identifier,
+  its record's name; `--json` is `{"format": 1, "runs": [{"id", "title", "started_unix_ms",
+  "origin", "outcome", "counts"}]}`. `gst history <id> [--serial-numbers] [--host-name]` prints
+  the run's shared text (`words::share::text` of `run_view_model::share::shared`), and with
+  `--json` its export (`record::export`) under the same privacy. It only reads the records:
+  "Keep Runs" is the window's.
+
+Exit statuses: 0 success or passed, 1 error, 2 failed, 3 another verdict (or none), 4 refused, 5
+the record not saved, 64 a usage error. `gst harness run` shares 0 to 5, a refusal of the lock
+included.
 
 ### The harness
 
@@ -1565,12 +1641,18 @@ that runs a test from the command line and prints its events.
   `LIBEXECDIR` (`/app/libexec` in the Flatpak), or in `GST_LIBEXEC_DIR` when it is set (as for
   the application), or in `--libexec`, which overrides both, into the Devel
   profile's records (`gst-devel/runs`; `--runs` overrides it). Every event but the samples is
-  printed as a JSON line, and a last line `{"end": {...}}` gives the record's directory, the
-  outcome and why the record was not saved, if it was not. `--seconds` runs every step for that
-  long instead of its own length; on Cooling it is the maximum time, and the test still ends when
-  its temperatures settle, after which a line `{"cooling": {...}}` gives its cooling result.
-  `--rounds` on Processor and Memory is the memory worker's rounds, which end the test. The other
-  options set the length (`--minutes`, `--rounds`, `--until-stopped`), the CPUs, the memory
+  printed as a JSON line, through the printer of `gst run`, and a last line `{"end": {...}}`
+  gives the record's directory, the outcome and why the record was not saved, if it was not.
+  `--seconds` runs every step for that long instead of its own length; on Cooling it is the
+  maximum time, and the test still ends when its temperatures settle, after which a line
+  `{"cooling": {...}}` gives its cooling result. `--rounds` on Processor and Memory is the memory
+  worker's rounds, which end the test. `--built-in`, `--seconds`, `--libexec`, `--runs` and
+  `--sensors` are the harness's alone (`Caller::Harness`). Its safety settings do not come from
+  Preferences, so that its checks do not depend on the profile: the temperature stop on without a
+  limit of the user's, no stop on battery, an error does not end the run, each overridden by the
+  same options as for `gst run`. The other options, parsed by `src/cli/run_args.rs` as those of
+  `gst run`, set the length (`--minutes`, `--duration`, `--rounds`, `--until-stopped`),
+  the CPUs, the memory
   size, "stop at the first error", the temperature stop and the stop on battery, and the options
   of the setup page: `--size` and `--instruction-set` by their names in the sequence file,
   `--time-on-each-core <seconds>` (a multiple of 30), `--skip-cores <package>:<core>,...`,
@@ -1606,7 +1688,8 @@ that runs a test from the command line and prints its events.
   the bound. `--mislabel <outcome>` prints that outcome instead, for the campaign's own test.
 
 The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
-could not start), 4 refused here, 5 record not saved, because the save bound passed or a write
+could not start), 4 refused here or while another run holds the active-run lock (printed as
+`{"refused": "<reason>"}`), 5 record not saved, because the save bound passed or a write
 failed (the verdict is printed all the same), 1 any other error. `--temperature-limit` takes the
 50 to 110 °C of Preferences with at most one decimal, as Preferences stores it (`93.3`).
 `scripts/harness-check.sh` (`make harness-check`, and a step of the Devel Flatpak job on a dispatch
@@ -1854,3 +1937,15 @@ Left open on purpose, each settled by the first task that needs it:
   while a dialog is open (rule 7), as Ctrl+, and "About GST" do. The About dialog reads the
   metainfo, which the GResource bundles, and names the engines at the versions the build pins
   (`words::kinds::built_versions`); a build still at 0.0.0 has no release to show the notes of.
+- **The command line** (M6b). It is parsed by hand, like the harness, without clap: the run options
+  are one parser, `src/cli/run_args.rs`, for `gst run` and `gst harness run`, whose refusals are
+  usage errors (status 64 for `gst run`, 1 for the harness as before). `--sequence` of `gst run`
+  takes a sequence's name, the way the user knows it, and a file for the harness's checks; a name
+  two of the user's sequences share is refused rather than guessed. `gst run` does not show the
+  warnings before a start, which the window asks about; a refusal of the lock, or of the machine,
+  is status 4. `gst run` follows the window's safety Preferences, which only its flags override,
+  while the harness keeps fixed settings of its own and alone takes the options of its checks
+  (`--built-in`, `--seconds`, `--libexec`, `--runs`, `--sensors`), so a user's run cannot start
+  other engines or keep its record where History does not look. The commands set the locale with
+  the application's one `unsafe` item, `set_locale`, decided with the user on 2026-12-12: the
+  first thing `main` does for a command, while the process has one thread.

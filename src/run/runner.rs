@@ -233,6 +233,7 @@ pub(crate) fn start(
         .name("gst-run".to_owned())
         .spawn(move || {
             let mut on_event = |event: &RunEvent| {
+                crate::log::run_event(event);
                 // The reducer outlives the run's thread; a send fails only once it has panicked.
                 drop(inputs.send(Input::Event(Box::new(event.clone()))));
             };

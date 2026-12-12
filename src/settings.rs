@@ -186,6 +186,15 @@ pub(crate) fn set_first_error(
     settings.set_string(WHEN_ERROR_FOUND, value)
 }
 
+/// The safety preferences of the schema's defaults: what a start without the schema, as `gst run`
+/// outside an installation, resolves (ui.md 1337 to 1353).
+pub(crate) const DEFAULT_PREFERENCES: crate::start::Preferences = crate::start::Preferences {
+    stop: TemperatureStop::Machine,
+    limit_celsius: None,
+    stop_on_battery: true,
+    first_error: FirstError::GoOn,
+};
+
 /// The safety preferences of a start, the temperature stop as stored.
 pub(crate) fn preferences(settings: &gio::Settings) -> crate::start::Preferences {
     crate::start::Preferences {
@@ -241,7 +250,7 @@ pub(crate) fn dismiss_interrupted_run(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::{fs, process::Command};
 
     use tempfile::TempDir;
@@ -253,7 +262,7 @@ mod tests {
 
     /// The application's real schema, compiled with `--strict` into a temporary directory, with
     /// settings on a memory backend of their own: no test sees another's values or the user's.
-    fn test_settings() -> (TempDir, gio::Settings) {
+    pub(crate) fn test_settings() -> (TempDir, gio::Settings) {
         let dir = TempDir::new().expect("a temporary directory can be created");
         let source = include_str!("../data/com.leinardi.gst.gschema.xml.in")
             .replace("@app-id@", SCHEMA_ID)
@@ -287,6 +296,7 @@ mod tests {
         assert_eq!(temperature_limit(&settings), None);
         assert!(stop_on_battery(&settings));
         assert_eq!(first_error(&settings), FirstError::GoOn);
+        assert_eq!(preferences(&settings), DEFAULT_PREFERENCES);
         assert_eq!(dismissed_interrupted_run(&settings), "");
         assert_eq!(keep_runs(&settings), Keep::Forever);
         assert!(!settings.boolean(INCLUDE_SERIAL_NUMBERS));

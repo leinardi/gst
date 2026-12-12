@@ -19,6 +19,7 @@
 //! GST: stress-tests the processor and the memory, and watches the machine meanwhile.
 
 mod application;
+mod cli;
 mod conditions;
 mod config;
 mod cpu_choice;
@@ -31,6 +32,7 @@ mod history;
 mod history_index;
 mod history_model;
 mod i18n;
+mod log;
 mod machine_reads;
 mod machine_source;
 mod paths;
@@ -70,20 +72,54 @@ use std::{
 };
 
 use gtk::{gio, glib, prelude::*};
-use tracing_subscriber::EnvFilter;
+use tracing_subscriber::{
+    EnvFilter, Layer as _, filter, layer::SubscriberExt as _, util::SubscriberInitExt as _,
+};
 
 use self::application::Application;
 
+/// Sets the locale of the process from the environment (`LANG`, `LC_ALL`, `LC_MESSAGES`...),
+/// so that gettext translates the commands' words. Only the commands need it: GTK sets the
+/// window's in `startup`.
+#[expect(
+    unsafe_code,
+    reason = "setlocale(3) changes process-wide state without synchronisation; the commands need it before their first word, and no safe API sets it"
+)]
+fn set_locale() {
+    // SAFETY: `main` calls this first, before the tracing subscriber, GLib or any engine or
+    // printer thread exists and before any signal handler is installed, so no other thread can
+    // read the locale or the environment while it changes. A failure leaves the C locale.
+    let _ = unsafe { gettextrs::setlocale(gettextrs::LocaleCategory::LcAll, "") };
+}
+
 fn main() -> glib::ExitCode {
+    let args: Vec<String> = env::args().collect();
+    let command = cli::arguments(&args);
+    // The commands for users take the locale of the environment, as GTK's `startup` does for the
+    // window, first of all, while this is the process's only thread.
+    if command.is_some() {
+        set_locale();
+    }
     // INFO for this crate and WARN for everything else; override with RUST_LOG.
     let filter = EnvFilter::try_from_default_env()
         .unwrap_or_else(|_| EnvFilter::new(concat!(env!("CARGO_CRATE_NAME"), "=info,warn")));
-    tracing_subscriber::fmt()
-        .with_env_filter(filter)
-        .with_writer(io::stderr)
+    // Beside standard error, the in-memory log keeps the diagnostic events, whatever RUST_LOG says.
+    tracing_subscriber::registry()
+        .with(
+            tracing_subscriber::fmt::layer()
+                .with_writer(io::stderr)
+                .with_filter(filter),
+        )
+        .with(log::DiagnosticLayer::new().with_filter(filter::filter_fn(log::is_diagnostic)))
         .init();
+    log::diagnostic!("started", version = log::Version::GST);
 
-    let args: Vec<String> = env::args().collect();
+    // The commands for users, in every build, before the harness, the demo and GTK, translated
+    // as the window is.
+    if let Some((command, command_args)) = command {
+        init_i18n(Path::new(config::LOCALEDIR));
+        return glib::ExitCode::from(cli::run(command, command_args));
+    }
     if let Some(harness_args) = harness::arguments(&args, config::is_devel()) {
         return harness::run(harness_args);
     }
