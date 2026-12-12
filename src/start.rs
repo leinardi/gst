@@ -18,8 +18,6 @@
 //! preferences, the harness from its arguments; both call [`prepare`] with the conditions of
 //! `machine_source::gather`.
 
-use std::collections::BTreeMap;
-
 use engine::{
     inventory::CpuMask,
     plan::{self, Plan, Span, Unavailable},
@@ -172,7 +170,7 @@ impl StartInput {
             stop_on_battery: self.safety.stop_on_battery,
             span: self.span.clone(),
             started_unix_ms,
-            versions: BTreeMap::from([("gst".to_owned(), config::VERSION.to_owned())]),
+            versions: crate::words::kinds::version_map(config::VERSION),
             origin: self.origin,
             sensors: self.sensors.clone(),
         }

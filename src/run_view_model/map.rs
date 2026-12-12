@@ -47,16 +47,15 @@ pub(crate) struct MapFrame {
     pub(crate) core_temperatures: BTreeMap<CoreRef, SensorId>,
     /// Whether the machine exposes its CPUs' clocks: "Clock" is offered only then.
     pub(crate) has_clock: bool,
+    /// The logical CPUs of the efficiency cores, on a processor with two kinds; else none. The
+    /// same set the record keeps the clock of each kind by ([`engine::record::RunInfo::efficiency`]).
+    efficiency: std::collections::BTreeSet<u32>,
 }
 
 impl MapFrame {
     /// The logical CPUs of the efficiency cores, on a processor with two kinds; else none.
     pub(crate) fn efficiency(&self) -> std::collections::BTreeSet<u32> {
-        self.layout
-            .cells()
-            .filter(|(core, _)| core.kind == Some(CoreKind::Efficiency))
-            .map(|(_, cell)| cell.cpu)
-            .collect()
+        self.efficiency.clone()
     }
 
     /// The frame of the machine `snapshot` describes.
@@ -70,6 +69,12 @@ impl MapFrame {
             layout: cpu_map::Layout::new(snapshot),
             core_temperatures: core_temperatures(&snapshot.sensors),
             has_clock,
+            efficiency: snapshot
+                .topology
+                .kinds
+                .value()
+                .map(machine::topology::CoreKinds::efficiency_cpus)
+                .unwrap_or_default(),
         }
     }
 
@@ -145,6 +150,7 @@ impl MapFrame {
             },
             core_temperatures: BTreeMap::new(),
             has_clock: true,
+            efficiency: std::collections::BTreeSet::new(),
         }
     }
 }

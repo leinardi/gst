@@ -293,6 +293,67 @@ impl Window {
         self.imp().navigation_view.push(page);
     }
 
+    /// Returns to the main page, in the view it shows.
+    pub(crate) fn show_main_page(&self) {
+        self.imp().navigation_view.pop_to_tag("main");
+    }
+
+    /// Opens the page of the past run whose record is in `directory`: read back off the main
+    /// thread, then pushed, and `opened` called; the toast "The result could not be read." when it
+    /// cannot be.
+    pub(crate) fn open_result(
+        &self,
+        directory: std::path::PathBuf,
+        opened: impl FnOnce() + 'static,
+    ) {
+        let Some(app) = self
+            .application()
+            .and_downcast::<crate::application::Application>()
+        else {
+            return;
+        };
+        let libexec = app.paths().libexec.clone();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[weak]
+            app,
+            async move {
+                let read = gio::spawn_blocking(move || {
+                    let inventory = engine::inventory::Inventory::probe(&libexec);
+                    (
+                        crate::run::replay(&directory, &inventory),
+                        crate::time::local_zone(),
+                    )
+                })
+                .await;
+                match read {
+                    Ok((Ok(past), zone)) => {
+                        window.push_page(&crate::widgets::ResultPage::new(past, zone, &app));
+                        opened();
+                    }
+                    Ok((Err(error), _)) => {
+                        tracing::warn!(%error, "A past run could not be read");
+                        window.toast(&crate::words::run::result::not_read());
+                    }
+                    Err(_) => {
+                        tracing::error!("Reading a past run panicked");
+                        window.toast(&crate::words::run::result::not_read());
+                    }
+                }
+            }
+        ));
+    }
+
+    /// The result page on top, if one is.
+    #[cfg(test)]
+    pub(crate) fn result_page(&self) -> Option<crate::widgets::ResultPage> {
+        self.imp()
+            .navigation_view
+            .visible_page()
+            .and_downcast::<crate::widgets::ResultPage>()
+    }
+
     /// The setup page on top, if one is.
     pub(crate) fn setup_page(&self) -> Option<crate::widgets::SetupPage> {
         self.imp()

@@ -14,6 +14,7 @@ data/resources/ui/memory-card.blp
 data/resources/ui/package-card.blp
 data/resources/ui/preferences-dialog.blp
 data/resources/ui/quick-check-card.blp
+data/resources/ui/result-page.blp
 data/resources/ui/result-sections.blp
 data/resources/ui/run-view.blp
 data/resources/ui/sensors-view.blp
@@ -23,6 +24,7 @@ data/resources/ui/shortcuts-dialog.blp
 data/resources/ui/test-view.blp
 data/resources/ui/window.blp
 src/i18n.rs
+src/widgets/result_page.rs
 src/widgets/sensors_view.rs
 src/widgets/sequence_page.rs
 src/widgets/setup_page.rs

@@ -304,7 +304,7 @@ fn write_run(
         stop_on_battery: true,
         span: None,
         started_unix_ms: run.started_unix_ms,
-        versions: BTreeMap::from([("gst".to_owned(), config::VERSION.to_owned())]),
+        versions: crate::words::kinds::version_map(config::VERSION),
         origin: run.origin,
         sensors: sensors.clone(),
     };

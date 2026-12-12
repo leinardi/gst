@@ -85,6 +85,10 @@ mod imp {
         #[template_child]
         pub saved: TemplateChild<gtk::Label>,
         #[template_child]
+        pub done_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub run_again_button: TemplateChild<gtk::Button>,
+        #[template_child]
         pub steps: TemplateChild<adw::WrapBox>,
         #[template_child]
         pub cooling_card: TemplateChild<crate::widgets::CoolingCard>,
@@ -268,6 +272,15 @@ impl RunView {
             imp.saved.set_visible(saved.is_some());
         }
         imp.verdict.replace(next);
+    }
+
+    /// Makes the verdict card a past run's (ui.md, "Result page"): no "Done", and "Run Again" through
+    /// `run_again`, with `tooltip` (for a run that cannot be run again).
+    pub(crate) fn set_result_actions(&self, run_again: &str, tooltip: Option<&str>) {
+        let imp = self.imp();
+        imp.done_button.set_visible(false);
+        imp.run_again_button.set_action_name(Some(run_again));
+        imp.run_again_button.set_tooltip_text(tooltip);
     }
 
     /// Shows the steps strip's `pills`; none hides it.

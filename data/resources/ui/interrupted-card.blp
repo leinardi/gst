@@ -58,6 +58,16 @@ template $StressInterruptedCard: Adw.Bin {
         margin-top: 4;
 
         Button {
+          label: _("Open Result");
+          action-name: "test.open-interrupted";
+
+          styles [
+            "pill",
+            "suggested-action",
+          ]
+        }
+
+        Button {
           label: _("Dismiss");
           action-name: "test.dismiss-interrupted";
 

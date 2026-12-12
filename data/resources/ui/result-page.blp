@@ -1,0 +1,47 @@
+using Gtk 4.0;
+using Adw 1;
+// A past run's page (ui.md, "Result page"): the run view in its finished form, read back from the
+// run's record, with the result menu. The page fills the view from the record.
+template $StressResultPage: Adw.NavigationPage {
+  tag: "result";
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {
+      [end]
+      MenuButton menu_button {
+        icon-name: "view-more-symbolic";
+        tooltip-text: _("Result Menu");
+        menu-model: result_menu;
+
+        accessibility {
+          label: _("Result Menu");
+        }
+      }
+    }
+
+    content: ScrolledWindow {
+      hscrollbar-policy: never;
+
+      child: Adw.Clamp {
+        maximum-size: 1180;
+
+        child: $StressRunView run_view {
+          margin-top: 24;
+          margin-bottom: 40;
+          margin-start: 24;
+          margin-end: 24;
+        };
+      };
+    };
+  };
+}
+
+menu result_menu {
+  section {
+    item {
+      label: _("Delete Result");
+      action: "result.delete";
+    }
+  }
+}

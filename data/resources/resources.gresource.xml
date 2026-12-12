@@ -9,6 +9,7 @@
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences-dialog.ui">preferences-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/setup-page.ui">setup-page.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/result-page.ui">result-page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/sequence-page.ui">sequence-page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/test-view.ui">test-view.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/cpu-chooser.ui">cpu-chooser.ui</file>

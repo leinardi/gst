@@ -157,13 +157,20 @@ pub(crate) fn step_value(
     kind: Kind,
     versions: Option<&EngineVersions>,
 ) -> String {
-    let mut parts = vec![summary.to_owned()];
+    let mut parts: Vec<String> = (!summary.is_empty())
+        .then(|| summary.to_owned())
+        .into_iter()
+        .collect();
     parts.extend(parameters.iter().map(parameter));
-    let parameters = parts.join(&gettextrs::pgettext("joins parts", ", "));
     let then = match versions {
         Some(versions) => kinds::engine_line(kind, versions),
         None => gettextrs::gettext("Skipped: not available on this machine."),
     };
+    // A past run that did not keep what ran tells only its engine.
+    if parts.is_empty() {
+        return then;
+    }
+    let parameters = parts.join(&gettextrs::pgettext("joins parts", ", "));
     gettext_f(
         "{parameters}. {then}",
         &[("parameters", &parameters), ("then", &then)],
@@ -309,6 +316,57 @@ pub(crate) fn numbered_device(device: &str, number: usize) -> String {
 /// "GST 1.0.0", first of "Versions".
 pub(crate) fn gst(version: &str) -> String {
     gettext_f("GST {version}", &[("version", version)])
+}
+
+/// The heading of the alert "Delete a result".
+pub(crate) fn delete_heading() -> String {
+    gettextrs::gettext("Delete This Result?")
+}
+
+/// The body of the alert "Delete a result".
+pub(crate) fn delete_body() -> String {
+    gettextrs::gettext("The run and its full result are removed from the history.")
+}
+
+/// The toast after a result is deleted.
+pub(crate) fn deleted() -> String {
+    gettextrs::gettext("Result deleted")
+}
+
+/// The toast when a result could not be deleted.
+pub(crate) fn not_deleted() -> String {
+    gettextrs::gettext("The result could not be deleted.")
+}
+
+/// The toast when a result is still being written by a run, so it cannot be deleted yet.
+pub(crate) fn still_written() -> String {
+    gettextrs::gettext("The result is still being saved. Try again in a moment.")
+}
+
+/// The toast when a past run cannot be read.
+pub(crate) fn not_read() -> String {
+    gettextrs::gettext("The result could not be read.")
+}
+
+/// The note of a past run whose recorder fell behind or whose samples end early.
+pub(crate) fn partial_note() -> String {
+    gettextrs::gettext(
+        "Part of this run’s data was not saved. The graph and the figures show what was kept.",
+    )
+}
+
+/// The note of a past run whose log ends where it stops making sense.
+pub(crate) fn log_cut_note() -> String {
+    gettextrs::gettext(
+        "Part of this run’s log could not be read. The graph and the events end where the readable part ends.",
+    )
+}
+
+/// The tooltip of "Run Again" for a run recorded before GST kept its settings.
+pub(crate) fn no_rerun() -> String {
+    gettextrs::gettext(
+        "This run was recorded before GST kept its settings, so it cannot be run again with the same options.",
+    )
 }
 
 #[cfg(test)]

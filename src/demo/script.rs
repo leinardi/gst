@@ -1303,4 +1303,6 @@ fn ratio(part: usize, whole: usize) -> f64 {
 }
 
 #[cfg(test)]
+mod parity;
+#[cfg(test)]
 mod tests;

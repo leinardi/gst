@@ -117,6 +117,38 @@ pub(crate) fn built_versions(version: &str) -> EngineVersions {
     }
 }
 
+/// The versions a run's record keeps (`RunInfo.versions`): GST's, `version`, and its engines'.
+pub(crate) fn version_map(version: &str) -> std::collections::BTreeMap<String, String> {
+    let built = built_versions(version);
+    [
+        ("gst", version.to_owned()),
+        ("mlucas", built.mlucas),
+        ("mlucas_snapshot", built.mlucas_snapshot),
+        ("opendcdiag_snapshot", built.opendcdiag_snapshot),
+    ]
+    .into_iter()
+    .map(|(name, version)| (name.to_owned(), version))
+    .collect()
+}
+
+/// The engines' versions a run's record names ([`version_map`]), rule 4; a record older than them
+/// names only GST's, and one that names none is taken as `version`'s: then the engines built into
+/// this GST stand in.
+pub(crate) fn recorded_versions(
+    versions: &std::collections::BTreeMap<String, String>,
+    version: &str,
+) -> EngineVersions {
+    let gst = versions.get("gst").map_or(version, String::as_str);
+    let built = built_versions(gst);
+    let named = |name: &str, built: String| versions.get(name).cloned().unwrap_or(built);
+    EngineVersions {
+        mlucas: named("mlucas", built.mlucas),
+        mlucas_snapshot: named("mlucas_snapshot", built.mlucas_snapshot),
+        opendcdiag_snapshot: named("opendcdiag_snapshot", built.opendcdiag_snapshot),
+        memory: built.memory,
+    }
+}
+
 /// The engine line of the setup page: "Run by OpenDCDiag (snapshot bb5eb89)." (ui.md 1044 to 1051).
 pub(crate) fn engine_line(kind: Kind, versions: &EngineVersions) -> String {
     let engine = match kind {

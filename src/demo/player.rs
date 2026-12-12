@@ -228,6 +228,8 @@ pub(crate) struct Player {
     control: Arc<Control>,
     has_temperature: bool,
     cooling: Option<LastStepCooling>,
+    /// The processor's reported temperature limit, for the cooling analysis of the record.
+    reported_limit: Option<i64>,
 }
 
 impl std::fmt::Debug for Player {
@@ -251,10 +253,8 @@ impl Player {
         control: Arc<Control>,
     ) -> Self {
         let processor = &scenario.planned.info.safety.temperatures;
-        let cooling = LastStepCooling::of(
-            &scenario.planned,
-            safety::reported_limit(&snapshot.sensors, processor),
-        );
+        let reported_limit = safety::reported_limit(&snapshot.sensors, processor);
+        let cooling = LastStepCooling::of(&scenario.planned, reported_limit);
         Self {
             samples: Samples::new(snapshot, &scenario),
             has_temperature: !processor.is_empty(),
@@ -263,6 +263,7 @@ impl Player {
             runs,
             control,
             cooling,
+            reported_limit,
         }
     }
 
@@ -288,7 +289,16 @@ impl Player {
         }
     }
 
+    /// The run's recorder, with the cooling analysis a session gives its own.
     fn recorder(&self) -> io::Result<Recorder> {
+        let mut recorder = self.new_recorder()?;
+        if let Some(cooling) = LastStepCooling::of(&self.scenario.planned, self.reported_limit) {
+            recorder.analyse_cooling(cooling);
+        }
+        Ok(recorder)
+    }
+
+    fn new_recorder(&self) -> io::Result<Recorder> {
         #[cfg(test)]
         if SLOW_WRITER.load(std::sync::atomic::Ordering::Acquire) {
             return Recorder::create_with(

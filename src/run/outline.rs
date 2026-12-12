@@ -21,8 +21,12 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 
 use engine::{
     estimate,
+    inventory::{CpuMask, Inventory},
     plan::{Plan, Span, Unavailable, Work},
+    record::RunInfo,
     record::{Origin, RunSensors},
+    safety::TemperaturePreference,
+    session::SensorChoice,
     session::{Planned, Request},
     state::Setup,
     supervisor::Bounds,
@@ -110,6 +114,62 @@ impl Outline {
             result: Some(Arc::new(result)),
             sensors: Some(sensors),
         }
+    }
+
+    /// The outline of a past run whose `run.json` is `info`, on the machine its snapshot describes
+    /// (`snapshot`, none when it does not read back). A record that keeps what ran is planned again
+    /// on that machine with the engines of `inventory`, so its steps tell what they told live; the
+    /// record's own safety, sensors, start and versions stand (rule 4). An older record is told by
+    /// its setup and its record's parameters, with the machine's frames when its snapshot reads
+    /// back.
+    pub(crate) fn of_record(
+        info: &RunInfo,
+        snapshot: Option<&machine::Snapshot>,
+        inventory: &Inventory,
+    ) -> Self {
+        let setup = Self::of_setup(&info.setup, info.started_unix_ms);
+        let Some(snapshot) = snapshot else {
+            let result = ResultFrame::of_record(info, None, &setup.steps);
+            return Self {
+                result: Some(Arc::new(result)),
+                ..setup
+            };
+        };
+        let Some(definition) = &info.definition else {
+            let result = ResultFrame::of_record(info, Some(snapshot), &setup.steps);
+            let map = MapFrame::new(snapshot);
+            let sensors = info.sensors();
+            let cards = CardsFrame::new(snapshot, &info.safety, &sensors);
+            return Self {
+                graph: Some(Arc::new(GraphFrame::new(&cards, &map))),
+                map: Some(Arc::new(map)),
+                cards: Some(Arc::new(cards)),
+                result: Some(Arc::new(result)),
+                sensors: Some(sensors),
+                ..setup
+            };
+        };
+        let origin = info.origin.unwrap_or(match definition.tests.as_slice() {
+            [test] => Origin::Test(test.kind()),
+            _ => Origin::Sequence,
+        });
+        let request = Request {
+            title: info.title.clone(),
+            tests: definition.tests.clone(),
+            on_failure: definition.on_failure,
+            first_error: info.first_error,
+            temperature: TemperaturePreference::default(),
+            stop_on_battery: info.safety.stop_on_battery,
+            span: None,
+            started_unix_ms: info.started_unix_ms,
+            versions: info.versions.clone(),
+            origin,
+            sensors: SensorChoice::default(),
+        };
+        let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
+        let mut planned = Planned::new(&request, snapshot, inventory, &mask);
+        planned.info = info.clone();
+        Self::new(&request, &planned, snapshot)
     }
 
     /// The outline of a run known by its setup alone: its steps' titles.

@@ -3631,7 +3631,10 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   quick check), the body "Something may spoil the result:" with the list of warnings, and the
   responses "Cancel" and "Start Anyway" (suggested, default); without warnings it starts at once.
   The new run shows in the Test view. While another test runs, "Run Again" only shows the toast "A
-  test is already running". (Main 2241-2246, 2260)
+  test is already running". (Main 2241-2246, 2260) The definition comes from the run's record and is
+  planned again on the machine as it is now; a run recorded before GST kept its settings cannot be
+  run again with the same options, so its "Run Again" is insensitive, with the tooltip "This run was
+  recorded before GST kept its settings, so it cannot be run again with the same options."
 - "Share…" and "Share Result…" open the share dialog.
 - The package card is titled "Package During the Run" and gives the highest temperature with
   "<sensor>, highest during the run · average <temperature>", and the clock as "GHz, mean over the
@@ -3658,8 +3661,26 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   "Memory", "Board and firmware", "System" ("<distribution>, kernel <version>") and "Versions" ("GST
   1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot
   bb5eb89) · GST memory engine 1.0.0").
-- The "Temperature stop" row reads the current preference of the machine, not the one that applied
-  during the run (Main 1629).
+- The "Temperature stop" row, the limit line and bar, the power source and the engines' versions
+  read what applied during the run, from its record (rule 4).
+- A record that does not hold the whole run says so in a warning-coloured line under the verdict's
+  note: "Part of this run’s data was not saved. The graph and the figures show what was kept." when
+  the recorder fell behind and dropped samples or lines, or the samples' file ends early; "Part of
+  this run’s log could not be read. The graph and the events end where the readable part ends."
+  when the journal stops making sense before its end. Both can show, in that order. The verdict,
+  its reason, the error count, the duration and the cooling result come from the saved result even
+  then.
+- A run recorded before GST kept each CPU's clocks and throttling shows its CPU map without values
+  and its graph without the highest clock, the clock of each kind and the throttling, rather than
+  guessing them; a run interrupted by a freeze likewise has no CPU values, which the machine took
+  with it.
+- A run recorded before GST kept its settings tells each step's row of "Parameters" by its engine
+  alone ("Run by <engine>."), still with the run's "When an error is found" and "Temperature
+  stop". A record whose machine description does not read back opens all the same, without what is
+  drawn on that machine: no CPU map, package, memory or pinned card, graph, "Sensors During the
+  Run" or "Hardware and Versions"; its verdict, steps, errors, events and "Parameters" stay.
+- A result that cannot be read back shows the toast "The result could not be read." instead of a
+  page.
 
 #### Deleting a result
 
@@ -3668,6 +3689,8 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
 responses "Cancel" (default, also the close response) and "Delete" (destructive). On "Delete" the
 run is removed, the navigation returns to the main page, the Test view is cleared if it still showed
 that run, and the toast "Result deleted" appears. The toast has no "Undo" button. (Main 2262, 2336)
+A run still being saved is not removed: the toast reads "The result is still being saved. Try again
+in a moment." A record that cannot be removed gives the toast "The result could not be deleted."
 
 ### Interrupted runs
 
@@ -4123,9 +4146,6 @@ An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
   the
   estimates show seconds ("Core by Core is running, 28 min 15 s, no errors so far") instead of a
   short form such as "28 min" (Main 639, 2408).
-- Rule 4: the "Temperature stop" row of a result reads the current preference of the machine (Main
-  1629), and the derived power row of "Sensors During the Run" and of the shared text uses the
-  derived power set up now (Main 1660), not what was stored with the run.
 - Rule 7: the keys are handled on the window wrapper with no check for an open dialog, so the
   shortcuts also act while a dialog is open (Main 23, 2374-2384).
 - Rule 48: "Keep Runs" changes only the caption of the History view; no run is deleted at start or

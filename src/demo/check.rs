@@ -138,6 +138,7 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     );
 
     the_test_view_dismisses_duplicates_and_deletes(&app, &window);
+    a_result_opens_runs_again_and_is_deleted(&app, &window);
     the_cpu_chooser_follows_its_clicks_on_d(&app, &window);
     the_setup_page_follows_its_rows(&app, &window);
     the_sequence_page_follows_its_edits(&app, &window);
@@ -2150,6 +2151,96 @@ fn a_freeze_shows_the_card_of_the_run(app: &Application, window: &Window) {
                 .is_some_and(|title| title == super::simulate::FROZEN)
     });
     assert!(window.test_view().shows_interrupted());
+    // "Open Result": the run's page, interrupted, and the card dismissed (rule 46).
+    WidgetExt::activate_action(&window.test_view(), "test.open-interrupted", None)
+        .expect("Open Result");
+    until(
+        Duration::from_secs(10),
+        "the interrupted run's page",
+        || window.result_page().is_some(),
+    );
+    let page = window.result_page().expect("the page");
+    let verdict = page.run_view().verdict().expect("the verdict");
+    assert_eq!(verdict.title, "Interrupted");
+    assert!(!window.test_view().shows_interrupted());
+    window.show_main_page();
+}
+
+/// A past run's page: opened, "Run Again" through the warnings and cancelled, then deleted.
+fn a_result_opens_runs_again_and_is_deleted(app: &Application, window: &Window) {
+    // State 4 · Warnings: Power Saver is on, so a start asks first.
+    app.activate_action("demo-state", Some(&State::WARNINGS.number().to_variant()));
+    until(Duration::from_secs(10), "state 4", || {
+        app.demo_applied()
+            .is_some_and(|(_, state)| state == State::WARNINGS)
+    });
+    let (directory, loaded) = records(app)
+        .into_iter()
+        .find(|(_, loaded)| matches!(loaded.status, engine::record::Status::Ended(_)))
+        .expect("a seeded result");
+    // A sensor renamed before the page opens has its new name from the first drawing (rule 5),
+    // and the page follows when the rename is undone.
+    let machine: machine::Snapshot =
+        serde_json::from_value(loaded.info.snapshot.clone()).expect("the record's machine");
+    let pinned = loaded.info.sensors().pinned[0].clone();
+    let renamed = "Renamed in the check";
+    let rename = |name: &str| {
+        app.edit_sensor_settings(|settings| {
+            let target = settings
+                .target(&machine.sensors, &pinned, "")
+                .expect("the pinned sensor");
+            settings.rename(&target, name);
+        })
+        .expect("the sensor settings are read");
+    };
+    let first_pinned = |page: &crate::widgets::ResultPage| {
+        page.run_view()
+            .pinned_values()
+            .first()
+            .map(|(name, _)| name.clone())
+    };
+    rename(renamed);
+    window.open_result(directory.clone(), || ());
+    until(Duration::from_secs(10), "the result page", || {
+        window.result_page().is_some()
+    });
+    let page = window.result_page().expect("the page");
+    assert_eq!(page.title(), loaded.info.title);
+    assert!(page.run_view().verdict().is_some());
+    assert_eq!(
+        first_pinned(&page).as_deref(),
+        Some(renamed),
+        "{:?}",
+        page.run_view().pinned_values()
+    );
+    rename("");
+    assert_ne!(first_pinned(&page).as_deref(), Some(renamed));
+    WidgetExt::activate_action(&page, "result.run-again", None).expect("Run Again");
+    until(Duration::from_secs(10), "the warnings", || {
+        window.dialog_open()
+    });
+    window.close_dialog();
+    pass(Duration::from_millis(300));
+    assert_eq!(app.stress_run().lifecycle(), Lifecycle::Idle);
+    WidgetExt::activate_action(&page, "result.delete", None).expect("Delete Result");
+    until(Duration::from_secs(5), "the alert", || {
+        window.visible_dialog().is_some()
+    });
+    let alert = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the alert \"Delete a result\"");
+    assert_eq!(alert.heading().as_deref(), Some("Delete This Result?"));
+    alert.emit_by_name::<()>("response", &[&"delete"]);
+    alert.close();
+    until(Duration::from_secs(10), "the result deleted", || {
+        !directory.exists()
+            && window.result_page().is_none()
+            && window
+                .last_toast()
+                .and_then(|toast| toast.title())
+                .is_some_and(|title| title == "Result deleted")
+    });
 }
 
 /// Whether the demo applied state `number` on `machine` and its run plays.

@@ -313,6 +313,194 @@ pub(crate) fn step_pills(state: &RunState, outline: &Outline) -> Vec<StepPill> {
         .collect()
 }
 
+/// What the run view shows of a finished run.
+#[derive(Debug)]
+pub(crate) struct Finished {
+    /// The header.
+    pub(crate) header: Option<Header>,
+    /// The steps strip.
+    pub(crate) pills: Vec<StepPill>,
+    /// The verdict card.
+    pub(crate) verdict: Option<VerdictCard>,
+    /// The CPU map, on its machine.
+    pub(crate) map: Option<(std::sync::Arc<map::MapFrame>, map::MapView)>,
+    /// The package card.
+    pub(crate) package: Option<cards::PackageCard>,
+    /// The memory card.
+    pub(crate) memory: Option<cards::MemoryCard>,
+    /// The pinned sensors.
+    pub(crate) pinned: Option<cards::Pinned>,
+    /// The graph.
+    pub(crate) graph: Option<graph::GraphInput>,
+    /// The cooling result card.
+    pub(crate) cooling: Option<result::CoolingCard>,
+    /// The sections.
+    pub(crate) sections: Option<result::Sections>,
+    /// The errors.
+    pub(crate) errors: errors::Errors,
+    /// The events.
+    pub(crate) events: events::Events,
+}
+
+/// What [`finished`] makes the view of.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct FinishedInput<'run> {
+    /// The run's title.
+    pub(crate) title: &'run str,
+    /// Its state, done.
+    pub(crate) state: &'run RunState,
+    /// Its outline.
+    pub(crate) outline: &'run Outline,
+    /// What the reducer kept.
+    pub(crate) snapshot: &'run crate::run::Snapshot,
+    /// The value the CPU map shows.
+    pub(crate) chosen: crate::words::run::map::Value,
+    /// The temperature unit.
+    pub(crate) unit: TemperatureUnit,
+    /// The user's names of the sensors (rule 5).
+    pub(crate) names: &'run crate::sensor_settings::SensorSettings,
+    /// Now, for the date of the verdict's caption.
+    pub(crate) now: &'run ZonedDateTime,
+}
+
+/// The run view of a finished run: a past run's page shows it, and the tests compare a live run's
+/// with what its record reads back to.
+pub(crate) fn finished(input: &FinishedInput<'_>) -> Finished {
+    let FinishedInput {
+        title,
+        state,
+        outline,
+        snapshot,
+        chosen,
+        unit,
+        names,
+        now,
+    } = *input;
+    let ranks = state
+        .step()
+        .and_then(|step| outline.steps.get(step))
+        .and_then(|step| step.ranks.as_ref());
+    let map = outline.map.as_ref().map(|frame| {
+        let view = map::map_view(
+            frame,
+            &map::MapInput {
+                state,
+                snapshot,
+                ranks,
+                chosen,
+                unit,
+            },
+        );
+        (std::sync::Arc::clone(frame), view)
+    });
+    let mut finished = Finished {
+        header: header(title, state, outline, elapsed(state, snapshot.elapsed)),
+        pills: step_pills(state, outline),
+        verdict: verdict_card(title, state, outline, unit, now),
+        map,
+        package: None,
+        memory: None,
+        pinned: None,
+        graph: None,
+        cooling: None,
+        sections: None,
+        errors: errors::errors(&errors::ErrorsInput {
+            state,
+            outline,
+            unit,
+        }),
+        events: events::events(state, outline, title),
+    };
+    let cards_frame = outline.cards.as_ref().map(|frame| frame.named(names));
+    if let Some(result_frame) = outline.result.as_ref() {
+        let result_frame = result_frame.named(names);
+        finished.cooling = cards_frame.as_ref().and_then(|cards| {
+            result::cooling_card(&result::CoolingInput {
+                frame: &result_frame,
+                cards,
+                snapshot,
+                unit,
+            })
+        });
+        finished.sections = Some(result::sections(
+            &result_frame,
+            cards_frame.as_ref(),
+            snapshot,
+            unit,
+        ));
+    }
+    let (Some(frame), Some(map_frame)) = (cards_frame, outline.map.as_ref()) else {
+        return finished;
+    };
+    let memory_bytes = state
+        .step()
+        .or_else(|| state.steps().len().checked_sub(1))
+        .and_then(|step| outline.steps.get(step))
+        .and_then(|step| step.memory_bytes);
+    let cards_input = cards::CardsInput {
+        state,
+        snapshot,
+        memory_bytes,
+        unit,
+    };
+    finished.package = Some(cards::package_card(&frame, map_frame, &cards_input));
+    finished.memory = cards::memory_card(&frame, &cards_input);
+    finished.pinned = Some(cards::pinned(&frame, &cards_input, true));
+    let graph_frame = std::sync::Arc::new(graph::GraphFrame::new(&frame, map_frame));
+    finished.graph = Some(graph::graph_input(&graph_frame, state, snapshot, unit));
+    finished
+}
+
+/// Everything the run view shows of a finished run, each part's debug form by name, with each
+/// value the CPU map can show: the tests compare a live run's with what its record reads back to.
+#[cfg(test)]
+pub(crate) fn finished_view(
+    title: &str,
+    state: &RunState,
+    outline: &Outline,
+    snapshot: &crate::run::Snapshot,
+    now: &ZonedDateTime,
+) -> Vec<(&'static str, String)> {
+    use crate::words::run::map::Value;
+    let names = crate::sensor_settings::SensorSettings::default();
+    let mut parts = Vec::new();
+    for chosen in [
+        Value::Clock,
+        Value::Temperature,
+        Value::SelfTests,
+        Value::Load,
+    ] {
+        let shown = finished(&FinishedInput {
+            title,
+            state,
+            outline,
+            snapshot,
+            chosen,
+            unit: TemperatureUnit::default(),
+            names: &names,
+            now,
+        });
+        parts.push(("map", format!("{:#?}", shown.map)));
+        if chosen != Value::Clock {
+            continue;
+        }
+        parts.extend([
+            ("header", format!("{:#?}", shown.header)),
+            ("pills", format!("{:#?}", shown.pills)),
+            ("verdict", format!("{:#?}", shown.verdict)),
+            ("package", format!("{:#?}", shown.package)),
+            ("memory", format!("{:#?}", shown.memory)),
+            ("pinned", format!("{:#?}", shown.pinned)),
+            ("graph", format!("{:#?}", shown.graph)),
+            ("cooling", format!("{:#?}", shown.cooling)),
+            ("sections", format!("{:#?}", shown.sections)),
+            ("errors", format!("{:#?}", shown.errors)),
+            ("events", format!("{:#?}", shown.events)),
+        ]);
+    }
+    parts
+}
+
 pub(crate) mod cards;
 pub(crate) mod errors;
 pub(crate) mod events;

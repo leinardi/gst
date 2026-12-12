@@ -74,8 +74,8 @@ fn pairs(rows: &[(String, String)]) -> Vec<(&str, &str)> {
 #[test]
 fn a_step_row_names_its_parameters_and_its_engine() {
     // ui.md 2183 to 2204: Core by Core with the defaults on A, which runs the AVX2 build.
-    let (frame, cards) = frames(Machine::Desktop, Kind::CoreByCore);
-    let rows = parameters_rows(&frame, &cards, CELSIUS);
+    let (frame, _) = frames(Machine::Desktop, Kind::CoreByCore);
+    let rows = parameters_rows(&frame, CELSIUS);
     let mlucas = "Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)";
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].0, "Core by Core");
@@ -111,8 +111,7 @@ fn the_memory_row_names_its_threads_and_patterns_and_the_stop_in_force() {
         FirstError::Stop,
     );
     let frame = outline.result.expect("a request made it");
-    let cards = outline.cards.expect("a request made it");
-    let rows = parameters_rows(&frame, &cards, CELSIUS);
+    let rows = parameters_rows(&frame, CELSIUS);
     assert_eq!(rows[0].0, "Memory");
     assert!(
         rows[0]
@@ -129,7 +128,7 @@ fn the_memory_row_names_its_threads_and_patterns_and_the_stop_in_force() {
         ]
     );
     assert_eq!(
-        parameters_rows(&frame, &cards, TemperatureUnit::Fahrenheit)[2].1,
+        parameters_rows(&frame, TemperatureUnit::Fahrenheit)[2].1,
         "212.0 °F"
     );
 }

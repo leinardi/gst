@@ -40,6 +40,9 @@ pub(super) fn install(klass: &mut <super::imp::TestView as ObjectSubclass>::Clas
     klass.install_action("test.dismiss-interrupted", None, |view, _, _| {
         view.dismiss_interrupted();
     });
+    klass.install_action("test.open-interrupted", None, |view, _, _| {
+        view.open_interrupted();
+    });
     klass.install_action("test.dismiss-run", None, |view, _, _| view.dismiss_run());
     klass.install_action("test.run-again", None, |view, _, _| view.run_again());
     klass.install_action("test.start-quick-check", None, |view, _, _| {
@@ -136,6 +139,29 @@ impl TestView {
     /// The window the view is in.
     fn window(&self) -> Option<Window> {
         self.root().and_downcast::<Window>()
+    }
+
+    /// "Open Result" of the card for an interrupted run: its page, then the card dismissed once the
+    /// page is shown (rule 46); a record that cannot be read keeps its card.
+    fn open_interrupted(&self) {
+        let name = self
+            .imp()
+            .shown
+            .borrow()
+            .as_ref()
+            .and_then(|(model, _)| model.interrupted.as_ref())
+            .map(|card| card.name.clone());
+        let (Some(name), Some(app), Some(window)) = (name, self.app(), self.window()) else {
+            return;
+        };
+        window.open_result(
+            app.paths().runs.join(name),
+            clone!(
+                #[weak(rename_to = view)]
+                self,
+                move || view.dismiss_interrupted()
+            ),
+        );
     }
 
     /// "Dismiss": remembers the run, so its card does not come back (rule 46).

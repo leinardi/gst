@@ -17,6 +17,7 @@ blueprint_files = [
     'ui/quick-check-card.blp',
     'ui/run-view.blp',
     'ui/sensors-view.blp',
+    'ui/result-page.blp',
     'ui/sequence-page.blp',
     'ui/setup-page.blp',
     'ui/shortcuts-dialog.blp',

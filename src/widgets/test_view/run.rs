@@ -358,7 +358,7 @@ impl TestView {
                         snapshot,
                         unit,
                     }),
-                    Some(result::sections(frame, cards, snapshot, unit)),
+                    Some(result::sections(frame, Some(cards), snapshot, unit)),
                 )
             })
         });
@@ -433,6 +433,22 @@ impl TestView {
             self.imp().dismissed.set(app.stress_run().number());
         }
         self.update_run();
+    }
+
+    /// The record in `directory` was deleted: the run it holds is no longer shown, and the history
+    /// is read again.
+    pub(crate) fn forget_record(&self, directory: &std::path::Path) {
+        let Some(app) = self.app() else {
+            return;
+        };
+        let shown = matches!(
+            app.stress_run().end(),
+            Some(End::Finished { directory: shown, .. }) if shown == directory
+        );
+        if shown {
+            self.dismiss_run();
+        }
+        self.refresh();
     }
 
     /// "Run Again": the run's test or sequence again.

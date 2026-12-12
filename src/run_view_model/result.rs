@@ -22,6 +22,7 @@ use std::time::Duration;
 use engine::{
     cooling::{CoolingResult, GRAPHICS_DRIVERS, Limit, Settle},
     plan::{Plan, Unavailable, Work},
+    record::RunInfo,
     session::{Planned, Request},
     supervisor::FirstError,
     test::{CoreThreads, CpuChoice, InstructionSet, Options, Test},
@@ -84,6 +85,8 @@ pub(crate) struct ResultFrame {
     pub(crate) hardware: Vec<(String, String)>,
     /// How many processor packages the machine has.
     pub(crate) packages: usize,
+    /// The stop temperature the run had in force.
+    pub(crate) stop: Option<engine::safety::Limit>,
 }
 
 impl ResultFrame {
@@ -106,16 +109,10 @@ impl ResultFrame {
         snapshot: &machine::Snapshot,
         steps: &[StepOutline],
     ) -> Self {
-        let packages = snapshot
-            .topology
-            .cpus
-            .iter()
-            .filter_map(|cpu| cpu.package.value().copied())
-            .collect::<std::collections::BTreeSet<u32>>()
-            .len()
-            .max(1);
+        let packages = packages_of(snapshot);
         let all = u64::try_from(snapshot.topology.cpus.len()).unwrap_or(u64::MAX);
-        let versions = kinds::built_versions(config::VERSION);
+        // The engines the run ran, as its record names them (rule 4).
+        let versions = kinds::recorded_versions(&planned.info.versions, config::VERSION);
         let sequence = request.tests.len() > 1;
         let steps = request
             .tests
@@ -131,7 +128,15 @@ impl ResultFrame {
                         &step.summary,
                         &parameters,
                         step.kind,
-                        plan.is_ok().then_some(&versions),
+                        // Skipped as the run's setup has it (rule 4), not as the engines here
+                        // plan it now.
+                        planned
+                            .info
+                            .setup
+                            .steps
+                            .get(index)
+                            .map_or(plan.is_ok(), |step| step.layout.is_some())
+                            .then_some(&versions),
                     ),
                 )
             })
@@ -142,6 +147,48 @@ impl ResultFrame {
             stop_at_first: request.first_error == FirstError::Stop,
             hardware: hardware(snapshot, packages, &versions),
             packages,
+            stop: planned.info.safety.limit,
+        }
+    }
+
+    /// The frame of a past run that did not keep what ran: each step by its test alone, with the
+    /// record's stop, first-error choice and engine versions (rule 4); its sensors and hardware
+    /// rows from the machine as `snapshot` describes it, none when it does not read back.
+    pub(crate) fn of_record(
+        info: &RunInfo,
+        snapshot: Option<&machine::Snapshot>,
+        steps: &[StepOutline],
+    ) -> Self {
+        let packages = snapshot.map_or(1, packages_of);
+        let versions = kinds::recorded_versions(&info.versions, config::VERSION);
+        let sequence = info.setup.steps.len() > 1;
+        let steps = info
+            .setup
+            .steps
+            .iter()
+            .zip(steps)
+            .enumerate()
+            .map(|(index, (setup, step))| {
+                (
+                    result_words::step_title(sequence.then_some(index + 1), &step.title),
+                    result_words::step_value(
+                        &step.summary,
+                        &[],
+                        step.kind,
+                        setup.layout.is_some().then_some(&versions),
+                    ),
+                )
+            })
+            .collect();
+        Self {
+            sensors: snapshot.map(sensors).unwrap_or_default(),
+            steps,
+            stop_at_first: info.first_error == FirstError::Stop,
+            hardware: snapshot
+                .map(|snapshot| hardware(snapshot, packages, &versions))
+                .unwrap_or_default(),
+            packages,
+            stop: info.safety.limit,
         }
     }
 
@@ -149,6 +196,18 @@ impl ResultFrame {
     fn sensor(&self, id: &SensorId) -> Option<&Sensor> {
         self.sensors.iter().find(|sensor| sensor.id == *id)
     }
+}
+
+/// How many processor packages the machine of `snapshot` has; one when it does not tell.
+fn packages_of(snapshot: &machine::Snapshot) -> usize {
+    snapshot
+        .topology
+        .cpus
+        .iter()
+        .filter_map(|cpu| cpu.package.value().copied())
+        .collect::<std::collections::BTreeSet<u32>>()
+        .len()
+        .max(1)
 }
 
 /// The temperature, fan and power sensors of the machine, in its order; a device whose title
@@ -561,15 +620,11 @@ pub(crate) fn statistics(
 
 /// "Parameters" (ui.md 2183 to 2204): a row per step, then "When an error is found" and
 /// "Temperature stop", the stop the run had in force.
-pub(crate) fn parameters_rows(
-    frame: &ResultFrame,
-    cards: &CardsFrame,
-    unit: TemperatureUnit,
-) -> Vec<(String, String)> {
+pub(crate) fn parameters_rows(frame: &ResultFrame, unit: TemperatureUnit) -> Vec<(String, String)> {
     let mut rows = frame.steps.clone();
     let [title, value] = result_words::on_error(frame.stop_at_first);
     rows.push((title, value));
-    let stop = cards
+    let stop = frame
         .stop
         .map(|limit| temperature(limit.millidegrees, unit));
     let [title, value] = result_words::temperature_stop(stop.as_deref());
@@ -588,16 +643,17 @@ pub(crate) struct Sections {
     pub(crate) hardware: Vec<(String, String)>,
 }
 
-/// The sections of a finished run.
+/// The sections of a finished run; without the machine's cards (a past run whose machine does
+/// not read back) no sensor is known, so "Sensors During the Run" is left out.
 pub(crate) fn sections(
     frame: &ResultFrame,
-    cards: &CardsFrame,
+    cards: Option<&CardsFrame>,
     snapshot: &Snapshot,
     unit: TemperatureUnit,
 ) -> Sections {
     Sections {
-        statistics: statistics(frame, cards, snapshot, unit),
-        parameters: parameters_rows(frame, cards, unit),
+        statistics: cards.and_then(|cards| statistics(frame, cards, snapshot, unit)),
+        parameters: parameters_rows(frame, unit),
         hardware: frame.hardware.clone(),
     }
 }
