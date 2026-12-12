@@ -998,6 +998,20 @@ row's sources (task 4) in the Devel Flatpak on both, and task 3's cost of the wi
 `perf stat` over a minute, the application idle and with a run, before and after the change (it
 needs `perf_event_paranoid` lowered, so it is one script with one `sudo`).
 
+**Result** on 2026-12-12: the eight tasks are in pull request #17, green in CI. The demo's capture
+holds 612 shots, byte-identical on two runs, among them every combination of task 8's table. On
+the development machine, in the Devel Flatpak, pins, names, hidden sensors and the derived pair
+survived a restart; a run showed them and kept them in its record, and an interrupted run showed
+the pinned values; the "Power mode" row came and went with the system's power saver. After the
+maintainer's review "Copy as Text" copies every row of the view instead of a summary, and every
+value of the view can be selected (ui.md, "Copy as Text"). Both laptops ran on battery, the Devel
+bundle on a private headless weston, driven through the accessibility bus: the Sensors view showed
+the battery's sensors and "Discharging", and the copied text of each held no serial number, machine
+identifier or host name (the ignored test `no_private_value_of_this_machine_is_in_its_text`). The
+"Power mode" row on laptop 1 was checked by hand, since switching the profile over SSH is refused
+without `sudo`. Task 3's cost, measured with `perf stat` on 2026-12-09, is in architecture.md: the
+clocks and counters are read only while the Sensors view is shown.
+
 ## M6b: History, sharing, the command line and the report
 
 - History: the list, opening a past run, interrupted runs, deleting, retention. The result page
