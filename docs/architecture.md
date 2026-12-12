@@ -805,6 +805,32 @@ every addition is optional.
   History" deletes every record through `delete` off the main thread, also one that does not
   read; a live record or one still being written is refused and kept.
 
+### The export
+
+"Save as JSON…" in the share dialog writes a run record as one file (ui.md rule 50), made by
+`engine::record::export(directory, Privacy)` off the main thread and written through the file
+chooser portal (`gtk::FileDialog`, then `gio::File::replace_contents`):
+
+```json
+{"format": 1, "run": {…}, "result": {…}, "journal": [{…}, …], "samples": "seconds,…", "private": {}}
+```
+
+- `run` is `run.json` and `result` is `result.json`, or `null` for a record without one (an
+  interrupted run). `journal` holds the journal's lines up to the first that does not parse, each
+  as its object; `samples` is `samples.csv` as text. Both are read up to `MAX_READ`, the two JSON
+  files up to the record's own cap, like every read of a record.
+- `private` holds only what the two switches allow, the same settings as Preferences' "Sharing
+  Results" (`include-serial-numbers`, `include-host-name`, both off by default): `host_name`, and
+  `modules` with each module's `slot` and `serial`, from `private.json`. With both off it is
+  `{}`, and since `run.json` holds no private value (its machine description is redacted when it
+  is written), the file names neither the machine nor its modules.
+- The shared text (`words::share::text`) follows the same switches. It is made by
+  `run_view_model::share` from what the result page shows (`run_view_model::finished`), the run
+  read back by `run::replay` with its `private.json`, so the page and the text cannot disagree; the
+  Test view's "Share…" reads the run's saved record the same way, and is insensitive until the
+  record is saved. The demo gives each machine the host name of the brief and a serial number to
+  each filled slot (`demo::private`), kept in `private.json` by its seeded and played runs.
+
 ### A run
 
 `engine::session` runs a test or a sequence the way the harness and the application start one, so
