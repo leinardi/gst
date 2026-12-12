@@ -157,24 +157,30 @@ pub(crate) fn step_value(
     kind: Kind,
     versions: Option<&EngineVersions>,
 ) -> String {
-    let mut parts: Vec<String> = (!summary.is_empty())
-        .then(|| summary.to_owned())
-        .into_iter()
-        .collect();
-    parts.extend(parameters.iter().map(parameter));
+    let parameters = parameters_text(summary, parameters);
     let then = match versions {
         Some(versions) => kinds::engine_line(kind, versions),
         None => gettextrs::gettext("Skipped: not available on this machine."),
     };
     // A past run that did not keep what ran tells only its engine.
-    if parts.is_empty() {
+    if parameters.is_empty() {
         return then;
     }
-    let parameters = parts.join(&gettextrs::pgettext("joins parts", ", "));
     gettext_f(
         "{parameters}. {then}",
         &[("parameters", &parameters), ("then", &then)],
     )
+}
+
+/// A step's summary and parameters, as its row and the shared text list them: "4 rounds, 30.0
+/// GiB, 16 threads, 8 of 8 pattern tests"; empty when there are none.
+pub(crate) fn parameters_text(summary: &str, parameters: &[Parameter]) -> String {
+    let mut parts: Vec<String> = (!summary.is_empty())
+        .then(|| summary.to_owned())
+        .into_iter()
+        .collect();
+    parts.extend(parameters.iter().map(parameter));
+    parts.join(&gettextrs::pgettext("joins parts", ", "))
 }
 
 /// The row "When an error is found" and its value.

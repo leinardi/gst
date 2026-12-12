@@ -47,6 +47,7 @@ use crate::{
             temperature,
         },
         setup::device_title,
+        share::{self as share_words, SharedMachine},
     },
 };
 
@@ -87,6 +88,11 @@ pub(crate) struct ResultFrame {
     pub(crate) packages: usize,
     /// The stop temperature the run had in force.
     pub(crate) stop: Option<engine::safety::Limit>,
+    /// Each step's line of the shared text: "Core by Core: 2 rounds, 3 min per core, …".
+    pub(crate) shared_steps: Vec<String>,
+    /// The machine of the shared text, without its serial numbers; none when the machine's
+    /// description does not read back.
+    pub(crate) machine: Option<SharedMachine>,
 }
 
 impl ResultFrame {
@@ -114,6 +120,7 @@ impl ResultFrame {
         // The engines the run ran, as its record names them (rule 4).
         let versions = kinds::recorded_versions(&planned.info.versions, config::VERSION);
         let sequence = request.tests.len() > 1;
+        let mut shared_steps = Vec::new();
         let steps = request
             .tests
             .iter()
@@ -122,21 +129,26 @@ impl ResultFrame {
             .enumerate()
             .map(|(index, ((test, plan), step))| {
                 let parameters = parameters(test, plan, step.build, all);
+                // Skipped as the run's setup has it (rule 4), not as the engines here plan it now.
+                let ran = planned
+                    .info
+                    .setup
+                    .steps
+                    .get(index)
+                    .map_or(plan.is_ok(), |step| step.layout.is_some());
+                shared_steps.push(shared_step(
+                    sequence.then_some(index + 1),
+                    &step.title,
+                    &result_words::parameters_text(&step.summary, &parameters),
+                    ran,
+                ));
                 (
                     result_words::step_title(sequence.then_some(index + 1), &step.title),
                     result_words::step_value(
                         &step.summary,
                         &parameters,
                         step.kind,
-                        // Skipped as the run's setup has it (rule 4), not as the engines here
-                        // plan it now.
-                        planned
-                            .info
-                            .setup
-                            .steps
-                            .get(index)
-                            .map_or(plan.is_ok(), |step| step.layout.is_some())
-                            .then_some(&versions),
+                        ran.then_some(&versions),
                     ),
                 )
             })
@@ -148,6 +160,8 @@ impl ResultFrame {
             hardware: hardware(snapshot, packages, &versions),
             packages,
             stop: planned.info.safety.limit,
+            shared_steps,
+            machine: Some(shared_machine(snapshot, packages, &versions)),
         }
     }
 
@@ -162,6 +176,21 @@ impl ResultFrame {
         let packages = snapshot.map_or(1, packages_of);
         let versions = kinds::recorded_versions(&info.versions, config::VERSION);
         let sequence = info.setup.steps.len() > 1;
+        let shared_steps = info
+            .setup
+            .steps
+            .iter()
+            .zip(steps)
+            .enumerate()
+            .map(|(index, (setup, step))| {
+                shared_step(
+                    sequence.then_some(index + 1),
+                    &step.title,
+                    &step.summary,
+                    setup.layout.is_some(),
+                )
+            })
+            .collect();
         let steps = info
             .setup
             .steps
@@ -189,6 +218,8 @@ impl ResultFrame {
                 .unwrap_or_default(),
             packages,
             stop: info.safety.limit,
+            shared_steps,
+            machine: snapshot.map(|snapshot| shared_machine(snapshot, packages, &versions)),
         }
     }
 
@@ -394,6 +425,57 @@ fn hardware(
     ]
 }
 
+/// A step's line of the shared text, marked when the step was skipped (it never ran).
+fn shared_step(number: Option<usize>, title: &str, parameters: &str, ran: bool) -> String {
+    let line = share_words::step_line(number, title, parameters);
+    if ran {
+        line
+    } else {
+        share_words::skipped_step(&line)
+    }
+}
+
+/// The machine as the shared text tells it, from the machine as it was when the run started; its
+/// serial numbers are the record's private values, added when the text is made.
+fn shared_machine(
+    snapshot: &machine::Snapshot,
+    packages: usize,
+    versions: &kinds::EngineVersions,
+) -> SharedMachine {
+    let name = match snapshot.features.cpu.value() {
+        Some(CpuInfo::X86_64(cpu)) if !cpu.name.trim().is_empty() => cpu.name.trim().to_owned(),
+        Some(CpuInfo::Aarch64(cpu)) => result_words::arm_processor(cpu.implementer, cpu.part),
+        Some(CpuInfo::X86_64(_)) | None => result_words::unknown(),
+    };
+    let cpus = &snapshot.topology.cpus;
+    let cores = cpus
+        .iter()
+        .map(|cpu| {
+            (
+                cpu.package.value().copied(),
+                cpu.core.value().copied().unwrap_or(cpu.id),
+            )
+        })
+        .collect::<std::collections::BTreeSet<_>>()
+        .len();
+    let (board, firmware) = board_parts(&snapshot.system.dmi);
+    let hardware = hardware(snapshot, packages, versions);
+    let value = |index: usize| {
+        hardware
+            .get(index)
+            .map(|(_, value)| value.clone())
+            .unwrap_or_default()
+    };
+    SharedMachine {
+        processor: share_words::processor_line(&name, packages, cores, cpus.len()),
+        memory: value(1),
+        serials: Vec::new(),
+        board: share_words::board_line(board.as_deref(), &firmware),
+        system: value(3),
+        versions: value(4),
+    }
+}
+
 /// A kind of memory module: its size in bytes, its type and speed ("DDR4-3600") and its maker and
 /// part, each where the firmware gives it.
 type ModuleKind = (u64, Option<String>, Option<String>);
@@ -457,6 +539,18 @@ fn memory(memory: &machine::memory::Memory) -> String {
 /// "Board and firmware": the board's name, or the product's where the firmware names no board,
 /// then the firmware's vendor, version and date.
 fn board(dmi: &machine::system::Dmi) -> String {
+    let (board, firmware) = board_parts(dmi);
+    let parts: Vec<String> = board.into_iter().chain(firmware).collect();
+    if parts.is_empty() {
+        result_words::unknown()
+    } else {
+        result_words::dotted(&parts)
+    }
+}
+
+/// The board's name, or the product's where the firmware names no board; and what the firmware
+/// gives of its vendor, version and date.
+fn board_parts(dmi: &machine::system::Dmi) -> (Option<String>, Vec<String>) {
     let joined = |vendor: &machine::Reading<String>, name: &machine::Reading<String>| {
         let parts: Vec<&str> = [vendor.value(), name.value()]
             .into_iter()
@@ -466,11 +560,12 @@ fn board(dmi: &machine::system::Dmi) -> String {
             .collect();
         (!parts.is_empty()).then(|| parts.join(" "))
     };
-    let parts: Vec<String> = [
-        dmi.board_name
-            .value()
-            .and_then(|_| joined(&dmi.board_vendor, &dmi.board_name))
-            .or_else(|| joined(&dmi.sys_vendor, &dmi.product_name)),
+    let board = dmi
+        .board_name
+        .value()
+        .and_then(|_| joined(&dmi.board_vendor, &dmi.board_name))
+        .or_else(|| joined(&dmi.sys_vendor, &dmi.product_name));
+    let firmware = [
         dmi.bios_vendor.value().cloned(),
         dmi.bios_version.value().cloned(),
         dmi.bios_date.value().map(|date| iso_date(date)),
@@ -479,11 +574,7 @@ fn board(dmi: &machine::system::Dmi) -> String {
     .flatten()
     .filter(|part| !part.trim().is_empty())
     .collect();
-    if parts.is_empty() {
-        result_words::unknown()
-    } else {
-        result_words::dotted(&parts)
-    }
+    (board, firmware)
 }
 
 /// The firmware's date, "10/03/2025" as it writes it, as "2025-10-03"; another form as it is.
@@ -684,6 +775,8 @@ pub(crate) struct CoolingCard {
     pub(crate) inferred: Option<String>,
     /// The rows.
     pub(crate) rows: Vec<CoolingRow>,
+    /// The cooling result's line of the shared text.
+    pub(crate) shared: String,
 }
 
 /// What the cooling result card is made from.
@@ -790,11 +883,25 @@ pub(crate) fn cooling_card(input: &CoolingInput<'_>) -> Option<CoolingCard> {
         placeholder: false,
     };
     let mut rows = Vec::new();
-    if let Some(value) = sustained_clock(input, classification.clock_khz) {
+    let sustained_value = sustained_clock(input, classification.clock_khz);
+    let highest_value = classification
+        .highest
+        .map(|(khz, at)| words::highest(khz, at));
+    let shared = share_words::cooling_line(
+        classification.limit,
+        classification.inferred,
+        sustained_value.as_deref(),
+        highest_value.as_deref(),
+        match settle {
+            Settle::NotWithin(maximum) => Some(*maximum),
+            Settle::Settled(_) => None,
+        },
+    );
+    if let Some(value) = sustained_value {
         rows.push(row(sustained, value));
     }
-    if let Some((khz, at)) = classification.highest {
-        rows.push(row(highest, words::highest(khz, at)));
+    if let Some(value) = highest_value {
+        rows.push(row(highest, value));
     }
     let (value, placeholder) = power_value(input);
     rows.push(CoolingRow {
@@ -811,6 +918,7 @@ pub(crate) fn cooling_card(input: &CoolingInput<'_>) -> Option<CoolingCard> {
         not_settled,
         inferred,
         rows,
+        shared,
     })
 }
 

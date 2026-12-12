@@ -77,6 +77,7 @@ mod imp {
             klass.bind_template();
             klass.install_action("result.run-again", None, |page, _, _| page.run_again());
             klass.install_action("result.delete", None, |page, _, _| page.delete());
+            klass.install_action("result.share", None, |page, _, _| page.share());
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -122,6 +123,7 @@ impl ResultPage {
         imp.run_view.set_result_actions(
             "result.run-again",
             (!rerun).then(words::no_rerun).as_deref(),
+            "result.share",
         );
         page.action_set_enabled("result.run-again", rerun);
         let settings = imp
@@ -231,6 +233,19 @@ impl ResultPage {
         if let (Some(request), Some(window)) = (request, self.window()) {
             window.test_view().start_again(&request);
         }
+    }
+
+    /// "Share…" and "Share Result…": the share dialog of the run shown.
+    fn share(&self) {
+        let imp = self.imp();
+        let (Some(past), Some(zone), Some(window)) = (
+            imp.past.borrow().clone(),
+            imp.zone.borrow().clone(),
+            self.window(),
+        ) else {
+            return;
+        };
+        window.share_past(past, zone);
     }
 
     /// "Delete Result": the alert, then the record removed off the main thread, the main page and

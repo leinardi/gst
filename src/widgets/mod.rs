@@ -41,6 +41,7 @@ mod run_view;
 mod sensors_view;
 mod sequence_page;
 mod setup_page;
+mod share_dialog;
 mod temperature_bar;
 mod test_view;
 
@@ -68,5 +69,6 @@ pub(crate) use run_view::RunView;
 pub(crate) use sensors_view::{ScrollTarget, SensorsView};
 pub(crate) use sequence_page::SequencePage;
 pub(crate) use setup_page::SetupPage;
+pub(crate) use share_dialog::ShareDialog;
 pub(crate) use temperature_bar::TemperatureBar;
 pub(crate) use test_view::{ScrollTo, TestView};

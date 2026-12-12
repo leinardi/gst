@@ -240,6 +240,20 @@ impl TestView {
         });
         imp.run_view
             .set_verdict(card.as_ref().map(|card| (card, saved.as_deref())));
+        // "Share…" reads the run's saved record: until it is saved, there is nothing to share.
+        let shareable = matches!(
+            run.end(),
+            Some(End::Finished {
+                not_saved: None,
+                ..
+            })
+        );
+        self.action_set_enabled("test.share", shareable);
+        imp.run_view.set_share_tooltip(
+            (!shareable)
+                .then(crate::words::share::not_saved_yet)
+                .as_deref(),
+        );
     }
 
     /// Shows the CPU map of `run`, on the machine it runs on; a run that no request made has none.
@@ -455,6 +469,31 @@ impl TestView {
             self.dismiss_run();
         }
         self.refresh();
+    }
+
+    /// "Share…": the share dialog of the finished run shown, read back from its record.
+    pub(crate) fn share_run(&self) {
+        let directory = self.app().and_then(|app| match app.stress_run().end() {
+            Some(End::Finished {
+                directory,
+                not_saved: None,
+                ..
+            }) => Some(directory),
+            Some(
+                End::Finished { .. }
+                | End::Refused(_)
+                | End::Failed(_)
+                | End::Lost
+                | End::Frozen { .. },
+            )
+            | None => None,
+        });
+        if let (Some(directory), Some(window)) = (
+            directory,
+            self.root().and_downcast::<crate::window::Window>(),
+        ) {
+            window.share_record(directory);
+        }
     }
 
     /// "Run Again": the run's test or sequence again.

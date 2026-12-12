@@ -28,6 +28,7 @@ pub(crate) mod feed;
 pub(crate) mod pages;
 pub(crate) mod pins;
 pub(crate) mod player;
+pub(crate) mod private;
 pub(crate) mod script;
 pub(crate) mod seed;
 pub(crate) mod simulate;

@@ -173,7 +173,8 @@ impl Application {
                     if state == State::INTERRUPTED {
                         seeded.insert(0, seed::interrupted(machine, now_ms));
                     }
-                    seed::write_runs(&runs, &snapshot, &seeded, &choice)
+                    let private = demo::private::private(machine, &snapshot);
+                    seed::write_runs(&runs, &snapshot, &seeded, &choice, &private)
                         .map_err(|error| format!("the history could not be written: {error}"))?;
                     let safety = preferences.resolve_on(&snapshot.sensors);
                     let player =

@@ -72,6 +72,57 @@ fn pairs(rows: &[(String, String)]) -> Vec<(&str, &str)> {
 }
 
 #[test]
+fn the_shared_text_marks_a_step_that_was_skipped() {
+    // A sequence whose Processor Diagnostic has no engine here: its row and its line say it was
+    // skipped, the step that ran is told as usual.
+    let machine = Machine::Desktop;
+    let snapshot = machine.snapshot();
+    let safety = Preferences {
+        stop: TemperatureStop::Machine,
+        limit_celsius: None,
+        stop_on_battery: true,
+        first_error: FirstError::GoOn,
+    }
+    .resolve_on(&snapshot.sensors);
+    let sequence = engine::sequence::Sequence::new(
+        "Two",
+        vec![
+            Test::default_for(Kind::AllCores),
+            Test::default_for(Kind::ProcessorDiagnostic),
+        ],
+        engine::sequence::Repeat::new(1).expect("once"),
+        engine::sequence::OnFailure::GoOn,
+    )
+    .expect("a sequence");
+    let request = StartInput::sequence(sequence, safety).request(STARTED);
+    let without_diagnostic = Engine::ALL
+        .into_iter()
+        .filter(|engine| *engine != Engine::OpenDcDiag);
+    let inventory = Inventory::with(
+        std::path::Path::new(crate::config::LIBEXECDIR),
+        without_diagnostic,
+    );
+    let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
+    let planned = Planned::new(&request, &snapshot, &inventory, &mask);
+    let outline = Outline::new(&request, &planned, &snapshot);
+    let frame = outline.result.expect("a request made it");
+    assert_eq!(
+        frame.shared_steps,
+        [
+            "1. All Cores: 1 hour, all sizes, AVX2 (automatic)",
+            "2. Processor Diagnostic: 15 minutes (skipped: not available on this machine)",
+        ]
+    );
+    assert!(
+        frame.steps[1]
+            .1
+            .ends_with("Skipped: not available on this machine."),
+        "{}",
+        frame.steps[1].1
+    );
+}
+
+#[test]
 fn a_step_row_names_its_parameters_and_its_engine() {
     // ui.md 2183 to 2204: Core by Core with the defaults on A, which runs the AVX2 build.
     let (frame, _) = frames(Machine::Desktop, Kind::CoreByCore);

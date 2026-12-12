@@ -21,6 +21,7 @@ data/resources/ui/run-view.blp
 data/resources/ui/sensors-view.blp
 data/resources/ui/sequence-page.blp
 data/resources/ui/setup-page.blp
+data/resources/ui/share-dialog.blp
 data/resources/ui/shortcuts-dialog.blp
 data/resources/ui/test-view.blp
 data/resources/ui/window.blp
@@ -56,5 +57,6 @@ src/words/run/verdict.rs
 src/words/sensors.rs
 src/words/sequences.rs
 src/words/setup.rs
+src/words/share.rs
 src/words/test_view.rs
 src/words/warnings.rs

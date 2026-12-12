@@ -21,6 +21,7 @@ blueprint_files = [
     'ui/result-page.blp',
     'ui/sequence-page.blp',
     'ui/setup-page.blp',
+    'ui/share-dialog.blp',
     'ui/shortcuts-dialog.blp',
     'ui/test-view.blp',
     'ui/window.blp',

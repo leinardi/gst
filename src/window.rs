@@ -352,6 +352,54 @@ impl Window {
         ));
     }
 
+    /// Opens the share dialog of `past`, dated in `zone`.
+    pub(crate) fn share_past(&self, past: std::rc::Rc<crate::run::Past>, zone: jiff::tz::TimeZone) {
+        let Some(app) = self
+            .application()
+            .and_downcast::<crate::application::Application>()
+        else {
+            return;
+        };
+        crate::widgets::ShareDialog::new(past, zone, &app, self).present(Some(self));
+    }
+
+    /// Opens the share dialog of the run whose record is in `directory`: read back off the main
+    /// thread first; the toast "The result could not be read." when it cannot be.
+    pub(crate) fn share_record(&self, directory: std::path::PathBuf) {
+        let Some(app) = self
+            .application()
+            .and_downcast::<crate::application::Application>()
+        else {
+            return;
+        };
+        let libexec = app.paths().libexec.clone();
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = window)]
+            self,
+            async move {
+                let read = gio::spawn_blocking(move || {
+                    let inventory = engine::inventory::Inventory::probe(&libexec);
+                    (
+                        crate::run::replay(&directory, &inventory),
+                        crate::time::local_zone(),
+                    )
+                })
+                .await;
+                match read {
+                    Ok((Ok(past), zone)) => window.share_past(std::rc::Rc::new(past), zone),
+                    Ok((Err(error), _)) => {
+                        tracing::warn!(%error, "A past run could not be read to be shared");
+                        window.toast(&crate::words::run::result::not_read());
+                    }
+                    Err(_) => {
+                        tracing::error!("Reading a past run to share it panicked");
+                        window.toast(&crate::words::run::result::not_read());
+                    }
+                }
+            }
+        ));
+    }
+
     /// The result page on top, if one is.
     #[cfg(test)]
     pub(crate) fn result_page(&self) -> Option<crate::widgets::ResultPage> {

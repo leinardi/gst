@@ -40,6 +40,13 @@ template $StressResultPage: Adw.NavigationPage {
 menu result_menu {
   section {
     item {
+      label: _("Share Result…");
+      action: "result.share";
+    }
+  }
+
+  section {
+    item {
       label: _("Delete Result");
       action: "result.delete";
     }

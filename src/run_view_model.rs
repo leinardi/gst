@@ -507,5 +507,6 @@ pub(crate) mod events;
 pub(crate) mod graph;
 pub(crate) mod map;
 pub(crate) mod result;
+pub(crate) mod share;
 #[cfg(test)]
 mod tests;

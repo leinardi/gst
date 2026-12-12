@@ -1964,6 +1964,7 @@ fn the_cooling_result_and_the_sections_of_a_finished_run() {
     );
     pass(Duration::from_millis(300));
     shoot(&window, "cooling-a");
+    the_share_dialog_previews_follows_its_switches_and_copies(&window);
     // "Done": the run leaves the view, and its card and sections with it.
     view.dismiss_run();
     assert!(!card.is_visible() && !sections.is_visible());
@@ -2595,6 +2596,24 @@ fn a_result_opens_runs_again_and_is_deleted(app: &Application, window: &Window) 
     );
     rename("");
     assert_ne!(first_pinned(&page).as_deref(), Some(renamed));
+    // "Share Result…" opens the share dialog of the run.
+    WidgetExt::activate_action(&page, "result.share", None).expect("Share Result…");
+    until(Duration::from_secs(5), "the share dialog", || {
+        window
+            .visible_dialog()
+            .and_downcast::<crate::widgets::ShareDialog>()
+            .is_some()
+    });
+    let dialog = window
+        .visible_dialog()
+        .and_downcast::<crate::widgets::ShareDialog>()
+        .expect("the share dialog");
+    assert_eq!(dialog.title(), format!("Share “{}”", loaded.info.title));
+    assert!(dialog.preview().starts_with("GST "));
+    dialog.close();
+    until(Duration::from_secs(5), "the dialog closed", || {
+        window.visible_dialog().is_none()
+    });
     WidgetExt::activate_action(&page, "result.run-again", None).expect("Run Again");
     until(Duration::from_secs(10), "the warnings", || {
         window.dialog_open()
@@ -2620,6 +2639,66 @@ fn a_result_opens_runs_again_and_is_deleted(app: &Application, window: &Window) 
                 .last_toast()
                 .and_then(|toast| toast.title())
                 .is_some_and(|title| title == "Result deleted")
+    });
+}
+
+/// "Share…" of the Test view's verdict card (ui.md, "Share dialog"): the dialog of the run, its
+/// preview changing at once with a switch that is also Preferences', and "Copy Text".
+fn the_share_dialog_previews_follows_its_switches_and_copies(window: &Window) {
+    let view = window.test_view();
+    let button = view.run_view().share_button();
+    assert!(
+        button.is_sensitive(),
+        "the record is saved: it can be shared"
+    );
+    WidgetExt::activate_action(&view, "test.share", None).expect("Share…");
+    until(Duration::from_secs(10), "the share dialog", || {
+        window
+            .visible_dialog()
+            .and_downcast::<crate::widgets::ShareDialog>()
+            .is_some()
+    });
+    let dialog = window
+        .visible_dialog()
+        .and_downcast::<crate::widgets::ShareDialog>()
+        .expect("the share dialog");
+    assert_eq!(dialog.title(), "Share “Cooling”");
+    let preview = dialog.preview();
+    assert_eq!(preview, dialog.text());
+    assert!(preview.starts_with("GST "), "{preview}");
+    assert!(
+        preview.contains("\n\nCooling\n  Limited by temperature (inferred)."),
+        "{preview}"
+    );
+    assert!(!preview.contains("threadripper") && !preview.contains(" serial "));
+    let settings = gio::Settings::new(crate::config::APP_ID);
+    let [serials, host] = dialog.switches();
+    host.set_active(true);
+    assert!(
+        settings.boolean(crate::settings::INCLUDE_HOST_NAME),
+        "the setting of Preferences"
+    );
+    assert!(
+        dialog.preview().contains(" on threadripper\n"),
+        "{}",
+        dialog.preview()
+    );
+    serials.set_active(true);
+    assert!(dialog.preview().contains("    DIMM_A1 serial E1A4C3F2\n"));
+    serials.set_active(false);
+    host.set_active(false);
+    assert_eq!(dialog.preview(), preview);
+    dialog.copy();
+    until(Duration::from_secs(5), "the toast", || {
+        window
+            .last_toast()
+            .and_then(|toast| toast.title())
+            .is_some_and(|title| title == "Result copied as text")
+    });
+    assert_eq!(clipboard_text(window), preview);
+    dialog.close();
+    until(Duration::from_secs(5), "the dialog closed", || {
+        window.visible_dialog().is_none()
     });
 }
 

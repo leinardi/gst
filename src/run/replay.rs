@@ -67,6 +67,8 @@ pub(crate) struct Past {
     pub(crate) last_at: Option<Duration>,
     /// What the page notes.
     pub(crate) notes: Notes,
+    /// `private.json`: what a shared result may name of the machine, when the record kept it.
+    pub(crate) private: Option<record::RunPrivate>,
 }
 
 /// One item of a record, in the order the recorder took it.
@@ -154,6 +156,7 @@ pub(crate) fn replay(directory: &Path, inventory: &Inventory) -> Result<Past, Lo
         result,
         last_at: loaded.last_at,
         notes,
+        private: record::private(directory),
     })
 }
 

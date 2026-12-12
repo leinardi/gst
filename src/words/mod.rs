@@ -33,5 +33,6 @@ pub(crate) mod run;
 pub(crate) mod sensors;
 pub(crate) mod sequences;
 pub(crate) mod setup;
+pub(crate) mod share;
 pub(crate) mod test_view;
 pub(crate) mod warnings;

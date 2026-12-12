@@ -1,0 +1,255 @@
+===== Core by Core (on)
+GST 1.0.0 · Core by Core: INTERRUPTED
+The machine froze or restarted 17 min 40 s into the run, during Core by Core, Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.
+Tue 1 Dec 2026, 07:15, ran 17 min 40 s on threadripper
+
+Test
+  Core by Core: 1 round, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+    DIMM_A1 serial E1A4C3F2
+    DIMM_A2 serial E1A4C40B
+    DIMM_B1 serial E1A4C3E9
+    DIMM_B2 serial E1A4C411
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl                 70.4 °C / 70.4 °C / 70.4 °C
+  Water In             32.0 °C / 32.0 °C / 32.0 °C
+  CPU VRM Temperature  41.0 °C / 41.0 °C / 41.0 °C
+  Composite            34.9 °C / 34.9 °C / 34.9 °C
+  Sensor 1             34.9 °C / 34.9 °C / 34.9 °C
+  Sensor 2             35.9 °C / 35.9 °C / 35.9 °C
+  temp1                45.0 °C / 45.0 °C / 45.0 °C
+  Mean clock           3.24 GHz / 3.24 GHz / 3.24 GHz
+
+===== Core by Core (off)
+GST 1.0.0 · Core by Core: INTERRUPTED
+The machine froze or restarted 17 min 40 s into the run, during Core by Core, Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.
+Tue 1 Dec 2026, 07:15, ran 17 min 40 s
+
+Test
+  Core by Core: 1 round, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl                 70.4 °C / 70.4 °C / 70.4 °C
+  Water In             32.0 °C / 32.0 °C / 32.0 °C
+  CPU VRM Temperature  41.0 °C / 41.0 °C / 41.0 °C
+  Composite            34.9 °C / 34.9 °C / 34.9 °C
+  Sensor 1             34.9 °C / 34.9 °C / 34.9 °C
+  Sensor 2             35.9 °C / 35.9 °C / 35.9 °C
+  temp1                45.0 °C / 45.0 °C / 45.0 °C
+  Mean clock           3.24 GHz / 3.24 GHz / 3.24 GHz
+
+===== Core by Core (on)
+GST 1.0.0 · Core by Core: FAILED
+1 error on 1 core: core 5 (wrong result).
+Mon 30 Nov 2026, 19:49, ran 1 h 36 min on threadripper
+
+Test
+  Core by Core: 2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+
+Errors
+  CPU 5 (core 5, first thread): wrong result after 48 min.
+  AVX2.
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+    DIMM_A1 serial E1A4C3F2
+    DIMM_A2 serial E1A4C40B
+    DIMM_B1 serial E1A4C3E9
+    DIMM_B2 serial E1A4C411
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+===== Core by Core (off)
+GST 1.0.0 · Core by Core: FAILED
+1 error on 1 core: core 5 (wrong result).
+Mon 30 Nov 2026, 19:49, ran 1 h 36 min
+
+Test
+  Core by Core: 2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+
+Errors
+  CPU 5 (core 5, first thread): wrong result after 48 min.
+  AVX2.
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+===== Memory (on)
+GST 1.0.0 · Memory: PASSED
+No errors in 7 min 48 s.
+Sun 29 Nov 2026, 18:30, ran 7 min 48 s on threadripper
+
+Test
+  Memory: 4 rounds, 20.0 GiB, 16 threads, 8 of 8 pattern tests
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+    DIMM_A1 serial E1A4C3F2
+    DIMM_A2 serial E1A4C40B
+    DIMM_B1 serial E1A4C3E9
+    DIMM_B2 serial E1A4C411
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+===== Memory (off)
+GST 1.0.0 · Memory: PASSED
+No errors in 7 min 48 s.
+Sun 29 Nov 2026, 18:30, ran 7 min 48 s
+
+Test
+  Memory: 4 rounds, 20.0 GiB, 16 threads, 8 of 8 pattern tests
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+===== Cooling (on)
+GST 1.0.0 · Cooling: PASSED
+No errors in 26 min.
+Sat 28 Nov 2026, 20:00, ran 26 min on threadripper
+
+Test
+  Cooling: Until the temperatures settle, at most 45 min
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+    DIMM_A1 serial E1A4C3F2
+    DIMM_A2 serial E1A4C40B
+    DIMM_B1 serial E1A4C3E9
+    DIMM_B2 serial E1A4C411
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+===== Cooling (off)
+GST 1.0.0 · Cooling: PASSED
+No errors in 26 min.
+Sat 28 Nov 2026, 20:00, ran 26 min
+
+Test
+  Cooling: Until the temperatures settle, at most 45 min
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+===== Overnight (on)
+GST 1.0.0 · Overnight: INTERRUPTED
+The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 2), Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.
+Thu 26 Nov 2026, 23:00, ran 2 h 12 min on threadripper
+
+Test
+  1. All Cores: 1 hour, all sizes, AVX2 (automatic)
+  2. Core by Core: 2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+    DIMM_A1 serial E1A4C3F2
+    DIMM_A2 serial E1A4C40B
+    DIMM_B1 serial E1A4C3E9
+    DIMM_B2 serial E1A4C411
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl                 70.4 °C / 70.4 °C / 70.4 °C
+  Water In             32.0 °C / 32.0 °C / 32.0 °C
+  CPU VRM Temperature  41.0 °C / 41.0 °C / 41.0 °C
+  Composite            34.9 °C / 34.9 °C / 34.9 °C
+  Sensor 1             34.9 °C / 34.9 °C / 34.9 °C
+  Sensor 2             35.9 °C / 35.9 °C / 35.9 °C
+  temp1                45.0 °C / 45.0 °C / 45.0 °C
+  Mean clock           3.24 GHz / 3.24 GHz / 3.24 GHz
+
+===== Overnight (off)
+GST 1.0.0 · Overnight: INTERRUPTED
+The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 2), Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.
+Thu 26 Nov 2026, 23:00, ran 2 h 12 min
+
+Test
+  1. All Cores: 1 hour, all sizes, AVX2 (automatic)
+  2. Core by Core: 2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl                 70.4 °C / 70.4 °C / 70.4 °C
+  Water In             32.0 °C / 32.0 °C / 32.0 °C
+  CPU VRM Temperature  41.0 °C / 41.0 °C / 41.0 °C
+  Composite            34.9 °C / 34.9 °C / 34.9 °C
+  Sensor 1             34.9 °C / 34.9 °C / 34.9 °C
+  Sensor 2             35.9 °C / 35.9 °C / 35.9 °C
+  temp1                45.0 °C / 45.0 °C / 45.0 °C
+  Mean clock           3.24 GHz / 3.24 GHz / 3.24 GHz
+
+===== Quick Check (on)
+GST 1.0.0 · Quick Check: PASSED
+No errors in 12 min 11 s over 2 steps.
+Tue 24 Nov 2026, 19:00, ran 12 min 11 s on threadripper
+
+Test
+  1. All Cores: 10 minutes, all sizes, AVX2 (automatic)
+  2. Memory: 1 round, 20.0 GiB, 16 threads, 8 of 8 pattern tests
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+    DIMM_A1 serial E1A4C3F2
+    DIMM_A2 serial E1A4C40B
+    DIMM_B1 serial E1A4C3E9
+    DIMM_B2 serial E1A4C411
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+===== Quick Check (off)
+GST 1.0.0 · Quick Check: PASSED
+No errors in 12 min 11 s over 2 steps.
+Tue 24 Nov 2026, 19:00, ran 12 min 11 s
+
+Test
+  1. All Cores: 10 minutes, all sizes, AVX2 (automatic)
+  2. Memory: 1 round, 20.0 GiB, 16 threads, 8 of 8 pattern tests
+
+Machine
+  AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
+  4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
+  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}

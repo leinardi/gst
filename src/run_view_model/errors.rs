@@ -32,6 +32,7 @@ use crate::{
             errors::{self as words, CpuPlace, Empty, KernelKind, Row},
             temperature,
         },
+        share::{self as share_words, Details},
     },
 };
 
@@ -101,6 +102,8 @@ pub(crate) struct ErrorRow {
     pub(crate) properties: Vec<Property>,
     /// Below the rows of a memory error, its bit histogram.
     pub(crate) histogram: Option<Histogram>,
+    /// What the shared text tells under its title.
+    pub(crate) shared: Details,
 }
 
 /// The section's content.
@@ -283,6 +286,7 @@ fn processor_row(entry: &ErrorEntry, input: &ErrorsInput<'_>) -> ErrorRow {
     }
     ErrorRow {
         title: words::processor_title(&place, error.kind, after, &error.detail, silence),
+        shared: Details::Line(subtitle.clone()),
         subtitle,
         properties,
         histogram: None,
@@ -298,6 +302,7 @@ fn memory_row(group: &[(&ErrorEntry, &MemoryError)]) -> ErrorRow {
             subtitle: String::new(),
             properties: Vec::new(),
             histogram: None,
+            shared: Details::None,
         };
     };
     let round = first.round + 1;
@@ -327,6 +332,18 @@ fn memory_row(group: &[(&ErrorEntry, &MemoryError)]) -> ErrorRow {
         histogram: Some(Histogram::of(
             group.iter().map(|(_, error)| error.difference),
         )),
+        shared: Details::Labelled(
+            share_words::memory_labels()
+                .into_iter()
+                .zip([
+                    words::address(first.address),
+                    words::word(first.expected),
+                    words::word(first.actual),
+                    words::memory_bits(&words::bits(first.difference)),
+                    share_words::second_read(first.reread_kind),
+                ])
+                .collect(),
+        ),
     }
 }
 
@@ -341,6 +358,7 @@ fn kernel_row(entry: &ErrorEntry, counter: &str, by: u64) -> ErrorRow {
             text(Row::Count, format::integer(by)),
         ],
         histogram: None,
+        shared: Details::None,
     }
 }
 

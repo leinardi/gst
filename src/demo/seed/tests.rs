@@ -61,7 +61,8 @@ fn the_seeded_records_load_to_the_verdicts_written() {
             pinned: crate::demo::pins::pins_of(machine, &snapshot(machine)),
             derived: None,
         };
-        write_runs(runs.path(), &snapshot(machine), &seeded, &pins).expect("written");
+        let private = crate::demo::private::private(machine, &snapshot(machine));
+        write_runs(runs.path(), &snapshot(machine), &seeded, &pins, &private).expect("written");
         let mut loaded: Vec<record::Loaded> = fs::read_dir(runs.path())
             .expect("listed")
             .map(|entry| entry.expect("an entry"))

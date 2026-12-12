@@ -230,6 +230,8 @@ pub(crate) struct Player {
     cooling: Option<LastStepCooling>,
     /// The processor's reported temperature limit, for the cooling analysis of the record.
     reported_limit: Option<i64>,
+    /// What the record keeps in `private.json`.
+    private: engine::record::RunPrivate,
 }
 
 impl std::fmt::Debug for Player {
@@ -264,6 +266,7 @@ impl Player {
             control,
             cooling,
             reported_limit,
+            private: super::private::private(machine, snapshot),
         }
     }
 
@@ -304,15 +307,11 @@ impl Player {
             return Recorder::create_with(
                 &self.runs,
                 &self.scenario.planned.info,
-                &engine::record::RunPrivate::default(),
+                &self.private,
                 |directory| Ok(Box::new(Slow(engine::record::FileSink::open(directory)?))),
             );
         }
-        Recorder::create(
-            &self.runs,
-            &self.scenario.planned.info,
-            &engine::record::RunPrivate::default(),
-        )
+        Recorder::create(&self.runs, &self.scenario.planned.info, &self.private)
     }
 }
 

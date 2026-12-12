@@ -20,7 +20,8 @@ engines report into verdicts; `machine/` reads the machine; `ramtest/` is the me
 `gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
 templates, a GResource bundle, a GSettings schema and gettext; so far it shows the Test, Sensors,
-Hardware and History views, a past run's result page, Preferences, Keyboard Shortcuts and About.
+Hardware and History views, a past run's result page, the share dialog, Preferences, Keyboard
+Shortcuts and About.
 `engine` is being built in M3; its engine guard `gst-engine-guard` and `ramtest` are installed
 into `libexec`. The Flatpak
 manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules

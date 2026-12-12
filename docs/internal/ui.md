@@ -3787,6 +3787,17 @@ the dialog stays open. "Save as JSON…" closes the dialog and shows the toast "
 gst-result-<YYYY-MM-DD>.json", with the start date of the run (taken in UTC). The prototype shows
 neither a file chooser nor the content of the JSON file. (Main 2470)
 
+In the application (settled in M6b), "Save as JSON…" closes the dialog and opens the file chooser
+(the portal) on the suggested name `gst-result-<YYYY-MM-DD>.json`, with the run's local start date
+like every other date, not the prototype's UTC one; once the file is written, the
+toast "Saved as <file name>" names the file chosen, and "The result could not be saved." tells a
+file that could not be written. Dismissing the chooser saves nothing. The file is the run record
+([architecture](../architecture.md#the-export)), with the private values the two switches allow.
+A run whose record kept no host name has "Not recorded for this run" under "Include the Host
+Name". The text and the file are made from the run's saved record, so the Test view's "Share…" is
+insensitive, with the tooltip "The result can be shared once its record is saved.", until the
+record is saved.
+
 #### Text format
 
 The text is plain: lines end with a newline, blocks are separated by one empty line, and there is no
@@ -3959,6 +3970,16 @@ Cores: 10 minutes, all sizes, AVX2 (automatic)" and " 2. Memory: 1 round, 30.0 G
 GHz, highest 4.05 GHz, in the first seconds."; in the review state "Cooling test, not settled in
 time" (a Cooling test with at most 20 min) it reads " Limited by temperature (inferred). Sustained
 3.70 GHz, highest 4.05 GHz, in the first seconds. Did not settle within 20 min."
+
+In the application (settled in M6b) the text is made from what the result page shows, so a few parts
+read as the page reads them: the highest clock of the Cooling block tells its moment as the cooling
+card does ("highest 4.05 GHz, 12 s into the run"), its sustained clock may name each kind of core or
+a range as the card's row does, and the sensor values have the page's precision. A processor error's
+second line ends with its full stop, without the prototype's space on E. Two rows of the sensors
+that share a name carry their device, as the page's caption names it: "Tctl (Processor 0)" and "Tctl
+(Processor 1)" on D. A step that was skipped is marked in the "Test" block: "2. Processor
+Diagnostic: 15 minutes (skipped: not available on this machine)". The demo's records keep the host
+names above and a serial number for each filled slot, A's those of the example.
 
 ### Preferences dialog
 
@@ -4156,8 +4177,6 @@ An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
   shortcuts also act while a dialog is open (Main 23, 2374-2384).
 - Rule 48: "Keep Runs" changes only the caption of the History view; no run is deleted at start or
   at any other time (Main 2055, 2481).
-- Rule 50: "Save as JSON…" only closes the dialog and shows the toast; there is no file chooser and
-  no file, and the privacy switches have nothing to act on (Main 2470).
 
 #### Open in the prototype
 
@@ -4172,11 +4191,3 @@ An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
   broken line, while its text, the list and the result say Failed (Main 37, 1832).
 - "Run Again" on the verdict card of the Test view clears the finished run before the warnings
   dialog opens, so "Cancel" in that dialog leaves the Test view without the result (Main 2260).
-- In the shared text, a step skipped because its test is not available is listed under "Test" like
-  a step that ran, with no mark; only the verdict sentence says how many steps were skipped (Main
-  1237, 1690).
-- On D, two sensors are both named "Tctl" (devices "Processor 0" and "Processor 1"). In "Sensors
-  During the Run" the device caption tells them apart, but the shared text shows two identical
-  "Tctl" lines (Main 1650-1655, 1712).
-- The date in the toast "Saved as gst-result-<YYYY-MM-DD>.json" is the start date in UTC, which can
-  differ from the local date shown everywhere else for runs started near midnight (Main 2470).

@@ -262,7 +262,7 @@ pub(crate) fn write_sequences(sequences: &Path) -> io::Result<PathBuf> {
 }
 
 /// Replaces every record in `runs` with `seeded`, planned on `snapshot` with the user's pins and
-/// derived pair `sensors`.
+/// derived pair `sensors`, each keeping `private`.
 ///
 /// # Errors
 ///
@@ -272,6 +272,7 @@ pub(crate) fn write_runs(
     snapshot: &Snapshot,
     seeded: &[Seeded],
     sensors: &SensorChoice,
+    private: &engine::record::RunPrivate,
 ) -> io::Result<()> {
     match fs::remove_dir_all(runs) {
         Ok(()) => {}
@@ -282,7 +283,7 @@ pub(crate) fn write_runs(
     let inventory = Inventory::with(Path::new(config::LIBEXECDIR), Engine::ALL);
     let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
     for run in seeded {
-        write_run(runs, snapshot, &inventory, &mask, run, sensors)?;
+        write_run(runs, snapshot, &inventory, &mask, run, sensors, private)?;
     }
     Ok(())
 }
@@ -294,6 +295,7 @@ fn write_run(
     mask: &CpuMask,
     run: &Seeded,
     sensors: &SensorChoice,
+    private: &engine::record::RunPrivate,
 ) -> io::Result<()> {
     let request = Request {
         title: run.title.clone(),
@@ -309,8 +311,7 @@ fn write_run(
         sensors: sensors.clone(),
     };
     let planned = Planned::new(&request, snapshot, inventory, mask);
-    let mut recorder =
-        Recorder::create(runs, &planned.info, &engine::record::RunPrivate::default())?;
+    let mut recorder = Recorder::create(runs, &planned.info, private)?;
     let event = |at: Duration, kind| RunEvent {
         generation: 1,
         at,

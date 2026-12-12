@@ -1,0 +1,93 @@
+using Gtk 4.0;
+using Adw 1;
+// The share dialog (ui.md, "Share dialog"): the paragraph, the text's preview, the two privacy
+// switches of Preferences in the same order (rule 51), "Save as JSON…" and "Copy Text".
+template $StressShareDialog: Adw.Dialog {
+  content-width: 600;
+
+  child: Adw.ToolbarView {
+    [top]
+    Adw.HeaderBar {}
+
+    content: Box {
+      orientation: vertical;
+      spacing: 18;
+      margin-top: 12;
+      margin-bottom: 24;
+      margin-start: 24;
+      margin-end: 24;
+
+      Label paragraph {
+        wrap: true;
+        xalign: 0;
+
+        styles [
+          "dim-label",
+        ]
+      }
+
+      Frame {
+        ScrolledWindow {
+          hscrollbar-policy: never;
+          height-request: 300;
+
+          TextView preview {
+            editable: false;
+            cursor-visible: false;
+            monospace: true;
+            wrap-mode: word_char;
+            top-margin: 12;
+            bottom-margin: 12;
+            left-margin: 12;
+            right-margin: 12;
+
+            accessibility {
+              label: _("Text to share");
+            }
+          }
+        }
+      }
+
+      ListBox {
+        selection-mode: none;
+
+        styles [
+          "boxed-list",
+        ]
+
+        Adw.SwitchRow include_serial_numbers {
+          title: _("Include Serial Numbers");
+          subtitle: _("Of the memory modules");
+        }
+
+        Adw.SwitchRow include_host_name {
+          title: _("Include the Host Name");
+        }
+      }
+
+      Box {
+        halign: end;
+        spacing: 12;
+
+        Button save_json {
+          label: _("Save as JSON…");
+          clicked => $save_json() swapped;
+
+          styles [
+            "pill",
+          ]
+        }
+
+        Button copy_text {
+          label: _("Copy Text");
+          clicked => $copy_text() swapped;
+
+          styles [
+            "pill",
+            "suggested-action",
+          ]
+        }
+      }
+    };
+  };
+}
