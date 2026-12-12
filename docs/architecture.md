@@ -788,6 +788,22 @@ every addition is optional.
   origin (a test, a built-in sequence, a user's sequence by name) or, for a record without one,
   the title. A live run is protected on its own and is not the newest of its key, so it cannot cost
   the only finished run of its kind its place.
+- **The window's history** (`src/history.rs`): at start one blocking task makes `runs/` when it is
+  absent, runs `retain` and then `list`, and the Test view's index (`history_index::index`)
+  and the History view are built from the same entries; `runs/` is watched once retention is
+  done, and read once more. A record still live, or whose writer holds its lease, is not listed:
+  the list holds the runs that ended and were saved. Each record's lease is looked at before
+  `list` reads it, and again after: a record read while its writer could still publish its
+  result waits for the next read, so a result saved late is never shown as interrupted. A
+  `gio::FileMonitor` on `runs/` (and one on its directory, which sees `runs/` removed and made
+  again) gathers the changes that add, rename or remove a file for 500 ms into a new `list` off
+  the main thread, the latest one winning; a journal or samples appended to changes nothing.
+  Neither a result renamed into a record nor a lease let go changes `runs/`, so each record not
+  yet listed is watched as well, and its two locks are read every 5 s off the main thread: the
+  history is read again only when one of them changed, and the poll stops when no record is left
+  waiting. Views are told only when a record listed, its standing or its outcome changes. "Clear
+  History" deletes every record through `delete` off the main thread, also one that does not
+  read; a live record or one still being written is refused and kept.
 
 ### A run
 

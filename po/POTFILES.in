@@ -9,6 +9,7 @@ data/resources/ui/derived-power-dialog.blp
 data/resources/ui/errors-section.blp
 data/resources/ui/events-section.blp
 data/resources/ui/hardware-view.blp
+data/resources/ui/history-view.blp
 data/resources/ui/interrupted-card.blp
 data/resources/ui/memory-card.blp
 data/resources/ui/package-card.blp
@@ -24,6 +25,7 @@ data/resources/ui/shortcuts-dialog.blp
 data/resources/ui/test-view.blp
 data/resources/ui/window.blp
 src/i18n.rs
+src/widgets/history_view.rs
 src/widgets/result_page.rs
 src/widgets/sensors_view.rs
 src/widgets/sequence_page.rs
@@ -36,6 +38,7 @@ src/words/about.rs
 src/words/cpu_map.rs
 src/words/format.rs
 src/words/hardware.rs
+src/words/history.rs
 src/words/interrupted.rs
 src/words/kinds.rs
 src/words/preferences.rs

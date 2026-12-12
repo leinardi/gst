@@ -17,10 +17,12 @@
 //! Quick Check, and the card for an interrupted run. The scan reads every record, so it runs off
 //! the main thread.
 
-use std::{collections::BTreeMap, path::Path};
+use std::collections::BTreeMap;
+#[cfg(test)]
+use std::path::Path;
 
 use engine::{
-    record::{self, Loaded, Origin, Standing},
+    record::{self, Entry, Loaded, Origin, Standing},
     sequence::BuiltIn,
     state::Verdict,
     test::Kind,
@@ -56,16 +58,22 @@ pub(crate) struct HistoryIndex {
     pub(crate) interrupted: Option<InterruptedRun>,
 }
 
-/// Scans the records in `runs` through [`record::list`], which reads a record with a result
-/// without replaying it and logs a broken one once. `dismissed` is the directory name of the
-/// interrupted record the user dismissed, which brings no card back; a later one does (rule 46).
+/// Scans the records in `runs` as the history lists them ([`crate::history::scan`]), for the
+/// tests.
+#[cfg(test)]
 pub(crate) fn scan(runs: &Path, dismissed: &str) -> HistoryIndex {
-    let entries = record::list(runs);
+    index(&crate::history::scan(runs).listed, dismissed)
+}
+
+/// The index of `entries`, the history as it lists the records that ended, newest first.
+/// `dismissed` is the directory name of the interrupted record the user dismissed, which brings
+/// no card back; a later one does (rule 46). Loading the card's record blocks on file I/O.
+pub(crate) fn index(entries: &[Entry], dismissed: &str) -> HistoryIndex {
     let mut index = HistoryIndex {
         has_runs: !entries.is_empty(),
         ..HistoryIndex::default()
     };
-    for entry in &entries {
+    for entry in entries {
         // A live run has no verdict yet.
         let Some(outcome) = &entry.summary.outcome else {
             continue;
@@ -187,14 +195,15 @@ mod tests {
         verdict
     }
 
-    /// Waits until the record in `directory` is no longer live: the writer's thread lets go of its
-    /// live lock as it ends, just after the recorder's end.
+    /// Waits until the record in `directory` is no longer live and its writer let go of its lease:
+    /// the writer's thread lets go of both as it ends, just after the recorder's end.
     fn wait_unlocked(directory: &Path) {
         for _ in 0..200 {
             if !matches!(
                 record::load(directory).map(|loaded| loaded.status),
                 Ok(Status::Live)
-            ) {
+            ) && !record::is_writing(directory)
+            {
                 break;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -323,6 +332,33 @@ mod tests {
         assert_eq!(
             scan(runs.path(), &first).interrupted.map(|card| card.name),
             Some(second)
+        );
+    }
+
+    #[test]
+    fn retention_at_start_keeps_the_last_runs_and_the_card() {
+        let runs = TempDir::new().expect("a temporary directory");
+        let all_cores = Some(Origin::Test(Kind::AllCores));
+        let quick_check = Some(Origin::BuiltIn(BuiltIn::QuickCheck));
+        completed(runs.path(), &info("All Cores", all_cores, 500));
+        let verdict = completed(runs.path(), &info("All Cores", all_cores, 1_000));
+        let card = interrupted(runs.path(), &info("Quick Check", quick_check, 2_000));
+        // Every run is older than a month: only the older All Cores goes.
+        let now = 400 * 24 * 60 * 60 * 1_000;
+        let deleted = record::retain(runs.path(), record::Keep::Month, now);
+        assert_eq!(deleted.len(), 1, "{deleted:?}");
+        let index = scan(runs.path(), "");
+        assert_eq!(
+            index.last_tests.get(&Kind::AllCores),
+            Some(&LastRun {
+                verdict,
+                started_unix_ms: 1_000
+            })
+        );
+        assert_eq!(index.interrupted.map(|run| run.name), Some(card));
+        assert_eq!(
+            index.last_quick_check.map(|last| last.started_unix_ms),
+            Some(2_000)
         );
     }
 

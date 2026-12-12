@@ -146,6 +146,23 @@ WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	demo::check::the_cooling_result_and_the_sections_of_a_finished_run
 echo "demo-check: the Cooling result shows its card and the finished run its sections"
 
+# The History view: its five sort keys by header and by menu, its narrow layout, "Keep Runs" in its
+# caption, a record written while the window is open and one that ends in another process, a run's
+# page, and "Clear History…"; then the same on a first launch without runs/.
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
+	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+	GST_DEMO_DIR="$PWD/machine/tests/testdata" \
+	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 \
+	demo::check::the_history_lists_sorts_follows_and_clears
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
+	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+	GST_DEMO_DIR="$PWD/machine/tests/testdata" \
+	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 \
+	demo::check::a_first_launch_without_runs_lists_a_run_that_ends_elsewhere
+echo "demo-check: the History view sorts, narrows, follows its records and clears"
+
 # The window's starts against the harness's dry run, on this machine: a process of their own.
 WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \

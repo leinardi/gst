@@ -101,6 +101,13 @@ mod imp {
         /// The handler of the machine's changes, on the application's conditions.
         pub(crate) source_handler:
             RefCell<Option<(glib::WeakRef<Conditions>, glib::SignalHandlerId)>>,
+        /// The handler on the history, whose last runs and interrupted card the view shows.
+        pub(crate) history_handler: RefCell<
+            Option<(
+                glib::WeakRef<crate::history::History>,
+                glib::SignalHandlerId,
+            )>,
+        >,
         /// The handler on the application's sensor settings, whose names the run view shows.
         pub(crate) names_handler: RefCell<
             Option<(
@@ -110,8 +117,6 @@ mod imp {
         >,
         /// Whether the window is narrow.
         pub(crate) narrow: Cell<bool>,
-        /// "no-runs", read-only: the history was read and holds no run.
-        pub(crate) no_runs: Cell<bool>,
         /// The settings whose temperature unit the view follows.
         pub(crate) settings: OnceCell<gio::Settings>,
         /// Whether a start is being prepared or waits in its alert: another is ignored meanwhile.
@@ -171,6 +176,11 @@ mod imp {
             {
                 app.disconnect(handler);
             }
+            if let Some((history, handler)) = self.history_handler.take()
+                && let Some(history) = history.upgrade()
+            {
+                history.disconnect(handler);
+            }
             if let Some((run, handlers)) = self.run_handlers.take()
                 && let Some(run) = run.upgrade()
             {
@@ -183,12 +193,7 @@ mod imp {
         fn properties() -> &'static [glib::ParamSpec] {
             static PROPERTIES: std::sync::LazyLock<Vec<glib::ParamSpec>> =
                 std::sync::LazyLock::new(|| {
-                    vec![
-                        glib::ParamSpecBoolean::builder("narrow").build(),
-                        glib::ParamSpecBoolean::builder("no-runs")
-                            .read_only()
-                            .build(),
-                    ]
+                    vec![glib::ParamSpecBoolean::builder("narrow").build()]
                 });
             PROPERTIES.as_ref()
         }
@@ -202,7 +207,6 @@ mod imp {
         fn property(&self, _id: usize, pspec: &glib::ParamSpec) -> glib::Value {
             match pspec.name() {
                 "narrow" => self.narrow.get().to_value(),
-                "no-runs" => self.no_runs.get().to_value(),
                 _ => glib::Value::from_type(pspec.value_type()),
             }
         }
@@ -260,6 +264,17 @@ impl TestView {
         self.imp()
             .names_handler
             .replace(Some((app.downgrade(), names)));
+        // The history read again (a run ended and saved, a result deleted, the history cleared).
+        if let Some(history) = app.history() {
+            let handler = history.connect_changed(clone!(
+                #[weak(rename_to = view)]
+                self,
+                move || view.refresh()
+            ));
+            self.imp()
+                .history_handler
+                .replace(Some((history.downgrade(), handler)));
+        }
         let settings = gio::Settings::new(config::APP_ID);
         // Every preference applies at once (rule 16): the unit, the stops, the first error. The
         // other keys (the window's size, the dismissed run) change nothing the view shows.
@@ -435,9 +450,14 @@ impl TestView {
         let Some(source) = conditions.source() else {
             return;
         };
+        // The history is read once at start, after retention (rule 48); until then the view
+        // waits, and shows when it is read.
+        let Some(history) = app.history().filter(|history| history.is_loaded()) else {
+            return;
+        };
+        let entries = history.listed();
         let reads = conditions.reads();
         let paths = app.paths();
-        let runs = paths.runs.clone();
         let directory = paths.sequences.clone();
         let settings = gio::Settings::new(config::APP_ID);
         let dismissed = settings::dismissed_interrupted_run(&settings).to_string();
@@ -452,7 +472,7 @@ impl TestView {
                 // With the facts read already, the model is made in one go.
                 let read_source = Arc::clone(&source);
                 let read = gio::spawn_blocking(move || {
-                    let history = history_index::scan(&runs, &dismissed);
+                    let history = history_index::index(&entries, &dismissed);
                     let user = sequences::load_all(&directory);
                     match reads.facts_read(&read_source) {
                         Some(facts) => Ok(test_view_model::build(
@@ -499,7 +519,15 @@ impl TestView {
     /// readiness.
     pub(crate) fn shows(&self, source: &Arc<MachineSource>) -> bool {
         let imp = self.imp();
-        imp.loads.settled()
+        let history_read = self
+            .app()
+            .and_then(|app| {
+                app.history()
+                    .map(|history| history.is_loaded() && !history.is_reading())
+            })
+            .unwrap_or(false);
+        history_read
+            && imp.loads.settled()
             && imp
                 .shown
                 .borrow()
@@ -624,9 +652,6 @@ impl TestView {
         imp.quick_check_card.set_model(&model.quick_check);
         self.action_set_enabled("test.start-quick-check", model.quick_check.startable);
         self.show_no_engines(model.no_engines.as_ref());
-        if imp.no_runs.replace(model.no_runs) != model.no_runs {
-            self.notify("no-runs");
-        }
         for (group, row) in imp.rows.take() {
             group.remove(&row);
         }

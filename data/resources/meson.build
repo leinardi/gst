@@ -10,6 +10,7 @@ blueprint_files = [
     'ui/result-sections.blp',
     'ui/graph-card.blp',
     'ui/hardware-view.blp',
+    'ui/history-view.blp',
     'ui/interrupted-card.blp',
     'ui/memory-card.blp',
     'ui/package-card.blp',

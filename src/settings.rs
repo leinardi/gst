@@ -16,7 +16,7 @@
 //! The preferences the Test view reads and writes, typed over `GSettings` (architecture.md,
 //! "Persistence"). Preferences (M6) binds the same keys.
 
-use engine::supervisor::FirstError;
+use engine::{record::Keep, supervisor::FirstError};
 use gtk::{gio, glib, prelude::*};
 
 use crate::words::format::TemperatureUnit;
@@ -41,6 +41,20 @@ pub(crate) const PREFERENCES: [&str; 5] = [
 ];
 /// `dismissed-interrupted-run`.
 pub(crate) const DISMISSED_INTERRUPTED_RUN: &str = "dismissed-interrupted-run";
+/// `keep-runs`.
+pub(crate) const KEEP_RUNS: &str = "keep-runs";
+/// `include-serial-numbers`.
+pub(crate) const INCLUDE_SERIAL_NUMBERS: &str = "include-serial-numbers";
+/// `include-host-name`.
+pub(crate) const INCLUDE_HOST_NAME: &str = "include-host-name";
+
+/// The values of `keep-runs`, in the order of "Keep Runs".
+const KEEP_VALUES: [(Keep, &str); 4] = [
+    (Keep::Forever, "forever"),
+    (Keep::Year, "year"),
+    (Keep::ThreeMonths, "3-months"),
+    (Keep::Month, "month"),
+];
 
 /// The lowest temperature limit the user can set, in degrees Celsius (ui.md 1348).
 pub(crate) const LIMIT_MIN: f64 = 50.0;
@@ -182,6 +196,33 @@ pub(crate) fn preferences(settings: &gio::Settings) -> crate::start::Preferences
     }
 }
 
+/// How long a run is kept ("Keep Runs", rule 48).
+pub(crate) fn keep_runs(settings: &gio::Settings) -> Keep {
+    let value = settings.string(KEEP_RUNS);
+    KEEP_VALUES
+        .iter()
+        .find(|(_, name)| *name == value.as_str())
+        .map_or(Keep::Forever, |(keep, _)| *keep)
+}
+
+/// Sets how long a run is kept.
+///
+/// # Errors
+///
+/// When the key is not writable.
+pub(crate) fn set_keep_runs(settings: &gio::Settings, keep: Keep) -> Result<(), glib::BoolError> {
+    let value = KEEP_VALUES
+        .iter()
+        .find(|(kept, _)| *kept == keep)
+        .map_or("forever", |(_, name)| name);
+    settings.set_string(KEEP_RUNS, value)
+}
+
+/// "Keep Runs" in the order its choices are listed.
+pub(crate) const fn keep_choices() -> [Keep; 4] {
+    [Keep::Forever, Keep::Year, Keep::ThreeMonths, Keep::Month]
+}
+
 /// The directory name of the interrupted run whose card the user dismissed; empty for none.
 pub(crate) fn dismissed_interrupted_run(settings: &gio::Settings) -> glib::GString {
     settings.string(DISMISSED_INTERRUPTED_RUN)
@@ -247,6 +288,9 @@ mod tests {
         assert!(stop_on_battery(&settings));
         assert_eq!(first_error(&settings), FirstError::GoOn);
         assert_eq!(dismissed_interrupted_run(&settings), "");
+        assert_eq!(keep_runs(&settings), Keep::Forever);
+        assert!(!settings.boolean(INCLUDE_SERIAL_NUMBERS));
+        assert!(!settings.boolean(INCLUDE_HOST_NAME));
         assert_eq!(settings.int("window-width"), 1220);
         assert_eq!(settings.int("window-height"), 720);
         assert!(!settings.boolean("is-maximized"));
@@ -273,6 +317,10 @@ mod tests {
         assert_eq!(temperature_limit(&settings), Some(LIMIT_MAX));
         set_first_error(&settings, FirstError::Stop).expect("writable");
         assert_eq!(first_error(&settings), FirstError::Stop);
+        for keep in keep_choices() {
+            set_keep_runs(&settings, keep).expect("writable");
+            assert_eq!(keep_runs(&settings), keep);
+        }
         dismiss_interrupted_run(&settings, "1764000000000").expect("writable");
         assert_eq!(dismissed_interrupted_run(&settings), "1764000000000");
     }

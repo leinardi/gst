@@ -438,12 +438,18 @@ impl TestView {
     /// The record in `directory` was deleted: the run it holds is no longer shown, and the history
     /// is read again.
     pub(crate) fn forget_record(&self, directory: &std::path::Path) {
+        self.forget_records(&[directory.to_path_buf()]);
+    }
+
+    /// The records in `directories` were deleted ("Delete Result", "Clear History"): the finished
+    /// run shown is no longer shown when its record is one of them (rule 49).
+    pub(crate) fn forget_records(&self, directories: &[std::path::PathBuf]) {
         let Some(app) = self.app() else {
             return;
         };
         let shown = matches!(
             app.stress_run().end(),
-            Some(End::Finished { directory: shown, .. }) if shown == directory
+            Some(End::Finished { directory: shown, .. }) if directories.contains(&shown)
         );
         if shown {
             self.dismiss_run();

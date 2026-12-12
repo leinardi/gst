@@ -1342,6 +1342,371 @@ fn pass(time: Duration) {
     }
 }
 
+/// A record of `info` started at `started_unix_ms`, titled `title`, written into `runs` by a
+/// recorder the application does not know of, as `gst run` in another process would: live until
+/// `finish` is called on what this returns.
+fn foreign_record(
+    runs: &std::path::Path,
+    info: &engine::record::RunInfo,
+    title: &str,
+    started_unix_ms: u64,
+) -> engine::record::Recorder {
+    let info = engine::record::RunInfo {
+        title: title.to_owned(),
+        started_unix_ms,
+        ..info.clone()
+    };
+    let mut recorder =
+        engine::record::Recorder::create(runs, &info, &engine::record::RunPrivate::default())
+            .expect("the record is created");
+    recorder.record(&engine::supervisor::RunEvent {
+        generation: 1,
+        at: Duration::ZERO,
+        kind: engine::supervisor::EventKind::Started,
+    });
+    recorder
+}
+
+/// Ends the run of `recorder` as stopped by the user, and saves it.
+fn end_foreign(mut recorder: engine::record::Recorder) {
+    for (second, kind) in [
+        (
+            5,
+            engine::supervisor::EventKind::Stopping(engine::supervisor::StopReason::User),
+        ),
+        (6, engine::supervisor::EventKind::Finished),
+    ] {
+        recorder.record(&engine::supervisor::RunEvent {
+            generation: 1,
+            at: Duration::from_secs(second),
+            kind,
+        });
+    }
+    recorder
+        .finish(engine::record::SAVE_BOUND)
+        .saved
+        .expect("the result is saved");
+}
+
+/// The titles the History view shows, in its order.
+fn titles(view: &crate::widgets::HistoryView) -> Vec<String> {
+    view.shown().into_iter().map(|row| row.title).collect()
+}
+
+/// Whether `values` are in order, ascending or descending.
+fn ordered<T: PartialOrd>(values: &[T], ascending: bool) -> bool {
+    values.windows(2).all(|pair| {
+        if ascending {
+            pair[0] <= pair[1]
+        } else {
+            pair[0] >= pair[1]
+        }
+    })
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_history_lists_sorts_follows_and_clears() {
+    use crate::history_model::{Column, Sort};
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::IDLE,
+        ..Args::default()
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    window.show_view("history");
+    let (view, sort_button) = window.history_view();
+    // A's five seeded runs, newest first (ui.md, "Seeded runs in the prototype").
+    until(Duration::from_secs(30), "A's history", || {
+        app.demo_applied() == Some((Machine::Desktop, State::IDLE)) && view.shown().len() == 5
+    });
+    assert!(sort_button.is_visible() && sort_button.is_sensitive());
+    assert_eq!(view.sort(), Sort::default());
+    let started: Vec<u64> = view.shown().iter().map(|row| row.started_unix_ms).collect();
+    assert!(ordered(&started, false), "{started:?}");
+    assert_eq!(view.caption(), "5 runs on this machine, kept forever.");
+    the_history_sorts(&window, &view, &sort_button);
+    // The narrow layout: the run and its verdict, the rest under the title.
+    view.set_narrow(true);
+    assert_eq!(view.visible_columns(), [Column::Title, Column::Verdict]);
+    view.set_narrow(false);
+    assert_eq!(view.visible_columns(), Column::ALL);
+    // "Keep Runs" changes the caption.
+    let settings = gio::Settings::new(crate::config::APP_ID);
+    crate::settings::set_keep_runs(&settings, engine::record::Keep::Year).expect("writable");
+    until(Duration::from_secs(5), "the caption of a year", || {
+        view.caption() == "5 runs on this machine, kept for a year."
+    });
+    crate::settings::set_keep_runs(&settings, engine::record::Keep::Forever).expect("writable");
+    the_history_follows_its_records(&app, &window, &view);
+    the_history_clears(&app, &window, &view, &sort_button);
+    window.destroy();
+}
+
+/// The History view's headers and sort menu: each key both ways (ui.md, "Sorting").
+fn the_history_sorts(
+    window: &Window,
+    view: &crate::widgets::HistoryView,
+    sort_button: &gtk::MenuButton,
+) {
+    use crate::history_model::{Column, Direction, Sort};
+    // The headers: another column starts ascending, the sorted one reverses, Date starts newest
+    // first.
+    view.click_header(Column::Title);
+    assert_eq!(
+        view.sort(),
+        Sort {
+            column: Column::Title,
+            direction: Direction::Ascending
+        }
+    );
+    assert!(ordered(&titles(view), true), "{:?}", titles(view));
+    assert_eq!(
+        sort_button.icon_name().as_deref(),
+        Some("view-sort-ascending-symbolic")
+    );
+    view.click_header(Column::Title);
+    assert!(ordered(&titles(view), false), "{:?}", titles(view));
+    view.click_header(Column::Duration);
+    let durations: Vec<Duration> = view.shown().iter().map(|row| row.duration).collect();
+    assert!(ordered(&durations, true), "{durations:?}");
+    view.click_header(Column::Verdict);
+    let words: Vec<String> = view
+        .shown()
+        .into_iter()
+        .map(|row| row.verdict_word)
+        .collect();
+    assert_eq!(words.first().map(String::as_str), Some("Passed"));
+    assert_eq!(words.last().map(String::as_str), Some("Failed"));
+    view.click_header(Column::Errors);
+    let errors: Vec<u64> = view.shown().iter().map(|row| row.errors).collect();
+    assert!(ordered(&errors, true), "{errors:?}");
+    view.click_header(Column::Date);
+    assert_eq!(view.sort(), Sort::default());
+    assert_eq!(
+        sort_button.icon_name().as_deref(),
+        Some("view-sort-descending-symbolic")
+    );
+    // The menu: a column keeps the direction of the sorted one only when it is that column.
+    WidgetExt::activate_action(window, "history.sort-column", Some(&"errors".to_variant()))
+        .expect("Errors");
+    assert_eq!(
+        view.sort(),
+        Sort {
+            column: Column::Errors,
+            direction: Direction::Ascending
+        }
+    );
+    WidgetExt::activate_action(
+        window,
+        "history.sort-direction",
+        Some(&"descending".to_variant()),
+    )
+    .expect("Descending");
+    let errors: Vec<u64> = view.shown().iter().map(|row| row.errors).collect();
+    assert!(ordered(&errors, false), "{errors:?}");
+    WidgetExt::activate_action(window, "history.sort-column", Some(&"date".to_variant()))
+        .expect("Date");
+    assert_eq!(view.sort(), Sort::default());
+}
+
+/// A record written into `runs/` while the window is open appears; one still live does not, until
+/// it ends in the other process; activating a run opens its page.
+fn the_history_follows_its_records(
+    app: &Application,
+    window: &Window,
+    view: &crate::widgets::HistoryView,
+) {
+    // A record written into runs/ while the window is open appears; one still live does not,
+    // until it ends in the other process.
+    let runs = app.paths().runs.clone();
+    let (_, seeded) = records(app).into_iter().next().expect("a seeded record");
+    let now = u64::try_from(crate::time::now().as_millisecond()).expect("after 1970");
+    end_foreign(foreign_record(
+        &runs,
+        &seeded.info,
+        "Written Elsewhere",
+        now,
+    ));
+    until(
+        Duration::from_secs(10),
+        "the record written elsewhere",
+        || titles(view).contains(&"Written Elsewhere".to_owned()),
+    );
+    let live = foreign_record(&runs, &seeded.info, "Running Elsewhere", now + 1_000);
+    pass(Duration::from_secs(2));
+    assert!(
+        !titles(view).contains(&"Running Elsewhere".to_owned()),
+        "a live run is not listed"
+    );
+    end_foreign(live);
+    until(
+        Duration::from_secs(15),
+        "the run that ended elsewhere",
+        || {
+            view.shown()
+                .iter()
+                .any(|row| row.title == "Running Elsewhere" && row.verdict_word == "Stopped")
+        },
+    );
+    // Activating a run opens its page.
+    view.activate_run(0);
+    until(Duration::from_secs(10), "the result page", || {
+        window.result_page().is_some()
+    });
+    window.show_main_page();
+}
+
+/// "Clear History…" in Preferences: the alert, then the empty state and the toast.
+fn the_history_clears(
+    app: &Application,
+    window: &Window,
+    view: &crate::widgets::HistoryView,
+    sort_button: &gtk::MenuButton,
+) {
+    // A finished run in the Test view whose writer still holds its lease: "Clear History" keeps
+    // it, the Test view still shows it, and the toast says so (rule 49).
+    app.activate_action("demo-state", Some(&State::PASSED.number().to_variant()));
+    let run = app.stress_run().clone();
+    until(Duration::from_secs(60), "the run of state 9 ended", || {
+        app.demo_applied() == Some((Machine::Desktop, State::PASSED))
+            && run.lifecycle() == Lifecycle::Ended
+            && window.test_view().shows_run_completely()
+    });
+    let Some(crate::run::End::Finished { directory, .. }) = run.end() else {
+        panic!("the run's record");
+    };
+    let lease = std::fs::File::open(directory.join("writer.lock")).expect("the writer's lease");
+    lease
+        .lock()
+        .expect("the lease taken, as a writer still saving holds it");
+    window.clear_history();
+    until(Duration::from_secs(5), "the alert", || {
+        window.visible_dialog().is_some()
+    });
+    let alert = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the alert \"Clear the History?\"");
+    alert.emit_by_name::<()>("response", &[&"clear"]);
+    alert.close();
+    until(
+        Duration::from_secs(10),
+        "the history cleared but the run kept",
+        || {
+            window
+                .last_toast()
+                .and_then(|toast| toast.title())
+                .is_some_and(|title| title == "History cleared, except a run still being saved")
+        },
+    );
+    assert!(directory.exists(), "the record kept");
+    assert!(
+        window.test_view().shows_run_completely(),
+        "the Test view still shows the run"
+    );
+    drop(lease);
+    window.show_view("history");
+    until(
+        Duration::from_secs(15),
+        "the kept run listed once saved",
+        || view.shown().len() == 1,
+    );
+    // "Clear History…" in Preferences: the alert, then the empty state and the toast.
+    app.activate_action("preferences", None);
+    let preferences = app.preferences().expect("Preferences");
+    let (_, clear) = preferences.history_rows();
+    clear.emit_by_name::<()>("activated", &[]);
+    until(Duration::from_secs(5), "the alert", || {
+        window.visible_dialog().is_some()
+    });
+    let alert = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the alert \"Clear the History?\"");
+    assert_eq!(alert.heading().as_deref(), Some("Clear the History?"));
+    alert.emit_by_name::<()>("response", &[&"clear"]);
+    alert.close();
+    until(Duration::from_secs(10), "the history cleared", || {
+        view.is_empty()
+            && !sort_button.is_sensitive()
+            && window
+                .last_toast()
+                .and_then(|toast| toast.title())
+                .is_some_and(|title| title == "History cleared")
+    });
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_first_launch_without_runs_lists_a_run_that_ends_elsewhere() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::FIRST_START,
+        ..Args::default()
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let runs = session.paths().runs;
+    match std::fs::remove_dir_all(&runs) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => panic!("{}: {error}", runs.display()),
+    }
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    window.show_view("history");
+    let (view, sort_button) = window.history_view();
+    until(Duration::from_secs(30), "the empty history", || {
+        app.demo_applied() == Some((Machine::Desktop, State::FIRST_START))
+            && app
+                .history()
+                .is_some_and(|history| history.is_loaded() && !history.is_reading())
+            && view.is_empty()
+    });
+    assert!(runs.is_dir(), "runs/ made at start");
+    assert!(!sort_button.is_sensitive());
+    let info: engine::record::RunInfo = serde_json::from_str(
+        &std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("engine/tests/testdata/records/m3-harness/run.json"),
+        )
+        .expect("the M3 record"),
+    )
+    .expect("its run.json");
+    let now = u64::try_from(crate::time::now().as_millisecond()).expect("after 1970");
+    let live = foreign_record(&runs, &info, "Running Elsewhere", now);
+    pass(Duration::from_secs(2));
+    assert!(view.is_empty(), "a live run is not listed");
+    end_foreign(live);
+    until(
+        Duration::from_secs(15),
+        "the run that ended elsewhere",
+        || {
+            view.shown()
+                .iter()
+                .any(|row| row.title == "Running Elsewhere" && row.verdict_word == "Stopped")
+        },
+    );
+    assert!(sort_button.is_sensitive());
+    window.destroy();
+}
+
 /// The records in the demo's history, loaded: each must load.
 fn records(app: &Application) -> Vec<(std::path::PathBuf, engine::record::Loaded)> {
     std::fs::read_dir(&app.paths().runs)
@@ -1523,6 +1888,16 @@ fn the_graph_follows_its_view_and_draws_in_time() {
     assert!(graph.reads_out());
     shoot(&window, "graph-a-done");
     graph.point_at(None);
+    // The history lists the run once its writer let go of the record, and the Test view follows.
+    let history = app.history().expect("the history");
+    until(Duration::from_secs(15), "the run in the history", || {
+        !history.is_reading()
+            && matches!(
+                run.end(),
+                Some(crate::run::End::Finished { directory, .. })
+                    if history.listed().iter().any(|entry| entry.directory == directory)
+            )
+    });
     // Nothing changes: no frame is drawn.
     pass(Duration::from_millis(500));
     let paints = Rc::new(Cell::new(0_u32));
@@ -2150,7 +2525,12 @@ fn a_freeze_shows_the_card_of_the_run(app: &Application, window: &Window) {
                 .and_then(|toast| toast.title())
                 .is_some_and(|title| title == super::simulate::FROZEN)
     });
-    assert!(window.test_view().shows_interrupted());
+    // The history reads the record again once its writer let go of it (rule 46: the card).
+    until(
+        Duration::from_secs(10),
+        "the card of the interrupted run",
+        || window.test_view().shows_interrupted(),
+    );
     // "Open Result": the run's page, interrupted, and the card dismissed (rule 46).
     WidgetExt::activate_action(&window.test_view(), "test.open-interrupted", None)
         .expect("Open Result");

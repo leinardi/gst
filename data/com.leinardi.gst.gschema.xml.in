@@ -51,6 +51,27 @@
       <summary>When an error is found</summary>
       <description>Whether a run continues to find every failing core, or stops at the first error.</description>
     </key>
+    <key name="keep-runs" type="s">
+      <choices>
+        <choice value="forever"/>
+        <choice value="year"/>
+        <choice value="3-months"/>
+        <choice value="month"/>
+      </choices>
+      <default>"forever"</default>
+      <summary>Keep runs</summary>
+      <description>How long a run is kept in the history; older runs are deleted at start, except the newest of each test or sequence.</description>
+    </key>
+    <key name="include-serial-numbers" type="b">
+      <default>false</default>
+      <summary>Include serial numbers</summary>
+      <description>Whether a copied or saved result includes the serial numbers of the memory modules.</description>
+    </key>
+    <key name="include-host-name" type="b">
+      <default>false</default>
+      <summary>Include the host name</summary>
+      <description>Whether a copied or saved result includes the machine's host name.</description>
+    </key>
     <key name="dismissed-interrupted-run" type="s">
       <default>""</default>
       <summary>Dismissed interrupted run</summary>

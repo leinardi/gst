@@ -2,7 +2,7 @@ using Gtk 4.0;
 using Adw 1;
 // Adapted from GX52's data/resources/ui/preferences-dialog.blp (same author and licence) at 3ff21b7.
 // The Preferences dialog (ui.md, "Preferences dialog"). The pages and groups of later milestones
-// (History, Sharing Results, Background, Notifications) come with them. The temperature stop and the
+// (Background, Notifications) come with them. The temperature stop and the
 // "Derived Power" row follow the machine (preferences_dialog.rs).
 template $StressPreferencesDialog: Adw.PreferencesDialog {
   Adw.PreferencesPage {
@@ -85,6 +85,44 @@ template $StressPreferencesDialog: Adw.PreferencesDialog {
     name: "data";
     title: _("Data");
     icon-name: "document-open-recent-symbolic";
+
+    Adw.PreferencesGroup {
+      title: _("History");
+
+      Adw.ComboRow keep_runs {
+        title: _("Keep Runs");
+        // In the order of settings::keep_choices.
+        model: StringList {
+          strings [
+            _("Forever"),
+            _("For a year"),
+            _("For 3 months"),
+            _("For a month"),
+          ]
+        };
+      }
+
+      Adw.ButtonRow clear_history {
+        title: _("Clear History…");
+
+        styles [
+          "destructive-action",
+        ]
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Sharing Results");
+      description: _("What a copied or saved result includes.");
+
+      Adw.SwitchRow include_serial_numbers {
+        title: _("Include Serial Numbers");
+      }
+
+      Adw.SwitchRow include_host_name {
+        title: _("Include the Host Name");
+      }
+    }
 
     Adw.PreferencesGroup {
       title: _("Sensors");

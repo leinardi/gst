@@ -197,6 +197,7 @@ impl Application {
                 match seeded {
                     Ok(Ok(None)) => {}
                     Ok(Ok(Some((root, player)))) => {
+                        app.reread_history();
                         if let Some(conditions) = app.conditions() {
                             conditions.set_source(Arc::new(MachineSource::demo(
                                 root,

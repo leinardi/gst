@@ -68,6 +68,10 @@ mod imp {
         #[template_child]
         pub hardware_view: TemplateChild<HardwareView>,
         #[template_child]
+        pub history_view: TemplateChild<crate::widgets::HistoryView>,
+        #[template_child]
+        pub sort_button: TemplateChild<gtk::MenuButton>,
+        #[template_child]
         pub copy_hardware: TemplateChild<gtk::Button>,
         /// The handlers on the application's run.
         pub run_handlers: std::cell::RefCell<
@@ -96,6 +100,7 @@ mod imp {
             TestView::ensure_type();
             SensorsView::ensure_type();
             HardwareView::ensure_type();
+            crate::widgets::HistoryView::ensure_type();
             klass.bind_template();
             klass.install_action("win.copy-hardware", None, |window, _, _| {
                 // Rule 7: no shortcut acts while a dialog is open.
@@ -265,6 +270,8 @@ impl Window {
         window.imp().test_view.bind(app);
         window.imp().sensors_view.bind(app);
         window.imp().hardware_view.bind(app);
+        window.imp().history_view.bind(app);
+        window.follow_history_view();
         window.follow_run(app);
         // The demo mode's review controls lead the primary menu. Here and not in constructed():
         // GtkWindow:application is set only after construction.
@@ -491,6 +498,90 @@ impl Window {
         (imp.hardware_view.get(), imp.copy_hardware.get())
     }
 
+    /// Shows the History view's sort menu on that view, insensitive while the history is empty,
+    /// with the icon of its direction (ui.md, "Sorting").
+    fn follow_history_view(&self) {
+        let imp = self.imp();
+        let view = imp.history_view.get();
+        self.insert_action_group("history", Some(&view.actions()));
+        imp.sort_button.set_menu_model(Some(&view.sort_menu()));
+        let update = clone!(
+            #[weak(rename_to = window)]
+            self,
+            move || {
+                let imp = window.imp();
+                let view = &imp.history_view;
+                imp.sort_button
+                    .set_visible(imp.stack.visible_child_name().as_deref() == Some(VIEWS[3]));
+                imp.sort_button.set_sensitive(!view.is_empty());
+                imp.sort_button.set_icon_name(if view.is_ascending() {
+                    "view-sort-ascending-symbolic"
+                } else {
+                    "view-sort-descending-symbolic"
+                });
+            }
+        );
+        let on_view = update.clone();
+        imp.stack
+            .connect_visible_child_name_notify(move |_| on_view());
+        let on_empty = update.clone();
+        view.connect_notify_local(Some("empty"), move |_, _| on_empty());
+        let on_direction = update.clone();
+        view.connect_notify_local(Some("ascending"), move |_, _| on_direction());
+        update();
+    }
+
+    /// "Clear History…": the alert, then every record deleted off the main thread, the Test view
+    /// cleared of a finished run whose record went (rule 49), the main page and the toast; a run
+    /// still being saved is kept, and the toast says so (ui.md, "Page \"Data\"").
+    pub(crate) fn clear_history(&self) {
+        use crate::words::history as words;
+        let alert =
+            adw::AlertDialog::new(Some(&words::clear_heading()), Some(&words::clear_body()));
+        alert.add_responses(&[
+            ("cancel", &gettextrs::gettext("Cancel")),
+            ("clear", &words::clear_response()),
+        ]);
+        alert.set_response_appearance("clear", adw::ResponseAppearance::Destructive);
+        alert.set_default_response(Some("cancel"));
+        alert.set_close_response("cancel");
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = window)]
+            self,
+            async move {
+                if alert.choose_future(Some(&window)).await != "clear" {
+                    return;
+                }
+                let Some(app) = window.application().and_downcast::<Application>() else {
+                    return;
+                };
+                let runs = app.paths().runs.clone();
+                let Ok(cleared) = gio::spawn_blocking(move || crate::history::clear(&runs)).await
+                else {
+                    tracing::error!("Clearing the history panicked");
+                    window.toast(&words::not_cleared());
+                    return;
+                };
+                app.reread_history();
+                window.imp().test_view.forget_records(&cleared.removed);
+                window.show_main_page();
+                let toast = match (cleared.removed.is_empty(), cleared.failed) {
+                    (_, 0) => words::cleared(cleared.kept),
+                    (true, _) => words::not_cleared(),
+                    (false, _) => words::partly_cleared(),
+                };
+                window.toast(&toast);
+            }
+        ));
+    }
+
+    /// The History view (the checks).
+    #[cfg(test)]
+    pub(crate) fn history_view(&self) -> (crate::widgets::HistoryView, gtk::MenuButton) {
+        let imp = self.imp();
+        (imp.history_view.get(), imp.sort_button.get())
+    }
+
     /// Shows the Sensors view's header buttons on that view of a machine with sensors, and
     /// follows "Show Hidden Sensors" in the toggle's icon and tooltip.
     fn follow_sensors_view(&self) {
@@ -637,7 +728,7 @@ impl Window {
     }
 
     /// Selects the view named `view` and returns to the main page (Alt+1 to Alt+4).
-    fn show_view(&self, view: &str) {
+    pub(crate) fn show_view(&self, view: &str) {
         if self.dialog_open() || !VIEWS.contains(&view) {
             return;
         }

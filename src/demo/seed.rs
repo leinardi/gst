@@ -350,8 +350,9 @@ fn write_run(
             .saved
             .map_err(|error| io::Error::other(error.to_string()))?;
     }
-    // The writer's thread holds the live lock until it ends, just after the recorder's end; until
-    // then a scan would take the record for a running one.
+    // The writer's thread holds the live lock and its lease until it ends, just after the
+    // recorder's end; until then a scan would take the record for a running one, or one still
+    // being saved.
     wait_unlocked(&directory);
     Ok(())
 }
@@ -445,7 +446,8 @@ fn wait_unlocked(directory: &Path) {
         if !matches!(
             record::load(directory).map(|loaded| loaded.status),
             Ok(Status::Live)
-        ) {
+        ) && !record::is_writing(directory)
+        {
             return;
         }
         thread::sleep(Duration::from_millis(10));

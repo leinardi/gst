@@ -269,6 +269,7 @@ impl ResultPage {
                 let deleted = gio::spawn_blocking(move || record::delete(&runs, &name)).await;
                 match deleted {
                     Ok(Ok(Deleted::Removed | Deleted::Gone)) => {
+                        app.reread_history();
                         window.test_view().forget_record(&directory);
                         window.show_main_page();
                         window.toast(&words::deleted());

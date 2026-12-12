@@ -3519,7 +3519,11 @@ not carry it. Its menu has three sections (Main 2392-2397, 2404):
 
 The fourth view of the view switcher, titled "History" with the icon `document-open-recent`. It
 lists every finished run, including the run that has just ended and still shows in the Test view. A
-run enters the list when it ends, never while it runs. (Main 199-222, 2042-2056, 2172)
+run enters the list when it ends, never while it runs. (Main 199-222, 2042-2056, 2172) The list
+follows the history without a restart: a run that ends in this window or in another process (`gst
+run`) appears with its verdict once its record is saved, even when its result is saved late, and it
+is never listed as interrupted meanwhile; a record written or removed while the window is open
+appears or goes.
 
 #### Header bar and banner
 
@@ -3537,8 +3541,7 @@ When there is no run, the view shows only an AdwStatusPage with the icon `docume
 title "No Runs Yet" and the description "Every test you run is kept here with its full result:
 errors, graphs, events and the hardware it ran on." This is the case at the first start (preset 1),
 after "Clear History…" and after the last result is deleted. (Main 201-203, 2053, 2114) The
-application shows it from before M6b, once the history is read and holds no run; with runs, the
-view stays empty until M6b builds it.
+application shows it once the history is read and holds no run.
 
 #### Caption and retention
 
@@ -4060,8 +4063,11 @@ fault."
   History" (destructive). On confirmation every run of the machine is removed, the Test view is
   cleared if it shows a finished run, the card for an interrupted run goes away, the navigation
   returns to the main page, and the toast "History cleared" appears; there is no undo. A running
-  test
-  is not touched. (Main 2466, 2337)
+  test is not touched. A run whose record is still being saved is kept, and the Test view still
+  shows it; the toast then reads "History cleared, except a run still being saved"
+  ("History cleared, except <n> runs still being saved" for several). When a record cannot be
+  deleted (a file system error), the toast reads "Part of the history could not be cleared", or
+  "The history could not be cleared" when nothing could be. (Main 2466, 2337)
 
 **Group "Sharing Results"**, description "What a copied or saved result includes."
 
