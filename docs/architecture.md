@@ -676,24 +676,36 @@ every addition is optional.
   throttling, checkpoints) are kept up to 4096 and errors up to 1000 (`ERROR_CAP`), past which
   they are dropped and counted; starts, stops, aborts, ends and the verdict are never dropped, so
   a writer that recovers still writes the run's end and its errors before `result.json`.
-- **What the journal keeps**: one `Line` per line, an event or a checkpoint, each with `format` 1
-  in the files around it. No sample (they go to `samples.csv`), no verified report (each step's
-  self-tests per CPU are one `SelfTests` line before its `Finished`), and of the memory worker's
-  progress only the latest, at each checkpoint and before the run's end. Errors,
+- **What the journal keeps**: one `Line` per line, an event, a checkpoint or each CPU's last
+  values, each with `format` 1 in the files around it, and its `seq`: everything the recorder
+  takes that becomes a line, of the journal or of `samples.csv`, gets the next number of one
+  counter as it is taken, before it reaches the writer, so a past run's events and samples can be
+  put back in the order they came in, and a number missing is an item dropped. No sample (they go
+  to `samples.csv`), no verified report (each step's self-tests per CPU are one `SelfTests` line
+  before its `Finished`), and of the memory worker's progress only the latest, at each checkpoint
+  and before the run's end. Errors,
   stops, aborts and ends are synced (`fdatasync`) as they are written, so an error survives a
   reset once its line is written: the window is the time the writer takes to reach it, a few
   milliseconds unless it is behind. A checkpoint every 10 s (`CHECKPOINT`), synced too, carries
   the last values (`lastValues` of ui.md: the package temperature, the clock of the running turn's
   CPUs or the mean clock, the first voltage labelled "Core", and `pinned`, the values of the first
   two of the run's pinned sensors that are neither a package sensor nor the derived power, absent
-  in older records); `samples.csv` (the seconds into the run, the mean clock, then every
-  temperature and power channel of the first sample by identity, a second channel of one identity
-  marked `#2` and on, then each pinned sensor of another kind and the derived power,
-  `gst/derived/power1`; the run's pins and its measured power have one column each, by identity,
-  with a value only while the identity names one channel) is flushed every 10 lines and never
-  synced. A failure to write it is logged and does not hold up `result.json`.
-  Eight simulated hours on 32 CPUs, with a restart of each CPU every minute, write a journal of
-  2.4 MB and samples of 2.6 MB.
+  in older records). Before each step's `Finished` a `latest` line keeps each CPU's last clock
+  and load (`Latest`), which only the end of a run shows (the CPU map): a per-CPU column on every
+  sample would not keep eight hours on 32 CPUs within a few megabytes. `samples.csv`
+  (`SAMPLES_HEADER`: the seconds into the run, the mean clock, the time on the run's clock in ms,
+  `seq`, the highest clock, the mean clocks of the performance and of the efficiency cores of a
+  processor with two kinds, and the throttle events and time counted since the run's first reading;
+  then every channel of the first sample by identity, a second channel of one identity marked `#2`
+  and on, then each pinned sensor of another kind and the derived power, `gst/derived/power1`;
+  the run's pins and its measured power have one column each, by identity, with a value only
+  while the identity names one channel) is flushed every 10 lines and never synced. A record
+  before M6b has only the seconds, the mean clock and the temperature and power channels. A
+  failure to write it is logged and does not hold up `result.json`. Each line is a `Row`, made
+  by a `SampleReader`: the same type the window's reducer takes from a live sample, so a past run
+  reduces to what its live run showed.
+  Eight simulated hours on 32 CPUs, with a restart of each CPU every minute, write a journal under
+  3 MB and samples under 5 MB (`eight_hours_on_32_cpus_stay_a_few_megabytes`).
 - **Durability at the start**: before any engine runs the record is built where no listing
   looks, in `runs/.creating-<name>`, under `runs/.history.lock` held shared: `live.lock` and
   `writer.lock` are created and locked at once, then `run.json`, `private.json`, an empty
@@ -723,7 +735,10 @@ every addition is optional.
   terminal lines are written before it and nothing after it. `finish` returns, beside the outcome,
   a `WriterDone` that resolves when the writer thread has exited: at once after a save within the
   bound, and after the late publication otherwise. `result.json` goes to a temporary
-  file, synced, renamed, and the directory synced.
+  file, synced, renamed, and the directory synced. It holds, beside the verdict, the counts of the
+  samples and journal lines dropped (`dropped`) and the cooling result of a run whose last step is
+  a Cooling test (`cooling`, from the session's own `LastStepCooling`), both absent in older
+  records.
 - **Loading** (`record::load`): a record whose `live.lock` is held is live. Otherwise
   `result.json`, when present and parseable, is authoritative; else the valid prefix of the
   journal is, replayed: a line without its newline, or that does not parse, ends the prefix and is
@@ -743,6 +758,17 @@ every addition is optional.
   Interrupted, or Failed "then interrupted" after an error (rule 47), with the time and the step
   and turn of that line. This is also what a failed save leaves: History shows the record as its
   files prove it, and a journal that reached the run's end replays to the verdict itself.
+- **A past run** (`run::replay`, the result page): its journal's events, its samples and each
+  step's last CPU values go through the reducer a live run uses, in the order of their numbers (a
+  record before M6b by time, a sample after the events of its second), and `result.json`
+  outweighs them: the verdict, its reason, the error counts, the duration and the cooling result
+  are its (`RunState::conclude`). A record without it ends as interrupted where its journal ends.
+  The run is planned again from its `definition` on its own snapshot, with the record's safety,
+  sensors and engine versions (rule 4; `run.json` keeps the engines' versions since M6b). A
+  record that dropped samples or lines (its counts, or a gap in the numbers), or whose samples end
+  early, carries a note, as does one whose journal stops making sense. Every scripted run of the
+  demo that ends replays to the live view exactly; a frozen one keeps its verdict and log, without
+  the samples not yet written and each CPU's last values.
 - **The history** (`record::list`, `delete`, `retain`): `list` gives every record newest
   first with a `Summary` (live, ended or without a result; the outcome with an aborted run's
   reason and the duration; the errors counted; the steps). A record with `result.json` costs two
