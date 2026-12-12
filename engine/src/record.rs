@@ -26,12 +26,14 @@
 //! the next number of one counter (`seq`) as it is taken, so a past run's events and samples can
 //! be put back in the order they came in; a number missing is an item that was dropped.
 
+mod export;
 mod history;
 mod private;
 mod read;
 mod row;
 
 pub use self::{
+    export::{Privacy, export},
     history::{
         DeleteError, Deleted, Entry, Keep, Standing, Summary, delete, is_run_name, is_writing,
         list, retain,

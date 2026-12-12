@@ -1045,3 +1045,96 @@ fn the_origin_is_kept_and_an_older_record_has_none() {
     let back: RunInfo = serde_json::from_value(older).expect("an older record loads");
     assert_eq!(back.origin, None);
 }
+
+#[test]
+fn the_export_is_the_record_with_only_the_private_values_allowed() {
+    let bench = Bench::new();
+    let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, None);
+    let private = engine::record::RunPrivate {
+        format: FORMAT,
+        host_name: Some("export-host".to_owned()),
+        modules: vec![engine::record::ModuleSerial {
+            slot: Some("DIMM_A1".to_owned()),
+            serial: Some("SERIAL-0001".to_owned()),
+        }],
+    };
+    let mut recorder = Recorder::create(&bench.path("runs"), &info, &private).must();
+    let event = |second: u64, kind| RunEvent {
+        generation: 1,
+        at: Duration::from_secs(second),
+        kind,
+    };
+    recorder.record(&event(0, EventKind::Started));
+    for second in 1..=3 {
+        recorder.record(&event(
+            second,
+            EventKind::Sample(Box::new(sample(70_000, 1, 2))),
+        ));
+    }
+    recorder.record(&event(4, EventKind::Finished));
+    let directory = recorder.directory().to_path_buf();
+    recorder.finish(record::SAVE_BOUND).saved.must();
+    let read = |name: &str| -> serde_json::Value {
+        serde_json::from_slice(&fs::read(directory.join(name)).must()).must()
+    };
+    let journal: Vec<serde_json::Value> = fs::read_to_string(directory.join(JOURNAL))
+        .must()
+        .lines()
+        .map(|line| serde_json::from_str(line).must())
+        .collect();
+    let samples = fs::read_to_string(directory.join(SAMPLES)).must();
+    for (privacy, host, serial) in [
+        (record::Privacy::default(), false, false),
+        (
+            record::Privacy {
+                serial_numbers: true,
+                host_name: false,
+            },
+            false,
+            true,
+        ),
+        (
+            record::Privacy {
+                serial_numbers: false,
+                host_name: true,
+            },
+            true,
+            false,
+        ),
+    ] {
+        let bytes = record::export(&directory, privacy).must();
+        let text = String::from_utf8(bytes.clone()).must();
+        assert_eq!(text.contains("export-host"), host, "{privacy:?}");
+        assert_eq!(text.contains("SERIAL-0001"), serial, "{privacy:?}");
+        let exported: serde_json::Value = serde_json::from_slice(&bytes).must();
+        assert_eq!(exported["format"], 1);
+        assert_eq!(exported["run"], read(record::RUN));
+        assert_eq!(exported["result"], read(RESULT));
+        assert_eq!(
+            exported["journal"],
+            serde_json::Value::Array(journal.clone())
+        );
+        assert_eq!(exported["samples"], samples.as_str());
+        assert_eq!(
+            exported["private"]
+                .as_object()
+                .must()
+                .keys()
+                .cloned()
+                .collect::<Vec<_>>(),
+            [serial.then_some("modules"), host.then_some("host_name")]
+                .into_iter()
+                .flatten()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .map(str::to_owned)
+                .collect::<Vec<_>>(),
+        );
+    }
+    // A record without its result exports a null one.
+    fs::remove_file(directory.join(RESULT)).must();
+    let exported: serde_json::Value =
+        serde_json::from_slice(&record::export(&directory, record::Privacy::default()).must())
+            .must();
+    assert_eq!(exported["result"], serde_json::Value::Null);
+}
