@@ -367,3 +367,120 @@ fn a_sequence_s_target_names_it_again() {
     assert_eq!(SequenceId::from_target("file:"), None);
     assert_eq!(SequenceId::from_target("other"), None);
 }
+
+fn facts_with(machine: Machine, engines: &[Engine]) -> Facts {
+    Facts {
+        inventory: Inventory::with(Path::new("/app/libexec"), engines.iter().copied()),
+        ..facts(machine)
+    }
+}
+
+fn model_of(facts: &Facts) -> Model {
+    build(
+        facts,
+        &HistoryIndex::default(),
+        &[],
+        &now(),
+        TemperatureUnit::Celsius,
+        &SensorSettings::default(),
+    )
+}
+
+#[test]
+fn while_the_machine_is_read_every_row_waits_and_the_quick_check_cannot_start() {
+    // ui.md, "Loading": the rows are in place with their summaries, waiting.
+    let model = checking(
+        &HistoryIndex::default(),
+        &[],
+        &now(),
+        TemperatureUnit::Celsius,
+        &SensorSettings::default(),
+    );
+    assert!(model.checking);
+    assert!(model.no_runs, "no history: the first start");
+    assert!(model.tests.iter().all(|row| row.checking && !row.available));
+    assert_eq!(
+        model.tests[0].subtitle,
+        "Every logical CPU at once: the most load and heat. A result per logical CPU."
+    );
+    assert_eq!(
+        model
+            .sequences
+            .iter()
+            .map(|row| (row.name.as_str(), row.subtitle.as_str(), row.checking))
+            .collect::<Vec<_>>(),
+        [
+            ("Quick Check", "Built in · All Cores, Memory", true),
+            (
+                "Overnight",
+                "Built in · All Cores, Core by Core, Memory, Processor and Memory",
+                true
+            ),
+        ]
+    );
+    assert!(!model.quick_check.startable);
+    assert_eq!(
+        model.quick_check.caption.as_deref(),
+        Some("Checking this machine and its test engines…")
+    );
+    assert!(!model.quick_check.text.contains("About"), "no length yet");
+    let read = model_of(&facts(Machine::Desktop));
+    assert!(!read.checking && read.quick_check.startable);
+    assert!(read.tests.iter().all(|row| !row.checking));
+    assert!(read.sequences.iter().all(|row| !row.checking));
+}
+
+#[test]
+fn without_any_engine_the_view_lists_the_engines_instead_of_the_tests() {
+    // ui.md, "No test engine".
+    let model = model_of(&facts_with(Machine::Desktop, &[]));
+    let page = model.no_engines.expect("the page of no engine");
+    assert!(
+        page.description
+            .contains("none of them was found in /app/libexec."),
+        "{}",
+        page.description
+    );
+    let mut expected = vec![(
+        "Mlucas".to_owned(),
+        "Not installed · runs All Cores, Core by Core, Cooling, Processor and Memory".to_owned(),
+    )];
+    if cfg!(target_arch = "x86_64") {
+        expected.push((
+            "OpenDCDiag".to_owned(),
+            "Not installed · runs Processor Diagnostic".to_owned(),
+        ));
+    }
+    expected.push((
+        "GST memory engine".to_owned(),
+        "Not installed · runs Memory, Processor and Memory".to_owned(),
+    ));
+    assert_eq!(page.engines, expected);
+    assert!(!model.quick_check.startable);
+    assert!(
+        model_of(&facts_with(Machine::Desktop, &[Engine::Ramtest]))
+            .no_engines
+            .is_none(),
+        "one engine is enough for the tests"
+    );
+}
+
+#[test]
+fn the_quick_check_says_which_step_it_skips_and_why() {
+    let model = model_of(&facts_with(
+        Machine::Desktop,
+        &[Engine::Mlucas(machine::features::MlucasBuild::Avx2)],
+    ));
+    assert!(model.no_engines.is_none());
+    assert!(model.quick_check.startable);
+    assert_eq!(
+        model.quick_check.caption.as_deref(),
+        Some("The quick check skips Memory. The GST memory engine is not installed.")
+    );
+    let model = model_of(&facts_with(Machine::Desktop, &[Engine::OpenDcDiag]));
+    assert!(!model.quick_check.startable, "neither step can run");
+    assert_eq!(
+        model.quick_check.caption.as_deref(),
+        Some("Not available on this machine. The Mlucas engine is not installed.")
+    );
+}

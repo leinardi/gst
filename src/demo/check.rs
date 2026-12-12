@@ -417,6 +417,8 @@ fn the_sensors_view_pins_hides_renames_and_resets(app: &Application, window: &Wi
     // The groups, for the hands-on check.
     let scrolled = view
         .child()
+        .and_downcast::<gtk::Stack>()
+        .and_then(|pages| pages.child_by_name("content"))
         .and_downcast::<gtk::ScrolledWindow>()
         .expect("the view scrolls");
     scrolled.vadjustment().set_value(1250.0);

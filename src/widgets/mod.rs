@@ -16,6 +16,7 @@
 //! The views and cards of the window, each a widget of its own with its own template.
 
 mod bit_histogram;
+mod busy_button;
 mod card_part;
 mod cooling_card;
 mod cpu_chooser;
@@ -42,6 +43,7 @@ mod temperature_bar;
 mod test_view;
 
 pub(crate) use bit_histogram::BitHistogram;
+pub(crate) use busy_button::{BusyButton, spin_while_animated};
 pub(crate) use cooling_card::CoolingCard;
 pub(crate) use cpu_chooser::CpuChooser;
 pub(crate) use cpu_map::CpuMap;

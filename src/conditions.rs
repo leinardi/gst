@@ -219,7 +219,7 @@ mod imp {
         thread::JoinHandle,
     };
 
-    use gtk::{gio, glib, glib::subclass::Signal, subclass::prelude::*};
+    use gtk::{gio, glib, glib::subclass::Signal, prelude::*, subclass::prelude::*};
     use machine::sampler::{Gate, Sampler};
 
     use super::{LoadWindow, Tickets};
@@ -251,6 +251,10 @@ mod imp {
         /// Open while the Sensors view is shown: the clocks and the counters, which only its
         /// Processor card shows, are read behind it.
         pub(super) detail: Gate,
+        /// The machine's facts, read once a machine and shared by the views.
+        pub(super) reads: Arc<crate::machine_reads::MachineReads>,
+        /// "derived-power-pending": the Derived Power dialog waits for the machine to be read.
+        pub(super) derived_pending: Cell<bool>,
     }
 
     #[glib::object_subclass]
@@ -268,6 +272,24 @@ mod imp {
                 ]
             });
             SIGNALS.as_ref()
+        }
+
+        fn properties() -> &'static [glib::ParamSpec] {
+            static PROPERTIES: LazyLock<Vec<glib::ParamSpec>> = LazyLock::new(|| {
+                vec![
+                    glib::ParamSpecBoolean::builder("derived-power-pending")
+                        .read_only()
+                        .build(),
+                ]
+            });
+            PROPERTIES.as_ref()
+        }
+
+        fn property(&self, _id: usize, pspec: &glib::ParamSpec) -> glib::Value {
+            match pspec.name() {
+                "derived-power-pending" => self.derived_pending.get().to_value(),
+                _ => glib::Value::from_type(pspec.value_type()),
+            }
         }
 
         fn dispose(&self) {
@@ -288,6 +310,31 @@ impl Conditions {
         let conditions: Self = glib::Object::new();
         conditions.imp().source.replace(Some(source));
         conditions
+    }
+
+    /// The machine's facts, read once a machine and shared by the views.
+    pub(crate) fn reads(&self) -> Arc<crate::machine_reads::MachineReads> {
+        Arc::clone(&self.imp().reads)
+    }
+
+    /// Whether the Derived Power dialog waits for the machine to be read: its buttons show a
+    /// spinner meanwhile (ui.md, "Loading").
+    pub(crate) fn derived_power_pending(&self) -> bool {
+        self.imp().derived_pending.get()
+    }
+
+    /// Tells that the Derived Power dialog waits for the machine, or no longer does.
+    pub(crate) fn set_derived_power_pending(&self, pending: bool) {
+        if self.imp().derived_pending.replace(pending) != pending {
+            self.notify("derived-power-pending");
+        }
+    }
+
+    /// Whether sensor samples are coming: the sampler runs, or a demo machine's samples are fed.
+    /// The Sensors view waits for the first one only then.
+    pub(crate) fn samples_expected(&self) -> bool {
+        let imp = self.imp();
+        imp.sampler.borrow().is_some() || imp.demo_feed.borrow().is_some()
     }
 
     /// The machine read now.
@@ -433,6 +480,7 @@ impl Conditions {
             return;
         }
         let source = Arc::clone(source);
+        let reads = self.reads();
         let pair = self.imp().pair.borrow().clone();
         let feeding = glib::spawn_future_local(clone!(
             #[weak(rename_to = conditions)]
@@ -440,7 +488,7 @@ impl Conditions {
             async move {
                 // The pair comes first, so that the derived power has its history too.
                 let Ok((samples, filled)) = gio::spawn_blocking(move || {
-                    let samples = IdleSamples::new(&source.facts().snapshot);
+                    let samples = IdleSamples::new(&reads.snapshot(&source));
                     let mut feed = SensorFeed::new();
                     feed.set_pair(pair.as_ref());
                     demo_feed::fill(&mut feed, &samples);

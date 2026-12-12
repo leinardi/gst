@@ -29,6 +29,7 @@ mod hardware_view_model;
 mod harness;
 mod history_index;
 mod i18n;
+mod machine_reads;
 mod machine_source;
 mod paths;
 mod preferences_model;

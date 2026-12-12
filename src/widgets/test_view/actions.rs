@@ -76,6 +76,9 @@ pub(super) fn install(klass: &mut <super::imp::TestView as ObjectSubclass>::Clas
         },
     );
     klass.install_action("test.new-sequence", None, |view, _, _| view.new_sequence());
+    klass.install_action("test.check-engines", None, |view, _, _| {
+        view.check_engines();
+    });
     klass.install_action(
         "test.duplicate-sequence",
         Some(glib::VariantTy::STRING),

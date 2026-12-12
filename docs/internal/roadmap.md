@@ -1012,6 +1012,12 @@ identifier or host name (the ignored test `no_private_value_of_this_machine_is_i
 without `sudo`. Task 3's cost, measured with `perf stat` on 2026-12-09, is in architecture.md: the
 clocks and counters are read only while the Sensors view is shown.
 
+**Follow-up** on 2026-12-12, from the maintainer's review of the prototype's loading states: views
+filled in late without a sign, and a "Set Up…" seemed to ignore its click. The machine is now read
+once and shared by every view, each view shows that it is being read, the Test view has a page for
+a machine without any test engine, the History view its empty state, and the row "Versions" marks
+a missing engine (ui.md, "Loading" and "No test engine").
+
 ## M6b: History, sharing, the command line and the report
 
 - History: the list, opening a past run, interrupted runs, deleting, retention. The result page

@@ -803,6 +803,16 @@ pub(crate) fn versions(gst: &str, engines: &[String]) -> String {
     parts.join(" · ")
 }
 
+/// An engine that is not installed, in the row "Versions": "Mlucas: not installed".
+pub(crate) fn not_installed(engine: &str) -> String {
+    gettext_f(
+        // Translators: in the row "Versions", an engine GST did not find, as in "Mlucas: not
+        // installed".
+        "{engine}: not installed",
+        &[("engine", engine)],
+    )
+}
+
 /// "Copy as Text".
 pub(crate) fn copy_as_text() -> String {
     gettextrs::gettext("Copy as Text")

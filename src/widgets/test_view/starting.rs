@@ -31,7 +31,7 @@ use gtk::{
     subclass::prelude::*,
 };
 
-use super::{TestView, facts};
+use super::TestView;
 use crate::{
     config, settings,
     start::{self, Prepared, StartInput},
@@ -135,13 +135,16 @@ impl TestView {
             .map(|settings| settings.choice())
             .unwrap_or_default();
         let started_unix_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
-        let cache = std::sync::Arc::clone(&self.imp().facts);
+        let Some(reads) = self.reads() else {
+            self.imp().starting.set(false);
+            return;
+        };
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
             self,
             async move {
                 let prepared = gio::spawn_blocking(move || {
-                    let facts = facts(&cache, &source);
+                    let facts = reads.facts(&source);
                     let conditions = source.gather(source.poll(), &sampled);
                     let safety = preferences.resolve(&facts);
                     let input = match start {

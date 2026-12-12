@@ -159,11 +159,17 @@ impl MachineSource {
         }
     }
 
-    /// Reads the facts. It blocks on file I/O and runs the engines' probes.
+    /// Reads the facts. It blocks on file I/O and looks for the engines.
     pub(crate) fn facts(&self) -> Facts {
+        self.facts_with(self.snapshot())
+    }
+
+    /// The facts of this machine with its `snapshot`, read already: it looks for the engines and
+    /// reads the CPU affinity.
+    pub(crate) fn facts_with(&self, snapshot: Snapshot) -> Facts {
         match self {
-            Self::Live { root, libexec, .. } => Facts {
-                snapshot: Snapshot::read(root),
+            Self::Live { libexec, .. } => Facts {
+                snapshot,
                 inventory: Inventory::probe(libexec),
                 mask: CpuMask::current()
                     .inspect_err(|error| {
@@ -171,8 +177,7 @@ impl MachineSource {
                     })
                     .ok(),
             },
-            Self::Demo { root, .. } => {
-                let snapshot = Snapshot::read(root);
+            Self::Demo { .. } => {
                 let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
                 Facts {
                     snapshot,

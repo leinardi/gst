@@ -21,7 +21,7 @@ use std::cell::RefCell;
 
 use gtk::prelude::*;
 
-use crate::run_view_model::cards::Part;
+use crate::{run_view_model::cards::Part, widgets::BusyButton};
 
 /// The natural width of a value's labels, in characters.
 const MAX_WIDTH_CHARS: i32 = 24;
@@ -35,6 +35,7 @@ pub(crate) struct PartView {
     value: gtk::Label,
     line: gtk::Label,
     button: gtk::Button,
+    busy: BusyButton,
     shown: RefCell<Option<Part>>,
 }
 
@@ -83,6 +84,8 @@ impl PartView {
         root.append(&value);
         root.append(&line);
         root.append(&button);
+        // "Set Up Derived Power…" waits for the machine before its dialog opens.
+        let busy = BusyButton::new(&button);
         Self {
             root,
             label,
@@ -90,6 +93,7 @@ impl PartView {
             value,
             line,
             button,
+            busy,
             shown: RefCell::new(None),
         }
     }
@@ -120,7 +124,7 @@ impl PartView {
         self.line.set_label(&part.line);
         self.line.set_visible(!part.line.is_empty());
         if let Some((label, action)) = &part.button {
-            self.button.set_label(label);
+            self.busy.set_label(label);
             self.button.set_action_name(Some(action));
             self.button.set_visible(true);
         } else {

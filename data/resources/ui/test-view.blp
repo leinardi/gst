@@ -31,6 +31,38 @@ template $StressTestView: Adw.Bin {
               visible: false;
             }
 
+            // Instead of the quick check and the tests when no test engine is installed (ui.md,
+            // "No test engine"); its description and rows are set by the view.
+            Adw.StatusPage no_engines {
+              visible: false;
+              title: _("No Test Engines Installed");
+              icon-name: "application-x-addon-symbolic";
+
+              styles [
+                "compact",
+              ]
+
+              child: Box {
+                orientation: vertical;
+                spacing: 24;
+
+                Button {
+                  label: _("Check Again");
+                  halign: center;
+                  action-name: "test.check-engines";
+
+                  styles [
+                    "pill",
+                    "suggested-action",
+                  ]
+                }
+
+                Adw.PreferencesGroup engines_group {
+                  title: _("Test Engines");
+                }
+              };
+            }
+
             $StressQuickCheckCard quick_check_card {}
 
             Adw.PreferencesGroup tests_group {

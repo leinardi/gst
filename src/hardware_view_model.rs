@@ -19,7 +19,12 @@
 
 use std::collections::BTreeMap;
 
-use engine::{plan::core_ranks, state::CpuState, test::CoreRef};
+use engine::{
+    inventory::{Engine, Inventory},
+    plan::core_ranks,
+    state::CpuState,
+    test::CoreRef,
+};
 use machine::{
     Reading, Snapshot,
     features::{CpuInfo, Diagnostic, X86Cpu},
@@ -73,6 +78,42 @@ pub(crate) struct Input<'input> {
     pub(crate) serials: Serials,
     /// GST's version.
     pub(crate) version: &'input str,
+    /// The engines installed.
+    pub(crate) installed: Installed,
+}
+
+/// Which of the three test engines are installed, for the row "Versions" (ui.md, "Group
+/// \"Machine\" and the versions row").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Installed {
+    /// A build of Mlucas.
+    pub(crate) mlucas: bool,
+    /// OpenDCDiag; counted as installed where it is not built (aarch64), so that it is never
+    /// marked missing there.
+    pub(crate) opendcdiag: bool,
+    /// The memory engine.
+    pub(crate) memory: bool,
+}
+
+impl Installed {
+    /// Every engine installed.
+    #[cfg(test)]
+    pub(crate) const ALL: Self = Self {
+        mlucas: true,
+        opendcdiag: true,
+        memory: true,
+    };
+
+    /// The engines of `inventory`.
+    pub(crate) fn of(inventory: &Inventory) -> Self {
+        Self {
+            mlucas: Engine::ALL
+                .into_iter()
+                .any(|engine| matches!(engine, Engine::Mlucas(_)) && inventory.has(engine)),
+            opendcdiag: inventory.has(Engine::OpenDcDiag) || !cfg!(target_arch = "x86_64"),
+            memory: inventory.has(Engine::Ramtest),
+        }
+    }
 }
 
 /// A value, or the phrase that says why there is none, in the placeholder style.
@@ -1101,15 +1142,35 @@ fn machine(input: &Input<'_>) -> Vec<Row> {
         rows.push(Row::new(Label::Drives, Value::of(drives.join(", "))));
     }
     let versions = kinds::built_versions(input.version);
+    let memory = kinds::memory_engine();
     rows.push(Row::new(
         Label::Versions,
         Value::of(words::versions(
             input.version,
             &[
-                kinds::mlucas_name(&versions),
-                kinds::opendcdiag_name(&versions),
-                kinds::memory_name(&versions),
-            ],
+                (
+                    input.installed.mlucas,
+                    kinds::mlucas_name(&versions),
+                    "Mlucas",
+                ),
+                (
+                    input.installed.opendcdiag,
+                    kinds::opendcdiag_name(&versions),
+                    "OpenDCDiag",
+                ),
+                (
+                    input.installed.memory,
+                    kinds::memory_name(&versions),
+                    memory.as_str(),
+                ),
+            ]
+            .map(|(installed, name, engine)| {
+                if installed {
+                    name
+                } else {
+                    words::not_installed(engine)
+                }
+            }),
         )),
     ));
     rows

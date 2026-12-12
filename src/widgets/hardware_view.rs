@@ -30,6 +30,7 @@ use machine::Snapshot;
 
 use crate::{
     application::Application,
+    conditions::Conditions,
     config,
     hardware_view_model::{
         self as model, Declared, HardwareView as View, Input, Row, Serials, Slots, Tile,
@@ -47,6 +48,8 @@ struct Machine {
     source: Arc<MachineSource>,
     snapshot: Arc<Snapshot>,
     map: Arc<MapFrame>,
+    /// The engines installed, for the row "Versions".
+    installed: model::Installed,
 }
 
 /// The view with every value left out: when it is the same, only the values are set.
@@ -139,6 +142,10 @@ mod imp {
         #[template_child]
         pub(super) show_serials: TemplateChild<adw::SwitchRow>,
         #[template_child]
+        pub(super) pages: TemplateChild<gtk::Stack>,
+        #[template_child]
+        pub(super) loading_spinner: TemplateChild<gtk::Spinner>,
+        #[template_child]
         pub(super) machine: TemplateChild<adw::PreferencesGroup>,
         #[template_child]
         pub(super) copy: TemplateChild<gtk::Button>,
@@ -148,6 +155,8 @@ mod imp {
         pub(super) machine_read: RefCell<Option<Machine>>,
         /// A read of the machine's facts is under way.
         pub(super) reading: Cell<bool>,
+        /// "loading", read-only: the view is shown and waits for the machine's facts.
+        pub(super) loading: Cell<bool>,
         /// The widgets added to the groups, removed when the view is built again.
         pub(super) added: RefCell<Vec<(adw::PreferencesGroup, gtk::Widget)>>,
         /// The rows whose values are set in place, in the order of `value_rows`.
@@ -185,6 +194,9 @@ mod imp {
                         glib::ParamSpecBoolean::builder("narrow")
                             .explicit_notify()
                             .build(),
+                        glib::ParamSpecBoolean::builder("loading")
+                            .read_only()
+                            .build(),
                     ]
                 });
             PROPERTIES.as_ref()
@@ -199,6 +211,7 @@ mod imp {
         fn property(&self, _id: usize, pspec: &glib::ParamSpec) -> glib::Value {
             match pspec.name() {
                 "narrow" => self.narrow.get().to_value(),
+                "loading" => self.loading.get().to_value(),
                 _ => glib::Value::from_type(pspec.value_type()),
             }
         }
@@ -206,6 +219,7 @@ mod imp {
         fn constructed(&self) {
             self.parent_constructed();
             self.structure_map.set_bare();
+            crate::widgets::spin_while_animated(&self.loading_spinner);
             self.obj().set_words();
             // The switch is off at every start and never saved (ui.md, "Group \"Modules\"").
             self.show_serials.connect_active_notify(glib::clone!(
@@ -252,6 +266,17 @@ impl HardwareView {
         if self.imp().narrow.replace(narrow) != narrow {
             self.imp().structure_map.set_narrow(narrow);
             self.notify("narrow");
+        }
+    }
+
+    /// Whether the view is shown and waits for the machine's facts: "Copy as Text" waits too.
+    pub(crate) fn is_loading(&self) -> bool {
+        self.imp().loading.get()
+    }
+
+    fn set_loading(&self, loading: bool) {
+        if self.imp().loading.replace(loading) != loading {
+            self.notify("loading");
         }
     }
 
@@ -341,29 +366,44 @@ impl HardwareView {
             .cloned()
     }
 
-    /// Reads the facts of `source` off the main thread.
-    async fn read(source: Arc<MachineSource>) -> Option<Machine> {
-        let read = Arc::clone(&source);
+    /// The machine of `source` from `snapshot` and `facts`, read already.
+    fn machine_of(
+        source: Arc<MachineSource>,
+        snapshot: Arc<Snapshot>,
+        facts: &crate::machine_source::Facts,
+    ) -> Machine {
+        Machine {
+            source,
+            map: Arc::new(MapFrame::new(&snapshot)),
+            snapshot,
+            installed: model::Installed::of(&facts.inventory),
+        }
+    }
+
+    /// Reads the facts of `source` off the main thread, through the reads the views share.
+    async fn read(conditions: &Conditions, source: Arc<MachineSource>) -> Option<Machine> {
+        let reads = conditions.reads();
         let read = gio::spawn_blocking(move || {
-            let snapshot = read.snapshot();
-            let map = MapFrame::new(&snapshot);
-            (Arc::new(snapshot), Arc::new(map))
+            let snapshot = reads.snapshot(&source);
+            let facts = reads.facts(&source);
+            Self::machine_of(source, snapshot, &facts)
         })
         .await;
-        let Ok((snapshot, map)) = read else {
-            tracing::error!("Reading the machine for the Hardware view panicked");
-            return None;
-        };
-        Some(Machine {
-            source,
-            snapshot,
-            map,
-        })
+        read.inspect_err(|_| tracing::error!("Reading the machine for the Hardware view panicked"))
+            .ok()
     }
 
     /// The machine shown, once its facts are read; a read is started for a new machine.
-    fn machine(&self, source: &Arc<MachineSource>) -> Option<Machine> {
+    fn machine(&self, conditions: &Conditions, source: &Arc<MachineSource>) -> Option<Machine> {
         if let Some(machine) = self.cached(source) {
+            return Some(machine);
+        }
+        let reads = conditions.reads();
+        if let (Some(snapshot), Some(facts)) =
+            (reads.snapshot_read(source), reads.facts_read(source))
+        {
+            let machine = Self::machine_of(Arc::clone(source), snapshot, &facts);
+            self.imp().machine_read.replace(Some(machine.clone()));
             return Some(machine);
         }
         if self.imp().reading.replace(true) {
@@ -373,9 +413,12 @@ impl HardwareView {
         glib::spawn_future_local(clone!(
             #[weak(rename_to = view)]
             self,
+            #[weak]
+            conditions,
             async move {
-                let machine = Self::read(source).await;
+                let machine = Self::read(&conditions, source).await;
                 view.imp().reading.set(false);
+                view.set_loading(false);
                 if let Some(machine) = machine {
                     view.imp().machine_read.replace(Some(machine));
                     view.refresh();
@@ -388,10 +431,12 @@ impl HardwareView {
     /// The text "Copy as Text" copies, of the machine shown now, with the serial numbers only
     /// while this view shows them; none without a machine.
     pub(crate) async fn text(&self) -> Option<String> {
-        let source = self.app()?.conditions()?.source()?;
+        let app = self.app()?;
+        let conditions = app.conditions()?;
+        let source = conditions.source()?;
         let machine = match self.cached(&source) {
             Some(machine) => machine,
-            None => Self::read(source).await?,
+            None => Self::read(conditions, source).await?,
         };
         let view = self.view_of(&machine)?;
         Some(model::text(&view, &machine.map))
@@ -422,6 +467,7 @@ impl HardwareView {
             power_saver: gathered.power_saver,
             serials: self.serials(),
             version: config::VERSION,
+            installed: machine.installed,
         }))
     }
 
@@ -440,13 +486,17 @@ impl HardwareView {
         let Some(source) = conditions.source() else {
             return;
         };
-        let Some(machine) = self.machine(&source) else {
+        let imp = self.imp();
+        let Some(machine) = self.machine(conditions, &source) else {
+            imp.pages.set_visible_child_name("loading");
+            self.set_loading(true);
             return;
         };
+        imp.pages.set_visible_child_name("content");
+        self.set_loading(false);
         let Some(view) = self.view_of(&machine) else {
             return;
         };
-        let imp = self.imp();
         let shape = shape(&view);
         if imp.shape.borrow().as_ref() == Some(&shape) {
             self.update_values(&view);

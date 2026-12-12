@@ -161,6 +161,11 @@ pub(crate) fn opendcdiag_name(versions: &EngineVersions) -> String {
     )
 }
 
+/// The memory engine without its version: "GST memory engine".
+pub(crate) fn memory_engine() -> String {
+    gettextrs::gettext("GST memory engine")
+}
+
 /// The memory engine by its version: "GST memory engine 1.0.0".
 pub(crate) fn memory_name(versions: &EngineVersions) -> String {
     gettext_f(

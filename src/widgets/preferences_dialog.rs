@@ -56,6 +56,10 @@ mod imp {
         #[template_child]
         pub(super) temperature_unit: TemplateChild<adw::ComboRow>,
         #[template_child]
+        pub(super) checking: TemplateChild<adw::ActionRow>,
+        #[template_child]
+        pub(super) checking_spinner: TemplateChild<gtk::Spinner>,
+        #[template_child]
         pub(super) temperature_stop: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub(super) temperature_limit: TemplateChild<adw::SpinRow>,
@@ -66,7 +70,11 @@ mod imp {
         #[template_child]
         pub(super) derived_power: TemplateChild<adw::ActionRow>,
         #[template_child]
+        pub(super) derived_spinner: TemplateChild<gtk::Spinner>,
+        #[template_child]
         pub(super) derived_button: TemplateChild<gtk::Button>,
+        /// The derived power's button, which shows a spinner while its dialog waits.
+        pub(super) derived_busy: OnceCell<crate::widgets::BusyButton>,
         #[template_child]
         pub(super) reset_sensors: TemplateChild<adw::ButtonRow>,
         pub(super) settings: OnceCell<gio::Settings>,
@@ -123,6 +131,11 @@ impl PreferencesDialog {
         imp.app.set(Some(app));
         imp.settings.set(settings.clone()).ok();
         dialog.connect_rows();
+        crate::widgets::spin_while_animated(&imp.checking_spinner);
+        crate::widgets::spin_while_animated(&imp.derived_spinner);
+        imp.derived_busy
+            .set(crate::widgets::BusyButton::new(&imp.derived_button))
+            .ok();
         settings.connect_changed(
             None,
             clone!(
@@ -277,25 +290,39 @@ impl PreferencesDialog {
         self.show_machine();
     }
 
-    /// Reads the machine shown now off the main thread, then shows its rows.
+    /// Reads the machine shown now off the main thread the first time, then shows its rows;
+    /// meanwhile the row "Checking This Machine" stands where the temperature stop will be (ui.md,
+    /// "Loading").
     fn read_machine(&self) {
-        let Some(source) = self.imp().app.upgrade().and_then(|app| {
-            app.conditions()
-                .and_then(crate::conditions::Conditions::source)
-        }) else {
+        let Some(conditions) = self
+            .imp()
+            .app
+            .upgrade()
+            .and_then(|app| app.conditions().cloned())
+        else {
             return;
         };
+        let Some(source) = conditions.source() else {
+            return;
+        };
+        let reads = conditions.reads();
+        if let Some(snapshot) = reads.snapshot_read(&source) {
+            self.imp().machine.replace(Some(Machine { snapshot }));
+            self.show_machine();
+            return;
+        }
+        self.imp().machine.replace(None);
+        self.show_machine();
         glib::spawn_future_local(clone!(
             #[weak(rename_to = dialog)]
             self,
             async move {
-                let Ok(snapshot) = gio::spawn_blocking(move || source.snapshot()).await else {
+                let Ok(snapshot) = gio::spawn_blocking(move || reads.snapshot(&source)).await
+                else {
                     tracing::error!("Reading the machine for Preferences panicked");
                     return;
                 };
-                dialog.imp().machine.replace(Some(Machine {
-                    snapshot: Arc::new(snapshot),
-                }));
+                dialog.imp().machine.replace(Some(Machine { snapshot }));
                 dialog.show_machine();
             }
         ));
@@ -304,7 +331,14 @@ impl PreferencesDialog {
     /// Sets the temperature stop and the "Derived Power" row from the machine and the settings.
     fn show_machine(&self) {
         let imp = self.imp();
-        let Some(machine) = imp.machine.borrow().clone() else {
+        let machine = imp.machine.borrow().clone();
+        imp.checking.set_visible(machine.is_none());
+        imp.derived_spinner.set_visible(machine.is_none());
+        let Some(machine) = machine else {
+            imp.temperature_stop.set_visible(false);
+            imp.temperature_limit.set_visible(false);
+            imp.derived_power.set_subtitle("");
+            imp.derived_button.set_visible(false);
             return;
         };
         let Some(settings) = self.settings() else {
@@ -346,10 +380,12 @@ impl PreferencesDialog {
         );
         imp.derived_power.set_subtitle(&derived.subtitle);
         imp.derived_button.set_visible(derived.button.is_some());
-        imp.derived_button.set_label(&match derived.button {
-            Some(DerivedButton::Change) => words::change(),
-            Some(DerivedButton::SetUp) | None => words::set_up(),
-        });
+        if let Some(busy) = imp.derived_busy.get() {
+            busy.set_label(&match derived.button {
+                Some(DerivedButton::Change) => words::change(),
+                Some(DerivedButton::SetUp) | None => words::set_up(),
+            });
+        }
     }
 
     /// "Reset Names, Hidden Sensors and Pins": at once, with its toast.
