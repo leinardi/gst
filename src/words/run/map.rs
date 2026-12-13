@@ -24,7 +24,7 @@ use engine::state::CpuState;
 
 use super::ghz;
 use crate::{
-    cpu_map::{CoreKind, Thread},
+    cpu_map::{CoreKind, RankMark, Thread},
     i18n::{gettext_f, ngettext_f},
     words::format,
 };
@@ -155,18 +155,31 @@ pub(crate) fn memory_note(threads: u32) -> String {
     )
 }
 
-/// A core's rank in its header: "★236".
-pub(crate) fn rank(rank: u32) -> String {
-    gettext_f("★{rank}", &[("rank", &rank.to_string())])
+/// The glyph of a core's mark before its rank: "★" for the best core of its cache group, "●" for
+/// the second best. A shape, not a word: the tooltip and the note under the map say what it means.
+pub(crate) const fn rank_glyph(mark: RankMark) -> &'static str {
+    match mark {
+        RankMark::Best => "★",
+        RankMark::Second => "●",
+    }
+}
+
+/// The note under a map that shows the ranks.
+pub(crate) fn rank_note() -> String {
+    // Translators: ★ and ● are the marks drawn before a core's rank on the map; keep them.
+    gettextrs::gettext(
+        "★ the best core of its cache group, ● the second best. The numbers are the preference rank, as the system reports it: higher is preferred.",
+    )
 }
 
 /// A core box's tooltip (ui.md 1822 to 1824): "Core 0, performance core, 45.2 °C, preference
-/// 70". The temperature and the rank only when the header shows them.
+/// 70, the best of its cache group". The temperature and the rank only when the header shows them,
+/// the rank with its mark if it has one.
 pub(crate) fn core_tooltip(
     core: u32,
     kind: Option<CoreKind>,
     temperature: Option<&str>,
-    rank: Option<u32>,
+    rank: Option<(u32, Option<RankMark>)>,
 ) -> String {
     let mut tooltip = format::cores(&[core]);
     match kind {
@@ -184,11 +197,19 @@ pub(crate) fn core_tooltip(
             &[("core", &tooltip), ("temperature", temperature)],
         );
     }
-    if let Some(rank) = rank {
-        tooltip = gettext_f(
-            "{core}, preference {rank}",
-            &[("core", &tooltip), ("rank", &rank.to_string())],
-        );
+    if let Some((rank, mark)) = rank {
+        let arguments = [("core", tooltip.as_str()), ("rank", &rank.to_string())];
+        tooltip = match mark {
+            None => gettext_f("{core}, preference {rank}", &arguments),
+            Some(RankMark::Best) => gettext_f(
+                "{core}, preference {rank}, the best of its cache group",
+                &arguments,
+            ),
+            Some(RankMark::Second) => gettext_f(
+                "{core}, preference {rank}, the second best of its cache group",
+                &arguments,
+            ),
+        };
     }
     tooltip
 }
@@ -366,10 +387,24 @@ mod tests {
     #[test]
     fn tooltips_and_values() {
         // ui.md 1788 to 1834.
-        assert_eq!(rank(236), "★236");
+        assert_eq!(rank_glyph(RankMark::Best), "★");
+        assert_eq!(rank_glyph(RankMark::Second), "●");
         assert_eq!(
-            core_tooltip(0, Some(CoreKind::Performance), Some("45.2 °C"), Some(70)),
+            core_tooltip(
+                0,
+                Some(CoreKind::Performance),
+                Some("45.2 °C"),
+                Some((70, None))
+            ),
             "Core 0, performance core, 45.2 °C, preference 70"
+        );
+        assert_eq!(
+            core_tooltip(0, None, None, Some((236, Some(RankMark::Best)))),
+            "Core 0, preference 236, the best of its cache group"
+        );
+        assert_eq!(
+            core_tooltip(1, None, None, Some((231, Some(RankMark::Second)))),
+            "Core 1, preference 231, the second best of its cache group"
         );
         assert_eq!(core_tooltip(3, None, None, None), "Core 3");
         let tip = CellTip {

@@ -18,6 +18,8 @@
 //! choosing logical CPUs or cores" and the Run view's "Structure"). The dialog for choosing logical
 //! CPUs or cores draws it now; M4b's live map draws the same structure with its own cells.
 
+use std::collections::BTreeMap;
+
 use engine::{plan::cores_in_sequence, test::CoreRef};
 use machine::{
     Snapshot,
@@ -119,6 +121,16 @@ pub(crate) enum CoreKind {
     Performance,
     /// An efficiency core, "E".
     Efficiency,
+}
+
+/// A core's mark among the cores of its group, by the system's preference rank: the best and the
+/// second best of a group that shares a cache (ui.md, "Preference rank").
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RankMark {
+    /// The highest rank of its group, "★".
+    Best,
+    /// The second highest, "●".
+    Second,
 }
 
 /// A logical CPU in its core's box.
@@ -264,6 +276,33 @@ impl Layout {
             .iter()
             .flat_map(|package| &package.groups)
             .flat_map(|group| &group.cores)
+    }
+
+    /// The mark of each core of `ranks` that has the best or the second best rank of its group.
+    /// Cores of equal rank share a mark; a group with fewer than two different ranks has none.
+    pub(crate) fn rank_marks(&self, ranks: &BTreeMap<CoreRef, u32>) -> BTreeMap<CoreRef, RankMark> {
+        let mut marks = BTreeMap::new();
+        for group in self.packages.iter().flat_map(|package| &package.groups) {
+            let mut distinct: Vec<u32> = group
+                .cores
+                .iter()
+                .filter_map(|core| ranks.get(&core.core).copied())
+                .collect();
+            distinct.sort_unstable_by_key(|rank| std::cmp::Reverse(*rank));
+            distinct.dedup();
+            let [best, second, ..] = distinct[..] else {
+                continue;
+            };
+            for core in &group.cores {
+                let mark = match ranks.get(&core.core) {
+                    Some(&rank) if rank == best => RankMark::Best,
+                    Some(&rank) if rank == second => RankMark::Second,
+                    _ => continue,
+                };
+                marks.insert(core.core, mark);
+            }
+        }
+        marks
     }
 
     /// The cells, in the order of the map.

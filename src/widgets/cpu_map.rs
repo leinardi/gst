@@ -25,7 +25,7 @@ use gtk::glib::{self, clone, subclass::Signal};
 
 use super::cpu_chooser::{CORES_PER_LINE, CORES_PER_LINE_SMALL, glyph, heading, package_box};
 use crate::{
-    cpu_map::{CoreBox, Group, Layout},
+    cpu_map::{CoreBox, Group, Layout, RankMark},
     run_view_model::map::{CellView, CoreView, MapFrame, MapView},
     words::{
         cpu_map as chooser_words,
@@ -46,6 +46,7 @@ struct CellWidgets {
 #[derive(Debug)]
 struct CoreWidgets {
     container: gtk::Box,
+    mark: gtk::Label,
     rank: gtk::Label,
     temperature: gtk::Label,
     shown: Option<CoreView>,
@@ -344,6 +345,7 @@ impl CpuMap {
                 .rank
                 .set_label(view.rank.as_deref().unwrap_or_default());
             widgets.rank.set_visible(view.rank.is_some());
+            show_mark(&widgets.mark, view.mark.filter(|_| view.rank.is_some()));
             widgets
                 .temperature
                 .set_label(view.temperature.as_deref().unwrap_or_default());
@@ -453,9 +455,14 @@ impl CpuMap {
         if core.cells.len() > 1 {
             container.add_css_class("two-threads");
         }
+        let mark = gtk::Label::builder()
+            .visible(false)
+            .accessible_role(gtk::AccessibleRole::Presentation)
+            .css_classes(["cpu-rank-mark"])
+            .build();
         let rank = gtk::Label::builder()
             .visible(false)
-            .css_classes(["cpu-core-heading", "numeric"])
+            .css_classes(["cpu-rank", "numeric"])
             .build();
         let temperature = gtk::Label::builder()
             .visible(false)
@@ -476,7 +483,10 @@ impl CpuMap {
                         .build(),
                 );
             }
-            line.append(&rank);
+            let ranked = gtk::Box::new(gtk::Orientation::Horizontal, 2);
+            ranked.append(&mark);
+            ranked.append(&rank);
+            line.append(&ranked);
             line.append(&temperature);
             container.append(&line);
         }
@@ -530,6 +540,7 @@ impl CpuMap {
             core.core,
             CoreWidgets {
                 container: container.clone(),
+                mark,
                 rank,
                 temperature,
                 shown: None,
@@ -595,6 +606,19 @@ impl CpuMap {
 const STATES: [&str; 8] = [
     "waiting", "running", "passed", "failed", "skipped", "excluded", "plain", "idle",
 ];
+
+/// Shows a core's rank mark, "★" in the accent colour or "●" dimmed, or hides it.
+fn show_mark(label: &gtk::Label, mark: Option<RankMark>) {
+    label.set_visible(mark.is_some());
+    label.set_label(mark.map(words::rank_glyph).unwrap_or_default());
+    for (class, of) in [("best", RankMark::Best), ("second", RankMark::Second)] {
+        if mark == Some(of) {
+            label.add_css_class(class);
+        } else {
+            label.remove_css_class(class);
+        }
+    }
+}
 
 /// Shows `state` on a cell or a legend's shape: its style and its glyph (ui.md 1838 to 1849).
 fn show_state(cell: &gtk::Widget, glyph: &gtk::Image, state: CpuState) {

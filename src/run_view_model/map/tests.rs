@@ -277,12 +277,50 @@ fn the_ranks_go_to_the_core_header() {
             unit: TemperatureUnit::Celsius,
         },
     );
-    assert_eq!(map.cores[&first].rank.as_deref(), Some("★236"));
+    assert_eq!(map.cores[&first].rank.as_deref(), Some("236"));
+    // One rank in its group: no best and no second best.
+    assert_eq!(map.cores[&first].mark, None);
     assert!(
         map.cores
             .iter()
             .filter(|(core, _)| **core != first)
             .all(|(_, view)| view.rank.is_none())
+    );
+    assert_eq!(map.note, Some(words::rank_note()));
+}
+
+#[test]
+fn the_best_and_second_best_cores_of_a_group_are_marked() {
+    let frame = frame(Machine::Desktop);
+    let state = all_cores(&frame, &[EventKind::Started]);
+    let group: Vec<CoreRef> = frame.layout.packages[0].groups[0]
+        .cores
+        .iter()
+        .map(|core| core.core)
+        .collect();
+    // Two cores share the best rank, one has the second, the rest are lower.
+    let mut ranks: BTreeMap<CoreRef, u32> = group.iter().map(|core| (*core, 166)).collect();
+    ranks.insert(group[0], 236);
+    ranks.insert(group[3], 236);
+    ranks.insert(group[5], 231);
+    let map = map_view(
+        &frame,
+        &MapInput {
+            state: &state,
+            snapshot: &Snapshot::default(),
+            ranks: Some(&ranks),
+            chosen: Value::Clock,
+            unit: TemperatureUnit::Celsius,
+        },
+    );
+    let mark = |index: usize| map.cores[&group[index]].mark;
+    assert_eq!(mark(0), Some(RankMark::Best));
+    assert_eq!(mark(3), Some(RankMark::Best));
+    assert_eq!(mark(5), Some(RankMark::Second));
+    assert_eq!(mark(1), None);
+    assert_eq!(
+        map.cores[&group[0]].tooltip,
+        "Core 0, preference 236, the best of its cache group"
     );
 }
 

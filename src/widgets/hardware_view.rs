@@ -642,7 +642,7 @@ impl HardwareView {
                     imp.slot_tiles.remove_css_class("many");
                 }
                 for tile in tiles {
-                    imp.slot_tiles.append(&tile_widget(tile));
+                    imp.slot_tiles.append(&slot_child(tile));
                 }
                 for module in modules {
                     let expander = adw::ExpanderRow::builder()
@@ -765,6 +765,16 @@ fn set_value(widget: &adw::ActionRow, row: &Row) {
 }
 
 /// A slot's tile: the size, the type, the contacts and the short name.
+/// A slot's tile in the flow box, read-only: neither focused nor activated by a click, since the
+/// tile only shows the slot (its module is the expander row of the same title below).
+fn slot_child(tile: &Tile) -> gtk::FlowBoxChild {
+    gtk::FlowBoxChild::builder()
+        .child(&tile_widget(tile))
+        .focusable(false)
+        .css_classes(["slot-child"])
+        .build()
+}
+
 fn tile_widget(tile: &Tile) -> gtk::Widget {
     let filled = tile.size.is_some();
     let tile_box = gtk::Box::builder()

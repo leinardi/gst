@@ -506,6 +506,10 @@ fn structure(input: &Input<'_>) -> MapView {
     let layout = &input.map.layout;
     let two_kinds = !input.map.efficiency().is_empty();
     let ranks = core_ranks(&input.snapshot.topology).filter(|ranks| !ranks.is_empty());
+    let marks = ranks
+        .as_ref()
+        .map(|ranks| layout.rank_marks(ranks))
+        .unwrap_or_default();
     let cells = layout
         .cells()
         .map(|(core, cell)| {
@@ -530,16 +534,18 @@ fn structure(input: &Input<'_>) -> MapView {
             let rank = ranks
                 .as_ref()
                 .and_then(|ranks| ranks.get(&core.core).copied());
+            let mark = marks.get(&core.core).copied();
             (
                 core.core,
                 CoreView {
                     temperature: None,
-                    rank: rank.map(map_words::rank),
+                    rank: rank.map(|rank| rank.to_string()),
+                    mark,
                     tooltip: map_words::core_tooltip(
                         core.core.core,
                         core.kind.filter(|_| two_kinds),
                         None,
-                        rank,
+                        rank.map(|rank| (rank, mark)),
                     ),
                 },
             )

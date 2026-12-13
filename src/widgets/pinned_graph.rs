@@ -259,8 +259,15 @@ impl PinnedGraph {
             Self::text(snapshot, &title, 0.0, top, &ink);
             let frame_top = top + TITLE_ROW;
             let frame_bottom = frame_top + PLOT;
-            snapshot.append_color(&grid, &graphene::Rect::new(left, frame_top, width, 1.0));
-            snapshot.append_color(&grid, &graphene::Rect::new(left, frame_bottom, width, 1.0));
+            // The frame on its four sides, as the graph of a run draws it.
+            snapshot.append_border(
+                &gsk::RoundedRect::from_rect(
+                    graphene::Rect::new(left, frame_top, width, PLOT + 1.0),
+                    0.0,
+                ),
+                &[1.0; 4],
+                &[grid; 4],
+            );
             match (&panel.note, &panel.scale) {
                 (Some(_), _) | (None, None) => {
                     let note = self.layout(note_or_empty(panel.note.as_deref()), false);

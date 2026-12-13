@@ -143,6 +143,28 @@
   background-color: color-mix(in srgb, var(--window-fg-color) 10%, transparent);
 }
 
+/* A core's preference rank (.gs-rank, .gs-rmark): the number dimmed; before it "★" in the accent
+ * colour on the best core of its cache group and "●" dimmed on the second best. */
+.cpu-rank {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--dimmed-fg-color);
+}
+
+.cpu-rank-mark {
+  font-size: 10px;
+}
+
+.cpu-rank-mark.best {
+  font-size: 11px;
+  color: var(--accent-color);
+}
+
+.cpu-rank-mark.second {
+  font-size: 8px;
+  color: var(--dimmed-fg-color);
+}
+
 /* The legend under the map (.gs-legend). */
 .cpu-legend {
   font-size: 12px;
@@ -485,6 +507,28 @@ row.property.placeholder-value label.subtitle {
   color: var(--dimmed-fg-color);
 }
 
+/* The tables (gst.css 243-256): 14 pixels at both ends of a row, inside the first and the last
+ * cell so the columns keep their widths, 12 between columns (libadwaita's 6 on each side of a
+ * cell), rows at least 46 pixels high and the header row 36. The Sensors view's table, a boxed
+ * list, keeps the same ends below. */
+columnview.padded-table > header > button:first-child,
+columnview.padded-table > listview > row > cell:first-child {
+  padding-left: 14px;
+}
+
+columnview.padded-table > header > button:last-child,
+columnview.padded-table > listview > row > cell:last-child {
+  padding-right: 14px;
+}
+
+columnview.padded-table > header {
+  min-height: 36px;
+}
+
+columnview.padded-table > listview > row {
+  min-height: 46px;
+}
+
 /* "Sensors During the Run": the column view drawn on its card, without a background of its own. */
 .statistics-table {
   background: none;
@@ -497,7 +541,8 @@ row.property.placeholder-value label.subtitle {
 }
 
 .sensors-table .sensor-row {
-  padding: 6px 12px;
+  min-height: 38px;
+  padding: 4px 14px;
 }
 
 .sensors-table .sensor-row.pinned {
@@ -520,6 +565,12 @@ row.property.placeholder-value label.subtitle {
 /* The Hardware view's slots (gst.css 260-267): a filled slot tinted in the accent colour with a
  * solid outline, an empty one dashed and dimmed, the contacts a striped strip; smaller tiles with
  * more than 8 slots. */
+/* The flow box's child of a tile shows nothing of its own: no padding and no focus ring. */
+.slot-tiles > flowboxchild.slot-child {
+  padding: 0;
+  outline: none;
+}
+
 .slot-tile {
   min-width: 72px;
   padding: 10px 6px 8px;

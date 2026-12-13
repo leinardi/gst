@@ -57,6 +57,9 @@ const STRIP: f32 = 30.0;
 const STRIP_GAP: f32 = 12.0;
 /// The panels' heights, temperature, clock and power: wide, then narrow (ui.md 1594).
 const HEIGHTS: [[f32; 3]; 2] = [[140.0, 100.0, 80.0], [100.0, 72.0, 64.0]];
+/// The height of a panel that holds a note in place of lines, "This machine has no temperature
+/// sensor": room for two lines of text, not for a scale.
+const NOTE_HEIGHT: f32 = 44.0;
 /// The narrowest band whose label is laid out.
 const BAND_LABEL: f32 = 18.0;
 /// How near a mark the pointer brings its tooltip.
@@ -429,9 +432,20 @@ impl Graph {
         geometry.bands = y;
         y += BAND_ROW;
         let heights = HEIGHTS[usize::from(imp.narrow.get())];
-        let panels = input.as_ref().map_or(0, |input| input.frame.panels.len());
-        for index in 0..panels {
-            let height = heights.get(index).copied().unwrap_or(heights[2]);
+        let notes: Vec<bool> = input.as_ref().map_or_else(Vec::new, |input| {
+            input
+                .frame
+                .panels
+                .iter()
+                .map(|panel| panel.note.is_some())
+                .collect()
+        });
+        for (index, note) in notes.into_iter().enumerate() {
+            let height = if note {
+                NOTE_HEIGHT
+            } else {
+                heights.get(index).copied().unwrap_or(heights[2])
+            };
             let title = y;
             y += TITLE_ROW;
             geometry.panels.push((title, y, y + height));

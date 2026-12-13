@@ -895,6 +895,7 @@ fn map_view(input: &Input<'_>, sensors: &Sensors) -> MapView {
                     temperature: reading
                         .map(|value| run_words::temperature_short(value, input.unit)),
                     rank: None,
+                    mark: None,
                     tooltip: map_words::core_tooltip(
                         core.core.core,
                         core.kind.filter(|_| two_kinds),

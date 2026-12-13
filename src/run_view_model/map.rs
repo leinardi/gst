@@ -26,7 +26,7 @@ use engine::{
 use machine::sensors::{ChannelKind, SensorId};
 
 use crate::{
-    cpu_map::{self, CoreKind},
+    cpu_map::{self, CoreKind, RankMark},
     run::{Line, Snapshot},
     words::{
         format::TemperatureUnit,
@@ -204,8 +204,11 @@ pub(crate) struct CellView {
 pub(crate) struct CoreView {
     /// The temperature in short form, "45°", when "Temperature" is shown.
     pub(crate) temperature: Option<String>,
-    /// The rank, "★236", in Core by Core with "Preferred cores first".
+    /// The rank, "236", in Core by Core with "Preferred cores first", and on the Hardware view's
+    /// structure where the system ranks the cores.
     pub(crate) rank: Option<String>,
+    /// The rank's mark: the best or the second best core of its cache group.
+    pub(crate) mark: Option<RankMark>,
     /// Its tooltip.
     pub(crate) tooltip: String,
 }
@@ -225,7 +228,7 @@ pub(crate) struct MapView {
     pub(crate) cores: BTreeMap<CoreRef, CoreView>,
     /// The legend's states, in its order; empty: no legend.
     pub(crate) legend: Vec<CpuState>,
-    /// The Memory test's note.
+    /// The note under the map: the Memory test's, or what the marks of the ranks mean.
     pub(crate) note: Option<String>,
 }
 
@@ -307,28 +310,7 @@ pub(crate) fn map_view(frame: &MapFrame, input: &MapInput<'_>) -> MapView {
             ),
         );
     }
-    let cores = layout
-        .cores()
-        .map(|core_box| {
-            let reading = readings.get(&core_box.core);
-            let rank = input
-                .ranks
-                .and_then(|ranks| ranks.get(&core_box.core).copied());
-            let long = reading.map(|millidegrees| temperature(*millidegrees, input.unit));
-            let view = CoreView {
-                temperature: reading
-                    .map(|millidegrees| temperature_short(*millidegrees, input.unit)),
-                rank: rank.map(words::rank),
-                tooltip: words::core_tooltip(
-                    core_box.core.core,
-                    core_box.kind.filter(|_| has_kinds(layout)),
-                    long.as_deref(),
-                    rank,
-                ),
-            };
-            (core_box.core, view)
-        })
-        .collect();
+    let cores = core_views(layout, input, &readings);
     MapView {
         heading: words::heading(memory),
         caption,
@@ -339,8 +321,47 @@ pub(crate) fn map_view(frame: &MapFrame, input: &MapInput<'_>) -> MapView {
             .into_iter()
             .filter(|state| present.contains(state))
             .collect(),
-        note: threads.filter(|_| memory).map(words::memory_note),
+        note: threads
+            .filter(|_| memory)
+            .map(words::memory_note)
+            .or_else(|| input.ranks.map(|_| words::rank_note())),
     }
+}
+
+/// The core boxes' headers: each core's temperature, when shown, and its rank with its mark.
+fn core_views(
+    layout: &cpu_map::Layout,
+    input: &MapInput<'_>,
+    readings: &BTreeMap<CoreRef, i64>,
+) -> BTreeMap<CoreRef, CoreView> {
+    let marks = input
+        .ranks
+        .map(|ranks| layout.rank_marks(ranks))
+        .unwrap_or_default();
+    layout
+        .cores()
+        .map(|core_box| {
+            let reading = readings.get(&core_box.core);
+            let rank = input
+                .ranks
+                .and_then(|ranks| ranks.get(&core_box.core).copied());
+            let mark = marks.get(&core_box.core).copied();
+            let long = reading.map(|millidegrees| temperature(*millidegrees, input.unit));
+            let view = CoreView {
+                temperature: reading
+                    .map(|millidegrees| temperature_short(*millidegrees, input.unit)),
+                rank: rank.map(|rank| rank.to_string()),
+                mark,
+                tooltip: words::core_tooltip(
+                    core_box.core.core,
+                    core_box.kind.filter(|_| has_kinds(layout)),
+                    long.as_deref(),
+                    rank.map(|rank| (rank, mark)),
+                ),
+            };
+            (core_box.core, view)
+        })
+        .collect()
 }
 
 /// Whether the processor has two kinds of cores.

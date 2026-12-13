@@ -570,7 +570,8 @@ pub(crate) fn structure() -> (String, String, String) {
 pub(crate) fn structure_note(ranked: bool) -> String {
     if ranked {
         gettextrs::gettext(
-            "★ preference rank, as the system reports it. Cells are logical CPUs; boxes are cores, grouped by shared cache.",
+            // Translators: ★ and ● are the marks drawn before a core's rank on the map; keep them.
+            "★ the best core of its cache group, ● the second best. The numbers are the preference rank, as the system reports it: higher is preferred. Cells are logical CPUs; boxes are cores, grouped by shared cache.",
         )
     } else {
         gettextrs::gettext("Cells are logical CPUs; boxes are cores, grouped by shared cache.")

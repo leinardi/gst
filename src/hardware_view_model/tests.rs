@@ -776,6 +776,32 @@ fn the_structure_shows_the_ranks_and_no_state() {
             .values()
             .all(|core| core.rank.is_some())
     );
+    // A's core 0 has the highest rank of its core complex, shared with core 3.
+    let first = view.structure.cores.values().next().unwrap();
+    assert_eq!(first.mark, Some(crate::cpu_map::RankMark::Best));
+    assert_eq!(first.rank.as_deref(), Some("236"));
+    let marks: Vec<_> = view
+        .structure
+        .cores
+        .values()
+        .take(8)
+        .map(|core| core.mark)
+        .collect();
+    let (best, second) = (
+        Some(crate::cpu_map::RankMark::Best),
+        Some(crate::cpu_map::RankMark::Second),
+    );
+    assert_eq!(
+        marks,
+        [best, None, None, best, None, second, None, None],
+        "core complex 1: cores 0 and 3 the best, core 5 the second best"
+    );
+    assert!(
+        view.structure
+            .note
+            .as_deref()
+            .is_some_and(|note| note.starts_with("★ the best core of its cache group"))
+    );
     let older = view_of(Machine::OlderLaptop);
     assert!(
         older

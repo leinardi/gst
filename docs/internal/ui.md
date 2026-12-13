@@ -1960,11 +1960,18 @@ caption. (CpuMap 26-55; Main 1263-1283, 711-713, 764-767, 799, 831-832, 866)
 - E: "Virtual processors" ("Cache layout not exposed"), 2 cores with one CPU each.
 
 A core box has a header with the bold name "Core {n}"; a badge "P" or "E" on a processor with two
-kinds of cores; the rank as "★{rank}", for example "★236", only in Core by Core with the order
-"preferred cores first" and when the system ranks the core (A, B); and the temperature at the end as
-described above. Its tooltip is "Core {n}[, performance core|, efficiency core][, {temperature}][,
-preference {rank}]", for example "Core 0, performance core, 45.2 °C, preference 70". The tooltip
-names the rank and the temperature only when the header shows them.
+kinds of cores; the rank, only in Core by Core with the order "preferred cores first" and when the
+system ranks the core (A, B); and the temperature at the end as described above. The rank is the
+number, dimmed, "236". In each group of cores that shares a cache, "★" in the accent colour before
+it marks the best core and "●" dimmed the second best; cores of equal rank share the mark, and a
+group with fewer than two different ranks has none (on B the efficiency clusters, all 41). The
+shapes carry the meaning, not a gold or silver colour. Its tooltip is "Core {n}[, performance
+core|, efficiency core][, {temperature}][, preference {rank}[, the best of its cache group|, the
+second best of its cache group]]", for example "Core 0, performance core, 45.2 °C, preference 70,
+the best of its cache group". The tooltip names the rank and the temperature only when the header
+shows them. With the ranks shown the note under the map is "★ the best core of its cache group, ●
+the second best. The numbers are the preference rank, as the system reports it: higher is
+preferred." (settled after M6b, with the prototype's revision of the marks).
 
 A cell shows the state glyph, the CPU number (dimmed) and the value at the end. It is not
 interactive here. Its tooltip, also its accessible label, is "CPU {n} · Core {N}[, first thread|,
@@ -2183,7 +2190,9 @@ scale value at the left:
    sensor has no value right now".
 
 A panel with no value in the time shown has the note "No value in this time". A title too long for
-the panel ends in "…".
+the panel ends in "…". A panel that holds a note in place of lines from the start (no sensor, no
+clock information, power not measured) is 44 pixels high, room for two lines of text, where a panel
+with lines has the height of its place; every frame has its four sides (settled after M6b).
 
 **Limit line.** In the temperature panel a dashed line in the error colour marks the stop
 temperature, labelled at its right end "Limit {T}" when it is the processor's own limit or "Stop at
@@ -2699,7 +2708,8 @@ GtkDrawingArea or similar).
 - Panel title: "{sensor name} · {device title}", for example "Water In · Motherboard"; for the
   derived power only the name, "Derived power". The sensor name is the user's name when the sensor
   is renamed. A title too long for the width of the graph is cut and ends with "…".
-- Each panel has one line and two labels on its value axis, the top and the bottom of the range.
+- Each panel has a frame on its four sides, as in the graph of a run, one line and two labels on
+  its value axis, the top and the bottom of the range.
   Label formats: temperature "40°"; fan with grouped thousands and the unit, "800 RPM", "3,000 RPM";
   voltage with two decimals, "1.39 V"; current without decimals, "9 A"; power "12 W". The top of the
   range is rounded up to a step of 5 for temperatures, 100 for fans, 0.05 for voltages and 20 for
@@ -3156,21 +3166,25 @@ Anatomy of the map (custom element; a grid of cells, or a GtkGridView per group)
   layout not exposed".
 - Core: a box with a header line and one cell per logical CPU below it. The header has the bold name
   "Core {n}" (B numbers its cores 0, 4, 8, 12, 16, 20 and 24 to 31), a small badge "P" or "E" where
-  cores have kinds, and here the preference rank as "★{rank}" in the accent colour where the system
-  ranks cores (A "★236", B "★70").
+  cores have kinds, and here the preference rank where the system ranks cores, with the marks of
+  the Run view's map: the number dimmed, "★" in the accent colour before the best core of each
+  group and "●" dimmed before the second best (A: "★236" on cores 0 and 3, "●231" on core 5 in core
+  complex 1; B "★70" on the best performance core and no mark in the efficiency clusters).
 - Cell: the number of the logical CPU, dimmed; no shape and no value in this view.
 - The core boxes of a group fill its width in a grid. A box is at least 76 pixels wide (64 in a
   narrow window); in the small form it is at least 22 pixels wide where the first core has two
   threads and 18 otherwise.
 - From 24 cores up (D, 64 cores) the small form is used: the core headers, the CPU numbers and the
   values are dropped and only the cells remain.
-- Note under the map: "★ preference rank, as the system reports it. Cells are logical CPUs; boxes
-  are cores, grouped by shared cache." on A and B; "Cells are logical CPUs; boxes are cores, grouped
+- Note under the map: "★ the best core of its cache group, ● the second best. The numbers are the
+  preference rank, as the system reports it: higher is preferred. Cells are logical CPUs; boxes are
+  cores, grouped by shared cache." on A and B; "Cells are logical CPUs; boxes are cores, grouped
   by shared cache." on C, D and E.
 - Tooltips as in the Sensors view, without temperatures, and with ", preference {rank}" appended to
-  the tooltip of a core box where the system ranks the cores, since this view draws the ranks: "Core
-  0, preference 236"; "CPU 16 · Core 0, second thread"; on E "CPU 0 · Core 0". The cells carry no
-  value here, so the small form adds nothing to their tooltips.
+  the tooltip of a core box where the system ranks the cores, since this view draws the ranks, and
+  the mark's words after it as in the Run view: "Core 0, preference 236, the best of its cache
+  group"; "Core 1, preference 226"; "CPU 16 · Core 0, second thread"; on E "CPU 0 · Core 0". The
+  cells carry no value here, so the small form adds nothing to their tooltips.
 
 (Main 152-155, 1261-1283, 2018; CpuMap.dc.html 26-54; gst.css 160-198)
 
@@ -3227,7 +3241,9 @@ upright tiles, one per slot in the firmware's order. A tile shows from top to bo
   "ChannelA-DIMM0" becomes "ChannelA"; "P1-DIMMA1" stays.
 
 A filled slot is tinted with the accent colour and has a solid outline; an empty slot has a dashed
-outline and dimmed text. With more than 8 slots (D) the tiles are smaller. Tooltip: "{full slot
+outline and dimmed text. With more than 8 slots (D) the tiles are smaller. The tiles show and do
+nothing: a click neither selects nor focuses one (settled after M6b; the module is the expander row
+of the same name below). Tooltip: "{full slot
 name}: {size} GiB {type}" or "{full slot name}: empty". On D the slots are "P1-DIMMA1" to
 "P1-DIMMH1" and "P2-DIMMA1" to "P2-DIMMH1"; A, C, E and G of each processor are filled with 32 GiB
 DDR4 and the others are empty.
@@ -3602,7 +3618,10 @@ this machine, kept <period>.", where the period follows Preferences › Data ›
 
 #### Table
 
-A card holding a table with the accessible label "Runs"; the notes name GtkColumnView for it.
+A card holding a table with the accessible label "Runs"; the notes name GtkColumnView for it. Its
+rows keep the ends of every table of the application (gst.css 243-256): 14 pixels at both ends, 12
+between columns, rows at least 46 pixels high and the header row 36; so do "Sensors During the Run"
+and the Sensors view's table (settled after M6b).
 Columns, in order (Main 206-219, 2053-2054, gst.css 291):
 
 | Column | Header | Content |
