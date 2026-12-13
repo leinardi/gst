@@ -289,8 +289,7 @@ impl ShareDialog {
         });
     }
 
-    /// The two switch rows (tests).
-    #[cfg(test)]
+    /// The two switch rows (the demo's capture and the tests).
     pub(crate) fn switches(&self) -> [adw::SwitchRow; 2] {
         let imp = self.imp();
         [
@@ -299,8 +298,7 @@ impl ShareDialog {
         ]
     }
 
-    /// What the preview shows (tests).
-    #[cfg(test)]
+    /// What the preview shows (the demo's capture and the tests).
     pub(crate) fn preview(&self) -> String {
         let buffer = self.imp().preview.buffer();
         buffer

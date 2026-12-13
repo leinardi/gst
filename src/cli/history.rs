@@ -257,6 +257,7 @@ mod tests {
         history.insert(0, seed::interrupted(machine, STARTED));
         seed::write_runs(
             runs,
+            machine,
             &snapshot,
             &history,
             &engine::session::SensorChoice {

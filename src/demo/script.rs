@@ -215,6 +215,8 @@ struct Script {
     clocking: Clocking,
     /// The label of the sensor a Cooling test settles on, where it is not the processor's.
     settles_on: Option<&'static str>,
+    /// How long each step runs, in order, where it is not GST's estimate: a seeded run's.
+    lengths: Vec<Duration>,
 }
 
 /// Minutes and seconds.
@@ -238,6 +240,49 @@ impl Scenario {
     /// The run of a start made in the demo: from its beginning, to its scheduled end.
     pub(crate) fn of_request(request: &Request, snapshot: &Snapshot) -> Self {
         Self::build(request, snapshot, Script::default(), None)
+    }
+
+    /// The run of a record the demo seeds into its history (ui.md, "Seeded runs in the prototype"):
+    /// `request` on `machine`, whose recording is `snapshot`, each step running as long as
+    /// `lengths` gives, together as long as their sum, `errors` at their times; `cut` when the
+    /// machine froze at that sum, which becomes the run's moment. A Cooling test settles at its end,
+    /// held as the machine's Cooling result is.
+    pub(crate) fn of_seeded(
+        request: &Request,
+        snapshot: &Snapshot,
+        machine: Machine,
+        lengths: &[Duration],
+        errors: Vec<(Duration, RunError)>,
+        cut: bool,
+    ) -> Self {
+        let total: Duration = lengths.iter().sum();
+        // The pauses between the steps come out of the last step, so the run lasts its total.
+        let gaps = BETWEEN_STEPS * u32::try_from(lengths.len().saturating_sub(1)).unwrap_or(0);
+        let mut lengths = lengths.to_vec();
+        if let Some(last) = lengths.last_mut() {
+            *last = last.saturating_sub(gaps);
+            if cut {
+                // The step the machine froze in was planned to run on: twice what it ran.
+                *last = last.saturating_mul(2);
+            }
+        }
+        let cooling = request.tests.first().map(Test::kind) == Some(Kind::Cooling);
+        let script = if cooling {
+            cooling_script(machine, total)
+        } else {
+            Script::default()
+        };
+        Self::build(
+            request,
+            snapshot,
+            Script {
+                moment: cut.then_some(total),
+                errors,
+                lengths,
+                ..script
+            },
+            Some(machine),
+        )
     }
 
     /// The run of `state` on `machine`, whose recording is `snapshot`, with the safety settings in
@@ -297,13 +342,26 @@ impl Scenario {
         let mut end = Duration::ZERO;
         for plan in planned.plans.iter().flatten() {
             generation += 1;
-            let length = match (&plan.span, script.settles) {
-                (Span::Settle { .. }, Some(settles)) => settles.saturating_sub(start),
-                (Span::Time(_) | Span::Rounds(_) | Span::UntilStopped | Span::Settle { .. }, _) => {
-                    estimate::estimate(plan).unwrap_or(UNTIL_STOPPED)
-                }
+            let given = usize::try_from(generation - 1)
+                .ok()
+                .and_then(|index| script.lengths.get(index))
+                .copied();
+            let length = match (&plan.span, script.settles, given) {
+                (Span::Settle { .. }, Some(settles), _) => settles.saturating_sub(start),
+                (_, _, Some(given)) => given,
+                (
+                    Span::Time(_) | Span::Rounds(_) | Span::UntilStopped | Span::Settle { .. },
+                    _,
+                    None,
+                ) => estimate::estimate(plan).unwrap_or(UNTIL_STOPPED),
             };
-            let (events, step_units) = step(plan, generation, start, length);
+            let (events, step_units) = step(
+                plan,
+                generation,
+                start,
+                length,
+                snapshot.memory.info.value(),
+            );
             schedule.extend(events.into_iter().map(Scheduled::Event));
             units.insert(generation, step_units);
             end = start + length;
@@ -413,12 +471,13 @@ fn default_heat(
 }
 
 /// The events of one step of `plan`, its start of the supervisor `generation`, from `start` for
-/// `length`; and its units.
+/// `length`, on a machine whose memory reads `system`; and its units.
 fn step(
     plan: &Plan,
     generation: u64,
     start: Duration,
     length: Duration,
+    system: Option<&machine::memory::MemInfo>,
 ) -> (Vec<RunEvent>, Vec<Unit>) {
     let end = start + length;
     let mut events = vec![RunEvent {
@@ -470,7 +529,7 @@ fn step(
             vec![Unit::Diagnostic]
         }
         Work::Memory(memory) => {
-            memory_worker(&mut push, memory, &plan.span, start, end);
+            memory_worker(&mut push, memory, &plan.span, (start, end), system);
             vec![Unit::Memory]
         }
         Work::ProcessorAndMemory {
@@ -479,7 +538,7 @@ fn step(
             memory,
         } => {
             let kilo = mlucas.lengths.first().map(|length| length.kilo);
-            memory_worker(&mut push, memory, &plan.span, start, end);
+            memory_worker(&mut push, memory, &plan.span, (start, end), system);
             let taken = (start + estimate::memory_preparation(memory)).min(end);
             workers(&mut push, cpus, taken, end, kilo);
             let mut units: Vec<Unit> = cpus.iter().copied().map(Unit::Cpu).collect();
@@ -574,14 +633,54 @@ fn workers(
     }
 }
 
+/// The rounds of a memory step of `span` with `left` after the memory is taken, and how long
+/// each lasts: GST's estimate, or less when a shorter step (a seeded run's) fits its rounds in.
+fn memory_rounds(memory: &Memory, span: &Span, left: Duration) -> (u64, Duration) {
+    let rounds = match span {
+        Span::Rounds(rounds) => u64::from(*rounds),
+        Span::Time(_) | Span::UntilStopped | Span::Settle { .. } => u64::MAX,
+    };
+    let estimated = estimate::memory_round(memory).max(SECOND);
+    let fitted = u32::try_from(rounds)
+        .ok()
+        .filter(|rounds| *rounds > 0)
+        .map(|rounds| left / rounds)
+        .filter(|fitted| *fitted + SECOND < estimated);
+    (rounds, fitted.unwrap_or(estimated).max(SECOND))
+}
+
+/// What `system` has left beside a memory test of `size`, in KiB: available, the swap's size and
+/// the swap in use.
+fn system_left(
+    system: Option<&machine::memory::MemInfo>,
+    size: u64,
+) -> (Option<u64>, Option<u64>, u64) {
+    let available_kib = system
+        .and_then(|system| system.available_bytes)
+        .map(|available| available.saturating_sub(size) / 1024);
+    let swap_total_kib = system
+        .and_then(|system| system.swap_total_bytes)
+        .map(|total| total / 1024);
+    let swap_used_kib = system
+        .and_then(|system| {
+            Some(
+                system
+                    .swap_total_bytes?
+                    .saturating_sub(system.swap_free_bytes?),
+            )
+        })
+        .map_or(0, |used| used / 1024);
+    (available_kib, swap_total_kib, swap_used_kib)
+}
+
 /// The memory worker from `start` to `end`: it takes its memory, then reports its progress and its
-/// rounds.
+/// rounds, with what the system has left beside it (`system`, read before it took its memory).
 fn memory_worker(
     push: &mut impl FnMut(Duration, EventKind),
     memory: &Memory,
     span: &Span,
-    start: Duration,
-    end: Duration,
+    (start, end): (Duration, Duration),
+    system: Option<&machine::memory::MemInfo>,
 ) {
     push(
         start,
@@ -618,17 +717,14 @@ fn memory_worker(
             locked_bytes: size,
         },
     );
-    let round = estimate::memory_round(memory).max(SECOND);
+    let (rounds, round) = memory_rounds(memory, span, end.saturating_sub(taken));
+    let (available_kib, swap_total_kib, swap_used_kib) = system_left(system, size);
     let patterns = memory.patterns.as_slice();
     let passes: u64 = patterns
         .iter()
         .map(|pattern| estimate::half_passes(*pattern))
         .sum();
     let rate = size * passes / 2 / round.as_secs().max(1);
-    let rounds = match span {
-        Span::Rounds(rounds) => u64::from(*rounds),
-        Span::Time(_) | Span::UntilStopped | Span::Settle { .. } => u64::MAX,
-    };
     let mut at = taken + PROGRESS_EVERY;
     let mut finished = 0;
     while at < end {
@@ -660,10 +756,10 @@ fn memory_worker(
                 errors: 0,
                 test: pattern,
                 round: Some(current.min(rounds.saturating_sub(1))),
-                swap_used_kib: Some(0),
-                swap_total_kib: None,
+                swap_used_kib: Some(swap_used_kib),
+                swap_total_kib,
                 pressure: Some(0.0),
-                available_kib: None,
+                available_kib,
             },
         );
         at += PROGRESS_EVERY;

@@ -232,6 +232,12 @@ pub(crate) struct Player {
     reported_limit: Option<i64>,
     /// What the record keeps in `private.json`.
     private: engine::record::RunPrivate,
+    /// Whether the machine freezes once the run has caught up with its clock, which stands still:
+    /// a seeded run that was interrupted.
+    freezes: bool,
+    /// A run of the seeded history, written while the demo reseeds: never through the slow writer
+    /// of the tests, which is meant for the run that plays.
+    seeded: bool,
 }
 
 impl std::fmt::Debug for Player {
@@ -240,6 +246,7 @@ impl std::fmt::Debug for Player {
             .debug_struct("Player")
             .field("title", &self.scenario.planned.info.title)
             .field("machine", &self.machine)
+            .field("seeded", &self.seeded)
             .finish_non_exhaustive()
     }
 }
@@ -267,6 +274,26 @@ impl Player {
             cooling,
             reported_limit,
             private: super::private::private(machine, snapshot),
+            freezes: false,
+            seeded: false,
+        }
+    }
+
+    /// The same run, written as a run of the seeded history, its record keeping the caller's
+    /// `private` values.
+    pub(crate) fn seeded(self, private: &engine::record::RunPrivate) -> Self {
+        Self {
+            seeded: true,
+            private: private.clone(),
+            ..self
+        }
+    }
+
+    /// The same run, the machine freezing once it has played everything up to its clock's time.
+    pub(crate) fn freezing(self) -> Self {
+        Self {
+            freezes: true,
+            ..self
         }
     }
 
@@ -303,7 +330,7 @@ impl Player {
 
     fn new_recorder(&self) -> io::Result<Recorder> {
         #[cfg(test)]
-        if SLOW_WRITER.load(std::sync::atomic::Ordering::Acquire) {
+        if !self.seeded && SLOW_WRITER.load(std::sync::atomic::Ordering::Acquire) {
             return Recorder::create_with(
                 &self.runs,
                 &self.scenario.planned.info,
@@ -536,6 +563,7 @@ impl Play for Player {
             mut samples,
             control,
             has_temperature,
+            freezes,
             ..
         } = *self;
         let info = &scenario.planned.info;
@@ -593,6 +621,7 @@ impl Play for Player {
                 Some(_) | None => Next::Wait(next_sample),
             };
             match next {
+                Next::Wait(_) if freezes => return abandon(out.recorder),
                 Next::Wait(deadline) => clock.wait_toward(deadline),
                 Next::Sample(at) => {
                     next_sample += SAMPLE_EVERY;

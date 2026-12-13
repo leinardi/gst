@@ -597,3 +597,115 @@ fn an_error_after_the_cap_still_marks_its_step() {
         (Glyph::Cross, Tone::Error)
     );
 }
+
+/// A's default pins and its derived power: its VRM current times its first core voltage.
+fn desktop_sensors() -> engine::session::SensorChoice {
+    let snapshot = crate::demo::Machine::Desktop.snapshot();
+    let machine::derived::Offer::Available { currents, voltages } =
+        machine::derived::offer(&snapshot.sensors, &snapshot.power)
+    else {
+        panic!("A offers derived power");
+    };
+    let mut pinned = crate::demo::pins::pins_of(crate::demo::Machine::Desktop, &snapshot);
+    pinned.push(machine::derived::sensor_id());
+    engine::session::SensorChoice {
+        pinned,
+        derived: Some(machine::derived::Pair {
+            current: currents[0].clone(),
+            voltage: voltages[0].clone(),
+        }),
+    }
+}
+
+#[test]
+fn a_past_run_without_samples_or_memory_lines_reads_not_recorded() {
+    // A Memory test on A with pins and derived power whose record kept no sample and no line of
+    // the memory worker: its page tells what is missing as not recorded, not in the words of a
+    // live run (ui.md, "Result page").
+    use engine::inventory::{CpuMask, Engine, Inventory};
+    let snapshot = crate::demo::Machine::Desktop.snapshot();
+    let request = crate::start::StartInput::test(
+        engine::test::Test::default_for(Kind::Memory),
+        crate::start::Preferences {
+            stop: crate::settings::TemperatureStop::Machine,
+            limit_celsius: None,
+            stop_on_battery: true,
+            first_error: engine::supervisor::FirstError::GoOn,
+        }
+        .resolve_on(&snapshot.sensors),
+    )
+    .with_sensors(desktop_sensors())
+    .request(STARTED);
+    let inventory = Inventory::with(std::path::Path::new(crate::config::LIBEXECDIR), Engine::ALL);
+    let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
+    let planned = engine::session::Planned::new(&request, &snapshot, &inventory, &mask);
+    let runs = tempfile::tempdir().expect("a directory");
+    let mut recorder = engine::record::Recorder::create(
+        runs.path(),
+        &planned.info,
+        &engine::record::RunPrivate::default(),
+    )
+    .expect("a record");
+    recorder.record(&event(1, secs(0), EventKind::Started));
+    recorder.record(&event(1, secs(60), EventKind::Finished));
+    let directory = recorder.directory().to_path_buf();
+    recorder
+        .finish(engine::record::SAVE_BOUND)
+        .saved
+        .expect("saved");
+    let past = crate::run::replay(&directory, &inventory).expect("reads back");
+    let names = crate::sensor_settings::SensorSettings::default();
+    let now = now();
+    let shown = finished(&FinishedInput {
+        title: &past.info.title,
+        state: &past.state,
+        outline: &past.outline,
+        snapshot: &past.snapshot,
+        chosen: crate::words::run::map::Value::Clock,
+        unit: TemperatureUnit::default(),
+        names: &names,
+        now: &now,
+    });
+    let not_recorded = "Not recorded for this run";
+    let memory = shown.memory.as_ref().expect("the memory card");
+    let parts: Vec<(&str, &str, bool, &str)> = memory
+        .values
+        .iter()
+        .map(|part| {
+            (
+                part.label.as_str(),
+                part.value.as_str(),
+                part.placeholder,
+                part.line.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(memory.taking, None);
+    assert_eq!(parts[1], ("Locked in place", not_recorded, true, ""));
+    assert_eq!(parts[2], ("Pattern test", not_recorded, true, ""));
+    assert_eq!(parts[3], ("Throughput", not_recorded, true, ""));
+    assert_eq!(parts[5], ("System memory", not_recorded, true, ""));
+    let package = shown.package.as_ref().expect("the package card");
+    assert_eq!(
+        (package.power.value.as_str(), package.power.placeholder),
+        (not_recorded, true)
+    );
+    let Some(cards::Pinned::Card { rows, .. }) = shown.pinned.as_ref() else {
+        panic!("A has sensors");
+    };
+    assert_eq!(rows.len(), 3);
+    assert!(
+        rows.iter()
+            .all(|row| row.placeholder && row.value == not_recorded),
+        "{rows:#?}"
+    );
+    // Nowhere the words of a live run.
+    let all = format!("{shown:#?}");
+    for live in [
+        "No value right now",
+        "Not started: taking the memory",
+        "moved so far",
+    ] {
+        assert!(!all.contains(live), "{live}");
+    }
+}

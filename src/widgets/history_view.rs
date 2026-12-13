@@ -382,8 +382,7 @@ impl HistoryView {
         self.imp().sort.get()
     }
 
-    /// The runs as the table shows them, in its order (the checks).
-    #[cfg(test)]
+    /// The runs as the table shows them, in its order (the demo's capture and checks).
     pub(crate) fn shown(&self) -> Vec<Row> {
         let Some(model) = self.imp().runs.model() else {
             return Vec::new();

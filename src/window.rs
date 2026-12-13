@@ -340,7 +340,9 @@ impl Window {
                 .await;
                 match read {
                     Ok((Ok(past), zone)) => {
-                        window.push_page(&crate::widgets::ResultPage::new(past, zone, &app));
+                        let page = crate::widgets::ResultPage::new(past, zone, &app);
+                        page.follow_narrow(&window.test_view());
+                        window.push_page(&page);
                         opened();
                     }
                     Ok((Err(error), _)) => {
@@ -405,7 +407,6 @@ impl Window {
     }
 
     /// The result page on top, if one is.
-    #[cfg(test)]
     pub(crate) fn result_page(&self) -> Option<crate::widgets::ResultPage> {
         self.imp()
             .navigation_view
@@ -627,8 +628,7 @@ impl Window {
         ));
     }
 
-    /// The History view (the checks).
-    #[cfg(test)]
+    /// The History view and its sort menu (the demo's capture and checks).
     pub(crate) fn history_view(&self) -> (crate::widgets::HistoryView, gtk::MenuButton) {
         let imp = self.imp();
         (imp.history_view.get(), imp.sort_button.get())

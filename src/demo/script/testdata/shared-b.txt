@@ -65,6 +65,15 @@ Machine
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Package id 0  29.2 °C / 67.4 °C / 74.8 °C
+  Composite     23.9 °C / 33.4 °C / 35.3 °C
+  temp1         31.1 °C / 40.6 °C / 42.5 °C
+  temp2         31.1 °C / 40.6 °C / 42.5 °C
+  Sensor 1      23.9 °C / 33.4 °C / 35.3 °C
+  Sensor 2      24.9 °C / 34.4 °C / 36.3 °C
+  Mean clock    0.53 GHz / 3.14 GHz / 3.19 GHz
+
 ===== Memory (off)
 GST 1.0.0 · Memory: PASSED
 No errors in 4 min 01 s.
@@ -79,6 +88,15 @@ Machine
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Package id 0  29.2 °C / 67.4 °C / 74.8 °C
+  Composite     23.9 °C / 33.4 °C / 35.3 °C
+  temp1         31.1 °C / 40.6 °C / 42.5 °C
+  temp2         31.1 °C / 40.6 °C / 42.5 °C
+  Sensor 1      23.9 °C / 33.4 °C / 35.3 °C
+  Sensor 2      24.9 °C / 34.4 °C / 36.3 °C
+  Mean clock    0.53 GHz / 3.14 GHz / 3.19 GHz
 
 ===== Quick Check (on)
 GST 1.0.0 · Quick Check: PASSED
@@ -98,6 +116,15 @@ Machine
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Package id 0  30.4 °C / 79.8 °C / 85.0 °C
+  Composite     24.2 °C / 36.6 °C / 37.9 °C
+  temp1         31.3 °C / 43.7 °C / 45.0 °C
+  temp2         31.3 °C / 43.7 °C / 45.0 °C
+  Sensor 1      24.2 °C / 36.6 °C / 37.9 °C
+  Sensor 2      25.2 °C / 37.6 °C / 38.9 °C
+  Mean clock    0.53 GHz / 3.90 GHz / 4.09 GHz
+
 ===== Quick Check (off)
 GST 1.0.0 · Quick Check: PASSED
 No errors in 12 min 16 s over 2 steps.
@@ -113,3 +140,12 @@ Machine
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Package id 0  30.4 °C / 79.8 °C / 85.0 °C
+  Composite     24.2 °C / 36.6 °C / 37.9 °C
+  temp1         31.3 °C / 43.7 °C / 45.0 °C
+  temp2         31.3 °C / 43.7 °C / 45.0 °C
+  Sensor 1      24.2 °C / 36.6 °C / 37.9 °C
+  Sensor 2      25.2 °C / 37.6 °C / 38.9 °C
+  Mean clock    0.53 GHz / 3.90 GHz / 4.09 GHz

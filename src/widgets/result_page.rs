@@ -64,6 +64,13 @@ mod imp {
         pub(super) app: glib::WeakRef<crate::application::Application>,
         /// The handler that draws the page again when the sensor settings change.
         pub(super) names_changed: RefCell<Option<glib::SignalHandlerId>>,
+        /// The Test view whose width class the page follows, and its handler.
+        pub(super) narrow_source: RefCell<
+            Option<(
+                glib::WeakRef<crate::widgets::TestView>,
+                glib::SignalHandlerId,
+            )>,
+        >,
     }
 
     #[glib::object_subclass]
@@ -90,6 +97,11 @@ mod imp {
             use gtk::prelude::ObjectExt as _;
             if let (Some(app), Some(handler)) = (self.app.upgrade(), self.names_changed.take()) {
                 app.disconnect(handler);
+            }
+            if let Some((view, handler)) = self.narrow_source.take()
+                && let Some(view) = view.upgrade()
+            {
+                view.disconnect(handler);
             }
         }
     }
@@ -156,6 +168,26 @@ impl ResultPage {
             .borrow()
             .as_ref()
             .map(|past| past.directory.clone())
+    }
+
+    /// Lays the page out as `view` is, narrow below the window's breakpoint (ui.md, "Result
+    /// page"), and follows it.
+    pub(crate) fn follow_narrow(&self, view: &crate::widgets::TestView) {
+        let imp = self.imp();
+        imp.run_view.set_narrow(view.property("narrow"));
+        let handler = view.connect_notify_local(
+            Some("narrow"),
+            clone!(
+                #[weak(rename_to = page)]
+                self,
+                move |view, _| page.imp().run_view.set_narrow(view.property("narrow"))
+            ),
+        );
+        if let Some((old, handler)) = imp.narrow_source.replace(Some((view.downgrade(), handler)))
+            && let Some(old) = old.upgrade()
+        {
+            old.disconnect(handler);
+        }
     }
 
     /// The run view (tests).

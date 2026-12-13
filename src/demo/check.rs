@@ -146,6 +146,7 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     the_hardware_view_copies_its_text(&app, &window);
     the_shortcuts_act_and_none_while_a_dialog_is_open(&app, &window);
     a_start_that_failed_offers_the_support_report(&app, &window);
+    the_pages_of_m6b_open_as_a_reviewer_opens_them(&app, &window);
     preferences_apply_at_once(&app, &window);
     window.destroy();
 }
@@ -221,6 +222,116 @@ fn a_start_that_failed_offers_the_support_report(app: &Application, window: &Win
     });
     window.close_dialog();
     app.activate_action("demo-case", Some(&"".to_variant()));
+}
+
+/// The demo's pages of M6b on A, as `--result` and `--dialog` open them: a seeded run's page
+/// from the history with its share dialog and "Delete This Result?", "Clear History…" over the
+/// History view, About on its page "Troubleshooting", and state 13's run through "Open Result".
+fn the_pages_of_m6b_open_as_a_reviewer_opens_them(app: &Application, window: &Window) {
+    use super::{Dialog, PastRun, View, pages};
+    window.close_dialog();
+    app.activate_action("demo-machine", Some(&"a".to_variant()));
+    app.activate_action("demo-state", Some(&State::IDLE.number().to_variant()));
+    until(Duration::from_secs(30), "state 2 on A", || {
+        app.demo_applied() == Some((Machine::Desktop, State::IDLE))
+    });
+    let open = |view, result, dialog| {
+        pages::open(
+            app,
+            window,
+            Args {
+                machine: Machine::Desktop,
+                state: app.demo_applied().map_or(State::IDLE, |(_, state)| state),
+                view,
+                result,
+                dialog,
+            },
+        );
+    };
+    let shown = |dialog| move || pages::shows_dialog(window, dialog);
+    for dialog in [Dialog::Share, Dialog::DeleteResult] {
+        open(View::History, Some(PastRun::CoreByCore), Some(dialog));
+        until(
+            Duration::from_secs(10),
+            "the dialog over Core by Core",
+            shown(dialog),
+        );
+        let page = window.result_page().expect("the result page");
+        assert_eq!(page.title(), "Core by Core");
+        assert!(window.shows_view(View::History.id()));
+        window.close_dialog();
+    }
+    a_result_page_hides_its_header_and_follows_the_narrow_window(app, window);
+    open(View::History, None, Some(Dialog::ClearHistory));
+    until(
+        Duration::from_secs(10),
+        "the alert of \"Clear History…\"",
+        shown(Dialog::ClearHistory),
+    );
+    assert!(window.result_page().is_none(), "the view's main page");
+    window.close_dialog();
+    open(View::Test, None, Some(Dialog::About));
+    until(Duration::from_secs(10), "About", shown(Dialog::About));
+    let about = window
+        .visible_dialog()
+        .and_downcast::<adw::AboutDialog>()
+        .expect("About");
+    until(Duration::from_secs(10), "About's Troubleshooting", || {
+        pages::show_troubleshooting(&about)
+    });
+    window.close_dialog();
+    // State 13: "Open Result" of the card opens the interrupted run.
+    app.activate_action(
+        "demo-state",
+        Some(&State::INTERRUPTED.number().to_variant()),
+    );
+    until(Duration::from_secs(30), "state 13 on A", || {
+        app.demo_applied() == Some((Machine::Desktop, State::INTERRUPTED))
+            && window.test_view().shows_interrupted()
+    });
+    open(View::Test, Some(PastRun::Interrupted), None);
+    until(
+        Duration::from_secs(10),
+        "the interrupted run's page",
+        || window.result_page().is_some(),
+    );
+    assert!(!window.test_view().shows_interrupted(), "the card went");
+    window.show_main_page();
+    app.activate_action("demo-state", Some(&State::IDLE.number().to_variant()));
+}
+
+/// A past run's page opened through `Window::open_result`: no header card (it has no live run),
+/// its run view narrow while the Test view is, and following the Test view's `narrow` after.
+fn a_result_page_hides_its_header_and_follows_the_narrow_window(
+    app: &Application,
+    window: &Window,
+) {
+    window.show_main_page();
+    let view = window.test_view();
+    view.set_property("narrow", true);
+    let directory = super::pages::result_directory(
+        app,
+        super::PastRun::CoreByCore,
+        State::IDLE,
+        Machine::Desktop,
+    )
+    .expect("the seeded Core by Core");
+    window.open_result(directory, || {});
+    until(Duration::from_secs(10), "the result page", || {
+        window.result_page().is_some()
+    });
+    let run_view = window.result_page().expect("the result page").run_view();
+    assert!(
+        !run_view.header_card_shown(),
+        "a past run has no header card"
+    );
+    assert!(run_view.is_narrow(), "narrow as the Test view is");
+    view.set_property("narrow", false);
+    assert!(!run_view.is_narrow(), "wide again with the Test view");
+    view.set_property("narrow", true);
+    assert!(run_view.is_narrow(), "narrow again with the Test view");
+    view.set_property("narrow", false);
+    window.show_main_page();
 }
 
 /// Every shortcut of ui.md's table on its action; with a dialog open none acts but Ctrl+. (rule

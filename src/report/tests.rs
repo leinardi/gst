@@ -120,6 +120,7 @@ fn seeded(machine: Machine) -> tempfile::TempDir {
     };
     seed::write_runs(
         runs.path(),
+        machine,
         &snapshot,
         &history,
         &pins,

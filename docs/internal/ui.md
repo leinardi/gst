@@ -653,7 +653,8 @@ Every place opens the same AdwAlertDialog:
 In the demo the report is that of the machine shown, its recording replayed, without a host name.
 The demo's scenario `start-failed` (a case of state 2, on A) shows the alert "The test could not
 be started" with its body for a permission refused, so the shot and `make demo-check` can see its
-response "Save a Support Report…".
+response "Save a Support Report…". The demo's shots also show the report's dialog and About on its
+page "Troubleshooting", on A; `gst demo --dialog report` opens the dialog by hand.
 
 ### Keyboard
 
@@ -2034,7 +2035,9 @@ While preparing it shows "Taken {x} of {y}" (for example "Taken 15.0 GiB of 30.0
 GtkProgressBar (accessible label "Memory taken so far"). Then six values in two columns, each a
 dimmed label, a value and a dimmed line. A value that cannot exist yet is drawn as a placeholder
 (the style .gs-placeholder: dimmed text of normal weight that says why), not like a value. (RunView
-103-113; Main 1561-1581; gst.css 114-118, 271-273)
+103-113; Main 1561-1581; gst.css 114-118, 271-273) On a finished run (settled in M6b) a value its
+record does not hold reads "Not recorded for this run" as a placeholder, without a line, instead of
+the words of a live run ("Not started: taking the memory", "0 GiB moved so far").
 
 1. "Under test": the size, for example "30.0 GiB"; "of {free} free when it started".
 2. "Locked in place": for example "0.2 GiB"; "Normal: the system lets a program lock little memory.
@@ -2130,11 +2133,12 @@ Shown when the machine has sensors. Heading "Pinned Sensors" with the caption "L
 to keep them in view here." Otherwise one row per pinned sensor: name, the device's title below it,
 a sparkline (the last 5 minutes while live, the whole run when done), and the value (now, or the
 highest of the run). A sensor without a value has "No value right now" as a placeholder (the style
-.gs-placeholder), live and on a finished run alike. A pinned derived power has its row only while
-derived power is set up. Values are formatted as "40.1 °C", "1,247 RPM", "1.231 V", "132.0 A",
-"162.0 W". On a machine without sensors (E) the card is replaced by a note with an information icon:
-"This machine has no sensors: no temperature, clock or power to show. The test still checks every
-result." (RunView 137-150; Main 1600-1610, 651-659)
+.gs-placeholder) while live; on a finished run, whose record holds no value of it, "Not recorded for
+this run" (settled in M6b), and so does "Power" of the package card. A pinned derived power has
+its row only while derived power is set up. Values are formatted as "40.1 °C", "1,247 RPM", "1.231
+V", "132.0 A", "162.0 W". On a machine without sensors (E) the card is replaced by a note with an
+information icon: "This machine has no sensors: no temperature, clock or power to show. The test
+still checks every result." (RunView 137-150; Main 1600-1610, 651-659)
 
 ### Graph card
 
@@ -2577,7 +2581,8 @@ The review panel simulates what a real machine would do. (Main 560-581, 2058-206
   …"), and the rows "… at the end" show the values the settled run has, while the warning note says
   the temperatures did not settle. (Main 752-755, 1590-1597)
 - On a finished run a pinned sensor without a value reads "No value right now", although the column
-  shows the highest value of the run. (Main 1608)
+  shows the highest value of the run. (Main 1608) The application reads "Not recorded for this run"
+  there (settled in M6b).
 
 ## The Sensors and Hardware views
 
@@ -3656,6 +3661,21 @@ ago, both Passed, with durations that follow the memory size (B: 4 min 01 s and 
 min
 25 s and 12 min 19 s; D: 10 min 44 s and 16 min 31 s; E: 42 s and 10 min 22 s).
 
+In the application's demo (settled in M6b) these are records written through the recorder, each
+keeping its machine's host name and serial numbers in `private.json`. `gst demo --result <run>`
+opens the page of one of them over the History view (`core-by-core`, `memory`, `cooling`,
+`overnight`, `quick-check`) or, in state 13, that of the interrupted run through "Open Result"
+(`interrupted`); `--dialog share` and `--dialog delete-result` open a dialog over the page, and
+`--dialog clear-history` the alert of "Clear History…" over the History view. The demo's shots show
+the History view on A to E, and on A in state 1, empty; the pages of A's Core by Core (failed),
+Overnight (interrupted) and Cooling (its limit inferred), of D's Memory (its power measured) and of
+E's Quick Check (no sensors); state 13's run on A to E; the share dialog of A's Core by Core with
+its two switches off and on, and of E's Quick Check; "Delete This Result?" and the alert of "Clear
+History…" on A. Each seeded run is played as a live run of its kind on its machine, so its record
+holds the samples, the memory worker's lines and the Cooling result such a run writes; the
+"Overnight" run holds all four steps of the sequence and froze in Core by Core, Core 7 (CPU 7, one
+thread per core) in round 2, 2 min 40 s into its turn.
+
 ### Result page
 
 Opening a run pushes an AdwNavigationPage whose title is the title of the run (Main 352-358, 2194,
@@ -4007,13 +4027,14 @@ Sensors during the run (min / avg / max)
 
 With both switches off, the third line ends after "ran 1 h 36 min" and the four serial lines are
 absent. Other first lines, for comparison: "GST 1.0.0 · Overnight: INTERRUPTED" followed by "The
-machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPUs
-7 and 23) in round 2, 2 min 40 s into its turn."; and for a sequence the test lines read " 1. All
-Cores: 10 minutes, all sizes, AVX2 (automatic)" and " 2. Memory: 1 round, 30.0 GiB, 16 threads, 8 of
-8 pattern tests". The Cooling block on A reads " Limited by temperature (inferred). Sustained 3.70
-GHz, highest 4.05 GHz, in the first seconds."; in the review state "Cooling test, not settled in
-time" (a Cooling test with at most 20 min) it reads " Limited by temperature (inferred). Sustained
-3.70 GHz, highest 4.05 GHz, in the first seconds. Did not settle within 20 min."
+machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU
+7) in round 2, 2 min 40 s into its turn." (one thread per core, as the demo's record has it); and
+for a sequence the test lines read " 1. All Cores: 10 minutes, all sizes, AVX2 (automatic)"
+and " 2. Memory: 1 round, 30.0 GiB, 16 threads, 8 of 8 pattern tests". The Cooling block on A
+reads " Limited by temperature (inferred). Sustained 3.70 GHz, highest 4.05 GHz, in the first
+seconds."; in the review state "Cooling test, not settled in time" (a Cooling test with at most 20
+min) it reads " Limited by temperature (inferred). Sustained 3.70 GHz, highest 4.05 GHz, in the
+first seconds. Did not settle within 20 min."
 
 In the application (settled in M6b) the text is made from what the result page shows, so a few parts
 read as the page reads them: the highest clock of the Cooling block tells its moment as the cooling

@@ -174,7 +174,7 @@ impl Application {
                         seeded.insert(0, seed::interrupted(machine, now_ms));
                     }
                     let private = demo::private::private(machine, &snapshot);
-                    seed::write_runs(&runs, &snapshot, &seeded, &choice, &private)
+                    seed::write_runs(&runs, machine, &snapshot, &seeded, &choice, &private)
                         .map_err(|error| format!("the history could not be written: {error}"))?;
                     let safety = preferences.resolve_on(&snapshot.sensors);
                     let player =
@@ -322,17 +322,18 @@ impl Application {
         })
     }
 
-    /// Shows the view of `--view` and opens the dialog of `--dialog`, if any.
+    /// Shows the view of `--view` and opens the result page of `--result` and the dialog of
+    /// `--dialog`, if any.
     fn open_demo_page(&self) {
         let Some(demo) = self.imp().demo.get() else {
             return;
         };
         let args = demo.session.args();
-        if args.view == demo::View::Test && args.dialog.is_none() {
+        if args.view == demo::View::Test && args.result.is_none() && args.dialog.is_none() {
             return;
         }
         if let Some(window) = self.active_window().and_downcast::<Window>() {
-            demo::pages::open(self, &window, args.view, args.dialog);
+            demo::pages::open(self, &window, args);
         }
     }
 
@@ -372,8 +373,8 @@ impl Application {
     }
 
     /// Opens the page a demo state shows over the main page on `machine`: a setup page, or the
-    /// page of the user's "Undervolt Check"; and, after the first state, the view and the dialog
-    /// of `--view` and `--dialog`.
+    /// page of the user's "Undervolt Check"; and, after the first state, the view, the result page
+    /// and the dialog of `--view`, `--result` and `--dialog`.
     fn open_state_page(&self, state: State, machine: Machine) {
         if let Some(demo) = self.imp().demo.get()
             && demo.capture.is_none()

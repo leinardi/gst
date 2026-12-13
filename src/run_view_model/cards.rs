@@ -706,14 +706,14 @@ fn power_part(frame: &CardsFrame, snapshot: &Snapshot, done: bool) -> Part {
         ),
         None => Part::placeholder(
             label,
-            words::no_value_now(),
+            words::no_value(done),
             words::power_sensor(name, device, done),
         ),
     }
 }
 
 /// "Power" with the derived power: now while live, the average when done; "No value right now"
-/// while an input has none.
+/// while an input has none, "Not recorded for this run" when done without a value.
 fn derived_part(derived: &DerivedFrame, snapshot: &Snapshot, done: bool) -> Part {
     let label = words::power_label();
     let value = if done {
@@ -732,7 +732,7 @@ fn derived_part(derived: &DerivedFrame, snapshot: &Snapshot, done: bool) -> Part
     let line = words::derived_line(&inputs, done);
     let part = match value {
         Some(microwatts) => Part::value(label, words::watts(microwatts), line),
-        None => Part::placeholder(label, words::no_value_now(), line),
+        None => Part::placeholder(label, words::no_value(done), line),
     };
     part.with_tag(words::derived_tag())
         .with_button(words::change_derived(), DERIVED_POWER_ACTION)
@@ -749,6 +749,14 @@ pub(crate) fn memory_card(frame: &CardsFrame, input: &CardsInput<'_>) -> Option<
         return None;
     }
     let preparing = state.phase() == Phase::Preparing;
+    // A finished run's record that told none of a value has it as not recorded, not as waiting.
+    let missing = || {
+        if state.phase() == Phase::Done {
+            words::not_recorded()
+        } else {
+            words::not_started()
+        }
+    };
     let label = words::memory_label;
     let under_test = match input.memory_bytes {
         Some(size) => Part::value(
@@ -759,20 +767,10 @@ pub(crate) fn memory_card(frame: &CardsFrame, input: &CardsInput<'_>) -> Option<
                 .map(words::free_when_started)
                 .unwrap_or_default(),
         ),
-        None => Part::placeholder(
-            label(MemoryValue::UnderTest),
-            words::not_started(),
-            String::new(),
-        ),
+        None => Part::placeholder(label(MemoryValue::UnderTest), missing(), String::new()),
     };
     let locked = state.locked_bytes().map_or_else(
-        || {
-            Part::placeholder(
-                label(MemoryValue::Locked),
-                words::not_started(),
-                String::new(),
-            )
-        },
+        || Part::placeholder(label(MemoryValue::Locked), missing(), String::new()),
         |locked| {
             Part::value(
                 label(MemoryValue::Locked),
@@ -806,20 +804,25 @@ pub(crate) fn memory_card(frame: &CardsFrame, input: &CardsInput<'_>) -> Option<
         values: vec![
             under_test,
             locked,
-            pattern_part(state, setup, preparing),
-            throughput_part(state, preparing),
+            pattern_part(state, setup, preparing, &missing()),
+            throughput_part(state, preparing, &missing()),
             errors,
-            system_part(state),
+            system_part(state, &missing()),
         ],
     })
 }
 
 /// "Pattern test": the pattern the slowest thread runs and its round, all eight in Processor and
-/// Memory, a placeholder while the memory is taken.
-fn pattern_part(state: &RunState, setup: &engine::state::StepSetup, preparing: bool) -> Part {
+/// Memory, a placeholder (`missing`) while the memory is taken or when the record told none.
+fn pattern_part(
+    state: &RunState,
+    setup: &engine::state::StepSetup,
+    preparing: bool,
+    missing: &str,
+) -> Part {
     let label = words::memory_label(MemoryValue::PatternTest);
     if preparing {
-        return Part::placeholder(label, words::not_started(), String::new());
+        return Part::placeholder(label, missing.to_owned(), String::new());
     }
     if setup.kind == Kind::ProcessorAndMemory {
         return Part::value(label, words::all_eight(), String::new());
@@ -842,14 +845,13 @@ fn pattern_part(state: &RunState, setup: &engine::state::StepSetup, preparing: b
                 .map(|round| words::round(round + 1, rounds))
                 .unwrap_or_default(),
         ),
-        (None, _) | (Some(_), None) => {
-            Part::placeholder(label, words::not_started(), String::new())
-        }
+        (None, _) | (Some(_), None) => Part::placeholder(label, missing.to_owned(), String::new()),
     }
 }
 
-/// "Throughput" and what has moved; a placeholder while the memory is taken.
-fn throughput_part(state: &RunState, preparing: bool) -> Part {
+/// "Throughput" and what has moved; a placeholder (`missing`) while the memory is taken, with
+/// nothing moved yet, or when the record told none, without a line.
+fn throughput_part(state: &RunState, preparing: bool, missing: &str) -> Part {
     let label = words::memory_label(MemoryValue::Throughput);
     match (state.memory(), preparing) {
         (Some(detail), false) => Part::value(
@@ -857,20 +859,26 @@ fn throughput_part(state: &RunState, preparing: bool) -> Part {
             words::throughput(detail.rate),
             words::moved(detail.bytes, state.phase() != Phase::Done),
         ),
-        (Some(_), true) | (None, _) => {
-            Part::placeholder(label, words::not_started(), words::moved(0, true))
-        }
+        (Some(_), true) | (None, _) => Part::placeholder(
+            label,
+            missing.to_owned(),
+            if state.phase() == Phase::Done {
+                String::new()
+            } else {
+                words::moved(0, true)
+            },
+        ),
     }
 }
 
 /// "System memory": what is available, the swap and the pressure the memory worker last told.
-fn system_part(state: &RunState) -> Part {
+fn system_part(state: &RunState, missing: &str) -> Part {
     let label = words::memory_label(MemoryValue::System);
     let Some(detail) = state.memory() else {
-        return Part::placeholder(label, words::not_started(), String::new());
+        return Part::placeholder(label, missing.to_owned(), String::new());
     };
     let Some(available) = detail.available_kib else {
-        return Part::placeholder(label, words::not_started(), String::new());
+        return Part::placeholder(label, missing.to_owned(), String::new());
     };
     Part::value(
         label,
@@ -905,7 +913,7 @@ pub(crate) fn pinned(frame: &CardsFrame, input: &CardsInput<'_>, done: bool) -> 
             };
             let (value, placeholder) = match value {
                 Some(value) => (format_value(pinned.kind, value, input.unit), false),
-                None => (words::no_value_now(), true),
+                None => (words::no_value(done), true),
             };
             PinnedRow {
                 name: pinned.name.clone(),

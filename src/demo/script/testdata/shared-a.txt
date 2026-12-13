@@ -62,7 +62,7 @@ Test
 
 Errors
   CPU 5 (core 5, first thread): wrong result after 48 min.
-  AVX2.
+  Size 8K, AVX2. 80.7 °C, 3.77 GHz.
 
 Machine
   AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
@@ -75,6 +75,16 @@ Machine
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Tctl                 70.5 °C / 80.3 °C / 80.7 °C
+  Water In             32.0 °C / 34.5 °C / 34.6 °C
+  CPU VRM Temperature  41.0 °C / 43.5 °C / 43.6 °C
+  Composite            34.9 °C / 37.3 °C / 37.4 °C
+  Sensor 1             34.9 °C / 37.3 °C / 37.4 °C
+  Sensor 2             35.9 °C / 38.3 °C / 38.4 °C
+  temp1                45.0 °C / 47.5 °C / 47.6 °C
+  Mean clock           3.24 GHz / 3.29 GHz / 3.34 GHz
+
 ===== Core by Core (off)
 GST 1.0.0 · Core by Core: FAILED
 1 error on 1 core: core 5 (wrong result).
@@ -85,7 +95,7 @@ Test
 
 Errors
   CPU 5 (core 5, first thread): wrong result after 48 min.
-  AVX2.
+  Size 8K, AVX2. 80.7 °C, 3.77 GHz.
 
 Machine
   AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
@@ -93,6 +103,16 @@ Machine
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl                 70.5 °C / 80.3 °C / 80.7 °C
+  Water In             32.0 °C / 34.5 °C / 34.6 °C
+  CPU VRM Temperature  41.0 °C / 43.5 °C / 43.6 °C
+  Composite            34.9 °C / 37.3 °C / 37.4 °C
+  Sensor 1             34.9 °C / 37.3 °C / 37.4 °C
+  Sensor 2             35.9 °C / 38.3 °C / 38.4 °C
+  temp1                45.0 °C / 47.5 °C / 47.6 °C
+  Mean clock           3.24 GHz / 3.29 GHz / 3.34 GHz
 
 ===== Memory (on)
 GST 1.0.0 · Memory: PASSED
@@ -113,6 +133,16 @@ Machine
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Tctl                 70.4 °C / 84.3 °C / 87.5 °C
+  Water In             32.0 °C / 35.5 °C / 36.3 °C
+  CPU VRM Temperature  41.0 °C / 44.5 °C / 45.3 °C
+  Composite            34.9 °C / 38.3 °C / 39.1 °C
+  Sensor 1             34.9 °C / 38.3 °C / 39.1 °C
+  Sensor 2             35.9 °C / 39.3 °C / 40.1 °C
+  temp1                45.0 °C / 48.5 °C / 49.3 °C
+  Mean clock           3.24 GHz / 3.99 GHz / 3.99 GHz
+
 ===== Memory (off)
 GST 1.0.0 · Memory: PASSED
 No errors in 7 min 48 s.
@@ -128,6 +158,16 @@ Machine
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Tctl                 70.4 °C / 84.3 °C / 87.5 °C
+  Water In             32.0 °C / 35.5 °C / 36.3 °C
+  CPU VRM Temperature  41.0 °C / 44.5 °C / 45.3 °C
+  Composite            34.9 °C / 38.3 °C / 39.1 °C
+  Sensor 1             34.9 °C / 38.3 °C / 39.1 °C
+  Sensor 2             35.9 °C / 39.3 °C / 40.1 °C
+  temp1                45.0 °C / 48.5 °C / 49.3 °C
+  Mean clock           3.24 GHz / 3.99 GHz / 3.99 GHz
+
 ===== Cooling (on)
 GST 1.0.0 · Cooling: PASSED
 No errors in 26 min.
@@ -135,6 +175,9 @@ Sat 28 Nov 2026, 20:00, ran 26 min on threadripper
 
 Test
   Cooling: Until the temperatures settle, at most 45 min
+
+Cooling
+  Limited by temperature (inferred). Sustained 3.98 GHz, highest 4.73 GHz, 1 s into the run.
 
 Machine
   AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
@@ -146,6 +189,16 @@ Machine
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl                 70.5 °C / 90.9 °C / 94.9 °C
+  Water In             32.0 °C / 37.1 °C / 38.1 °C
+  CPU VRM Temperature  41.0 °C / 46.1 °C / 47.1 °C
+  Composite            34.9 °C / 40.0 °C / 41.0 °C
+  Sensor 1             34.9 °C / 40.0 °C / 41.0 °C
+  Sensor 2             35.9 °C / 41.0 °C / 42.0 °C
+  temp1                45.0 °C / 50.1 °C / 51.1 °C
+  Mean clock           3.97 GHz / 4.09 GHz / 4.73 GHz
 
 ===== Cooling (off)
 GST 1.0.0 · Cooling: PASSED
@@ -155,6 +208,9 @@ Sat 28 Nov 2026, 20:00, ran 26 min
 Test
   Cooling: Until the temperatures settle, at most 45 min
 
+Cooling
+  Limited by temperature (inferred). Sustained 3.98 GHz, highest 4.73 GHz, 1 s into the run.
+
 Machine
   AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
@@ -162,14 +218,26 @@ Machine
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Tctl                 70.5 °C / 90.9 °C / 94.9 °C
+  Water In             32.0 °C / 37.1 °C / 38.1 °C
+  CPU VRM Temperature  41.0 °C / 46.1 °C / 47.1 °C
+  Composite            34.9 °C / 40.0 °C / 41.0 °C
+  Sensor 1             34.9 °C / 40.0 °C / 41.0 °C
+  Sensor 2             35.9 °C / 41.0 °C / 42.0 °C
+  temp1                45.0 °C / 50.1 °C / 51.1 °C
+  Mean clock           3.97 GHz / 4.09 GHz / 4.73 GHz
+
 ===== Overnight (on)
 GST 1.0.0 · Overnight: INTERRUPTED
-The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 2), Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.
+The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU 7) in round 2, 2 min 40 s into its turn.
 Thu 26 Nov 2026, 23:00, ran 2 h 12 min on threadripper
 
 Test
   1. All Cores: 1 hour, all sizes, AVX2 (automatic)
   2. Core by Core: 2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+  3. Memory: 4 rounds, 20.0 GiB, 16 threads, 8 of 8 pattern tests
+  4. Processor and Memory: 1 hour, large sizes, AVX2 (automatic)
 
 Machine
   AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
@@ -183,23 +251,25 @@ Machine
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
-  Tctl                 70.4 °C / 70.4 °C / 70.4 °C
-  Water In             32.0 °C / 32.0 °C / 32.0 °C
-  CPU VRM Temperature  41.0 °C / 41.0 °C / 41.0 °C
-  Composite            34.9 °C / 34.9 °C / 34.9 °C
-  Sensor 1             34.9 °C / 34.9 °C / 34.9 °C
-  Sensor 2             35.9 °C / 35.9 °C / 35.9 °C
-  temp1                45.0 °C / 45.0 °C / 45.0 °C
-  Mean clock           3.24 GHz / 3.24 GHz / 3.24 GHz
+  Tctl                 70.6 °C / 86.9 °C / 95.0 °C
+  Water In             32.1 °C / 36.1 °C / 38.2 °C
+  CPU VRM Temperature  41.1 °C / 45.1 °C / 47.2 °C
+  Composite            34.9 °C / 39.0 °C / 41.0 °C
+  Sensor 1             34.9 °C / 39.0 °C / 41.0 °C
+  Sensor 2             35.9 °C / 40.0 °C / 42.0 °C
+  temp1                45.1 °C / 49.1 °C / 51.2 °C
+  Mean clock           3.24 GHz / 3.94 GHz / 4.73 GHz
 
 ===== Overnight (off)
 GST 1.0.0 · Overnight: INTERRUPTED
-The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 2), Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.
+The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU 7) in round 2, 2 min 40 s into its turn.
 Thu 26 Nov 2026, 23:00, ran 2 h 12 min
 
 Test
   1. All Cores: 1 hour, all sizes, AVX2 (automatic)
   2. Core by Core: 2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+  3. Memory: 4 rounds, 20.0 GiB, 16 threads, 8 of 8 pattern tests
+  4. Processor and Memory: 1 hour, large sizes, AVX2 (automatic)
 
 Machine
   AMD Ryzen 9 5950X 16-Core Processor (1 package, 16 cores, 32 threads)
@@ -209,14 +279,14 @@ Machine
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
-  Tctl                 70.4 °C / 70.4 °C / 70.4 °C
-  Water In             32.0 °C / 32.0 °C / 32.0 °C
-  CPU VRM Temperature  41.0 °C / 41.0 °C / 41.0 °C
-  Composite            34.9 °C / 34.9 °C / 34.9 °C
-  Sensor 1             34.9 °C / 34.9 °C / 34.9 °C
-  Sensor 2             35.9 °C / 35.9 °C / 35.9 °C
-  temp1                45.0 °C / 45.0 °C / 45.0 °C
-  Mean clock           3.24 GHz / 3.24 GHz / 3.24 GHz
+  Tctl                 70.6 °C / 86.9 °C / 95.0 °C
+  Water In             32.1 °C / 36.1 °C / 38.2 °C
+  CPU VRM Temperature  41.1 °C / 45.1 °C / 47.2 °C
+  Composite            34.9 °C / 39.0 °C / 41.0 °C
+  Sensor 1             34.9 °C / 39.0 °C / 41.0 °C
+  Sensor 2             35.9 °C / 40.0 °C / 42.0 °C
+  temp1                45.1 °C / 49.1 °C / 51.2 °C
+  Mean clock           3.24 GHz / 3.94 GHz / 4.73 GHz
 
 ===== Quick Check (on)
 GST 1.0.0 · Quick Check: PASSED
@@ -238,6 +308,16 @@ Machine
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Tctl                 70.6 °C / 90.6 °C / 95.0 °C
+  Water In             32.1 °C / 37.1 °C / 38.1 °C
+  CPU VRM Temperature  41.1 °C / 46.1 °C / 47.1 °C
+  Composite            34.9 °C / 39.9 °C / 41.0 °C
+  Sensor 1             34.9 °C / 39.9 °C / 41.0 °C
+  Sensor 2             35.9 °C / 40.9 °C / 42.0 °C
+  temp1                45.1 °C / 50.1 °C / 51.1 °C
+  Mean clock           3.24 GHz / 4.59 GHz / 4.73 GHz
+
 ===== Quick Check (off)
 GST 1.0.0 · Quick Check: PASSED
 No errors in 12 min 11 s over 2 steps.
@@ -253,3 +333,13 @@ Machine
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl                 70.6 °C / 90.6 °C / 95.0 °C
+  Water In             32.1 °C / 37.1 °C / 38.1 °C
+  CPU VRM Temperature  41.1 °C / 46.1 °C / 47.1 °C
+  Composite            34.9 °C / 39.9 °C / 41.0 °C
+  Sensor 1             34.9 °C / 39.9 °C / 41.0 °C
+  Sensor 2             35.9 °C / 40.9 °C / 42.0 °C
+  temp1                45.1 °C / 50.1 °C / 51.1 °C
+  Mean clock           3.24 GHz / 4.59 GHz / 4.73 GHz

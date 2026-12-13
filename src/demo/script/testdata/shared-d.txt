@@ -75,6 +75,14 @@ Machine
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Tctl (Processor 0)  52.1 °C / 73.1 °C / 76.5 °C
+  Processors          162 W / 320 W / 324 W
+  Tctl (Processor 1)  52.1 °C / 73.1 °C / 76.5 °C
+  SYSTIN              34.0 °C / 39.3 °C / 40.1 °C
+  CPUTIN              38.0 °C / 43.3 °C / 44.1 °C
+  Mean clock          2.80 GHz / 3.11 GHz / 3.12 GHz
+
 ===== Memory (off)
 GST 1.0.0 · Memory: PASSED
 No errors in 10 min 44 s.
@@ -89,6 +97,14 @@ Machine
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl (Processor 0)  52.1 °C / 73.1 °C / 76.5 °C
+  Processors          162 W / 320 W / 324 W
+  Tctl (Processor 1)  52.1 °C / 73.1 °C / 76.5 °C
+  SYSTIN              34.0 °C / 39.3 °C / 40.1 °C
+  CPUTIN              38.0 °C / 43.3 °C / 44.1 °C
+  Mean clock          2.80 GHz / 3.11 GHz / 3.12 GHz
 
 ===== Quick Check (on)
 GST 1.0.0 · Quick Check: PASSED
@@ -114,6 +130,14 @@ Machine
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
 
+Sensors during the run (min / avg / max)
+  Tctl (Processor 0)  52.4 °C / 79.4 °C / 87.0 °C
+  Processors          162 W / 375 W / 413 W
+  Tctl (Processor 1)  52.4 °C / 79.4 °C / 87.0 °C
+  SYSTIN              34.1 °C / 40.8 °C / 42.7 °C
+  CPUTIN              38.1 °C / 44.8 °C / 46.7 °C
+  Mean clock          2.80 GHz / 3.31 GHz / 3.44 GHz
+
 ===== Quick Check (off)
 GST 1.0.0 · Quick Check: PASSED
 No errors in 16 min 31 s over 2 steps.
@@ -129,3 +153,11 @@ Machine
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
   GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Tctl (Processor 0)  52.4 °C / 79.4 °C / 87.0 °C
+  Processors          162 W / 375 W / 413 W
+  Tctl (Processor 1)  52.4 °C / 79.4 °C / 87.0 °C
+  SYSTIN              34.1 °C / 40.8 °C / 42.7 °C
+  CPUTIN              38.1 °C / 44.8 °C / 46.7 °C
+  Mean clock          2.80 GHz / 3.31 GHz / 3.44 GHz

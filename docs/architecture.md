@@ -1792,11 +1792,11 @@ pointer moved while the thread is in libc, which no flip of this campaign hit).
 
 ### The demo mode
 
-`gst demo [--machine a|b|c|d|e] [--state <n>] [--view <view>] [--dialog <dialog>]` runs the real
-window on one of the five machines of the review (ui.md, "The machines A to E"), for building and
-checking the interface against them (`src/demo/`). Like the harness it is parsed before GTK and
-only a development build accepts it. It refuses to start unless `GSETTINGS_BACKEND=memory`, before
-it changes anything, so the user's settings are never touched:
+`gst demo [--machine a|b|c|d|e] [--state <n>] [--view <view>] [--result <run>] [--dialog <dialog>]`
+runs the real window on one of the five machines of the review (ui.md, "The machines A to E"), for
+building and checking the interface against them (`src/demo/`). Like the harness it is parsed before
+GTK and only a development build accepts it. It refuses to start unless `GSETTINGS_BACKEND=memory`,
+before it changes anything, so the user's settings are never touched:
 
 ```bash
 GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --state 14
@@ -1815,7 +1815,10 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   is untouched.
 - **The seeded data** is written through `Recorder` from scripted events, never as JSON by hand:
   the history of each machine (ui.md, "Seeded runs in the prototype"), the interrupted run of state
-  13, and the user's sequence "Undervolt Check".
+  13, and the user's sequence "Undervolt Check". Each run of the history is played through the
+  demo's player at once, as a live run of its kind on its machine (`Scenario::of_seeded`): its
+  samples, the memory worker's lines, the clocks and temperatures of its errors, its Cooling result;
+  a run the machine froze in stops writing at its moment, without a result.
 - **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
   property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
   machine, state, the simulation's speed (1×, 10×, 60×, 600×), the four "Before the Start"
@@ -1859,7 +1862,10 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   at first, the eight newest events and "Show All {n} Events"; with `GST_CHECK_SHOTS` it saves the
   shot `memory-error-a`. Another opens the alert of `start-failed` on A, takes its response "Save
   a Support Report…" to the report's dialog (its body, its responses, the switch off), and checks
-  that the primary menu's item and the window action open the same dialog.
+  that the primary menu's item and the window action open the same dialog. Another opens the pages
+  of M6b on A as `--result` and `--dialog` do: Core by Core's page with its share dialog and "Delete
+  This Result?", the alert of "Clear History…", About's "Troubleshooting", and state 13's run
+  through "Open Result".
 - **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
@@ -1902,8 +1908,19 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   scrolled to the row it shows (the hidden sensor, the fans at zero behind "Show", the derived
   power), and its dialog, opened once, shows what the shot asks: the power now in the Derived
   Power dialog and "Turn Off" only with derived power, Preferences' page and the machine read.
-  `gst demo --view sensors|hardware` and `--dialog <name>` open a page by hand once the first
-  state is applied; the dialogs of a sensor's row bring the Sensors view with them.
+  `gst demo --view sensors|hardware|history` and `--dialog <name>` open a page by hand once the
+  first state is applied; the dialogs of a sensor's row bring the Sensors view with them. M6b (task
+  7) adds the History view (`demo::View::History`), the result page of a seeded run
+  (`demo::PastRun`, `--result`: A's Core by Core, Memory, Cooling and Overnight, every machine's
+  Memory and Quick Check, and state 13's interrupted run, opened through "Open Result" of its card)
+  and the dialogs `share` and `delete-result` over that page, `clear-history` over the History view
+  and `report`; the manifest refuses any combination outside the plan's table (`result_in_table`
+  beside `in_table`). A History view is ready once the history is read and the view lists the seeded
+  runs of the shot's machine, newest first (none in state 1); a result page once the record of its
+  run is listed and its page, opened once, is on top. The share dialog's switches, which are
+  Preferences' too, are on for the shot `private` only, and the scenario `troubleshooting` shows
+  About on its page "Troubleshooting". The seeded records keep each machine's host name and serial
+  numbers (`demo::private`), which the share dialog shows with its switches on.
 - **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
   `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
   states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality

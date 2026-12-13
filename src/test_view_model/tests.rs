@@ -237,6 +237,7 @@ fn interrupted_card_named(machine: Machine, names: &SensorSettings) -> Interrupt
     let now_ms = 1_796_116_500_000;
     crate::demo::seed::write_runs(
         runs.path(),
+        machine,
         &facts.snapshot,
         &[crate::demo::seed::interrupted(machine, now_ms)],
         &engine::session::SensorChoice {

@@ -44,7 +44,7 @@ fn verdict_of(end: End, loaded: &record::Loaded) -> bool {
             matches!(loaded.status, Status::Ended(_))
                 && outcome.is_some_and(|outcome| outcome.verdict == Verdict::Failed)
         }
-        End::Interrupted => {
+        End::Interrupted | End::FrozenInTurn => {
             loaded.status == Status::WithoutResult
                 && outcome.is_some_and(|outcome| matches!(outcome.verdict, Verdict::Interrupted(_)))
         }
@@ -62,7 +62,15 @@ fn the_seeded_records_load_to_the_verdicts_written() {
             derived: None,
         };
         let private = crate::demo::private::private(machine, &snapshot(machine));
-        write_runs(runs.path(), &snapshot(machine), &seeded, &pins, &private).expect("written");
+        write_runs(
+            runs.path(),
+            machine,
+            &snapshot(machine),
+            &seeded,
+            &pins,
+            &private,
+        )
+        .expect("written");
         let mut loaded: Vec<record::Loaded> = fs::read_dir(runs.path())
             .expect("listed")
             .map(|entry| entry.expect("an entry"))

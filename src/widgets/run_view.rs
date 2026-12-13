@@ -212,7 +212,10 @@ impl RunView {
     /// Shows `header` while the run lives; none hides the card.
     pub(crate) fn set_header(&self, header: Option<&Header>) {
         let imp = self.imp();
-        if imp.header.borrow().as_ref() == header {
+        // A new view shows its card until it is told there is none.
+        if imp.header.borrow().as_ref() == header
+            && imp.header_card.is_visible() == header.is_some()
+        {
             return;
         }
         imp.header_card.set_visible(header.is_some());
@@ -489,6 +492,18 @@ impl RunView {
     #[cfg(test)]
     pub(crate) fn header(&self) -> Option<Header> {
         self.imp().header.borrow().clone()
+    }
+
+    /// Whether the header card shows, for the checks.
+    #[cfg(test)]
+    pub(crate) fn header_card_shown(&self) -> bool {
+        self.imp().header_card.is_visible()
+    }
+
+    /// Whether the cards are laid out narrow, for the checks.
+    #[cfg(test)]
+    pub(crate) fn is_narrow(&self) -> bool {
+        self.imp().narrow.get()
     }
 }
 

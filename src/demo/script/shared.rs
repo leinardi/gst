@@ -93,6 +93,7 @@ fn seeded(machine: Machine) -> (tempfile::TempDir, Vec<Past>) {
     history.insert(0, seed::interrupted(machine, STARTED));
     seed::write_runs(
         runs.path(),
+        machine,
         &snapshot,
         &history,
         &pins(machine),
@@ -208,13 +209,19 @@ fn the_cooling_block_tells_the_limit_the_clocks_and_a_test_that_did_not_settle()
             "  Limited by clock. Sustained 4.43 GHz, highest 4.73 GHz, 1 s into the run. Did not settle within 20 min.",
         ]
     );
-    // A Cooling test of the seeded history, which kept no cooling result, has no block.
+    // The Cooling test of the seeded history played as A's Cooling result: its limit inferred.
     let (_runs, pasts) = seeded(Machine::Desktop);
     let cooling = pasts
         .iter()
         .find(|past| past.info.title == "Cooling")
         .expect("the seeded Cooling test");
-    assert!(block(&text_of(cooling, BOTH), "Cooling\n").is_empty());
+    assert_eq!(
+        block(&text_of(cooling, BOTH), "Cooling\n"),
+        [
+            "Cooling",
+            "  Limited by temperature (inferred). Sustained 3.98 GHz, highest 4.73 GHz, 1 s into the run.",
+        ]
+    );
 }
 
 #[test]
@@ -232,7 +239,7 @@ fn a_sequence_numbers_its_steps_and_overnight_tells_where_it_froze() {
         overnight.lines().take(3).collect::<Vec<_>>(),
         [
             "GST 1.0.0 · Overnight: INTERRUPTED",
-            "The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 2), Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.",
+            "The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU 7) in round 2, 2 min 40 s into its turn.",
             "Thu 26 Nov 2026, 23:00, ran 2 h 12 min on threadripper",
         ]
     );
@@ -242,6 +249,8 @@ fn a_sequence_numbers_its_steps_and_overnight_tells_where_it_froze() {
             "Test",
             "  1. All Cores: 1 hour, all sizes, AVX2 (automatic)",
             "  2. Core by Core: 2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core",
+            "  3. Memory: 4 rounds, 20.0 GiB, 16 threads, 8 of 8 pattern tests",
+            "  4. Processor and Memory: 1 hour, large sizes, AVX2 (automatic)",
         ]
     );
     assert_eq!(

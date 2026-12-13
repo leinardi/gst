@@ -19,8 +19,9 @@
 //! and the review controls in a "Demo" section of the primary menu (docs/architecture.md, "The demo
 //! mode"). It is a development tool: its menu, like the harness, speaks English only. With
 //! `--capture <dir>` it saves the shots of its manifest as PNGs and exits ([`capture`]); with
-//! `--store` as well, the store listing's screenshots instead. `--view` and `--dialog` open a view
-//! other than the Test view, and a dialog over it, once the state is applied ([`pages`]).
+//! `--store` as well, the store listing's screenshots instead. `--view`, `--result` and `--dialog`
+//! open a view other than the Test view, the result page of a seeded run and a dialog over them,
+//! once the state is applied ([`pages`]).
 
 pub(crate) mod capture;
 pub(crate) mod controls;
@@ -189,6 +190,9 @@ pub(crate) enum Milestone {
     /// The Sensors and Hardware views and the dialogs of the primary menu: the demo's pages
     /// (`View`, `Dialog`).
     M6a,
+    /// The History view, the result page of a past run (`PastRun`), the share dialog, the alerts
+    /// that delete and clear, and the support report: the demo's pages of M6b.
+    M6b,
     /// Background, tray, notifications.
     M7,
 }
@@ -332,11 +336,13 @@ pub(crate) enum View {
     Sensors,
     /// The Hardware view.
     Hardware,
+    /// The History view.
+    History,
 }
 
 impl View {
-    /// The three, in the view switcher's order.
-    pub(crate) const ALL: [Self; 3] = [Self::Test, Self::Sensors, Self::Hardware];
+    /// The four, in the view switcher's order.
+    pub(crate) const ALL: [Self; 4] = [Self::Test, Self::Sensors, Self::Hardware, Self::History];
 
     /// Its name on the command line, in a shot's name and as the target of `win.show-view`.
     pub(crate) const fn id(self) -> &'static str {
@@ -344,6 +350,7 @@ impl View {
             Self::Test => "test",
             Self::Sensors => "sensors",
             Self::Hardware => "hardware",
+            Self::History => "history",
         }
     }
 
@@ -366,16 +373,28 @@ pub(crate) enum Dialog {
     About,
     /// "Rename Sensor", over the Sensors view.
     RenameSensor,
+    /// The share dialog of a result page's run.
+    Share,
+    /// The alert "Delete This Result?" of a result page.
+    DeleteResult,
+    /// The alert of "Clear History…", over the History view.
+    ClearHistory,
+    /// The dialog of the support report, "Save a Support Report…" of the primary menu.
+    Report,
 }
 
 impl Dialog {
-    /// The five, in the order of `--dialog`'s usage.
-    pub(crate) const ALL: [Self; 5] = [
+    /// The nine, in the order of `--dialog`'s usage.
+    pub(crate) const ALL: [Self; 9] = [
         Self::DerivedPower,
         Self::Preferences,
         Self::Shortcuts,
         Self::About,
         Self::RenameSensor,
+        Self::Share,
+        Self::DeleteResult,
+        Self::ClearHistory,
+        Self::Report,
     ];
 
     /// Its name on the command line and in a shot's name.
@@ -386,6 +405,10 @@ impl Dialog {
             Self::Shortcuts => "shortcuts",
             Self::About => "about",
             Self::RenameSensor => "rename-sensor",
+            Self::Share => "share",
+            Self::DeleteResult => "delete-result",
+            Self::ClearHistory => "clear-history",
+            Self::Report => "report",
         }
     }
 
@@ -394,13 +417,132 @@ impl Dialog {
         Self::ALL.into_iter().find(|dialog| dialog.id() == id)
     }
 
-    /// The view it opens over, if it needs one: the Sensors view for the dialogs of its rows.
-    /// The dialogs of the primary menu open over any view.
+    /// The view it opens over, if it needs one: the Sensors view for the dialogs of its rows, the
+    /// History view for "Clear History…". The dialogs of the primary menu open over any view, and
+    /// those of a result page over its page.
     pub(crate) const fn view(self) -> Option<View> {
         match self {
             Self::DerivedPower | Self::RenameSensor => Some(View::Sensors),
-            Self::Preferences | Self::Shortcuts | Self::About => None,
+            Self::ClearHistory => Some(View::History),
+            Self::Preferences
+            | Self::Shortcuts
+            | Self::About
+            | Self::Share
+            | Self::DeleteResult
+            | Self::Report => None,
         }
+    }
+
+    /// Whether it opens over a result page: the share dialog and "Delete Result".
+    pub(crate) const fn needs_result(self) -> bool {
+        matches!(self, Self::Share | Self::DeleteResult)
+    }
+
+    /// The milestone that brings it.
+    pub(crate) const fn milestone(self) -> Milestone {
+        match self {
+            Self::DerivedPower
+            | Self::Preferences
+            | Self::Shortcuts
+            | Self::About
+            | Self::RenameSensor => Milestone::M6a,
+            Self::Share | Self::DeleteResult | Self::ClearHistory | Self::Report => Milestone::M6b,
+        }
+    }
+}
+
+/// A seeded run whose result page the demo opens (`--result`): one of the seeded history (ui.md,
+/// "Seeded runs in the prototype"), or the interrupted run of state 13, opened through "Open
+/// Result" of its card.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) enum PastRun {
+    /// "Core by Core", failed, on A.
+    CoreByCore,
+    /// "Memory", passed, on every machine.
+    Memory,
+    /// "Cooling", passed with its limit inferred, on A.
+    Cooling,
+    /// "Overnight", interrupted, on A.
+    Overnight,
+    /// "Quick Check", passed, on every machine.
+    QuickCheck,
+    /// The interrupted run of state 13.
+    Interrupted,
+}
+
+impl PastRun {
+    /// The six, in the order of `--result`'s usage.
+    pub(crate) const ALL: [Self; 6] = [
+        Self::CoreByCore,
+        Self::Memory,
+        Self::Cooling,
+        Self::Overnight,
+        Self::QuickCheck,
+        Self::Interrupted,
+    ];
+
+    /// Its name on the command line and in a shot's name.
+    pub(crate) const fn id(self) -> &'static str {
+        match self {
+            Self::CoreByCore => "core-by-core",
+            Self::Memory => "memory",
+            Self::Cooling => "cooling",
+            Self::Overnight => "overnight",
+            Self::QuickCheck => "quick-check",
+            Self::Interrupted => "interrupted",
+        }
+    }
+
+    /// The run of `id`.
+    pub(crate) fn from_id(id: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|run| run.id() == id)
+    }
+
+    /// The view its page opens over: the History view, where its row is, or the Test view, whose
+    /// card opens the interrupted run.
+    pub(crate) const fn view(self) -> View {
+        match self {
+            Self::Interrupted => View::Test,
+            Self::CoreByCore
+            | Self::Memory
+            | Self::Cooling
+            | Self::Overnight
+            | Self::QuickCheck => View::History,
+        }
+    }
+
+    /// The run as `state` seeds it on `machine`, the demo's time being `now_ms`; none when the
+    /// state's history does not hold it.
+    pub(crate) fn seeded(
+        self,
+        state: State,
+        machine: Machine,
+        now_ms: u64,
+    ) -> Option<seed::Seeded> {
+        if self == Self::Interrupted {
+            return (state == State::INTERRUPTED).then(|| seed::interrupted(machine, now_ms));
+        }
+        if state == State::FIRST_START {
+            return None;
+        }
+        let title = match self {
+            Self::CoreByCore => engine::test::Kind::CoreByCore.to_string(),
+            Self::Memory => engine::test::Kind::Memory.to_string(),
+            Self::Cooling => engine::test::Kind::Cooling.to_string(),
+            Self::Overnight => engine::sequence::Sequence::overnight().name().to_owned(),
+            Self::QuickCheck | Self::Interrupted => {
+                engine::sequence::Sequence::quick_check().name().to_owned()
+            }
+        };
+        seed::history(machine, now_ms)
+            .into_iter()
+            .find(|run| run.title == title)
+    }
+
+    /// Whether `state` seeds it on `machine`.
+    pub(crate) fn exists(self, state: State, machine: Machine) -> bool {
+        let now_ms = u64::try_from(FIXED_TIME.as_millisecond()).unwrap_or_default();
+        self.seeded(state, machine, now_ms).is_some()
     }
 }
 
@@ -413,7 +555,9 @@ pub(crate) struct Args {
     pub(crate) state: State,
     /// The view shown once the state is applied.
     pub(crate) view: View,
-    /// The dialog opened over it, if any.
+    /// The result page opened over it, if any.
+    pub(crate) result: Option<PastRun>,
+    /// The dialog opened over them, if any.
     pub(crate) dialog: Option<Dialog>,
 }
 
@@ -424,6 +568,7 @@ impl Default for Args {
             machine: Machine::Desktop,
             state: State::IDLE,
             view: View::Test,
+            result: None,
             dialog: None,
         }
     }
@@ -431,8 +576,10 @@ impl Default for Args {
 
 /// The demo's command line.
 const USAGE: &str = concat!(
-    "gst demo [--machine a|b|c|d|e] [--state <n>] [--view sensors|hardware] ",
-    "[--dialog derived-power|preferences|shortcuts|about|rename-sensor] ",
+    "gst demo [--machine a|b|c|d|e] [--state <n>] [--view sensors|hardware|history] ",
+    "[--result core-by-core|memory|cooling|overnight|quick-check|interrupted] ",
+    "[--dialog derived-power|preferences|shortcuts|about|rename-sensor|share|delete-result|",
+    "clear-history|report] ",
     "[--capture <dir> [--never-ready] | --list-shots] [--store]"
 );
 
@@ -477,12 +624,20 @@ pub(crate) enum ArgsError {
     Machine(String),
     /// `--state` without a number from 1 to 19.
     State(String),
-    /// `--view` without `sensors` or `hardware`.
+    /// `--view` without `sensors`, `hardware` or `history`.
     View(String),
-    /// `--dialog` without one of its five names.
+    /// `--dialog` without one of its nine names.
     Dialog(String),
     /// `--view` with a dialog that opens over another view.
     DialogView(Dialog, View),
+    /// `--result` without one of its six names.
+    Result(String),
+    /// A dialog of a result page without `--result`.
+    NoResult(Dialog),
+    /// `--result` with a dialog that does not open over a result page.
+    OverResult(Dialog),
+    /// `--result` with a run the state's history does not hold on the machine.
+    NotSeeded(PastRun, State, Machine),
     /// `--capture` without a directory.
     CaptureDir,
     /// `--never-ready` without `--capture`.
@@ -506,15 +661,41 @@ impl fmt::Display for ArgsError {
             }
             Self::State(value) => write!(formatter, "--state takes 1 to 19, not {value:?}"),
             Self::View(value) => {
-                write!(formatter, "--view takes sensors or hardware, not {value:?}")
+                write!(
+                    formatter,
+                    "--view takes sensors, hardware or history, not {value:?}"
+                )
             }
             Self::Dialog(value) => write!(
                 formatter,
                 concat!(
-                    "--dialog takes derived-power, preferences, shortcuts, about or ",
-                    "rename-sensor, not {value:?}"
+                    "--dialog takes derived-power, preferences, shortcuts, about, ",
+                    "rename-sensor, share, delete-result, clear-history or report, not {value:?}"
                 ),
                 value = value
+            ),
+            Self::Result(value) => write!(
+                formatter,
+                concat!(
+                    "--result takes core-by-core, memory, cooling, overnight, quick-check or ",
+                    "interrupted, not {value:?}"
+                ),
+                value = value
+            ),
+            Self::NoResult(dialog) => {
+                write!(formatter, "--dialog {} needs --result", dialog.id())
+            }
+            Self::OverResult(dialog) => write!(
+                formatter,
+                "--dialog {} does not open over a result page",
+                dialog.id()
+            ),
+            Self::NotSeeded(run, state, machine) => write!(
+                formatter,
+                "the history of “{}” on {} holds no run {}",
+                state.title(),
+                machine.title(),
+                run.id()
             ),
             Self::DialogView(dialog, view) => write!(
                 formatter,
@@ -610,6 +791,11 @@ fn parse(args: &[String]) -> Result<Request, ArgsError> {
                 parsed.dialog =
                     Some(Dialog::from_id(&value).ok_or_else(|| ArgsError::Dialog(value.clone()))?);
             }
+            "--result" => {
+                let value = value();
+                parsed.result =
+                    Some(PastRun::from_id(&value).ok_or_else(|| ArgsError::Result(value.clone()))?);
+            }
             "--capture" => {
                 let value = value();
                 if value.is_empty() || value.starts_with('-') {
@@ -623,14 +809,7 @@ fn parse(args: &[String]) -> Result<Request, ArgsError> {
             args.next();
         }
     }
-    // A dialog opens over its own view; --view, when given, has to be that one.
-    let needed = parsed.dialog.and_then(Dialog::view);
-    if let (Some(dialog), Some(needed), Some(view)) = (parsed.dialog, needed, view)
-        && needed != view
-    {
-        return Err(ArgsError::DialogView(dialog, view));
-    }
-    parsed.view = view.or(needed).unwrap_or_default();
+    parsed.view = page_view(parsed, view)?;
     let mode = match (capture, list_shots) {
         (Some(_), true) => return Err(ArgsError::CaptureAndList),
         (Some(dir), false) => Mode::Capture(Capture {
@@ -644,6 +823,36 @@ fn parse(args: &[String]) -> Result<Request, ArgsError> {
         (None, false) => Mode::Window,
     };
     Ok(Request { args: parsed, mode })
+}
+
+/// The view the pages of `args` show, `view` being `--view`'s: a dialog opens over its own view,
+/// which `--view` has to be when given, and a result page over its run's; a result page's dialogs
+/// need its page, no other dialog opens over one, and the page is of a run the state's history
+/// holds on the machine.
+fn page_view(args: Args, view: Option<View>) -> Result<View, ArgsError> {
+    let needed = args.dialog.and_then(Dialog::view);
+    if let (Some(dialog), Some(needed), Some(view)) = (args.dialog, needed, view)
+        && needed != view
+    {
+        return Err(ArgsError::DialogView(dialog, view));
+    }
+    match (args.dialog, args.result) {
+        (Some(dialog), None) if dialog.needs_result() => return Err(ArgsError::NoResult(dialog)),
+        (Some(dialog), Some(_)) if !dialog.needs_result() => {
+            return Err(ArgsError::OverResult(dialog));
+        }
+        _ => {}
+    }
+    if let Some(run) = args.result {
+        let machine = args.state.machine(args.machine);
+        if !run.exists(args.state, machine) {
+            return Err(ArgsError::NotSeeded(run, args.state, machine));
+        }
+    }
+    Ok(view
+        .or(needed)
+        .or(args.result.map(PastRun::view))
+        .unwrap_or_default())
 }
 
 /// Why the demo cannot start.
