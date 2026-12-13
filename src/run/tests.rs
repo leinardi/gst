@@ -349,7 +349,10 @@ fn cooling_planned() -> Planned {
     let mut setup = setup();
     setup.steps[0].kind = Kind::Cooling;
     Planned {
+        private: engine::record::RunPrivate::default(),
+        reported_limit: None,
         info: RunInfo {
+            definition: None,
             origin: None,
             format: FORMAT,
             title: "Cooling".to_owned(),
@@ -717,6 +720,62 @@ fn the_reducer_counts_throttling_once_a_core_and_each_steps_mean_clock() {
 }
 
 #[test]
+fn a_report_of_endless_rounds_adds_a_bounded_number_of_bands() {
+    // A timed memory test has no ceiling: a record could claim any range of rounds.
+    let mut memory = setup();
+    memory.steps[0].layout = Some(engine::state::Layout::Memory {
+        threads: 2,
+        rounds: None,
+        patterns: Vec::new(),
+    });
+    let mut reducer = reduce::Reducer::new(memory, None);
+    for event in [
+        event(secs(0), EventKind::Started),
+        event(
+            secs(1),
+            EventKind::MemoryTaken {
+                bytes: 1 << 30,
+                locked_bytes: 1 << 30,
+            },
+        ),
+        event(
+            secs(9),
+            EventKind::MemoryRound {
+                first: 1,
+                last: u64::MAX - 1,
+            },
+        ),
+    ] {
+        reducer.take(&event);
+    }
+    let bands = reducer.snapshot(secs(9)).bands;
+    assert!(bands.len() <= reduce::BUCKETS + 1, "{} bands", bands.len());
+    assert_eq!(
+        bands.last().map(|band| band.label),
+        Some(reduce::BandLabel::Round(u64::MAX))
+    );
+    // The highest round there is: no round opens after it.
+    reducer.take(&event(
+        secs(10),
+        EventKind::MemoryRound {
+            first: u64::MAX,
+            last: u64::MAX,
+        },
+    ));
+    let bands = reducer.snapshot(secs(10)).bands;
+    assert!(
+        bands.len() <= 2 * reduce::BUCKETS + 1,
+        "{} bands",
+        bands.len()
+    );
+    let last = bands.last().expect("a band");
+    assert_eq!(
+        (last.label, last.end),
+        (reduce::BandLabel::Round(u64::MAX), Some(secs(10)))
+    );
+}
+
+#[test]
 fn the_reducer_keeps_the_clock_of_each_kind() {
     // CPU 1 is an efficiency core: the highest clock and each kind's mean.
     let mut reducer =
@@ -1023,4 +1082,306 @@ fn a_sample_without_sensors_clears_the_run_s_own() {
         None
     );
     assert_eq!(snapshot.statistics[&power].max, 50_000_000);
+}
+
+/// The `run.json` of a run of `setup`, as a session without a snapshot would write it.
+fn info_of(setup: Setup) -> engine::record::RunInfo {
+    engine::record::RunInfo {
+        definition: None,
+        origin: None,
+        format: engine::record::FORMAT,
+        title: "All Cores".to_owned(),
+        setup,
+        safety: engine::safety::Safety::default(),
+        first_error: engine::supervisor::FirstError::GoOn,
+        started_unix_ms: 0,
+        versions: BTreeMap::new(),
+        snapshot: serde_json::Value::Null,
+        sensors: None,
+    }
+}
+
+/// The engines a past run is planned again with: none there.
+fn no_engines() -> engine::inventory::Inventory {
+    engine::inventory::Inventory::with(std::path::Path::new("/nonexistent"), [])
+}
+
+/// Records `events` of a run of `setup` below `runs`; its directory.
+fn recorded(runs: &std::path::Path, setup: Setup, events: &[RunEvent]) -> PathBuf {
+    let mut recorder = engine::record::Recorder::create(
+        runs,
+        &info_of(setup),
+        &engine::record::RunPrivate::default(),
+    )
+    .unwrap();
+    for event in events {
+        recorder.record(event);
+    }
+    let directory = recorder.directory().to_path_buf();
+    recorder.finish(engine::record::SAVE_BOUND).saved.unwrap();
+    directory
+}
+
+/// `event` of the step started `generation`-th.
+fn of_generation(generation: u64, mut event: RunEvent) -> RunEvent {
+    event.generation = generation;
+    event
+}
+
+#[test]
+fn samples_on_either_side_of_a_step_boundary_stay_in_their_steps() {
+    let mut two = setup();
+    two.steps.push(two.steps[0].clone());
+    let millis = Duration::from_millis;
+    let events = [
+        of_generation(1, event(secs(0), EventKind::Started)),
+        // Into the same whole second as the next step's start, just before the end of this one.
+        of_generation(1, counted(millis(1200), 4_000_000, &[])),
+        of_generation(1, event(millis(1500), EventKind::Finished)),
+        of_generation(2, event(millis(1500), EventKind::Started)),
+        of_generation(2, counted(millis(1700), 3_000_000, &[])),
+        of_generation(2, event(secs(2), EventKind::Finished)),
+    ];
+    let runs = tempfile::tempdir().unwrap();
+    let directory = recorded(runs.path(), two.clone(), &events);
+    let past = super::replay(&directory, &no_engines()).unwrap();
+    let step = past.snapshot.step_clock.expect("the second step's clock");
+    assert_eq!((step.min, step.max), (3_000_000, 3_000_000));
+    assert_eq!(past.snapshot.samples, 2);
+    assert_eq!(past.notes, super::Notes::default());
+    // The live run's, the same.
+    let mut live = reduce::Reducer::new(two, None);
+    for event in &events {
+        live.take(event);
+    }
+    assert_eq!(live.snapshot(secs(2)), past.snapshot);
+}
+
+/// A sink whose writes wait until it is opened, so the recorder falls behind.
+struct Gated {
+    files: engine::record::FileSink,
+    gate: std::sync::Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>,
+}
+
+impl Gated {
+    fn wait(&self) {
+        let (open, opened) = &*self.gate;
+        let mut open = open.lock().unwrap();
+        while !*open {
+            open = opened.wait(open).unwrap();
+        }
+    }
+}
+
+impl engine::record::Sink for Gated {
+    fn journal(&mut self, line: &[u8], sync: bool) -> std::io::Result<()> {
+        self.wait();
+        self.files.journal(line, sync)
+    }
+
+    fn samples(&mut self, line: &[u8], flush: bool) -> std::io::Result<()> {
+        self.wait();
+        self.files.samples(line, flush)
+    }
+
+    fn result(&mut self, bytes: &[u8]) -> std::io::Result<()> {
+        self.wait();
+        self.files.result(bytes)
+    }
+}
+
+#[test]
+fn a_record_whose_writer_fell_behind_replays_what_it_kept_with_a_note() {
+    let gate = std::sync::Arc::new((std::sync::Mutex::new(false), std::sync::Condvar::new()));
+    let runs = tempfile::tempdir().unwrap();
+    let sink_gate = std::sync::Arc::clone(&gate);
+    let mut recorder = engine::record::Recorder::create_with(
+        runs.path(),
+        &info_of(setup()),
+        &engine::record::RunPrivate::default(),
+        move |directory| {
+            Ok(Box::new(Gated {
+                files: engine::record::FileSink::open(directory)?,
+                gate: sink_gate,
+            }))
+        },
+    )
+    .unwrap();
+    recorder.record(&event(secs(0), EventKind::Started));
+    for tick in 1..=6000 {
+        recorder.record(&counted(secs(tick), 4_000_000 + tick, &[]));
+        recorder.record(&event(
+            secs(tick),
+            EventKind::Throttled {
+                duration: Duration::from_millis(5),
+            },
+        ));
+    }
+    let (samples_dropped, lines_dropped) = recorder.dropped();
+    assert!(samples_dropped > 0 && lines_dropped > 0);
+    {
+        let (open, opened) = &*gate;
+        *open.lock().unwrap() = true;
+        opened.notify_all();
+    }
+    recorder.record(&event(secs(6001), EventKind::Finished));
+    let directory = recorder.directory().to_path_buf();
+    recorder.finish(engine::record::SAVE_BOUND).saved.unwrap();
+    let past = super::replay(&directory, &no_engines()).unwrap();
+    assert!(past.notes.partial);
+    let kept = engine::record::samples(&directory, &engine::record::OwnSensors::default())
+        .unwrap()
+        .rows;
+    assert_eq!(past.snapshot.samples, u64::try_from(kept.len()).unwrap());
+    assert!(kept.len() < 6000);
+    // The statistics are those of the samples kept.
+    let highest = kept
+        .iter()
+        .filter_map(|row| row.row.clock.mean)
+        .max()
+        .unwrap();
+    assert_eq!(
+        past.snapshot.statistics[&Line::MeanClock].max,
+        i64::try_from(highest).unwrap()
+    );
+}
+
+#[test]
+fn a_damaged_journal_after_a_saved_result_shows_its_verdict_and_what_it_holds() {
+    let mut events = vec![event(secs(0), EventKind::Started)];
+    for tick in 1..=20 {
+        events.push(counted(secs(tick), 4_000_000, &[]));
+        if tick % 5 == 0 {
+            events.push(error(secs(tick), 0));
+        }
+    }
+    events.push(event(secs(21), EventKind::Finished));
+    let runs = tempfile::tempdir().unwrap();
+    let directory = recorded(runs.path(), setup(), &events);
+    let whole = super::replay(&directory, &no_engines()).unwrap();
+    assert_eq!(whole.notes, super::Notes::default());
+    let journal = directory.join(engine::record::JOURNAL);
+    let lines: Vec<String> = std::fs::read_to_string(&journal)
+        .unwrap()
+        .lines()
+        .map(str::to_owned)
+        .collect();
+    let mut damaged = lines[..3].join("\n");
+    damaged.push_str("\n{not json\n");
+    damaged.push_str(&lines[3..].join("\n"));
+    damaged.push('\n');
+    std::fs::write(&journal, damaged).unwrap();
+    let past = super::replay(&directory, &no_engines()).unwrap();
+    let result = past.result.as_ref().expect("the saved result");
+    assert_eq!(past.state.outcome(), Some(&result.outcome));
+    assert_eq!(result.outcome.verdict, engine::state::Verdict::Failed);
+    assert_eq!(past.state.counts(), result.counts);
+    assert!(past.notes.log_cut);
+    assert!(past.state.log().0.count() < whole.state.log().0.count());
+}
+
+/// A copy of the record fixture `name` of the engine's tests.
+fn fixture(name: &str) -> tempfile::TempDir {
+    let from = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("engine/tests/testdata/records")
+        .join(name);
+    let copy = tempfile::tempdir().unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        std::fs::copy(entry.path(), copy.path().join(entry.file_name())).unwrap();
+    }
+    copy
+}
+
+#[test]
+fn an_older_record_replays_without_what_it_did_not_keep() {
+    // M3: a result, no numbers, no clock of each kind, no throttle counts.
+    let m3 = fixture("m3-harness");
+    let past = super::replay(m3.path(), &no_engines()).unwrap();
+    let result = past.result.as_ref().expect("its result");
+    assert_eq!(past.state.outcome(), Some(&result.outcome));
+    assert!(past.notes.legacy);
+    assert!(past.snapshot.cpus.is_empty());
+    assert_eq!(past.snapshot.throttled, None);
+    assert!(!past.snapshot.lines.contains_key(&Line::HighestClock));
+    assert!(past.snapshot.samples > 0);
+    // M4b: no result either; interrupted where its journal ends.
+    for name in [
+        "m4b-desktop",
+        "m4b-laptop",
+        "m4b-workstation",
+        "m4b-virtual-machine",
+        "m4b-graphics-power",
+    ] {
+        let record = fixture(name);
+        let past = super::replay(record.path(), &no_engines()).unwrap();
+        let loaded = engine::record::load(record.path()).unwrap();
+        assert!(past.result.is_none(), "{name}");
+        assert!(past.notes.legacy, "{name}");
+        assert_eq!(past.state.outcome(), loaded.state.outcome(), "{name}");
+        assert!(past.snapshot.cpus.is_empty(), "{name}");
+    }
+}
+
+/// The page of `past` as the run view shows it.
+fn page_of(past: &super::Past) -> crate::run_view_model::Finished {
+    let now = jiff::Timestamp::from_millisecond(i64::try_from(past.info.started_unix_ms).unwrap())
+        .unwrap()
+        .to_zoned_datetime(jiff::tz::TimeZone::UTC);
+    crate::run_view_model::finished(&crate::run_view_model::FinishedInput {
+        title: &past.info.title,
+        state: &past.state,
+        outline: &past.outline,
+        snapshot: &past.snapshot,
+        chosen: crate::words::run::map::Value::Clock,
+        unit: crate::words::format::TemperatureUnit::default(),
+        names: &crate::sensor_settings::SensorSettings::default(),
+        now: &now,
+    })
+}
+
+#[test]
+fn an_older_record_shows_its_parameters_sensors_and_hardware() {
+    // M3 kept no definition: each step by its test, with the record's choices (rule 4).
+    let m3 = fixture("m3-harness");
+    let past = super::replay(m3.path(), &no_engines()).unwrap();
+    assert!(
+        past.outline.request.is_none(),
+        "no definition: no Run Again"
+    );
+    let sections = page_of(&past).sections.expect("its sections");
+    let titles: Vec<&str> = sections
+        .parameters
+        .iter()
+        .map(|(title, _)| title.as_str())
+        .collect();
+    assert_eq!(
+        titles,
+        ["All Cores", "When an error is found", "Temperature stop"]
+    );
+    assert!(sections.parameters[0].1.starts_with("Run by Mlucas "));
+    let statistics = sections.statistics.expect("Sensors During the Run");
+    assert_eq!(statistics[0].name, "Tctl");
+    assert_eq!(
+        statistics.last().map(|row| row.name.as_str()),
+        Some("Mean clock")
+    );
+    assert_eq!(sections.hardware.len(), 5);
+}
+
+#[test]
+fn a_record_whose_machine_does_not_read_back_shows_its_parameters() {
+    let m3 = fixture("m3-harness");
+    let path = m3.path().join("run.json");
+    let mut info: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    info["snapshot"] = serde_json::json!({ "not": "a machine" });
+    std::fs::write(&path, info.to_string()).unwrap();
+    let past = super::replay(m3.path(), &no_engines()).unwrap();
+    let page = page_of(&past);
+    let sections = page.sections.expect("its sections");
+    assert_eq!(sections.parameters.len(), 3);
+    assert_eq!(sections.parameters[0].0, "All Cores");
+    assert!(sections.hardware.is_empty());
+    assert_eq!(sections.statistics, None);
 }

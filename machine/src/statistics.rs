@@ -18,7 +18,7 @@
 
 use std::collections::{BTreeMap, VecDeque};
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{reading::Reading, sampler::Sample, sensors::SensorId};
 
@@ -26,7 +26,7 @@ use crate::{reading::Reading, sampler::Sample, sensors::SensorId};
 pub const RING: usize = 300;
 
 /// The values one sensor gave since the last reset, in the unit of its kind.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Summary {
     /// The lowest value.
     pub min: i64,

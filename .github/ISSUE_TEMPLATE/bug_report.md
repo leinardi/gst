@@ -49,6 +49,15 @@ assignees: []
 
 *
 
+### Support report
+
+<!-- Attach a support report: in GST, open the main menu and choose "Save a Support Report…"
+     (About › Troubleshooting shows its summary), or run
+     flatpak run com.leinardi.gst report
+     which saves it in ~/.var/app/com.leinardi.gst/data and prints its path. It holds no
+     serial number, host name or name you gave, and every file is checked for them before it
+     is saved. -->
+
 ### Log output
 
 <!-- Start GST from a terminal with debug logging and paste the output here:

@@ -35,6 +35,7 @@ fn every_entry_makes_four_shots_a_machine_in_order() {
         scenario: None,
         view: View::Test,
         dialog: None,
+        result: None,
     }];
     let names: Vec<String> = shots(&ENTRY)
         .expect("valid")
@@ -65,6 +66,7 @@ fn a_machine_the_state_excludes_is_rejected() {
         scenario: None,
         view: View::Test,
         dialog: None,
+        result: None,
     }];
     const ON_E: [Entry; 1] = [Entry {
         state: State::UNAVAILABLE,
@@ -72,6 +74,7 @@ fn a_machine_the_state_excludes_is_rejected() {
         scenario: None,
         view: View::Test,
         dialog: None,
+        result: None,
     }];
     // "Cooling test, not settled in time" shows on A only.
     const NOT_SETTLED: [Entry; 1] = [Entry {
@@ -80,6 +83,7 @@ fn a_machine_the_state_excludes_is_rejected() {
         scenario: None,
         view: View::Test,
         dialog: None,
+        result: None,
     }];
     assert_eq!(
         shots(&ON_A),
@@ -107,6 +111,7 @@ fn the_states_of_a_run_are_taken_and_those_of_m7_wait() {
         scenario: None,
         view: View::Test,
         dialog: None,
+        result: None,
     }];
     const TRAY: [Entry; 1] = [Entry {
         state: State::new_const(16),
@@ -114,6 +119,7 @@ fn the_states_of_a_run_are_taken_and_those_of_m7_wait() {
         scenario: None,
         view: View::Test,
         dialog: None,
+        result: None,
     }];
     assert_eq!(shots(&STOPPING).map(|shots| shots.len()), Ok(4));
     assert_eq!(
@@ -131,6 +137,7 @@ fn two_scenarios_of_one_state_and_machine_are_two_shots() {
             scenario: None,
             view: View::Test,
             dialog: None,
+            result: None,
         },
         Entry {
             state: State::new_const(8),
@@ -138,6 +145,7 @@ fn two_scenarios_of_one_state_and_machine_are_two_shots() {
             scenario: Some("memory-error"),
             view: View::Test,
             dialog: None,
+            result: None,
         },
     ];
     const TWICE: [Entry; 2] = [SCENARIOS[1], SCENARIOS[1]];
@@ -168,6 +176,7 @@ fn a_state_listed_twice_on_a_machine_is_rejected() {
             scenario: None,
             view: View::Test,
             dialog: None,
+            result: None,
         },
         Entry {
             state: State::IDLE,
@@ -175,6 +184,7 @@ fn a_state_listed_twice_on_a_machine_is_rejected() {
             scenario: None,
             view: View::Test,
             dialog: None,
+            result: None,
         },
     ];
     assert_eq!(
@@ -296,9 +306,9 @@ fn the_pages_are_task_8_s_table() {
             shot.state == state && shot.machine == *machine && shot.scenario.is_none()
         })));
     }
-    // Every page is a shot of state 2 and of M6a; the derived runs are runs.
+    // Every page of M6a is a shot of state 2; the derived runs are runs.
     for shot in &shots {
-        if shot.page() {
+        if shot.page() && shot.milestone() != Milestone::M6b {
             assert_eq!(shot.state, State::IDLE, "{}", shot.name());
             assert_eq!(shot.milestone(), Milestone::M6a, "{}", shot.name());
         }
@@ -388,6 +398,7 @@ fn a_page_outside_the_table_is_refused() {
             machines,
             scenario,
             view,
+            result: None,
             dialog,
         }];
         assert_eq!(
@@ -396,6 +407,306 @@ fn a_page_outside_the_table_is_refused() {
                 Page {
                     state,
                     view,
+                    result: None,
+                    dialog,
+                    scenario,
+                },
+                machine
+            )),
+            "{entries:?}"
+        );
+    }
+}
+
+/// One page of M6b's table: the state, the view, the result page, the dialog, the scenario and
+/// the machines.
+type M6bPage = (
+    State,
+    View,
+    Option<PastRun>,
+    Option<Dialog>,
+    Option<&'static str>,
+    Vec<Machine>,
+);
+
+/// The plan's table of M6b (docs/internal/roadmap.md, M6b, task 7), in the manifest's order.
+fn m6b_table() -> Vec<M6bPage> {
+    let on_a = || vec![Machine::Desktop];
+    let every = || Machine::ALL.to_vec();
+    let history = |run, dialog, scenario, machines| {
+        (
+            State::IDLE,
+            View::History,
+            Some(run),
+            dialog,
+            scenario,
+            machines,
+        )
+    };
+    vec![
+        // The History view: A to E, and A in state 1, empty.
+        (State::IDLE, View::History, None, None, None, every()),
+        (State::FIRST_START, View::History, None, None, None, on_a()),
+        // The result pages: failed, interrupted, inferred, measured power, no sensors.
+        history(PastRun::CoreByCore, None, None, on_a()),
+        history(PastRun::Overnight, None, None, on_a()),
+        history(PastRun::Cooling, None, None, on_a()),
+        history(PastRun::Memory, None, None, vec![Machine::Workstation]),
+        history(PastRun::QuickCheck, None, None, vec![Machine::Virtual]),
+        // State 13's result, through "Open Result".
+        (
+            State::INTERRUPTED,
+            View::Test,
+            Some(PastRun::Interrupted),
+            None,
+            None,
+            every(),
+        ),
+        // The share dialog: A's Core by Core with both switches off and on; E without sensors.
+        history(PastRun::CoreByCore, Some(Dialog::Share), None, on_a()),
+        history(
+            PastRun::CoreByCore,
+            Some(Dialog::Share),
+            Some(PRIVATE),
+            on_a(),
+        ),
+        history(
+            PastRun::QuickCheck,
+            Some(Dialog::Share),
+            None,
+            vec![Machine::Virtual],
+        ),
+        // The alerts that delete and clear, on A.
+        history(
+            PastRun::CoreByCore,
+            Some(Dialog::DeleteResult),
+            None,
+            on_a(),
+        ),
+        (
+            State::IDLE,
+            View::History,
+            None,
+            Some(Dialog::ClearHistory),
+            None,
+            on_a(),
+        ),
+        // About's "Troubleshooting" and the report's dialog, on A.
+        (
+            State::IDLE,
+            View::Test,
+            None,
+            Some(Dialog::About),
+            Some(TROUBLESHOOTING),
+            on_a(),
+        ),
+        (
+            State::IDLE,
+            View::Test,
+            None,
+            Some(Dialog::Report),
+            None,
+            on_a(),
+        ),
+    ]
+}
+
+#[test]
+fn the_pages_of_m6b_are_task_7_s_table() {
+    let shots = shots(MANIFEST).expect("the manifest is valid");
+    let mut pages: Vec<M6bPage> = Vec::new();
+    for shot in shots
+        .iter()
+        .filter(|shot| shot.milestone() == Milestone::M6b)
+    {
+        let key = (
+            shot.state,
+            shot.view,
+            shot.result,
+            shot.dialog,
+            shot.scenario,
+        );
+        match pages
+            .iter_mut()
+            .find(|page| (page.0, page.1, page.2, page.3, page.4) == key)
+        {
+            Some(page) => {
+                if !page.5.contains(&shot.machine) {
+                    page.5.push(shot.machine);
+                }
+            }
+            None => pages.push((key.0, key.1, key.2, key.3, key.4, vec![shot.machine])),
+        }
+    }
+    assert_eq!(pages, m6b_table());
+    // Preferences' "Data" on A to E and the alert of start-failed on A are M6a's and task 6's.
+    let names = names_of(&shots);
+    for name in [
+        "02-preferences-data-e-wide-light",
+        "02-start-failed-a-wide-light",
+        "02-history-result-core-by-core-share-private-a-narrow-dark",
+        "14-result-interrupted-e-wide-light",
+    ] {
+        assert!(names.contains(&name.to_owned()), "{name}");
+    }
+}
+
+/// A page outside M6b's table: the state, the machine, the view, the result page, the dialog and
+/// the scenario.
+type Outside = (
+    State,
+    Machine,
+    View,
+    Option<PastRun>,
+    Option<Dialog>,
+    Option<&'static str>,
+);
+
+/// Views and result pages M6b's table leaves out.
+fn outside_m6b_pages() -> [Outside; 6] {
+    [
+        // The History view's empty state on B; the History view in a run's state.
+        (
+            State::FIRST_START,
+            Machine::HybridLaptop,
+            View::History,
+            None,
+            None,
+            None,
+        ),
+        (
+            State::RUNNING,
+            Machine::Desktop,
+            View::History,
+            None,
+            None,
+            None,
+        ),
+        // A result page that is not in the table, or not seeded there.
+        (
+            State::IDLE,
+            Machine::Desktop,
+            View::History,
+            Some(PastRun::Memory),
+            None,
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::HybridLaptop,
+            View::History,
+            Some(PastRun::CoreByCore),
+            None,
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::Desktop,
+            View::History,
+            Some(PastRun::Interrupted),
+            None,
+            None,
+        ),
+        (
+            State::INTERRUPTED,
+            Machine::Desktop,
+            View::Test,
+            Some(PastRun::CoreByCore),
+            None,
+            None,
+        ),
+    ]
+}
+
+/// Dialogs M6b's table leaves out.
+fn outside_m6b_dialogs() -> [Outside; 7] {
+    [
+        // The share dialog of D, E's with its switches on, "Delete Result" on E, a share dialog
+        // without its page.
+        (
+            State::IDLE,
+            Machine::Workstation,
+            View::History,
+            Some(PastRun::Memory),
+            Some(Dialog::Share),
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::Virtual,
+            View::History,
+            Some(PastRun::QuickCheck),
+            Some(Dialog::Share),
+            Some(PRIVATE),
+        ),
+        (
+            State::IDLE,
+            Machine::Virtual,
+            View::History,
+            Some(PastRun::QuickCheck),
+            Some(Dialog::DeleteResult),
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::Desktop,
+            View::History,
+            None,
+            Some(Dialog::Share),
+            None,
+        ),
+        // "Clear History…", the report and "Troubleshooting" elsewhere than on A.
+        (
+            State::IDLE,
+            Machine::HybridLaptop,
+            View::History,
+            None,
+            Some(Dialog::ClearHistory),
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::OlderLaptop,
+            View::Test,
+            None,
+            Some(Dialog::Report),
+            None,
+        ),
+        (
+            State::IDLE,
+            Machine::Workstation,
+            View::Test,
+            None,
+            Some(Dialog::About),
+            Some(TROUBLESHOOTING),
+        ),
+    ]
+}
+
+#[test]
+fn a_page_outside_m6b_s_table_is_refused() {
+    for (state, machine, view, result, dialog, scenario) in
+        outside_m6b_pages().into_iter().chain(outside_m6b_dialogs())
+    {
+        let index = Machine::ALL
+            .iter()
+            .position(|each| *each == machine)
+            .expect("a machine");
+        let entries = [Entry {
+            state,
+            machines: &Machine::ALL[index..=index],
+            scenario,
+            view,
+            result,
+            dialog,
+        }];
+        assert_eq!(
+            shots(&entries),
+            Err(ManifestError::NotInTable(
+                Page {
+                    state,
+                    view,
+                    result,
                     dialog,
                     scenario,
                 },

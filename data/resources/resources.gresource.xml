@@ -9,6 +9,7 @@
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/preferences-dialog.ui">preferences-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/window.ui">window.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/setup-page.ui">setup-page.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/result-page.ui">result-page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/sequence-page.ui">sequence-page.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/test-view.ui">test-view.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/cpu-chooser.ui">cpu-chooser.ui</file>
@@ -25,7 +26,9 @@
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/run-view.ui">run-view.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/sensors-view.ui">sensors-view.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/hardware-view.ui">hardware-view.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/history-view.ui">history-view.ui</file>
     <file compressed="true" preprocess="xml-stripblanks" alias="ui/derived-power-dialog.ui">derived-power-dialog.ui</file>
+    <file compressed="true" preprocess="xml-stripblanks" alias="ui/share-dialog.ui">share-dialog.ui</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-combined-symbolic.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-cool-symbolic.svg</file>
     <file compressed="true" preprocess="xml-stripblanks">icons/scalable/actions/gst-cores-symbolic.svg</file>

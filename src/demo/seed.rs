@@ -21,6 +21,7 @@ use std::{
     collections::BTreeMap,
     fs, io,
     path::{Path, PathBuf},
+    sync::Arc,
     thread,
     time::Duration,
 };
@@ -30,7 +31,7 @@ use engine::{
     record::{self, Origin, Recorder, SAVE_BOUND, Status},
     safety::TemperaturePreference,
     sequence::{OnFailure, Repeat, Sequence, file as sequence_file},
-    session::{Planned, Request, SensorChoice},
+    session::{Planned, Request, SensorChoice, Stop},
     supervisor::event::{ErrorDetail, ErrorKind, RunError, Unit},
     supervisor::{EventKind, FirstError, RunEvent},
     test::{
@@ -40,8 +41,15 @@ use engine::{
 };
 use machine::{Reading, Reason, Snapshot, sampler::Sample};
 
-use super::Machine;
-use crate::config;
+use super::{
+    Machine,
+    player::{Control, DemoClock, Player},
+    script::Scenario,
+};
+use crate::{
+    config,
+    run::{Play, Returned},
+};
 
 /// A minute.
 const MINUTE: u64 = 60;
@@ -57,8 +65,12 @@ pub(crate) enum End {
     Passed,
     /// An error on this logical CPU, half way through the run.
     Failed(u32),
-    /// The machine froze: the record ends at the run's last line, without a result.
+    /// The machine froze at the end of the run's steps: the run played until then, without a
+    /// result.
     Interrupted,
+    /// The machine froze in the turn or the engine the run started last (state 13, ui.md 740 to
+    /// 744): the record holds that line and a last sample, without a result.
+    FrozenInTurn,
 }
 
 /// A run of the seeded history.
@@ -66,7 +78,7 @@ pub(crate) enum End {
 pub(crate) struct Seeded {
     /// The test's title or the sequence's name.
     pub(crate) title: String,
-    /// Its steps.
+    /// Its steps, all the sequence's even when the run ended before some of them.
     pub(crate) tests: Vec<Test>,
     /// What a failed step does to the sequence.
     pub(crate) on_failure: OnFailure,
@@ -96,7 +108,7 @@ impl Seeded {
     fn sequence(sequence: &Sequence, started_unix_ms: u64, steps: &[u64], end: End) -> Self {
         Self {
             title: sequence.name().to_owned(),
-            tests: sequence.runs().take(steps.len()).cloned().collect(),
+            tests: sequence.runs().cloned().collect(),
             on_failure: sequence.on_failure(),
             origin: sequence
                 .built_in()
@@ -155,7 +167,9 @@ pub(crate) fn history(machine: Machine, now_ms: u64) -> Vec<Seeded> {
                 Seeded::sequence(
                     &Sequence::overnight(),
                     day_at(now_ms, 5, 23, 0),
-                    &[HOUR, HOUR + 12 * MINUTE],
+                    // All Cores runs a little over its hour, so the machine freezes 2 min 40 s
+                    // into Core 7's turn of round 2 (ui.md, "Result page").
+                    &[HOUR + 19, HOUR + 12 * MINUTE - 19],
                     End::Interrupted,
                 ),
                 Seeded::sequence(
@@ -203,7 +217,7 @@ pub(crate) fn interrupted(machine: Machine, now_ms: u64) -> Seeded {
         Test::default_for(kind),
         started,
         seconds,
-        End::Interrupted,
+        End::FrozenInTurn,
     )
 }
 
@@ -261,17 +275,21 @@ pub(crate) fn write_sequences(sequences: &Path) -> io::Result<PathBuf> {
     Ok(file)
 }
 
-/// Replaces every record in `runs` with `seeded`, planned on `snapshot` with the user's pins and
-/// derived pair `sensors`.
+/// Replaces every record in `runs` with `seeded`, planned on `snapshot`, the recording of
+/// `machine`, with the user's pins and derived pair `sensors`, each keeping `private`. A run of the
+/// history is played as the demo's scripted runs are, its samples and its journal those a real run
+/// of its kind writes; the run of state 13 keeps only its last lines.
 ///
 /// # Errors
 ///
 /// When a record cannot be written.
 pub(crate) fn write_runs(
     runs: &Path,
+    machine: Machine,
     snapshot: &Snapshot,
     seeded: &[Seeded],
     sensors: &SensorChoice,
+    private: &engine::record::RunPrivate,
 ) -> io::Result<()> {
     match fs::remove_dir_all(runs) {
         Ok(()) => {}
@@ -282,20 +300,18 @@ pub(crate) fn write_runs(
     let inventory = Inventory::with(Path::new(config::LIBEXECDIR), Engine::ALL);
     let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
     for run in seeded {
-        write_run(runs, snapshot, &inventory, &mask, run, sensors)?;
+        if run.end == End::FrozenInTurn {
+            write_frozen(runs, snapshot, &inventory, &mask, run, sensors, private)?;
+        } else {
+            play_run(runs, machine, snapshot, run, sensors, private)?;
+        }
     }
     Ok(())
 }
 
-fn write_run(
-    runs: &Path,
-    snapshot: &Snapshot,
-    inventory: &Inventory,
-    mask: &CpuMask,
-    run: &Seeded,
-    sensors: &SensorChoice,
-) -> io::Result<()> {
-    let request = Request {
+/// The request `run` was started with, its pins and derived pair `sensors`.
+fn request_of(run: &Seeded, sensors: &SensorChoice) -> Request {
+    Request {
         title: run.title.clone(),
         tests: run.tests.clone(),
         on_failure: run.on_failure,
@@ -304,12 +320,75 @@ fn write_run(
         stop_on_battery: true,
         span: None,
         started_unix_ms: run.started_unix_ms,
-        versions: BTreeMap::from([("gst".to_owned(), config::VERSION.to_owned())]),
+        versions: crate::words::kinds::version_map(config::VERSION),
         origin: run.origin,
         sensors: sensors.clone(),
+    }
+}
+
+/// Plays `run` on `machine`, whose recording is `snapshot`, at once into `runs`: the scripted
+/// run of its steps, their lengths and its error, frozen at its end when it was interrupted; its
+/// record keeping `private`.
+fn play_run(
+    runs: &Path,
+    machine: Machine,
+    snapshot: &Snapshot,
+    run: &Seeded,
+    sensors: &SensorChoice,
+    private: &engine::record::RunPrivate,
+) -> io::Result<()> {
+    let request = request_of(run, sensors);
+    let errors = match (run.end, run.steps.first()) {
+        (End::Failed(cpu), Some(step)) => vec![(*step / 2, wrong_result(cpu))],
+        (End::Failed(_) | End::Passed | End::Interrupted | End::FrozenInTurn, _) => Vec::new(),
     };
+    let cut = run.end == End::Interrupted;
+    let scenario = Scenario::of_seeded(&request, snapshot, machine, &run.steps, errors, cut);
+    // The clock stands at the run's end: everything up to it plays at once.
+    let clock = DemoClock::new(scenario.moment, 1, true);
+    let mut player = Player::new(
+        scenario,
+        machine,
+        snapshot,
+        runs.to_path_buf(),
+        Arc::new(Control::new(clock)),
+    )
+    .seeded(private);
+    if cut {
+        player = player.freezing();
+    }
+    let directory = match Box::new(player).play(&Stop::new(), &mut |_| {}) {
+        Returned::Session(Ok(ended)) => {
+            ended.writer.wait();
+            ended
+                .saved
+                .map_err(|error| io::Error::other(error.to_string()))?;
+            ended.directory
+        }
+        Returned::Session(Err(error)) => return Err(io::Error::other(error.to_string())),
+        Returned::Frozen { directory, writer } => {
+            writer.wait();
+            directory
+        }
+    };
+    wait_unlocked(&directory);
+    Ok(())
+}
+
+/// Writes `run`, frozen in its last turn (state 13), into `runs`: its steps' starts and ends, the
+/// line it wrote last and a last sample, keeping `private`.
+fn write_frozen(
+    runs: &Path,
+    snapshot: &Snapshot,
+    inventory: &Inventory,
+    mask: &CpuMask,
+    run: &Seeded,
+    sensors: &SensorChoice,
+    private: &engine::record::RunPrivate,
+) -> io::Result<()> {
+    let request = request_of(run, sensors);
     let planned = Planned::new(&request, snapshot, inventory, mask);
-    let mut recorder = Recorder::create(runs, &planned.info)?;
+    let mut recorder = Recorder::create(runs, &planned.info, private)?;
     let event = |at: Duration, kind| RunEvent {
         generation: 1,
         at,
@@ -325,7 +404,7 @@ fn write_run(
             recorder.record(&event(at + *step / 2, EventKind::Error(wrong_result(cpu))));
         }
         at += *step;
-        if run.end == End::Interrupted && index == last {
+        if run.end == End::FrozenInTurn && index == last {
             // The run's last lines: a turn or an engine started, then a sample whose checkpoint
             // keeps the last values; the machine froze after it.
             recorder.record(&event(
@@ -341,7 +420,7 @@ fn write_run(
         }
     }
     let directory = recorder.directory().to_path_buf();
-    if run.end == End::Interrupted {
+    if run.end == End::FrozenInTurn {
         drop(recorder);
     } else {
         recorder
@@ -349,8 +428,9 @@ fn write_run(
             .saved
             .map_err(|error| io::Error::other(error.to_string()))?;
     }
-    // The writer's thread holds the live lock until it ends, just after the recorder's end; until
-    // then a scan would take the record for a running one.
+    // The writer's thread holds the live lock and its lease until it ends, just after the
+    // recorder's end; until then a scan would take the record for a running one, or one still
+    // being saved.
     wait_unlocked(&directory);
     Ok(())
 }
@@ -444,7 +524,8 @@ fn wait_unlocked(directory: &Path) {
         if !matches!(
             record::load(directory).map(|loaded| loaded.status),
             Ok(Status::Live)
-        ) {
+        ) && !record::is_writing(directory)
+        {
             return;
         }
         thread::sleep(Duration::from_millis(10));

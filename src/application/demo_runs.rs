@@ -173,7 +173,8 @@ impl Application {
                     if state == State::INTERRUPTED {
                         seeded.insert(0, seed::interrupted(machine, now_ms));
                     }
-                    seed::write_runs(&runs, &snapshot, &seeded, &choice)
+                    let private = demo::private::private(machine, &snapshot);
+                    seed::write_runs(&runs, machine, &snapshot, &seeded, &choice, &private)
                         .map_err(|error| format!("the history could not be written: {error}"))?;
                     let safety = preferences.resolve_on(&snapshot.sensors);
                     let player =
@@ -197,6 +198,7 @@ impl Application {
                 match seeded {
                     Ok(Ok(None)) => {}
                     Ok(Ok(Some((root, player)))) => {
+                        app.reread_history();
                         if let Some(conditions) = app.conditions() {
                             conditions.set_source(Arc::new(MachineSource::demo(
                                 root,
@@ -294,7 +296,7 @@ impl Application {
                 Case::HiddenFan => {
                     self.edit_sensor_settings(|settings| settings.hide(&cases.hidden));
                 }
-                Case::Plain | Case::MemoryErrors => {}
+                Case::Plain | Case::MemoryErrors | Case::StartFailed => {}
             }
         }
         if current == Case::HiddenFan || wanted == Case::HiddenFan {
@@ -320,17 +322,31 @@ impl Application {
         })
     }
 
-    /// Shows the view of `--view` and opens the dialog of `--dialog`, if any.
+    /// Shows the view of `--view` and opens the result page of `--result` and the dialog of
+    /// `--dialog`, if any.
     fn open_demo_page(&self) {
         let Some(demo) = self.imp().demo.get() else {
             return;
         };
         let args = demo.session.args();
-        if args.view == demo::View::Test && args.dialog.is_none() {
+        if args.view == demo::View::Test && args.result.is_none() && args.dialog.is_none() {
             return;
         }
         if let Some(window) = self.active_window().and_downcast::<Window>() {
-            demo::pages::open(self, &window, args.view, args.dialog);
+            demo::pages::open(self, &window, args);
+        }
+    }
+
+    /// The case `Case::StartFailed`: an installed engine failed to launch, as the session tells
+    /// it (`StartError::Start`), so every window shows the alert "The test could not be
+    /// started".
+    pub(crate) fn demo_start_failed(&self) {
+        let reason = std::io::Error::from(std::io::ErrorKind::PermissionDenied).to_string();
+        let body = crate::words::run::verdict::start_failed_body(None, &reason);
+        for window in self.windows() {
+            if let Some(window) = window.downcast_ref::<Window>() {
+                window.alert_start_failed(&body);
+            }
         }
     }
 
@@ -357,8 +373,8 @@ impl Application {
     }
 
     /// Opens the page a demo state shows over the main page on `machine`: a setup page, or the
-    /// page of the user's "Undervolt Check"; and, after the first state, the view and the dialog
-    /// of `--view` and `--dialog`.
+    /// page of the user's "Undervolt Check"; and, after the first state, the view, the result page
+    /// and the dialog of `--view`, `--result` and `--dialog`.
     fn open_state_page(&self, state: State, machine: Machine) {
         if let Some(demo) = self.imp().demo.get()
             && demo.capture.is_none()
@@ -381,6 +397,14 @@ impl Application {
                     window.test_view().open_sequence(target);
                 }
             }
+        }
+        if self
+            .imp()
+            .demo
+            .get()
+            .is_some_and(|demo| demo.applied_case.get() == Case::StartFailed)
+        {
+            self.demo_start_failed();
         }
     }
 

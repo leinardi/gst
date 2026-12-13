@@ -308,3 +308,135 @@ fn the_arguments_open_a_view_and_a_dialog() {
         Some(Err(ArgsError::Dialog("history".to_owned())))
     );
 }
+
+#[test]
+fn the_arguments_open_a_result_page_and_its_dialogs() {
+    let page = |args: Args| Some(Ok(window(args)));
+    assert_eq!(
+        arguments(&args(&["demo", "--view", "history"]), true),
+        page(Args {
+            view: View::History,
+            ..Args::default()
+        })
+    );
+    // A seeded run's page opens over the History view, the interrupted run's over the Test view.
+    assert_eq!(
+        arguments(
+            &args(&["demo", "--result", "core-by-core", "--dialog=share"]),
+            true
+        ),
+        page(Args {
+            view: View::History,
+            result: Some(PastRun::CoreByCore),
+            dialog: Some(Dialog::Share),
+            ..Args::default()
+        })
+    );
+    assert_eq!(
+        arguments(
+            &args(&[
+                "demo",
+                "--state",
+                "14",
+                "--machine",
+                "e",
+                "--result",
+                "interrupted"
+            ]),
+            true
+        ),
+        page(Args {
+            machine: Machine::Virtual,
+            state: State::INTERRUPTED,
+            result: Some(PastRun::Interrupted),
+            ..Args::default()
+        })
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--dialog", "clear-history"]), true),
+        page(Args {
+            view: View::History,
+            dialog: Some(Dialog::ClearHistory),
+            ..Args::default()
+        })
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--dialog", "report"]), true),
+        page(Args {
+            dialog: Some(Dialog::Report),
+            ..Args::default()
+        })
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--result", "latest"]), true),
+        Some(Err(ArgsError::Result("latest".to_owned())))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--dialog", "delete-result"]), true),
+        Some(Err(ArgsError::NoResult(Dialog::DeleteResult)))
+    );
+    assert_eq!(
+        arguments(
+            &args(&["demo", "--result", "memory", "--dialog", "about"]),
+            true
+        ),
+        Some(Err(ArgsError::OverResult(Dialog::About)))
+    );
+    // The runs each state's history holds on the machine: none in state 1, Cooling on A only,
+    // the interrupted run in state 13 only.
+    assert_eq!(
+        arguments(&args(&["demo", "--state", "1", "--result", "memory"]), true),
+        Some(Err(ArgsError::NotSeeded(
+            PastRun::Memory,
+            State::FIRST_START,
+            Machine::Desktop
+        )))
+    );
+    assert_eq!(
+        arguments(
+            &args(&["demo", "--machine", "b", "--result", "cooling"]),
+            true
+        ),
+        Some(Err(ArgsError::NotSeeded(
+            PastRun::Cooling,
+            State::IDLE,
+            Machine::HybridLaptop
+        )))
+    );
+    assert_eq!(
+        arguments(&args(&["demo", "--result", "interrupted"]), true),
+        Some(Err(ArgsError::NotSeeded(
+            PastRun::Interrupted,
+            State::IDLE,
+            Machine::Desktop
+        )))
+    );
+}
+
+#[test]
+fn every_past_run_has_its_id_and_its_seeded_record() {
+    let now_ms = u64::try_from(FIXED_TIME.as_millisecond()).expect("after the epoch");
+    for run in PastRun::ALL {
+        assert_eq!(PastRun::from_id(run.id()), Some(run));
+    }
+    for (run, machines) in [
+        (PastRun::CoreByCore, &[Machine::Desktop][..]),
+        (PastRun::Cooling, &[Machine::Desktop]),
+        (PastRun::Overnight, &[Machine::Desktop]),
+        (PastRun::Memory, &Machine::ALL),
+        (PastRun::QuickCheck, &Machine::ALL),
+    ] {
+        for machine in Machine::ALL {
+            assert_eq!(
+                run.exists(State::IDLE, machine),
+                machines.contains(&machine),
+                "{run:?} on {machine:?}"
+            );
+        }
+    }
+    let seeded = PastRun::Interrupted
+        .seeded(State::INTERRUPTED, Machine::Workstation, now_ms)
+        .expect("state 13 seeds its run");
+    assert_eq!(seeded.title, "All Cores");
+    assert_eq!(seeded.started_unix_ms, now_ms - 3 * 3600 * 1000);
+}

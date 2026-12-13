@@ -72,10 +72,61 @@ fn pairs(rows: &[(String, String)]) -> Vec<(&str, &str)> {
 }
 
 #[test]
+fn the_shared_text_marks_a_step_that_was_skipped() {
+    // A sequence whose Processor Diagnostic has no engine here: its row and its line say it was
+    // skipped, the step that ran is told as usual.
+    let machine = Machine::Desktop;
+    let snapshot = machine.snapshot();
+    let safety = Preferences {
+        stop: TemperatureStop::Machine,
+        limit_celsius: None,
+        stop_on_battery: true,
+        first_error: FirstError::GoOn,
+    }
+    .resolve_on(&snapshot.sensors);
+    let sequence = engine::sequence::Sequence::new(
+        "Two",
+        vec![
+            Test::default_for(Kind::AllCores),
+            Test::default_for(Kind::ProcessorDiagnostic),
+        ],
+        engine::sequence::Repeat::new(1).expect("once"),
+        engine::sequence::OnFailure::GoOn,
+    )
+    .expect("a sequence");
+    let request = StartInput::sequence(sequence, safety).request(STARTED);
+    let without_diagnostic = Engine::ALL
+        .into_iter()
+        .filter(|engine| *engine != Engine::OpenDcDiag);
+    let inventory = Inventory::with(
+        std::path::Path::new(crate::config::LIBEXECDIR),
+        without_diagnostic,
+    );
+    let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
+    let planned = Planned::new(&request, &snapshot, &inventory, &mask);
+    let outline = Outline::new(&request, &planned, &snapshot);
+    let frame = outline.result.expect("a request made it");
+    assert_eq!(
+        frame.shared_steps,
+        [
+            "1. All Cores: 1 hour, all sizes, AVX2 (automatic)",
+            "2. Processor Diagnostic: 15 minutes (skipped: not available on this machine)",
+        ]
+    );
+    assert!(
+        frame.steps[1]
+            .1
+            .ends_with("Skipped: not available on this machine."),
+        "{}",
+        frame.steps[1].1
+    );
+}
+
+#[test]
 fn a_step_row_names_its_parameters_and_its_engine() {
     // ui.md 2183 to 2204: Core by Core with the defaults on A, which runs the AVX2 build.
-    let (frame, cards) = frames(Machine::Desktop, Kind::CoreByCore);
-    let rows = parameters_rows(&frame, &cards, CELSIUS);
+    let (frame, _) = frames(Machine::Desktop, Kind::CoreByCore);
+    let rows = parameters_rows(&frame, CELSIUS);
     let mlucas = "Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)";
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].0, "Core by Core");
@@ -111,8 +162,7 @@ fn the_memory_row_names_its_threads_and_patterns_and_the_stop_in_force() {
         FirstError::Stop,
     );
     let frame = outline.result.expect("a request made it");
-    let cards = outline.cards.expect("a request made it");
-    let rows = parameters_rows(&frame, &cards, CELSIUS);
+    let rows = parameters_rows(&frame, CELSIUS);
     assert_eq!(rows[0].0, "Memory");
     assert!(
         rows[0]
@@ -129,7 +179,7 @@ fn the_memory_row_names_its_threads_and_patterns_and_the_stop_in_force() {
         ]
     );
     assert_eq!(
-        parameters_rows(&frame, &cards, TemperatureUnit::Fahrenheit)[2].1,
+        parameters_rows(&frame, TemperatureUnit::Fahrenheit)[2].1,
         "212.0 °F"
     );
 }
@@ -176,15 +226,10 @@ fn the_parameters_of_each_test() {
 fn the_hardware_as_the_run_started() {
     // ui.md 2206 to 2213, on the recordings of A, D and E.
     let version = crate::config::VERSION;
-    let versions = if cfg!(target_arch = "x86_64") {
-        format!(
-            "GST {version} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {version}"
-        )
-    } else {
-        format!(
-            "GST {version} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · GST memory engine {version}"
-        )
-    };
+    // A's processor is an x86-64 one: OpenDCDiag is named whatever the build's architecture.
+    let versions = format!(
+        "GST {version} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {version}"
+    );
     let (desktop, _) = frames(Machine::Desktop, Kind::AllCores);
     assert_eq!(
         pairs(&desktop.hardware),
@@ -255,6 +300,29 @@ fn the_hardware_where_the_machine_gives_less() {
     }
     let versions = kinds::built_versions(crate::config::VERSION);
     assert_eq!(hardware(&nameless, 1, &versions)[0].1, "Unknown");
+}
+
+#[test]
+fn opendcdiag_is_named_by_the_run_s_processor_not_by_the_build() {
+    // A run on an Arm processor names no OpenDCDiag, one on an x86-64 processor does, whichever
+    // architecture this build is for; a run whose processor is not known follows the build.
+    let versions = kinds::built_versions(crate::config::VERSION);
+    let names_opendcdiag =
+        |snapshot: &machine::Snapshot| hardware(snapshot, 1, &versions)[4].1.contains("OpenDCDiag");
+    let x86_64 = Machine::Desktop.snapshot();
+    assert!(names_opendcdiag(&x86_64));
+    let mut arm = x86_64.clone();
+    arm.features.cpu = machine::Reading::Value(CpuInfo::Aarch64(machine::features::ArmCpu {
+        implementer: 0x41,
+        part: 0xd0c,
+        variant: None,
+        revision: None,
+        features: ["asimd".to_owned()].into(),
+    }));
+    assert!(!names_opendcdiag(&arm));
+    let mut unknown = x86_64;
+    unknown.features.cpu = machine::Reading::NoValue(machine::Reason::NotRecorded);
+    assert_eq!(names_opendcdiag(&unknown), cfg!(target_arch = "x86_64"));
 }
 
 /// A statistic of `values`.

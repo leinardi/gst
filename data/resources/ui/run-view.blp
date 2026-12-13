@@ -219,11 +219,13 @@ template $StressRunView: Adw.Bin {
           ]
         }
 
-        Box {
-          spacing: 10;
+        // Wraps in a narrow window, where the three pills do not fit one line.
+        Adw.WrapBox {
+          child-spacing: 10;
+          line-spacing: 6;
           margin-top: 6;
 
-          Button {
+          Button done_button {
             label: _("Done");
             action-name: "test.dismiss-run";
 
@@ -233,7 +235,7 @@ template $StressRunView: Adw.Bin {
             ]
           }
 
-          Button {
+          Button run_again_button {
             label: _("Run Again");
             action-name: "test.run-again";
 
@@ -241,6 +243,28 @@ template $StressRunView: Adw.Bin {
               "pill",
             ]
           }
+
+          Button share_button {
+            label: _("Share…");
+            action-name: "test.share";
+
+            styles [
+              "pill",
+            ]
+          }
+        }
+
+        // Only on an aborted run's card (ui.md, "Support report"), on its own line so that the
+        // row of pills still fits a narrow window.
+        Button report_button {
+          label: _("Save a Support Report…");
+          action-name: "win.save-support-report";
+          halign: start;
+          visible: false;
+
+          styles [
+            "flat",
+          ]
         }
       }
     }

@@ -24,7 +24,7 @@
 
 use std::ops::Range;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     private::Private,
@@ -39,7 +39,7 @@ pub(crate) const DDR5: u8 = 0x12;
 const TYPE_BYTE: usize = 2;
 
 /// The memory types this decoder knows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum MemoryType {
     /// DDR4 SDRAM: a 512-byte image (JESD21-C 4.1.2.L-6).
@@ -130,7 +130,7 @@ fn crcs_match(image: &[u8], layout: &Layout) -> bool {
 
 /// A JEP106 manufacturer: its bank (1 for the first, so the number of continuation codes plus one)
 /// and its code with the odd-parity bit, as udev shows it (`Bank 6, Hex 0x9B`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub struct Manufacturer {
     /// The bank, from 1.
     pub bank: u8,
@@ -187,7 +187,7 @@ impl Manufacturer {
 }
 
 /// What identifies the module of an image whose type, length and CRCs are valid.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Identity {
     /// The memory type.
     pub memory_type: MemoryType,
@@ -207,7 +207,7 @@ impl Identity {
 }
 
 /// Why an image has no identity.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, thiserror::Error)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize, thiserror::Error)]
 #[serde(rename_all = "snake_case")]
 pub enum IdentityError {
     /// Not a DDR4 or DDR5 image of its full length.
@@ -244,7 +244,7 @@ pub fn identity(image: &[u8]) -> Result<Identity, IdentityError> {
 }
 
 /// Whether a block's CRC matches what it covers.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Crc {
     /// The stored CRC is the CRC of the covered bytes.
@@ -263,7 +263,7 @@ impl Crc {
 }
 
 /// A block checked by its own CRC: its contents only when the CRC matches.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Checked<T> {
     /// The CRC matches.
@@ -273,7 +273,7 @@ pub enum Checked<T> {
 }
 
 /// The kind of module (DDR4 byte 3, DDR5 byte 3, bits 3 to 0).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ModuleType {
     /// Registered DIMM.
@@ -301,7 +301,7 @@ impl ModuleType {
 }
 
 /// How the module is built from its SDRAM devices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Organisation {
     /// Package ranks of the module (DDR5: per channel).
     pub ranks: u8,
@@ -317,7 +317,7 @@ pub struct Organisation {
 }
 
 /// The times of a profile, in picoseconds.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Timings {
     /// Clock period, tCK.
     pub tck_ps: u32,
@@ -338,7 +338,7 @@ pub struct Timings {
 }
 
 /// The primary timings in clock cycles at the profile's own clock, rounded as JEDEC specifies.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Cycles {
     /// CAS latency.
     pub cl: u32,
@@ -351,7 +351,7 @@ pub struct Cycles {
 }
 
 /// The supply voltages of a profile, in millivolts; `None` where the profile does not say.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Voltages {
     /// VDD, the DRAM core supply (DDR4: the only one).
     pub vdd_mv: Option<u32>,
@@ -362,7 +362,7 @@ pub struct Voltages {
 }
 
 /// One way to run the module: the JEDEC base settings, or an XMP or EXPO profile.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub struct Profile {
     /// The data rate in MT/s, as its speed grade is named (DDR4-2666 for a tCK of 750 ps).
     pub data_rate_mts: u32,
@@ -395,7 +395,7 @@ impl Profile {
 
 /// An XMP or EXPO profile: its number from 1, the name the vendor gave it (XMP 3.0) and its
 /// settings when its block's CRC matches (XMP 2.0 has no CRC).
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct NamedProfile {
     /// The profile number, from 1.
     pub number: u8,
@@ -406,7 +406,7 @@ pub struct NamedProfile {
 }
 
 /// The XMP versions this decoder knows.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum XmpVersion {
     /// XMP 2.0, on DDR4.
@@ -416,7 +416,7 @@ pub enum XmpVersion {
 }
 
 /// Intel Extreme Memory Profiles: the enabled profiles that have a clock.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Xmp {
     /// The version.
     pub version: XmpVersion,
@@ -425,14 +425,14 @@ pub struct Xmp {
 }
 
 /// AMD Extended Profiles for Overclocking: the enabled profiles that have a clock.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Expo {
     /// The profiles.
     pub profiles: Vec<NamedProfile>,
 }
 
 /// What an image declares about its module. The serial is left out: [`identity`] reads it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Spd {
     /// The memory type.
     pub memory_type: MemoryType,
@@ -462,7 +462,7 @@ pub struct Spd {
 }
 
 /// When a module was made, as its image declares it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Made {
     /// The year: 2021.
     pub year: u16,

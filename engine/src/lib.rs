@@ -30,5 +30,6 @@ pub mod sequence;
 pub mod session;
 pub mod state;
 pub mod supervisor;
+pub mod terminal;
 pub mod test;
 pub mod trial;

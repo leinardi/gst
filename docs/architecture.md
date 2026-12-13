@@ -55,9 +55,12 @@ Rules the compiler enforces through these boundaries:
 - `unsafe_code` is denied for the whole workspace, and every member opts into the workspace lints,
   so an exception is made item by item with `#[expect(unsafe_code, reason = "...")]`. `ramtest` is
   the only member with such items: it maps memory and reads it back in ways the compiler must not
-  optimise away. Every block states its safety argument. `engine` starts and ends processes
-  without any (see [Starting and ending processes](#starting-and-ending-processes)), and the
-  `unsafe_items` meta-test keeps the exceptions in `ramtest`.
+  optimise away. Every block states its safety argument. The application has one, `set_locale` in
+  `src/main.rs`: `gettextrs::setlocale` is an `unsafe fn`, and the commands call it first in
+  `main`, while the process has one thread, so that their words are translated (GTK sets the
+  window's locale in `startup`). `engine` starts and ends processes without any (see
+  [Starting and ending processes](#starting-and-ending-processes)), and the `unsafe_items`
+  meta-test keeps the exceptions in `ramtest` and that one function.
 
 The version is the root package's, set by the release workflow (`scripts/release-bump.sh`) in
 `Cargo.toml`, `Cargo.lock`, `meson.build` and a `<release>` of the metainfo. The other members
@@ -102,6 +105,7 @@ is as good as a live one. That is the seam for tests and for the demo mode.
 | `derived` | `sensors`, `power` | What derived power is on the machine (`offer`), the one rule for the processor's power channel (`eligible_power`), and the product of the user's pair (`value`) |
 | `memory` | `/proc/meminfo`, `/proc/pressure`, the udev database, SPD EEPROM files | Totals, swap, pressure; one entry per slot; what a module declares about itself |
 | `spd` | bytes from `memory` | Decoder for DDR4 and DDR5 SPD, XMP and EXPO; pure functions over a byte slice |
+| `capture` | the snapshot's files and a fixed list of places | The support report's recording: a snapshot read through `Recorder` with every hwmon device, `/proc/modules`, the devices behind the sensors and the SPD, `/sys/class/power_supply` and `/sys/class/thermal` (a power supply's `serial_number` is never read), redacted by `Redactor`; the capture tool's checks (`check`): the recording written back replays to the snapshot and passes `validate` |
 | `system` | `/sys/class/dmi/id`, `os-release`, `/proc/version`, `/sys` | Vendor, product, board, firmware, kernel, distribution; graphics cards and drives by name. In a Flatpak the distribution is read from `/run/host/os-release`, since `/etc/os-release` is the runtime's |
 
 What the research settled for this crate:
@@ -620,13 +624,31 @@ and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/g
 | `journal.jsonl` | `RunEvent`s, one per line: phases, steps of a sequence, turns of cores, errors, throttling, safety stops, and a progress checkpoint every few seconds | Appended; flushed to disk at every error and at every checkpoint |
 | `samples.csv` | One line per second, columns declared in the first line | Appended; flushed every few seconds |
 | `result.json` | Verdict, per step for a sequence, and the summary shown in the history list | Once, at the end |
+| `private.json` | The host name and each memory module's slot and serial number (`RunPrivate`), mode 0600 | Once, at the start |
+| `live.lock`, `writer.lock` | Held by the live run, and by the writer until its last write | Created at the start |
 
 A directory without `result.json` that no live run owns is an interrupted run: its journal says what
 was running when it ended. Progress is recorded as checkpoints, not per report, so that eight hours
 on 32 CPUs stay a few megabytes.
 
 `engine::record` writes and reads it. The directory is `runs/<start in Unix milliseconds>`
-(`gst-devel` instead of `gst` for the development build), with `live.lock` beside the files.
+(`gst-devel` instead of `gst` for the development build), with `live.lock` and `writer.lock`
+beside the files.
+
+`run.json` holds no private value. `private.json` keeps the values a shared result may name, as
+they were when the run started: the host name (`/proc/sys/kernel/hostname`, read into the
+snapshot as a `Private` that is never serialised) and each module's slot and serial number, so
+that a result shared after a failing module was swapped names the module that was tested.
+`RunPrivate::of` is the one function of `engine` that reads a `Private` value (the
+`private_values` meta-test). A record without it (one written before M6b) has no serial numbers
+and no host name to share. `run.json` also keeps the run's `definition` (`Definition`: every
+step's test with its options as chosen, the CPU choice, the requested memory, and what a failed
+step does), the input a new start plans from ("Run Again"), since the setup cannot rebuild it; a
+record without one, or with one that does not check out as `engine::test` checks a test, reads it
+as none and loads the same. The snapshot reads back into a `machine::Snapshot` (every type of it
+deserialises; a private field comes back without its value, a field the snapshot leaves out of its
+JSON as not recorded); a snapshot that does not read back leaves a result without its hardware,
+and never stops the record from loading.
 
 `run.json` (`RunInfo`) carries the run's `origin` when its caller gave one: `{"test": "<kind>"}`
 for a test started on its own, `{"built_in": "quick_check"}` or `"overnight"` for a built-in
@@ -658,27 +680,57 @@ every addition is optional.
   throttling, checkpoints) are kept up to 4096 and errors up to 1000 (`ERROR_CAP`), past which
   they are dropped and counted; starts, stops, aborts, ends and the verdict are never dropped, so
   a writer that recovers still writes the run's end and its errors before `result.json`.
-- **What the journal keeps**: one `Line` per line, an event or a checkpoint, each with `format` 1
-  in the files around it. No sample (they go to `samples.csv`), no verified report (each step's
-  self-tests per CPU are one `SelfTests` line before its `Finished`), and of the memory worker's
-  progress only the latest, at each checkpoint and before the run's end. Errors,
+- **What the journal keeps**: one `Line` per line, an event, a checkpoint or each CPU's last
+  values, each with `format` 1 in the files around it, and its `seq`: everything the recorder
+  takes that becomes a line, of the journal or of `samples.csv`, gets the next number of one
+  counter as it is taken, before it reaches the writer, so a past run's events and samples can be
+  put back in the order they came in, and a number missing is an item dropped. No sample (they go
+  to `samples.csv`), no verified report (each step's self-tests per CPU are one `SelfTests` line
+  before its `Finished`), and of the memory worker's progress only the latest, at each checkpoint
+  and before the run's end. Errors,
   stops, aborts and ends are synced (`fdatasync`) as they are written, so an error survives a
   reset once its line is written: the window is the time the writer takes to reach it, a few
   milliseconds unless it is behind. A checkpoint every 10 s (`CHECKPOINT`), synced too, carries
   the last values (`lastValues` of ui.md: the package temperature, the clock of the running turn's
   CPUs or the mean clock, the first voltage labelled "Core", and `pinned`, the values of the first
   two of the run's pinned sensors that are neither a package sensor nor the derived power, absent
-  in older records); `samples.csv` (the seconds into the run, the mean clock, then every
-  temperature and power channel of the first sample by identity, a second channel of one identity
-  marked `#2` and on, then each pinned sensor of another kind and the derived power,
-  `gst/derived/power1`; the run's pins and its measured power have one column each, by identity,
-  with a value only while the identity names one channel) is flushed every 10 lines and never
-  synced. A failure to write it is logged and does not hold up `result.json`.
-  Eight simulated hours on 32 CPUs, with a restart of each CPU every minute, write a journal of
-  2.4 MB and samples of 2.6 MB.
-- **Durability at the start**: before any engine runs the directory and `live.lock` are created,
-  the lock taken at once so that the record never looks ended, then `run.json`, an empty journal
-  and `samples.csv` are created and synced, then the directory and `runs/`.
+  in older records). Before each step's `Finished` a `latest` line keeps each CPU's last clock
+  and load (`Latest`), which only the end of a run shows (the CPU map): a per-CPU column on every
+  sample would not keep eight hours on 32 CPUs within a few megabytes. `samples.csv`
+  (`SAMPLES_HEADER`: the seconds into the run, the mean clock, the time on the run's clock in ms,
+  `seq`, the highest clock, the mean clocks of the performance and of the efficiency cores of a
+  processor with two kinds, and the throttle events and time counted since the run's first reading;
+  then every channel of the first sample by identity, a second channel of one identity marked `#2`
+  and on, then each pinned sensor of another kind and the derived power, `gst/derived/power1`;
+  the run's pins and its measured power have one column each, by identity, with a value only
+  while the identity names one channel) is flushed every 10 lines and never synced. A record
+  before M6b has only the seconds, the mean clock and the temperature and power channels. A
+  failure to write it is logged and does not hold up `result.json`. Each line is a `Row`, made
+  by a `SampleReader`: the same type the window's reducer takes from a live sample, so a past run
+  reduces to what its live run showed.
+  Eight simulated hours on 32 CPUs, with a restart of each CPU every minute, write a journal under
+  3 MB and samples under 5 MB (`eight_hours_on_32_cpus_stay_a_few_megabytes`).
+- **Durability at the start**: before any engine runs the record is built where no listing
+  looks, in `runs/.creating-<name>`, under `runs/.history.lock` held shared: `live.lock` and
+  `writer.lock` are created and locked at once, then `run.json`, `private.json`, an empty
+  journal and `samples.csv` are created and synced, then the directory. It is then renamed to
+  `runs/<name>` without replacing anything (`renameat2` with `RENAME_NOREPLACE`; a name taken
+  meanwhile moves on to `-2` and on) and `runs/` is synced, so a record appears whole, already
+  live; the locks are on open descriptors and survive the rename. A file system that takes no
+  flags on a rename (NFS and eCryptfs answer `EINVAL`) gets a plain rename, still under the
+  history's lock: a directory is never renamed onto one that holds anything, and a record always
+  holds its files, so a taken name is still refused. A start that crashed leaves its
+  `.creating-` directory, which the next listing removes once nobody holds its `live.lock`; a
+  start that fails once its record is published (`runs/` not synced, the writer's files not
+  opened, its thread not spawned) takes the record out again while it still holds its locks, so
+  no record of a run that never began is listed as interrupted.
+- **The writer's lease**: `writer.lock` is locked on the caller's thread when the record is made
+  and moved into the writer thread when it is spawned, which unlocks it only after its last write
+  (the sink and its buffered samples gone). With `live.lock` held by the recorder until `finish`,
+  one of the two is held from the start to the writer's last line, including a `result.json`
+  published past the save bound. A record without `writer.lock` was written before the lease;
+  only `live.lock` counts for it, and a GST from before M6b still writing beside this one is not
+  supported.
 - **The end**: `Recorder::finish` hands the writer `result.json` and waits at most the save bound,
   5 s (`SAVE_BOUND`). It releases the record's lock whatever happens: the lock is held on a
   descriptor of the recorder's, never the writer's. Past the bound it reports "The record was not
@@ -687,14 +739,101 @@ every addition is optional.
   terminal lines are written before it and nothing after it. `finish` returns, beside the outcome,
   a `WriterDone` that resolves when the writer thread has exited: at once after a save within the
   bound, and after the late publication otherwise. `result.json` goes to a temporary
-  file, synced, renamed, and the directory synced.
+  file, synced, renamed, and the directory synced. It holds, beside the verdict, the counts of the
+  samples and journal lines dropped (`dropped`) and the cooling result of a run whose last step is
+  a Cooling test (`cooling`, from the session's own `LastStepCooling`), both absent in older
+  records.
 - **Loading** (`record::load`): a record whose `live.lock` is held is live. Otherwise
   `result.json`, when present and parseable, is authoritative; else the valid prefix of the
   journal is, replayed: a line without its newline, or that does not parse, ends the prefix and is
-  counted with the lines after it, never a load error. Such a record ends at its last line as
+  counted with the lines after it, never a load error. The journal and `samples.csv` are read up
+  to 64 MiB (`MAX_READ`), and every line is checked before any reducer sees it
+  (`validate_events`): its time lies between the run's start (the first line, a start) and the
+  end `result.json` gives plus the save bound; the lines the recorder writes in order never go
+  back in time (the memory worker's progress is exempt: the recorder holds it back and writes it
+  after newer lines, or again at a checkpoint, with its own time); the steps, the turns' cores and
+  the CPUs exist in the record's setup; a memory round has `1 <= first <= last` and, where the
+  step's layout has a ceiling, `last` within it. The first line that fails ends the prefix like
+  one that does not parse. The reducer of the result page draws at most `BUCKETS` bands for one
+  report of rounds, whatever it claims. `record::events` and `record::samples` read a past run
+  the same way: the valid events and checkpoints, and `samples.csv` by the identity of each
+  column, up to the first line that is cut, has another number of fields, holds something other
+  than a number, or goes back in time. Such a record ends at its last line as
   Interrupted, or Failed "then interrupted" after an error (rule 47), with the time and the step
   and turn of that line. This is also what a failed save leaves: History shows the record as its
   files prove it, and a journal that reached the run's end replays to the verdict itself.
+- **A past run** (`run::replay`, the result page): its journal's events, its samples and each
+  step's last CPU values go through the reducer a live run uses, in the order of their numbers (a
+  record before M6b by time, a sample after the events of its second), and `result.json`
+  outweighs them: the verdict, its reason, the error counts, the duration and the cooling result
+  are its (`RunState::conclude`). A record without it ends as interrupted where its journal ends.
+  The run is planned again from its `definition` on its own snapshot, with the record's safety,
+  sensors and engine versions (rule 4; `run.json` keeps the engines' versions since M6b). A
+  record that dropped samples or lines (its counts, or a gap in the numbers), or whose samples end
+  early, carries a note, as does one whose journal stops making sense. Every scripted run of the
+  demo that ends replays to the live view exactly; a frozen one keeps its verdict and log, without
+  the samples not yet written and each CPU's last values.
+- **The history** (`record::list`, `delete`, `retain`): `list` gives every record newest
+  first with a `Summary` (live, ended or without a result; the outcome with an aborted run's
+  reason and the duration; the errors counted; the steps). A record with `result.json` costs two
+  small reads (`run.json` and `result.json`); only one without is replayed. 500 records with a
+  result list in 28 ms (debug build, the development machine). A record that does not read is
+  logged once and left out, and one deleted while it was read is no broken one. Every directory
+  whose name starts with a dot is skipped. `delete` takes `runs/.history.lock` exclusively, so a
+  window and a `gst` command delete in turn, then the record's `live.lock` and `writer.lock`
+  without waiting: a record whose run or writer holds either is refused. Holding all three it
+  renames the record to `runs/.deleting-<name>`, syncs `runs/` and removes it, so a crash halfway
+  leaves nothing a listing would show as interrupted. When nobody holds the history's lock, `list`
+  removes the leftovers: a `.deleting-` or `.creating-` directory (never a symbolic link) whose
+  name is one the record gives a run (`record::is_run_name`), the second only once its
+  `live.lock` is free. `retain` (rule 48) deletes, through `delete`, the runs that started
+  before now less "Keep Runs" (a month is 30 days, 3 months 91, a year 365), never a live run or
+  one whose writer holds its lease, and never the newest of the other runs of each key: the
+  origin (a test, a built-in sequence, a user's sequence by name) or, for a record without one,
+  the title. A live run is protected on its own and is not the newest of its key, so it cannot cost
+  the only finished run of its kind its place.
+- **The window's history** (`src/history.rs`): at start one blocking task makes `runs/` when it is
+  absent, runs `retain` and then `list`, and the Test view's index (`history_index::index`)
+  and the History view are built from the same entries; `runs/` is watched once retention is
+  done, and read once more. A record still live, or whose writer holds its lease, is not listed:
+  the list holds the runs that ended and were saved. Each record's lease is looked at before
+  `list` reads it, and again after: a record read while its writer could still publish its
+  result waits for the next read, so a result saved late is never shown as interrupted. A
+  `gio::FileMonitor` on `runs/` (and one on its directory, which sees `runs/` removed and made
+  again) gathers the changes that add, rename or remove a file for 500 ms into a new `list` off
+  the main thread, the latest one winning; a journal or samples appended to changes nothing.
+  Neither a result renamed into a record nor a lease let go changes `runs/`, so each record not
+  yet listed is watched as well, and its two locks are read every 5 s off the main thread: the
+  history is read again only when one of them changed, and the poll stops when no record is left
+  waiting. Views are told only when a record listed, its standing or its outcome changes. "Clear
+  History" deletes every record through `delete` off the main thread, also one that does not
+  read; a live record or one still being written is refused and kept.
+
+### The export
+
+"Save as JSON…" in the share dialog writes a run record as one file (ui.md rule 50), made by
+`engine::record::export(directory, Privacy)` off the main thread and written through the file
+chooser portal (`gtk::FileDialog`, then `gio::File::replace_contents`):
+
+```json
+{"format": 1, "run": {…}, "result": {…}, "journal": [{…}, …], "samples": "seconds,…", "private": {}}
+```
+
+- `run` is `run.json` and `result` is `result.json`, or `null` for a record without one (an
+  interrupted run). `journal` holds the journal's lines up to the first that does not parse, each
+  as its object; `samples` is `samples.csv` as text. Both are read up to `MAX_READ`, the two JSON
+  files up to the record's own cap, like every read of a record.
+- `private` holds only what the two switches allow, the same settings as Preferences' "Sharing
+  Results" (`include-serial-numbers`, `include-host-name`, both off by default): `host_name`, and
+  `modules` with each module's `slot` and `serial`, from `private.json`. With both off it is
+  `{}`, and since `run.json` holds no private value (its machine description is redacted when it
+  is written), the file names neither the machine nor its modules.
+- The shared text (`words::share::text`) follows the same switches. It is made by
+  `run_view_model::share` from what the result page shows (`run_view_model::finished`), the run
+  read back by `run::replay` with its `private.json`, so the page and the text cannot disagree; the
+  Test view's "Share…" reads the run's saved record the same way, and is insensitive until the
+  record is saved. The demo gives each machine the host name of the brief and a serial number to
+  each filled slot (`demo::private`), kept in `private.json` by its seeded and played runs.
 
 ### A run
 
@@ -707,11 +846,14 @@ before any record exists: a refused start leaves nothing in History. It then cre
 holds the lock until the record has ended, across every step, so no other run starts between two
 steps of a sequence (each start of the supervisor gets a share of it, `ActiveRun::share`, a
 duplicate of the locked descriptor). While the run's state has a next step it makes the step's
-directory below `$XDG_RUNTIME_DIR/gst`, starts a sampler and the supervisor (each step a
-generation), records each event and hands it on, and ends at `Finished`. A `session::Stop` stops
-the run, which also ends a sequence: it holds no request or one `StopRequest`, "Stop" (`User`, also
-SIGINT or SIGTERM in the harness through `stop_on_signals`), the window closed (`WindowClosed`) or
-GST quit (`Quit`); the first request wins and is the stop the run logs. Requested before a step
+directory below `$XDG_RUNTIME_DIR/gst` (first removing the `run-*` directories a killed run left:
+under the lock none is live, and in the Flatpak a leftover can carry this run's process ID), starts
+a sampler and the supervisor (each step a generation), records each event and hands it on, and ends
+at `Finished`. A `session::Stop` stops the run, which also ends a sequence: it holds no request or
+one `StopRequest`, "Stop" (`User`, also SIGINT or SIGTERM in the harness through `stop_on_signals`,
+the interrupt key of a terminal through `Stop::on_terminal_keys`), the window closed
+(`WindowClosed`) or GST quit (`Quit`); the first request wins and is the stop the run logs.
+Requested before a step
 starts, the step is recorded as started and stopped at once for that reason with no engine
 started, so the run still ends Stopped and is saved. The record is ended within the save bound
 whatever happens, and `Ended::writer` (a `WriterDone`) resolves once the record's writer thread
@@ -1058,10 +1200,10 @@ What the Test view reads comes off the main thread:
   sampler: its recorded values, varied by a fixed pattern (`src/demo/feed.rs`), fill twelve
   minutes and five seconds of history at once, read off the main thread, then come one a second,
   except in a capture, where they stop after the history so that a shot is the same every time.
-- **The history** (`src/history_index.rs`): one scan of the runs directory gives the last
-  standalone run of each test and the last Quick Check, by origin, and the newest record when it
-  is interrupted and was not dismissed; a newer completed run means no card. A record that does
-  not load is skipped and logged once.
+- **The history** (`src/history_index.rs`): one `record::list` of the runs directory gives the
+  last standalone run of each test and the last Quick Check, by origin, and the newest record when
+  it is interrupted and was not dismissed, loaded for its card; a newer completed run means no
+  card. A record that does not load is skipped and logged once.
 - **The sequences** (`src/sequences.rs`): the built-ins and the user's files, sorted, a broken file
   left out and logged. Saves and deletions go through one queue on a thread of its own, debounced by
   500 ms per file and run in order: a deletion cancels the file's pending save once the file is gone
@@ -1377,9 +1519,65 @@ input that can be wrong.
 - `thiserror` enums in every crate; no `anyhow`.
 - `tracing` to standard error, filter from `RUST_LOG`, logged once where an error is handled and
   never per sample.
+- An in-memory log beside it (`src/log.rs`) keeps the last 2,000 diagnostic events, formatted
+  when read, for the report's `log.txt` and About's summary. It keeps no log message, since a
+  message carries free text (a sequence's file name, a parser's error): only the events of the
+  target `gst::diagnostic`, each with a fixed name (`run_not_started`, `record_not_saved`,
+  `sensor_file_not_read`, `safety_stop`, `run_aborted`, `printer_dropped_lines`, `started`) and
+  fields of the types that implement `log::Safe`: counts, durations, GST's version, sensor
+  identities and enums, an error as its kind. The `diagnostic!` macro takes nothing else, so a
+  path, a title or a message as a field does not compile. Nothing else writes the target: the
+  `diagnostics` meta-test refuses its name outside `src/log.rs`, and a module whose path would be
+  it. The layer is strict besides: it keeps an event only in the macro's shape (a name as a string,
+  every other field a value of `log::Safe`), and drops whole an event with a message, a second
+  name, or a number, a boolean or an error written by hand. They log at the debug level, so
+  standard error is unchanged unless `RUST_LOG` asks for them. A sensor identity a diagnostic
+  carries is registered when it is formatted (`log::sensor_of`), so the report's `log.txt` writes
+  it replaced as in the rest of the report.
 - What reaches the user: a toast for something that happened, a banner for a condition that lasts, a
   dialog when a decision is needed, a status page when a view has nothing to show and can say why.
 - A problem with an engine is a result of the run (Aborted, with the reason), not an error dialog.
+
+### The support report
+
+"Save a Support Report…" (ui.md, "Support report") and `gst report [-o FILE] [--runs]` make one
+archive, `gst-report-<date>.tar.gz` (`src/report.rs`, `report::build`, off the main thread),
+whose files are in English for whoever reads the issue. Its top directory is
+`gst-report-<date>/`, its files mode 0644 and dated at the moment it was made:
+
+- `README.txt` first: the summary (GST's version and build, the Flatpak runtime and Flatpak's
+  version from `/.flatpak-info`, the architecture, the kernel, the engines and their versions;
+  the top of it is About's debugging information), the moment it was made, the files, how many
+  values of each kind were removed, and the rules below.
+- `hardware.txt` (`cli::hardware::text`, serial numbers hidden, default sensor settings so no
+  name of the user's) and `hardware.json` (`{"format": 1, "snapshot": …}`), sensor identities
+  replaced.
+- `recording/`: the recording of `machine::capture`, which passes the capture tool's checks
+  before anything else is made. Besides the snapshot's redaction, a HID device's `HID_UNIQ` (a
+  USB serial number or a Bluetooth address) is replaced, and every MAC address, wherever it is (a
+  Bluetooth device's battery is `hid-<MAC>-battery` in paths, listings, links and files), becomes
+  `REDACTED-MAC-<n>`, the same everywhere, so the recording still replays.
+- `log.txt`: the diagnostic ring (`src/log.rs`), the home directory written `~`.
+- With "Include the Last Five Runs" (`--runs`): `runs/run-<n>/run.json` and `samples.csv` for
+  the five newest runs that are not live, newest first. A run is never copied: it is read field
+  by field into `report::RunExtract` (`src/report/extract.rs`), an allowlist of kinds, numbers,
+  enums, versions and times: the setup, the verdict and the reason as an enum, the durations and
+  counts, each error as its kind, CPU, core, size, instruction set, round, moment and signal
+  (never an engine's output), each event as its kind and moment, the samples as numbers, the
+  snapshot through `Snapshot`'s `Deserialize` and `Serialize` (left out unless it passes
+  `validate::check_snapshot`). A title the user wrote becomes "Sequence 1", "Sequence 2"… by first
+  appearance; sensor names are left out. `private.json` is never included, but its host name and
+  serial numbers join the private values.
+
+Sensor identities are replaced the same way in every file (`report::Remap`): the driver stays,
+the device becomes `device-<n>` and the channel a `temp1`-style name by first appearance; the
+mapping is not included. Before the archive is written, every file is scanned for every private
+value GST knows: those `Redactor` collected, the host name, and those of each run included. A
+host name that is `localhost` or the distribution's ID identifies no one and is not among them,
+even where `Redactor` took it. A hit refuses the
+report and logs the file, never the value; so does a capture that fails its checks, which logs
+each place and the kind found there. A report above 20 MiB compressed is refused too. The archive
+is `tar` and `flate2` with its pure Rust backend (`miniz_oxide`), deterministic for one moment.
 
 ## Sandbox, modules and architectures
 
@@ -1417,8 +1615,85 @@ input that can be wrong.
 | Interface | A development-only demo mode: machines and scripted runs behind the real interface. Its machines are the five of the brief, A to E: three are recordings, the 128-thread workstation and the virtual machine are trees built by hand, since nobody measured one. It is what the review controls of the prototype are, and it makes the screenshots |
 | The repository | The `meta` crate |
 
-Two development-only entry points run before GTK starts, as in GX52: the demo mode, and a harness
-that runs a test from the command line and prints its events.
+Beside the command line for users, two development-only entry points run before GTK starts, as in
+GX52: the demo mode, and a harness that runs a test from the command line and prints its events.
+
+### The command line
+
+`gst <command>` is taken before the harness, the demo and GTK, in every build (`src/cli/`). A
+plain `gst`, or `gst` with GTK's own options, opens the window as before. Each command takes
+`--help`, and `gst help` lists them. Their words (`words::cli`) are translated as the window's: `main`
+sets the locale of the environment before anything else when a command is given (`set_locale`,
+see [Workspace](#workspace)). The directories are the profile's (`paths::profile()`): `gst/` for
+a stable build, `gst-devel/` for Devel.
+
+- `gst run <test> [options]` and `gst run --sequence <name> [options]` run a test or a sequence as
+  the window does: the Test view's options, parsed by `src/cli/run_args.rs`, the one parser of
+  `gst run` and `gst harness run`; `--duration` takes the setup page's time in whole minutes
+  (`45m`, `2h`, `1h30m`). `--sequence` names one of the user's sequences, or a built-in one, by
+  its name, or a sequence file. The safety settings are the window's Preferences (the GSettings
+  schema, its defaults where it is not installed), resolved on the live sensors as a start from
+  the window resolves them (`start::Preferences::resolve_on`); `--stop-at-first-error`,
+  `--continue-at-first-error`, `--temperature-limit` (which also turns the stop on),
+  `--no-temperature-stop`, `--stop-on-battery` and `--no-stop-on-battery` override one each, for
+  that run. The options of the harness's checks (`--built-in`, `--seconds`, `--libexec`,
+  `--runs`, `--sensors`, and `--dry-run`, `--demo`, `--condition`) are refused: `gst run`
+  starts the installed engines, for each step's own length, and keeps its record where the window
+  reads it. The run starts with the window's `sensors.toml` and is recorded in the profile's
+  records with its origin, so it appears in History and in "Last run". Ctrl+C is the Stop button
+  (`stop_on_signals`): the run ends as Stopped and is saved. On a terminal in the foreground the
+  run reads Ctrl+C as a key instead (`Stop::on_terminal_keys`, `engine::terminal`): the
+  terminal sends no signals for its keys and echoes nothing until the run ends, and its interrupt
+  key requests the same stop. Under `flatpak run` the terminal's foreground process group holds
+  the sandbox's wrapper too, which a SIGINT from the terminal ends at once: the shell would take
+  the terminal back while the run was still stopping and lose its exit status. While a run goes
+  on, Ctrl+Z and Ctrl+\ do nothing; `kill -INT` and `kill -TERM` still stop it. The terminal's
+  settings come back when the run ends (not when the process is killed with SIGKILL: `stty sane`
+  then restores them). A run started in the background leaves the terminal alone, except in the
+  sandbox, where the foreground cannot be told and the run stops on SIGTTOU until brought to the
+  foreground, as any program that sets the terminal does. It is refused while the window or
+  another `gst run` holds the active-run lock, and when nothing of it can run here.
+  - Output: a line per event that matters, the window's words for it (a step started, finished or
+    skipped, an error, a stop, the end), and on a terminal a status line once a second with the
+    banner's words; then the verdict and the record's identifier. With `--json`, JSON lines
+    `{"format": 1, "event": …}` (every event but the samples), `{"format": 1, "cooling": …}`,
+    `{"format": 1, "refused": "<reason>"}` and a last `{"format": 1, "end": {"id", "directory",
+    "outcome", "not_saved", "dropped_lines"}}`.
+  - The printer (`cli::printer`): output never runs on the session's loop. The event callback puts
+    a line on a queue of 1024 and returns; a printer thread writes standard output. When the queue
+    is full, progress lines are dropped and counted. After the record is saved the end line is
+    queued and the printer gets at most 2 s to drain; if standard output has not taken it by then,
+    or is closed (`EPIPE`), the process exits anyway with the verdict's status and the lines not
+    written are lost: the verdict is in the record and in `gst history`. So a stalled pipe delays
+    neither a stop nor a save. `gst harness run` prints through the same printer.
+- `gst sensors [--all] [--watch] [--json]` prints the Sensors view's groups and rows
+  (`sensors_view_model`) with the user's names, the hidden sensors left out unless `--all`.
+  `--watch` samples the sensors once a second and prints them again, in place on a terminal and as
+  a block a second otherwise, with the minimum, average and maximum since it started. `--json`:
+  `{"format": 1, "groups": [{"title", "caption", "rows": [{"name", "sensor", "kind", "value",
+  "minimum", "average", "maximum", "hidden", "text"}]}]}`, the values raw as the kernel gives
+  them and `text` the words of the view.
+- `gst hardware [--serial-numbers] [--json]` prints `hardware_view_model::text`, the text "Copy as
+  Text" copies, without the serial numbers unless `--serial-numbers`. `--json` is `{"format": 1,
+  "snapshot": …}`, the snapshot without its private values (`--serial-numbers` is refused with
+  it).
+- `gst history [--json]` prints the History table, newest first, each run with its identifier,
+  its record's name; `--json` is `{"format": 1, "runs": [{"id", "title", "started_unix_ms",
+  "origin", "outcome", "counts"}]}`. `gst history <id> [--serial-numbers] [--host-name]` prints
+  the run's shared text (`words::share::text` of `run_view_model::share::shared`), and with
+  `--json` its export (`record::export`) under the same privacy. It only reads the records:
+  "Keep Runs" is the window's.
+- `gst report [-o FILE] [--runs]` saves the support report (see
+  [The support report](#the-support-report)) as `FILE`, or `gst-report-<date>.tar.gz` in the
+  current directory (in the Flatpak, in the application's data directory,
+  `~/.var/app/<id>/data`: the sandbox writes nowhere else the host sees), with the last five runs
+  when `--runs` is given, and prints where. A report
+  that would hold a private value, fails its checks or is too large is an error (status 1), and
+  nothing is written.
+
+Exit statuses: 0 success or passed, 1 error, 2 failed, 3 another verdict (or none), 4 refused, 5
+the record not saved, 64 a usage error. `gst harness run` shares 0 to 5, a refusal of the lock
+included.
 
 ### The harness
 
@@ -1430,12 +1705,18 @@ that runs a test from the command line and prints its events.
   `LIBEXECDIR` (`/app/libexec` in the Flatpak), or in `GST_LIBEXEC_DIR` when it is set (as for
   the application), or in `--libexec`, which overrides both, into the Devel
   profile's records (`gst-devel/runs`; `--runs` overrides it). Every event but the samples is
-  printed as a JSON line, and a last line `{"end": {...}}` gives the record's directory, the
-  outcome and why the record was not saved, if it was not. `--seconds` runs every step for that
-  long instead of its own length; on Cooling it is the maximum time, and the test still ends when
-  its temperatures settle, after which a line `{"cooling": {...}}` gives its cooling result.
-  `--rounds` on Processor and Memory is the memory worker's rounds, which end the test. The other
-  options set the length (`--minutes`, `--rounds`, `--until-stopped`), the CPUs, the memory
+  printed as a JSON line, through the printer of `gst run`, and a last line `{"end": {...}}`
+  gives the record's directory, the outcome and why the record was not saved, if it was not.
+  `--seconds` runs every step for that long instead of its own length; on Cooling it is the
+  maximum time, and the test still ends when its temperatures settle, after which a line
+  `{"cooling": {...}}` gives its cooling result. `--rounds` on Processor and Memory is the memory
+  worker's rounds, which end the test. `--built-in`, `--seconds`, `--libexec`, `--runs` and
+  `--sensors` are the harness's alone (`Caller::Harness`). Its safety settings do not come from
+  Preferences, so that its checks do not depend on the profile: the temperature stop on without a
+  limit of the user's, no stop on battery, an error does not end the run, each overridden by the
+  same options as for `gst run`. The other options, parsed by `src/cli/run_args.rs` as those of
+  `gst run`, set the length (`--minutes`, `--duration`, `--rounds`, `--until-stopped`),
+  the CPUs, the memory
   size, "stop at the first error", the temperature stop and the stop on battery, and the options
   of the setup page: `--size` and `--instruction-set` by their names in the sequence file,
   `--time-on-each-core <seconds>` (a multiple of 30), `--skip-cores <package>:<core>,...`,
@@ -1471,7 +1752,8 @@ that runs a test from the command line and prints its events.
   the bound. `--mislabel <outcome>` prints that outcome instead, for the campaign's own test.
 
 The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
-could not start), 4 refused here, 5 record not saved, because the save bound passed or a write
+could not start), 4 refused here or while another run holds the active-run lock (printed as
+`{"refused": "<reason>"}`), 5 record not saved, because the save bound passed or a write
 failed (the verdict is printed all the same), 1 any other error. `--temperature-limit` takes the
 50 to 110 °C of Preferences with at most one decimal, as Preferences stores it (`93.3`).
 `scripts/harness-check.sh` (`make harness-check`, and a step of the Devel Flatpak job on a dispatch
@@ -1523,11 +1805,11 @@ pointer moved while the thread is in libc, which no flip of this campaign hit).
 
 ### The demo mode
 
-`gst demo [--machine a|b|c|d|e] [--state <n>] [--view <view>] [--dialog <dialog>]` runs the real
-window on one of the five machines of the review (ui.md, "The machines A to E"), for building and
-checking the interface against them (`src/demo/`). Like the harness it is parsed before GTK and
-only a development build accepts it. It refuses to start unless `GSETTINGS_BACKEND=memory`, before
-it changes anything, so the user's settings are never touched:
+`gst demo [--machine a|b|c|d|e] [--state <n>] [--view <view>] [--result <run>] [--dialog <dialog>]`
+runs the real window on one of the five machines of the review (ui.md, "The machines A to E"), for
+building and checking the interface against them (`src/demo/`). Like the harness it is parsed before
+GTK and only a development build accepts it. It refuses to start unless `GSETTINGS_BACKEND=memory`,
+before it changes anything, so the user's settings are never touched:
 
 ```bash
 GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --state 14
@@ -1546,7 +1828,10 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   is untouched.
 - **The seeded data** is written through `Recorder` from scripted events, never as JSON by hand:
   the history of each machine (ui.md, "Seeded runs in the prototype"), the interrupted run of state
-  13, and the user's sequence "Undervolt Check".
+  13, and the user's sequence "Undervolt Check". Each run of the history is played through the
+  demo's player at once, as a live run of its kind on its machine (`Scenario::of_seeded`): its
+  samples, the memory worker's lines, the clocks and temperatures of its errors, its Cooling result;
+  a run the machine froze in stops writing at its moment, without a result.
 - **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
   property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
   machine, state, the simulation's speed (1×, 10×, 60×, 600×), the four "Before the Start"
@@ -1588,7 +1873,12 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   slower than the save bound that the reseed waits for, and the freeze. A third injects eight
   wrong words into the memory run of state 6 on A: one row with its bit histogram, the rows closed
   at first, the eight newest events and "Show All {n} Events"; with `GST_CHECK_SHOTS` it saves the
-  shot `memory-error-a`.
+  shot `memory-error-a`. Another opens the alert of `start-failed` on A, takes its response "Save
+  a Support Report…" to the report's dialog (its body, its responses, the switch off), and checks
+  that the primary menu's item and the window action open the same dialog. Another opens the pages
+  of M6b on A as `--result` and `--dialog` do: Core by Core's page with its share dialog and "Delete
+  This Result?", the alert of "Clear History…", About's "Troubleshooting", and state 13's run
+  through "Open Result".
 - **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
@@ -1597,7 +1887,9 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   that two shots of one state and machine are distinct. A scenario can also be a case of the
   state's run (`demo::Case`), which the capture asks for through the action `demo-case`, not in
   the menu: `memory-error` plays state 8 on A as a Memory run with six wrong words scripted into
-  it, its row open and its bit histogram in view. Each entry makes four shots a machine, wide
+  it, its row open and its bit histogram in view; `start-failed` shows over state 2 on A the alert
+  "The test could not be started", its body a permission refused, with its response "Save a
+  Support Report…". Each entry makes four shots a machine, wide
   and narrow, light and dark, saved as `<state>-<machine>-<width>-<style>.png` or
   `<state>-<scenario>-<machine>-<width>-<style>.png`, the state's number in the review control's
   list on two digits. In a capture the scripted run's clock stands still at the state's moment, so
@@ -1629,8 +1921,19 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   scrolled to the row it shows (the hidden sensor, the fans at zero behind "Show", the derived
   power), and its dialog, opened once, shows what the shot asks: the power now in the Derived
   Power dialog and "Turn Off" only with derived power, Preferences' page and the machine read.
-  `gst demo --view sensors|hardware` and `--dialog <name>` open a page by hand once the first
-  state is applied; the dialogs of a sensor's row bring the Sensors view with them.
+  `gst demo --view sensors|hardware|history` and `--dialog <name>` open a page by hand once the
+  first state is applied; the dialogs of a sensor's row bring the Sensors view with them. M6b (task
+  7) adds the History view (`demo::View::History`), the result page of a seeded run
+  (`demo::PastRun`, `--result`: A's Core by Core, Memory, Cooling and Overnight, every machine's
+  Memory and Quick Check, and state 13's interrupted run, opened through "Open Result" of its card)
+  and the dialogs `share` and `delete-result` over that page, `clear-history` over the History view
+  and `report`; the manifest refuses any combination outside the plan's table (`result_in_table`
+  beside `in_table`). A History view is ready once the history is read and the view lists the seeded
+  runs of the shot's machine, newest first (none in state 1); a result page once the record of its
+  run is listed and its page, opened once, is on top. The share dialog's switches, which are
+  Preferences' too, are on for the shot `private` only, and the scenario `troubleshooting` shows
+  About on its page "Troubleshooting". The seeded records keep each machine's host name and serial
+  numbers (`demo::private`), which the share dialog shows with its switches on.
 - **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
   `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
   states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality
@@ -1700,6 +2003,11 @@ Left open on purpose, each settled by the first task that needs it:
   row out. The date a module was made and the kernel's order of the processor's flags are read with
   the snapshot but not serialised, since a recording redacts the date and the sorted set already
   holds the flags.
+- **The private values of a run** (M6b). A record keeps the host name and each module's slot and
+  serial number in `private.json` beside `run.json` (mode 0600, optional, format 1), taken at the
+  start, so that a result shared later names the modules that were tested and not those in the
+  machine today. `run.json` stays free of private values, and a record without the file has no
+  serial lines and no host name to share.
 - **A graphics card's name** (M6a). GST carries no list of PCI devices, so "Graphics" names a card
   by the maker of its vendor id and its driver, "AMD graphics (amdgpu)", or "Graphics ({driver})"
   for another maker, rather than the marketing names of the prototype.
@@ -1714,3 +2022,24 @@ Left open on purpose, each settled by the first task that needs it:
   while a dialog is open (rule 7), as Ctrl+, and "About GST" do. The About dialog reads the
   metainfo, which the GResource bundles, and names the engines at the versions the build pins
   (`words::kinds::built_versions`); a build still at 0.0.0 has no release to show the notes of.
+- **The command line** (M6b). It is parsed by hand, like the harness, without clap: the run options
+  are one parser, `src/cli/run_args.rs`, for `gst run` and `gst harness run`, whose refusals are
+  usage errors (status 64 for `gst run`, 1 for the harness as before). `--sequence` of `gst run`
+  takes a sequence's name, the way the user knows it, and a file for the harness's checks; a name
+  two of the user's sequences share is refused rather than guessed. `gst run` does not show the
+  warnings before a start, which the window asks about; a refusal of the lock, or of the machine,
+  is status 4. `gst run` follows the window's safety Preferences, which only its flags override,
+  while the harness keeps fixed settings of its own and alone takes the options of its checks
+  (`--built-in`, `--seconds`, `--libexec`, `--runs`, `--sensors`), so a user's run cannot start
+  other engines or keep its record where History does not look. The commands set the locale with
+  the application's one `unsafe` item, `set_locale`, decided with the user on 2026-12-12: the
+  first thing `main` does for a command, while the process has one thread.
+- **The support report** (M6b). The archive is `.tar.gz`, written by `tar` and `flate2` with the
+  pure Rust backend, so no C library joins the build. libadwaita 1.9's About dialog has no place
+  for a link on its "Troubleshooting" page, so "Save a Support Report…" is an item of the primary
+  menu, and About's "Troubleshooting" shows the summary and links to the issue tracker. The
+  report's files are in English, for whoever reads the issue, while the dialog and `gst report`
+  speak the user's language. A host name that is `localhost` or the distribution's ID is not a
+  private value: it would refuse every report of a machine left at its default. A Recorder over a
+  recording replayed (the demo's machines) keeps that recording as it is, already redacted.
+  "Save a Support Report…" is on the card of every aborted run, whatever the reason.

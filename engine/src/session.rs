@@ -21,6 +21,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
+    os::fd::AsFd,
     path::PathBuf,
     process,
     sync::{
@@ -43,11 +44,14 @@ use crate::{
     inventory::{CpuMask, Inventory},
     lock::{self, AcquireError, ActiveRun},
     plan::{self, Plan, Span, Unavailable},
-    record::{self, Origin, Recorder, RunInfo, RunSensors, SaveError, WriterDone},
+    record::{
+        self, Definition, Origin, Recorder, RunInfo, RunPrivate, RunSensors, SaveError, WriterDone,
+    },
     safety::{self, Safety, TemperaturePreference},
     sequence::OnFailure,
     state::{Layout, Outcome, Setup, StepSetup},
     supervisor::{self, Bounds, Command, EventKind, FirstError, RunEvent, Settings, StopReason},
+    terminal::TerminalKeys,
     test::{CoreRef, Options, Test},
 };
 
@@ -110,6 +114,11 @@ impl SensorChoice {
 pub struct Planned {
     /// What `run.json` holds.
     pub info: RunInfo,
+    /// What `private.json` holds.
+    pub private: RunPrivate,
+    /// The processor's reported temperature limit ([`safety::reported_limit`]), for the cooling
+    /// analysis of a run that ends with a Cooling test.
+    pub reported_limit: Option<i64>,
     /// Each step's plan, or why it cannot run here: then it is skipped.
     pub plans: Vec<Result<Plan, Unavailable>>,
 }
@@ -183,8 +192,17 @@ impl Planned {
                 tracing::warn!(%error, "the snapshot could not be serialised for the record");
                 serde_json::Value::Null
             }),
+            definition: Some(Definition {
+                tests: request.tests.clone(),
+                on_failure: request.on_failure,
+            }),
         };
-        Self { info, plans }
+        Self {
+            info,
+            private: RunPrivate::of(snapshot),
+            reported_limit: reported,
+            plans,
+        }
     }
 
     /// Why nothing of it can run here: the reason of its first step, when no step can.
@@ -348,6 +366,17 @@ impl Stop {
             .is_ok()
     }
 
+    /// Reads the keys of `terminal` while the returned [`TerminalKeys`] lives: its interrupt key
+    /// (Ctrl+C) is read as SIGINT is by [`stop_on_signals`], a [`StopRequest::User`]. None when
+    /// `terminal` is not a terminal in the foreground.
+    ///
+    /// # Errors
+    ///
+    /// See [`TerminalKeys::start`].
+    pub fn on_terminal_keys(&self, terminal: impl AsFd) -> io::Result<Option<TerminalKeys>> {
+        TerminalKeys::start(terminal, Arc::clone(&self.signalled))
+    }
+
     /// The request, once there is one.
     #[must_use]
     pub fn requested(&self) -> Option<StopRequest> {
@@ -383,8 +412,11 @@ pub fn run(
         return Err(StartError::Refused(reason.clone()));
     }
     let lock = ActiveRun::acquire(&environment.runtime).map_err(StartError::Lock)?;
-    let mut recorder =
-        Recorder::create(&environment.runs, &planned.info).map_err(StartError::Record)?;
+    let mut recorder = Recorder::create(&environment.runs, &planned.info, &planned.private)
+        .map_err(StartError::Record)?;
+    if let Some(cooling) = LastStepCooling::of(planned, planned.reported_limit) {
+        recorder.analyse_cooling(cooling);
+    }
     let mut generation = 0;
     while let Some(step) = recorder.state().next_step() {
         let Some(Ok(plan)) = planned.plans.get(step) else {
@@ -466,10 +498,9 @@ fn run_step(
     recorder: &mut Recorder,
     on_event: &mut impl FnMut(&RunEvent),
 ) -> Result<(), StartError> {
-    let directory = environment
-        .runtime
-        .join(lock::DIRECTORY)
-        .join(format!("run-{}-{generation}", process::id()));
+    let parent = environment.runtime.join(lock::DIRECTORY);
+    remove_stale(&parent);
+    let directory = parent.join(format!("run-{}-{generation}", process::id()));
     fs::create_dir_all(&directory).map_err(StartError::Start)?;
     let started = Sampler::start((environment.sources)(), Arc::clone(&environment.clock)).and_then(
         |(sampler, readings)| {
@@ -528,6 +559,24 @@ fn run_step(
     }
     remove(&directory);
     Ok(())
+}
+
+/// Removes the steps' directories that a run killed before its end left in `parent`. The caller
+/// holds the active-run lock, so no other run is live and every `run-*` directory is stale. They
+/// have to go: in a Flatpak sandbox GST's process ID is the same from one start to the next, so a
+/// leftover named after it would be the directory of this step, and its engines' directories in it
+/// would already exist, aborting the step as not started.
+fn remove_stale(parent: &std::path::Path) {
+    let Ok(entries) = fs::read_dir(parent) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with("run-")
+            && entry.file_type().is_ok_and(|kind| kind.is_dir())
+        {
+            remove(&entry.path());
+        }
+    }
 }
 
 /// Removes a step's directory; one that cannot be removed stays, and is logged.

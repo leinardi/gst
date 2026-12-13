@@ -15,7 +15,7 @@
 
 //! The clock of each logical CPU and the frequency driver's settings.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     cpulist::CpuList,
@@ -26,14 +26,14 @@ use crate::{
 const CPU_DIR: &str = "/sys/devices/system/cpu";
 
 /// The clocks of the online logical CPUs.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Clocks {
     /// Each CPU's clock, in ascending order; no value when the online CPUs are unknown.
     pub cpus: Reading<Vec<CpuClock>>,
 }
 
 /// The clock of one logical CPU.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CpuClock {
     /// The CPU.
     pub id: u32,
@@ -52,7 +52,7 @@ pub struct CpuClock {
 }
 
 /// A clock and how the kernel measured it.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Frequency {
     /// In kHz.
     pub khz: u64,
@@ -61,7 +61,7 @@ pub struct Frequency {
 }
 
 /// Where a clock comes from.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum ClockSource {
     /// `cpuinfo_avg_freq` (kernel 7.0): the average since the last read, measured by the kernel.

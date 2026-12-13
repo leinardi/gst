@@ -18,7 +18,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     cpulist::CpuList,
@@ -30,7 +30,7 @@ const STAT: &str = "/proc/stat";
 
 /// The raw counters of `/proc/stat`. One reading has no utilisation; [`utilisation`] is the
 /// difference of two.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Load {
     /// The counters of the whole machine (the `cpu` row).
     pub total: Reading<CpuTimes>,
@@ -39,7 +39,7 @@ pub struct Load {
 }
 
 /// The time a CPU spent in each state, in clock ticks (`USER_HZ`).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CpuTimes {
     /// Normal processes in user mode.
     pub user: u64,
@@ -80,12 +80,36 @@ impl CpuTimes {
     }
 }
 
+/// The two counts of a CPU's times that its utilisation is made of.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Ticks {
+    /// [`CpuTimes::total_ticks`].
+    pub total: u64,
+    /// [`CpuTimes::idle_ticks`].
+    pub idle: u64,
+}
+
+impl From<&CpuTimes> for Ticks {
+    fn from(times: &CpuTimes) -> Self {
+        Self {
+            total: times.total_ticks(),
+            idle: times.idle_ticks(),
+        }
+    }
+}
+
 /// The share of time busy between two readings of one CPU, from 0 to 1; `None` when no tick
 /// passed or a counter went backwards (a CPU taken offline and back resets its counters).
 #[must_use]
 pub fn utilisation(before: &CpuTimes, after: &CpuTimes) -> Option<f64> {
-    let total = after.total_ticks().checked_sub(before.total_ticks())?;
-    let idle = after.idle_ticks().checked_sub(before.idle_ticks())?;
+    utilisation_of(Ticks::from(before), Ticks::from(after))
+}
+
+/// The same, of the ticks of the two readings.
+#[must_use]
+pub fn utilisation_of(before: Ticks, after: Ticks) -> Option<f64> {
+    let total = after.total.checked_sub(before.total)?;
+    let idle = after.idle.checked_sub(before.idle)?;
     if total == 0 || idle > total {
         return None;
     }

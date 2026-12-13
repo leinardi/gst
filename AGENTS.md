@@ -19,8 +19,10 @@ root package `gst` in `src/` is the application; `engine/` runs the tests and tu
 engines report into verdicts; `machine/` reads the machine; `ramtest/` is the memory test worker
 `gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
-templates, a GResource bundle, a GSettings schema and gettext; so far it shows the Test, Sensors and
-Hardware views, Preferences, Keyboard Shortcuts and About, the History view empty.
+templates, a GResource bundle, a GSettings schema and gettext; so far it shows the Test, Sensors,
+Hardware and History views, a past run's result page, the share dialog, Preferences, Keyboard
+Shortcuts and About, and has a command line for users (`gst run`, `gst sensors`, `gst
+hardware`, `gst history`, in `src/cli/`).
 `engine` is being built in M3; its engine guard `gst-engine-guard` and `ramtest` are installed
 into `libexec`. The Flatpak
 manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules
@@ -127,8 +129,11 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
   `[lints] workspace = true` (the `workspace_lints` meta-test checks it) and adds no lint table of
   its own. `unsafe_code` is denied for the whole workspace. `ramtest` (the memory test worker) is
   the only member that uses `unsafe`, with `#[expect(unsafe_code, reason = "...")]` and a safety
-  argument on each item that needs it (the `unsafe_items` meta-test). `engine` starts and ends
-  processes through the safe APIs of `rustix`, `nix` and `signal-hook` (architecture.md).
+  argument on each item that needs it (the `unsafe_items` meta-test). The one exception
+  outside it is `set_locale` in `src/main.rs`, which sets the commands' locale while the
+  process has one thread; the meta-test allows that function and nothing else in the
+  application. `engine` starts and ends processes through the safe APIs of `rustix`, `nix` and
+  `signal-hook` (architecture.md).
 - `machine`, `engine` and `ramtest` depend on no GLib or GTK crate; `machine` starts no process
   and writes nothing (but the temporary trees of its `test-util` feature, for tests).
 - Nothing blocks the GTK main thread. Engines, sensors and file I/O run in their own processes,
@@ -177,7 +182,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `scripts/smoke-test.sh` | `make smoke-test`; once a beta is published, `scripts/smoke-test.sh --beta X.Y.Z` |
 | `scripts/demo-check.sh`, `src/demo/**`, `src/application.rs`, `src/window.rs` | `make demo-check` |
 | `scripts/demo-capture.sh`, `src/demo/capture/**`, a view or card the manifest shows | `make demo-capture`, twice: the shots byte-identical |
-| `scripts/harness-check.sh`, `scripts/private-flatpak.sh`, `src/harness.rs`, `engine/src/session.rs` | `make harness-check` |
+| `scripts/harness-check.sh`, `scripts/private-flatpak.sh`, `src/harness.rs`, `src/cli/**`, `engine/src/session.rs` | `make harness-check` |
 | `scripts/radix-sweep.sh`, a Mlucas patch, the FFT lengths of `engine/src/plan.rs` | `make radix-sweep RADIX_SWEEP_OPTIONS=--coverage`, and a CI dispatch with `radix-sweep` for aarch64 |
 | `scripts/campaign/**`, `engine/src/trial.rs`, `engine/src/supervisor/evidence.rs` | `make campaign-prove`; `make campaign` when the trial or the judgement changes |
 | `scripts/check-flatpak-app.sh` | `make flatpak-build-stable` |

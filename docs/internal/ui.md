@@ -306,10 +306,12 @@ The main page has an AdwHeaderBar with three parts. (Main 2391-2407)
 - **End side**: a GtkMenuButton, the primary menu, with the icon open-menu and the tooltip "Main
   Menu". Its menu has three sections:
   1. "Copy Hardware Information" (Shift+Ctrl+C).
-  2. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "About GST".
+  2. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "Save a Support Report…", "About
+     GST".
   3. "Quit" (Ctrl+Q).
 
-"Preferences", "Keyboard Shortcuts" and "About GST" open their dialogs. "Copy Hardware Information"
+"Preferences", "Keyboard Shortcuts" and "About GST" open their dialogs, "Save a Support Report…"
+the dialog of "Support report". "Copy Hardware Information"
 does the same as the "Copy as Text" button. "Quit" follows the rules in "Closing the window and
 quitting".
 
@@ -615,6 +617,44 @@ The toasts of the application, verbatim:
 
 The helper that copies text has a fallback toast "Copied to clipboard"; every call gives its own
 text, so it is never shown. (Main 2186)
+
+### Support report
+
+Settled in M6b. A support report is one archive, `gst-report-<date>.tar.gz`, made to be attached to
+an issue (architecture.md, "The support report"). Five places offer it, each with the words "Save a
+Support Report…" and the window action `win.save-support-report`: the primary menu, a flat button
+on the Sensors view's empty state, one under "No Test Engines Installed", one on the verdict card of
+an aborted run, and the response of the alert "The test could not be started".
+
+libadwaita 1.9's About dialog keeps its links on the main page and has only the debugging
+information on its "Troubleshooting" page, with no place for a link of the application's, so the
+link the plan put there is the primary menu's item instead. The About dialog's "Troubleshooting"
+page shows the top of the report's README (GST's version and build, the Flatpak runtime, the
+architecture, the kernel and the engines found), saved as `gst-debug-info.txt`, and its support
+link opens the issue tracker.
+
+Every place opens the same AdwAlertDialog:
+
+- Heading "Save a Support Report?"; body "A support report helps find the cause of a problem:
+  attach it to an issue. It holds GST’s version and the test engines found, the hardware without
+  serial numbers, a recording of the sensors and of the hardware files GST reads, and GST’s
+  diagnostic log. Serial numbers, the host name and the names you gave are left out, and every
+  file is checked for private values before it is saved."
+- Under it a boxed list with one switch row, off at every opening: "Include the Last Five Runs",
+  subtitle "Their settings, verdicts, errors and sensor values, without the engines’ output".
+- Responses "Cancel" and "Save…" (suggested, the default). "Save…" opens the file chooser with
+  the name `gst-report-<date>.tar.gz` and the filter "Support reports"; the report is made off the
+  main thread once a file is chosen.
+- Toasts: "Support report saved as {name}"; "The support report was not saved: it would have held
+  a private value" when a check refuses it; "The support report was not saved: it is larger than
+  20 MiB"; "The support report could not be saved" when writing fails. Dismissing the chooser says
+  nothing.
+
+In the demo the report is that of the machine shown, its recording replayed, without a host name.
+The demo's scenario `start-failed` (a case of state 2, on A) shows the alert "The test could not
+be started" with its body for a permission refused, so the shot and `make demo-check` can see its
+response "Save a Support Report…". The demo's shots also show the report's dialog and About on its
+page "Troubleshooting", on A; `gst demo --dialog report` opens the dialog by hand.
 
 ### Keyboard
 
@@ -1066,7 +1106,8 @@ groups "Tests" and "Sequences" are replaced by a compact AdwStatusPage: icon `ap
 title "No Test Engines Installed", description "GST runs its tests with separate engine programs,
 and none of them was found in {directory}. The GST Flatpak from Flathub includes them all. Sensors
 and Hardware work without them." Under it a pill button in the suggested style, "Check Again", looks
-for the engines again (the machine's snapshot is kept), and a group "Test Engines" lists one row per
+for the engines again (the machine's snapshot is kept), with a flat "Save a Support Report…" under
+it (the dialog of "Support report"), and a group "Test Engines" lists one row per
 engine with the icon `action-unavailable`, the engine's name as title and "Not installed · runs
 {tests}" as subtitle: "Mlucas" (All Cores, Core by Core, Cooling, Processor and Memory),
 "OpenDCDiag" (Processor Diagnostic; only on x86-64, the one architecture it is built for) and "GST
@@ -1822,6 +1863,8 @@ Buttons:
   the result:" and the list of warnings, responses "Cancel" and "Start Anyway". If a test is running
   it only shows the toast "A test is already running".
 - "Share…": always; opens the share dialog for this run.
+- "Save a Support Report…" (flat, on a line of its own under the row): only when the run was
+  aborted; opens the dialog of "Support report".
 
 (Main 2241-2261)
 
@@ -1834,8 +1877,9 @@ Settled in M4b, from the ends `engine::session` returns (architecture.md, "A run
   ending".
 - Any other failure to start (an unwritable runtime directory, the record, an engine): an alert
   with the heading "The test could not be started", the reason as its body, and the response
-  "Close". When a later step of a sequence cannot start, the body names it: "Step {i} of {n},
-  {test title}, could not be started: {reason}".
+  "Close", then "Save a Support Report…", which opens the dialog of "Support report". When a later
+  step of a sequence cannot start, the body names it: "Step {i} of {n}, {test title}, could not be
+  started: {reason}".
 - On the verdict card, a record not saved in time: "The record was not saved within {bound}" (it
   may still be published); a record that could not be saved: "The record could not be saved:
   {reason}".
@@ -1991,7 +2035,9 @@ While preparing it shows "Taken {x} of {y}" (for example "Taken 15.0 GiB of 30.0
 GtkProgressBar (accessible label "Memory taken so far"). Then six values in two columns, each a
 dimmed label, a value and a dimmed line. A value that cannot exist yet is drawn as a placeholder
 (the style .gs-placeholder: dimmed text of normal weight that says why), not like a value. (RunView
-103-113; Main 1561-1581; gst.css 114-118, 271-273)
+103-113; Main 1561-1581; gst.css 114-118, 271-273) On a finished run (settled in M6b) a value its
+record does not hold reads "Not recorded for this run" as a placeholder, without a line, instead of
+the words of a live run ("Not started: taking the memory", "0 GiB moved so far").
 
 1. "Under test": the size, for example "30.0 GiB"; "of {free} free when it started".
 2. "Locked in place": for example "0.2 GiB"; "Normal: the system lets a program lock little memory.
@@ -2087,11 +2133,12 @@ Shown when the machine has sensors. Heading "Pinned Sensors" with the caption "L
 to keep them in view here." Otherwise one row per pinned sensor: name, the device's title below it,
 a sparkline (the last 5 minutes while live, the whole run when done), and the value (now, or the
 highest of the run). A sensor without a value has "No value right now" as a placeholder (the style
-.gs-placeholder), live and on a finished run alike. A pinned derived power has its row only while
-derived power is set up. Values are formatted as "40.1 °C", "1,247 RPM", "1.231 V", "132.0 A",
-"162.0 W". On a machine without sensors (E) the card is replaced by a note with an information icon:
-"This machine has no sensors: no temperature, clock or power to show. The test still checks every
-result." (RunView 137-150; Main 1600-1610, 651-659)
+.gs-placeholder) while live; on a finished run, whose record holds no value of it, "Not recorded for
+this run" (settled in M6b), and so does "Power" of the package card. A pinned derived power has
+its row only while derived power is set up. Values are formatted as "40.1 °C", "1,247 RPM", "1.231
+V", "132.0 A", "162.0 W". On a machine without sensors (E) the card is replaced by a note with an
+information icon: "This machine has no sensors: no temperature, clock or power to show. The test
+still checks every result." (RunView 137-150; Main 1600-1610, 651-659)
 
 ### Graph card
 
@@ -2339,7 +2386,8 @@ snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST 
 counted by kind and joined by " · ", a module the firmware gives no maker and part, or no type and
 speed, without them ("4 × 16 GiB DDR4-3600"); the firmware's date is written as ISO
 ("2021-09-14"); a value the machine does not give reads "Unknown" ("Unknown, kernel 6.17.8");
-"Versions" leaves out OpenDCDiag where it is not built (aarch64).
+"Versions" leaves out OpenDCDiag where it is not built (aarch64): for a run on an Arm processor,
+and, where the run's processor is not known, in a build for aarch64.
 
 ### Cooling result card
 
@@ -2534,7 +2582,8 @@ The review panel simulates what a real machine would do. (Main 560-581, 2058-206
   …"), and the rows "… at the end" show the values the settled run has, while the warning note says
   the temperatures did not settle. (Main 752-755, 1590-1597)
 - On a finished run a pinned sensor without a value reads "No value right now", although the column
-  shows the highest value of the run. (Main 1608)
+  shows the highest value of the run. (Main 1608) The application reads "Not recorded for this run"
+  there (settled in M6b).
 
 ## The Sensors and Hardware views
 
@@ -2633,7 +2682,8 @@ Until the machine is read and the first sample of its sensors has come, the view
 When the machine has no sensor at all (machine E), an AdwStatusPage in its compact form is shown
 first: icon gst-thermometer (a thermometer), title "No Sensors on This Machine", description "The
 system exposes no temperature, fan, voltage or power sensor here, which is usual in a virtual
-machine. Tests still run, and still check every result." The Processor card still follows it. The
+machine. Tests still run, and still check every result." Its child is a flat button, "Save a Support
+Report…", which opens the dialog of "Support report". The Processor card still follows it. The
 two header bar buttons, the captions, the pin hint and the groups are absent.
 
 (Main 77-79, 2399)
@@ -3519,7 +3569,11 @@ not carry it. Its menu has three sections (Main 2392-2397, 2404):
 
 The fourth view of the view switcher, titled "History" with the icon `document-open-recent`. It
 lists every finished run, including the run that has just ended and still shows in the Test view. A
-run enters the list when it ends, never while it runs. (Main 199-222, 2042-2056, 2172)
+run enters the list when it ends, never while it runs. (Main 199-222, 2042-2056, 2172) The list
+follows the history without a restart: a run that ends in this window or in another process (`gst
+run`) appears with its verdict once its record is saved, even when its result is saved late, and it
+is never listed as interrupted meanwhile; a record written or removed while the window is open
+appears or goes.
 
 #### Header bar and banner
 
@@ -3537,8 +3591,7 @@ When there is no run, the view shows only an AdwStatusPage with the icon `docume
 title "No Runs Yet" and the description "Every test you run is kept here with its full result:
 errors, graphs, events and the hardware it ran on." This is the case at the first start (preset 1),
 after "Clear History…" and after the last result is deleted. (Main 201-203, 2053, 2114) The
-application shows it from before M6b, once the history is read and holds no run; with runs, the
-view stays empty until M6b builds it.
+application shows it once the history is read and holds no run.
 
 #### Caption and retention
 
@@ -3609,6 +3662,21 @@ ago, both Passed, with durations that follow the memory size (B: 4 min 01 s and 
 min
 25 s and 12 min 19 s; D: 10 min 44 s and 16 min 31 s; E: 42 s and 10 min 22 s).
 
+In the application's demo (settled in M6b) these are records written through the recorder, each
+keeping its machine's host name and serial numbers in `private.json`. `gst demo --result <run>`
+opens the page of one of them over the History view (`core-by-core`, `memory`, `cooling`,
+`overnight`, `quick-check`) or, in state 13, that of the interrupted run through "Open Result"
+(`interrupted`); `--dialog share` and `--dialog delete-result` open a dialog over the page, and
+`--dialog clear-history` the alert of "Clear History…" over the History view. The demo's shots show
+the History view on A to E, and on A in state 1, empty; the pages of A's Core by Core (failed),
+Overnight (interrupted) and Cooling (its limit inferred), of D's Memory (its power measured) and of
+E's Quick Check (no sensors); state 13's run on A to E; the share dialog of A's Core by Core with
+its two switches off and on, and of E's Quick Check; "Delete This Result?" and the alert of "Clear
+History…" on A. Each seeded run is played as a live run of its kind on its machine, so its record
+holds the samples, the memory worker's lines and the Cooling result such a run writes; the
+"Overnight" run holds all four steps of the sequence and froze in Core by Core, Core 7 (CPU 7, one
+thread per core) in round 2, 2 min 40 s into its turn.
+
 ### Result page
 
 Opening a run pushes an AdwNavigationPage whose title is the title of the run (Main 352-358, 2194,
@@ -3631,7 +3699,10 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   quick check), the body "Something may spoil the result:" with the list of warnings, and the
   responses "Cancel" and "Start Anyway" (suggested, default); without warnings it starts at once.
   The new run shows in the Test view. While another test runs, "Run Again" only shows the toast "A
-  test is already running". (Main 2241-2246, 2260)
+  test is already running". (Main 2241-2246, 2260) The definition comes from the run's record and is
+  planned again on the machine as it is now; a run recorded before GST kept its settings cannot be
+  run again with the same options, so its "Run Again" is insensitive, with the tooltip "This run was
+  recorded before GST kept its settings, so it cannot be run again with the same options."
 - "Share…" and "Share Result…" open the share dialog.
 - The package card is titled "Package During the Run" and gives the highest temperature with
   "<sensor>, highest during the run · average <temperature>", and the clock as "GHz, mean over the
@@ -3658,8 +3729,26 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   "Memory", "Board and firmware", "System" ("<distribution>, kernel <version>") and "Versions" ("GST
   1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot
   bb5eb89) · GST memory engine 1.0.0").
-- The "Temperature stop" row reads the current preference of the machine, not the one that applied
-  during the run (Main 1629).
+- The "Temperature stop" row, the limit line and bar, the power source and the engines' versions
+  read what applied during the run, from its record (rule 4).
+- A record that does not hold the whole run says so in a warning-coloured line under the verdict's
+  note: "Part of this run’s data was not saved. The graph and the figures show what was kept." when
+  the recorder fell behind and dropped samples or lines, or the samples' file ends early; "Part of
+  this run’s log could not be read. The graph and the events end where the readable part ends."
+  when the journal stops making sense before its end. Both can show, in that order. The verdict,
+  its reason, the error count, the duration and the cooling result come from the saved result even
+  then.
+- A run recorded before GST kept each CPU's clocks and throttling shows its CPU map without values
+  and its graph without the highest clock, the clock of each kind and the throttling, rather than
+  guessing them; a run interrupted by a freeze likewise has no CPU values, which the machine took
+  with it.
+- A run recorded before GST kept its settings tells each step's row of "Parameters" by its engine
+  alone ("Run by <engine>."), still with the run's "When an error is found" and "Temperature
+  stop". A record whose machine description does not read back opens all the same, without what is
+  drawn on that machine: no CPU map, package, memory or pinned card, graph, "Sensors During the
+  Run" or "Hardware and Versions"; its verdict, steps, errors, events and "Parameters" stay.
+- A result that cannot be read back shows the toast "The result could not be read." instead of a
+  page.
 
 #### Deleting a result
 
@@ -3668,6 +3757,8 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
 responses "Cancel" (default, also the close response) and "Delete" (destructive). On "Delete" the
 run is removed, the navigation returns to the main page, the Test view is cleared if it still showed
 that run, and the toast "Result deleted" appears. The toast has no "Undo" button. (Main 2262, 2336)
+A run still being saved is not removed: the toast reads "The result is still being saved. Try again
+in a moment." A record that cannot be removed gives the toast "The result could not be deleted."
 
 ### Interrupted runs
 
@@ -3760,6 +3851,17 @@ Content in order:
 the dialog stays open. "Save as JSON…" closes the dialog and shows the toast "Saved as
 gst-result-<YYYY-MM-DD>.json", with the start date of the run (taken in UTC). The prototype shows
 neither a file chooser nor the content of the JSON file. (Main 2470)
+
+In the application (settled in M6b), "Save as JSON…" closes the dialog and opens the file chooser
+(the portal) on the suggested name `gst-result-<YYYY-MM-DD>.json`, with the run's local start date
+like every other date, not the prototype's UTC one; once the file is written, the
+toast "Saved as <file name>" names the file chosen, and "The result could not be saved." tells a
+file that could not be written. Dismissing the chooser saves nothing. The file is the run record
+([architecture](../architecture.md#the-export)), with the private values the two switches allow.
+A run whose record kept no host name has "Not recorded for this run" under "Include the Host
+Name". The text and the file are made from the run's saved record, so the Test view's "Share…" is
+insensitive, with the tooltip "The result can be shared once its record is saved.", until the
+record is saved.
 
 #### Text format
 
@@ -3926,13 +4028,24 @@ Sensors during the run (min / avg / max)
 
 With both switches off, the third line ends after "ran 1 h 36 min" and the four serial lines are
 absent. Other first lines, for comparison: "GST 1.0.0 · Overnight: INTERRUPTED" followed by "The
-machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPUs
-7 and 23) in round 2, 2 min 40 s into its turn."; and for a sequence the test lines read " 1. All
-Cores: 10 minutes, all sizes, AVX2 (automatic)" and " 2. Memory: 1 round, 30.0 GiB, 16 threads, 8 of
-8 pattern tests". The Cooling block on A reads " Limited by temperature (inferred). Sustained 3.70
-GHz, highest 4.05 GHz, in the first seconds."; in the review state "Cooling test, not settled in
-time" (a Cooling test with at most 20 min) it reads " Limited by temperature (inferred). Sustained
-3.70 GHz, highest 4.05 GHz, in the first seconds. Did not settle within 20 min."
+machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU
+7) in round 2, 2 min 40 s into its turn." (one thread per core, as the demo's record has it); and
+for a sequence the test lines read " 1. All Cores: 10 minutes, all sizes, AVX2 (automatic)"
+and " 2. Memory: 1 round, 30.0 GiB, 16 threads, 8 of 8 pattern tests". The Cooling block on A
+reads " Limited by temperature (inferred). Sustained 3.70 GHz, highest 4.05 GHz, in the first
+seconds."; in the review state "Cooling test, not settled in time" (a Cooling test with at most 20
+min) it reads " Limited by temperature (inferred). Sustained 3.70 GHz, highest 4.05 GHz, in the
+first seconds. Did not settle within 20 min."
+
+In the application (settled in M6b) the text is made from what the result page shows, so a few parts
+read as the page reads them: the highest clock of the Cooling block tells its moment as the cooling
+card does ("highest 4.05 GHz, 12 s into the run"), its sustained clock may name each kind of core or
+a range as the card's row does, and the sensor values have the page's precision. A processor error's
+second line ends with its full stop, without the prototype's space on E. Two rows of the sensors
+that share a name carry their device, as the page's caption names it: "Tctl (Processor 0)" and "Tctl
+(Processor 1)" on D. A step that was skipped is marked in the "Test" block: "2. Processor
+Diagnostic: 15 minutes (skipped: not available on this machine)". The demo's records keep the host
+names above and a serial number for each filled slot, A's those of the example.
 
 ### Preferences dialog
 
@@ -4037,8 +4150,11 @@ fault."
   History" (destructive). On confirmation every run of the machine is removed, the Test view is
   cleared if it shows a finished run, the card for an interrupted run goes away, the navigation
   returns to the main page, and the toast "History cleared" appears; there is no undo. A running
-  test
-  is not touched. (Main 2466, 2337)
+  test is not touched. A run whose record is still being saved is kept, and the Test view still
+  shows it; the toast then reads "History cleared, except a run still being saved"
+  ("History cleared, except <n> runs still being saved" for several). When a record cannot be
+  deleted (a file system error), the toast reads "Part of the history could not be cleared", or
+  "The history could not be cleared" when nothing could be. (Main 2466, 2337)
 
 **Group "Sharing Results"**, description "What a copied or saved result includes."
 
@@ -4123,15 +4239,10 @@ An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
   the
   estimates show seconds ("Core by Core is running, 28 min 15 s, no errors so far") instead of a
   short form such as "28 min" (Main 639, 2408).
-- Rule 4: the "Temperature stop" row of a result reads the current preference of the machine (Main
-  1629), and the derived power row of "Sensors During the Run" and of the shared text uses the
-  derived power set up now (Main 1660), not what was stored with the run.
 - Rule 7: the keys are handled on the window wrapper with no check for an open dialog, so the
   shortcuts also act while a dialog is open (Main 23, 2374-2384).
 - Rule 48: "Keep Runs" changes only the caption of the History view; no run is deleted at start or
   at any other time (Main 2055, 2481).
-- Rule 50: "Save as JSON…" only closes the dialog and shows the toast; there is no file chooser and
-  no file, and the privacy switches have nothing to act on (Main 2470).
 
 #### Open in the prototype
 
@@ -4146,11 +4257,3 @@ An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
   broken line, while its text, the list and the result say Failed (Main 37, 1832).
 - "Run Again" on the verdict card of the Test view clears the finished run before the warnings
   dialog opens, so "Cancel" in that dialog leaves the Test view without the result (Main 2260).
-- In the shared text, a step skipped because its test is not available is listed under "Test" like
-  a step that ran, with no mark; only the verdict sentence says how many steps were skipped (Main
-  1237, 1690).
-- On D, two sensors are both named "Tctl" (devices "Processor 0" and "Processor 1"). In "Sensors
-  During the Run" the device caption tells them apart, but the shared text shows two identical
-  "Tctl" lines (Main 1650-1655, 1712).
-- The date in the toast "Saved as gst-result-<YYYY-MM-DD>.json" is the start date in UTC, which can
-  differ from the local date shown everywhere else for runs started near midnight (Main 2470).

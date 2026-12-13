@@ -211,6 +211,8 @@ impl ResultSections {
             }
         }
         imp.rows.replace(rows);
+        // A past run whose machine does not read back has no hardware rows.
+        imp.hardware.set_visible(!sections.hardware.is_empty());
     }
 
     /// Whether the table shows its four columns, for the checks.

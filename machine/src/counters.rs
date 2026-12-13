@@ -17,7 +17,7 @@
 
 use std::collections::BTreeMap;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     cpulist::CpuList,
@@ -31,7 +31,7 @@ const EDAC: &str = "/sys/devices/system/edac/mc";
 const MACHINE_CHECK: &str = "/sys/devices/system/machinecheck";
 
 /// What the kernel counted.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Counters {
     /// Throttling by core and package (`thermal_throttle`, Intel), by online CPU; no value when the
     /// online CPUs are unknown.
@@ -45,7 +45,7 @@ pub struct Counters {
 }
 
 /// The throttling counters of one logical CPU.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Throttle {
     /// How often its core was throttled.
     pub core_count: u64,
@@ -58,7 +58,7 @@ pub struct Throttle {
 }
 
 /// Interrupts of hardware events, from `/proc/interrupts`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Interrupts {
     /// `MCE`: machine-check exceptions.
     pub machine_check: Reading<u64>,
@@ -69,7 +69,7 @@ pub struct Interrupts {
 }
 
 /// An EDAC memory controller.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct MemoryController {
     /// Its directory name, `mc0`.
     pub name: String,

@@ -1087,6 +1087,23 @@ with Ctrl+C, refused while the window runs one, and opens in the History view. A
 on the development machine and on a laptop holds none of their serial numbers, and its recording
 replays to the snapshot it was taken with.
 
+**Result** on 2026-12-13: the seven tasks are in pull request #19, green in CI on both
+architectures. The demo shows the History view, a past run's page and its dialogs, and its capture
+is byte-identical on two runs; the record written by M3's harness is a fixture that opens in the
+History view and on its result page. In the installed Devel Flatpak on the development machine
+`gst hardware`, `gst sensors` and `gst history` agreed with their views, and `gst run` was
+stopped by Ctrl+C with status 3, kept in History, refused while the window ran a test, and made the
+window refuse Start in turn. Two faults found by hand were fixed in the pull request: `flatpak run`
+returned the prompt at the first Ctrl+C while the run was still stopping, since its wrapper dies on
+SIGINT, so `gst run` now reads Ctrl+C as a key on a terminal (`make harness-check` types it on a
+pseudo-terminal); and a run started after a killed one aborted, because the sandbox gives GST the
+same process ID every time and the killed run's step directories were still there, so a step now
+removes them first. A report saved over SSH on both laptops (i7-13700H and i7-6600U) held no serial
+number, product UUID, machine identifier, MAC address or host name, and each recording replayed to
+the `hardware.json` it was taken with; the bundle and its data were removed after. CI on aarch64
+also found that a past run's "Versions" row named OpenDCDiag by the build's architecture; it now
+follows the run's processor.
+
 ## M7: background, tray, notifications
 
 - Holding and inhibiting during a run; the Background portal; what closing the window does.

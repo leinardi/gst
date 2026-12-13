@@ -143,7 +143,7 @@ impl MachineSource {
     }
 
     /// Where the machine is read.
-    fn root(&self) -> &Root {
+    pub(crate) fn root(&self) -> &Root {
         match self {
             Self::Live { root, .. } | Self::Demo { root, .. } => root,
         }

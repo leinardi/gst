@@ -26,9 +26,15 @@ use meta::{excluded, repo};
 /// The only member whose sources may lift `unsafe_code`.
 const ALLOWED: &str = "ramtest/";
 
+/// The one item outside [`ALLOWED`] that may: the application's `set_locale`, which sets the
+/// locale of the commands before any thread starts (docs/architecture.md, "Workspace"), with
+/// `expect`, on that function and nothing else.
+const ALLOWED_ITEM: (&str, &str) = ("src/main.rs", "fn set_locale()");
+
 /// Every attribute of `text` (outer or inner) outside comments and literals, with the 1-based
-/// line it starts on, and its text with the contents of its string literals left out.
-fn attributes(text: &str) -> Vec<(usize, String)> {
+/// line it starts on, its text with the contents of its string literals left out, and the index
+/// just past it.
+fn attributes(text: &str) -> Vec<(usize, String, usize)> {
     let bytes = text.as_bytes();
     let mut found = Vec::new();
     let mut index = 0;
@@ -77,7 +83,7 @@ fn attributes(text: &str) -> Vec<(usize, String)> {
                         break;
                     }
                 }
-                found.push((text[..start].matches('\n').count() + 1, kept));
+                found.push((text[..start].matches('\n').count() + 1, kept, index));
             }
             _ => index += 1,
         }
@@ -134,16 +140,29 @@ fn exceptions<'files>(files: impl IntoIterator<Item = (&'files str, &'files str)
         if path.starts_with(ALLOWED) {
             continue;
         }
-        for (line, attribute) in attributes(text) {
+        for (line, attribute, end) in attributes(text) {
             let levels = ["allow(", "expect(", "warn("]
                 .iter()
                 .any(|level| attribute.contains(level));
-            if levels && attribute.contains("unsafe_code") {
+            if levels
+                && attribute.contains("unsafe_code")
+                && !allowed_item(path, &attribute, &text[end..])
+            {
                 found.push(format!("{path}:{line}"));
             }
         }
     }
     found
+}
+
+/// Whether the attribute `attribute` of `path`, followed by `rest`, is [`ALLOWED_ITEM`]'s: an
+/// outer `#[expect(unsafe_code, ...)]`, not inside `cfg_attr`, directly on the function.
+fn allowed_item(path: &str, attribute: &str, rest: &str) -> bool {
+    let (allowed_path, item) = ALLOWED_ITEM;
+    path == allowed_path
+        && attribute.starts_with("#[expect(")
+        && !attribute.contains("cfg_attr")
+        && rest.trim_start().starts_with(item)
 }
 
 /// The Rust sources of the workspace, tracked or new, outside the paths the hooks skip.
@@ -219,4 +238,26 @@ fn an_exception_outside_ramtest_is_refused() {
     let unrelated =
         "#[expect(clippy::cast_possible_truncation, reason = \"unsafe_code is not lifted\")]\n";
     assert_eq!(exceptions([("src/x.rs", unrelated)]), Vec::<String>::new());
+}
+
+/// The application's one exception is allowed there, on that function, with `expect`, and
+/// nowhere else.
+#[test]
+fn only_set_locale_lifts_unsafe_code_in_the_application() {
+    let main = repo::read(ALLOWED_ITEM.0);
+    assert!(
+        main.contains(ALLOWED_ITEM.1),
+        "{} has no {}: the exception is vacuous",
+        ALLOWED_ITEM.0,
+        ALLOWED_ITEM.1
+    );
+    let item = "#[expect(\n    unsafe_code,\n    reason = \"x\"\n)]\nfn set_locale() {}\n";
+    assert!(exceptions([("src/main.rs", item)]).is_empty());
+    assert_eq!(exceptions([("src/cli/mod.rs", item)]), ["src/cli/mod.rs:1"]);
+    let other = "#[expect(unsafe_code, reason = \"x\")]\nfn set_locale_too() {}\n";
+    assert_eq!(exceptions([("src/main.rs", other)]), ["src/main.rs:1"]);
+    let allow = "#[allow(unsafe_code)]\nfn set_locale() {}\n";
+    assert_eq!(exceptions([("src/main.rs", allow)]), ["src/main.rs:1"]);
+    let inner = "#![expect(unsafe_code, reason = \"x\")]\nfn set_locale() {}\n";
+    assert_eq!(exceptions([("src/main.rs", inner)]), ["src/main.rs:1"]);
 }

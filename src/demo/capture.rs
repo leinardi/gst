@@ -44,10 +44,10 @@ use self::{
     driver::{Action, Driver, Input, ShotPlan},
     manifest::{MANIFEST, ManifestError, STORE, Shot, ShotSet, StoreShot},
 };
-use super::{Capture, Case, Dialog, Milestone, State, View, pages};
+use super::{Capture, Case, Dialog, Milestone, PastRun, State, View, pages, seed};
 use crate::{
     application::Application,
-    widgets::{DerivedPowerDialog, PreferencesDialog, ScrollTarget, ScrollTo},
+    widgets::{DerivedPowerDialog, PreferencesDialog, ScrollTarget, ScrollTo, ShareDialog},
     window::Window,
     words::test_view as words,
 };
@@ -78,6 +78,23 @@ const NEVER_READY_CONDITION: &str = "the condition of --never-ready, which never
 
 /// Whether a condition of a shot holds; the error names the first one that does not.
 type Readiness = Result<(), &'static str>;
+
+/// What the shot set up last asked the window for, once each: its result page and its dialog.
+#[derive(Debug, Default)]
+struct Requested {
+    /// The result page.
+    result: Cell<bool>,
+    /// The dialog, or the alert of the scenario `start-failed`.
+    dialog: Cell<bool>,
+}
+
+impl Requested {
+    /// Nothing asked for yet: a shot was set up.
+    fn reset(&self) {
+        self.result.set(false);
+        self.dialog.set(false);
+    }
+}
 
 /// One shot of the run.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -182,6 +199,17 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     if !shows_fans_at_zero(shot) {
         window.sensors_view().show_fans_at_zero(false);
     }
+    // The share dialog's switches, which are Preferences' too, are on for its shot of them only.
+    let private = shot.scenario == Some(manifest::PRIVATE);
+    let settings = gtk::gio::Settings::new(crate::config::APP_ID);
+    for key in [
+        crate::settings::INCLUDE_SERIAL_NUMBERS,
+        crate::settings::INCLUDE_HOST_NAME,
+    ] {
+        if settings.boolean(key) != private && settings.set_boolean(key, private).is_err() {
+            tracing::error!("Capture: the setting {key} could not be set");
+        }
+    }
     // The window goes back to its base when a state is applied: the state first, then the rest.
     if controls.machine_value() != shot.machine {
         app.activate_action("demo-machine", Some(&shot.machine.letter().to_variant()));
@@ -201,8 +229,12 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     window.unmaximize();
     window.set_default_size(width, height);
     // A page's view; a state's shot on the Test view, which applying its state shows unless the
-    // state was already applied.
-    if shot.page() || !window.shows_test_view() {
+    // state was already applied. A result page the shot before opened stays.
+    let result_shown = shot.result.is_some_and(|run| {
+        pages::result_directory(app, run, shot.state, shot.machine)
+            .is_some_and(|directory| pages::shows_result(window, &directory))
+    });
+    if (shot.page() || !window.shows_test_view()) && !result_shown {
         pages::show_view(window, shot.view);
     }
 }
@@ -242,9 +274,29 @@ fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
     }
 }
 
+/// Whether `window` shows the alert of the scenario `start-failed`, with its response "Save a
+/// Support Report…". Applying the case shows it; a shot after the first, whose set-up closed it,
+/// asks for it again, once.
+fn start_failed_ready(app: &Application, window: &Window, requested: &Requested) -> Readiness {
+    let heading = crate::words::run::verdict::start_failed_heading();
+    let shown = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .is_some_and(|alert| {
+            alert.heading().as_deref() == Some(heading.as_str()) && alert.has_response("report")
+        });
+    if !shown && !window.dialog_open() && !requested.dialog.replace(true) {
+        app.demo_start_failed();
+    }
+    check(
+        shown,
+        "the alert of a start that failed is shown, with its support report",
+    )
+}
+
 /// Whether `window` shows `shot` completely. Every shot checks first that the demo shows its
 /// machine and state, so that none can pass on another; the conditions of the state follow.
-fn ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>) -> Readiness {
+fn ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) -> Readiness {
     check(
         app.demo_applied() == Some((shot.machine, shot.state)),
         "the demo has applied the shot's machine and state",
@@ -281,8 +333,11 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>)
         adw::StyleManager::default().is_dark() == shot.look.dark(),
         "the window has the shot's style",
     )?;
-    if shot.milestone() == Milestone::M6a {
+    if matches!(shot.milestone(), Milestone::M6a | Milestone::M6b) {
         return page_ready(shot, app, window, requested);
+    }
+    if shot.case() == Case::StartFailed {
+        return start_failed_ready(app, window, requested);
     }
     check(!window.dialog_open(), "no dialog is open")?;
     if shot.state.milestone() == Milestone::M4b && shot.state.setup_kind_on(shot.machine).is_none()
@@ -341,9 +396,10 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>)
     state_ready(shot.state, &view)
 }
 
-/// The conditions of a demo page: the shot's view drawn for its machine as the shot asks, then
-/// its dialog, opened once `requested` is false and polled until it shows what the shot asks.
-fn page_ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>) -> Readiness {
+/// The conditions of a demo page: the shot's view drawn for its machine as the shot asks, then its
+/// result page and its dialog, each opened once (`requested`) and polled until it shows what the
+/// shot asks.
+fn page_ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) -> Readiness {
     let Some(source) = app
         .conditions()
         .and_then(crate::conditions::Conditions::source)
@@ -386,13 +442,33 @@ fn page_ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<b
             window.hardware_view().0.shows(&source),
             "the Hardware view shows the shot's machine",
         )?,
-        View::Test => check(window.shows_base(), "the Test view's main page is shown")?,
+        View::History => history_ready(shot, app, window)?,
+        View::Test if shot.result.is_none() => {
+            check(window.shows_base(), "the Test view's main page is shown")?;
+        }
+        View::Test => {}
     }
+    if let Some(run) = shot.result {
+        result_ready(shot, run, app, window, requested)?;
+    }
+    dialog_ready(shot, app, window, requested)
+}
+
+/// The conditions of a page's dialog: none open when the shot asks for none, else the shot's,
+/// opened once (`requested`) and showing what the shot asks.
+fn dialog_ready(
+    shot: Shot,
+    app: &Application,
+    window: &Window,
+    requested: &Requested,
+) -> Readiness {
     let Some(dialog) = shot.dialog else {
         return check(!window.dialog_open(), "no dialog is open");
     };
-    if !requested.get() {
-        requested.set(pages::open_dialog(app, window, dialog, shot.case()));
+    if !requested.dialog.get() {
+        requested
+            .dialog
+            .set(pages::open_dialog(app, window, dialog, shot.case()));
         return Err("the shot's dialog is open");
     }
     check(
@@ -428,8 +504,89 @@ fn page_ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<b
                 "Preferences shows what it read of the machine",
             )
         }
-        Dialog::Shortcuts | Dialog::About | Dialog::RenameSensor => Ok(()),
+        Dialog::About if shot.scenario == Some(manifest::TROUBLESHOOTING) => check(
+            shown
+                .and_downcast::<adw::AboutDialog>()
+                .is_some_and(|about| pages::show_troubleshooting(&about)),
+            "About shows its page \"Troubleshooting\"",
+        ),
+        Dialog::Share => {
+            let private = shot.scenario == Some(manifest::PRIVATE);
+            check(
+                shown.and_downcast::<ShareDialog>().is_some_and(|share| {
+                    share
+                        .switches()
+                        .iter()
+                        .all(|switch| switch.is_active() == private)
+                        && !share.preview().is_empty()
+                        && share.preview() == share.text()
+                }),
+                "the share dialog shows its text, its switches as the shot asks",
+            )
+        }
+        Dialog::Shortcuts
+        | Dialog::About
+        | Dialog::RenameSensor
+        | Dialog::DeleteResult
+        | Dialog::ClearHistory
+        | Dialog::Report => Ok(()),
     }
+}
+
+/// The History view's conditions: the history read and listed whole, the seeded runs of the shot's
+/// state on its machine, newest first; none in state 1.
+fn history_ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
+    let Some(history) = app.history() else {
+        return Err("the history is read");
+    };
+    check(
+        history.is_loaded() && !history.is_reading(),
+        "the history is read",
+    )?;
+    let now_ms = u64::try_from(crate::time::now().as_millisecond()).unwrap_or_default();
+    let seeded: Vec<String> = if shot.state == State::FIRST_START {
+        Vec::new()
+    } else {
+        seed::history(shot.machine, now_ms)
+            .into_iter()
+            .map(|run| run.title)
+            .collect()
+    };
+    let (view, _) = window.history_view();
+    let shown: Vec<String> = view.shown().into_iter().map(|row| row.title).collect();
+    check(
+        shown == seeded && view.is_empty() == seeded.is_empty(),
+        "the History view lists the seeded runs of the shot's machine",
+    )
+}
+
+/// The conditions of a shot's result page: the record of `run` listed, its page opened once
+/// (`requested`) and shown on top, mapped.
+fn result_ready(
+    shot: Shot,
+    run: PastRun,
+    app: &Application,
+    window: &Window,
+    requested: &Requested,
+) -> Readiness {
+    let Some(directory) = pages::result_directory(app, run, shot.state, shot.machine) else {
+        return Err("the history lists the shot's run");
+    };
+    if !pages::shows_result(window, &directory) {
+        if window.result_page().is_some() {
+            // Another run's page, left by the shot before.
+            window.show_main_page();
+        } else if !requested.result.get() {
+            requested
+                .result
+                .set(pages::open_result(app, window, run, directory));
+        }
+        return Err("the result page of the shot's run is shown");
+    }
+    check(
+        window.result_page().is_some_and(|page| page.is_mapped()),
+        "the result page of the shot's run is shown",
+    )
 }
 
 /// The run view's conditions of a shot of a run's state: the run at the state's moment, shown
@@ -528,8 +685,8 @@ struct Runner {
     dir: PathBuf,
     driver: RefCell<Driver>,
     waiting: Cell<Waiting>,
-    /// Whether the dialog of the shot set up last was asked for.
-    requested: Cell<bool>,
+    /// What the shot set up last asked for.
+    requested: Requested,
     /// When the run started, in GLib's monotonic microseconds.
     started: i64,
     app: glib::WeakRef<Application>,
@@ -567,7 +724,7 @@ pub(crate) fn start(app: &Application, window: &Window, capture: &Capture) {
         dir: capture.dir.clone(),
         driver: RefCell::new(Driver::new(plans, deadline)),
         waiting: Cell::new(Waiting::Finished),
-        requested: Cell::new(false),
+        requested: Requested::default(),
         started: glib::monotonic_time(),
         app: app.downgrade(),
         window: window.downgrade(),
@@ -632,7 +789,7 @@ impl Runner {
                 Action::SetUp(index) => {
                     let shot = self.shots[index];
                     tracing::info!("Capture: setting up {}", shot.name());
-                    self.requested.set(false);
+                    self.requested.reset();
                     if let Some(shot) = shot.shot() {
                         set_up(shot, &app, &window);
                     }

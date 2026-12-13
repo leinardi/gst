@@ -1,0 +1,2 @@
+DRIVER=eeepc-wmi
+MODALIAS=platform:eeepc-wmi

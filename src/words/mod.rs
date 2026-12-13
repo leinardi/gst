@@ -22,15 +22,19 @@
 //! shows these words.
 
 pub(crate) mod about;
+pub(crate) mod cli;
 pub(crate) mod cpu_map;
 pub(crate) mod format;
 pub(crate) mod hardware;
+pub(crate) mod history;
 pub(crate) mod interrupted;
 pub(crate) mod kinds;
 pub(crate) mod preferences;
+pub(crate) mod report;
 pub(crate) mod run;
 pub(crate) mod sensors;
 pub(crate) mod sequences;
 pub(crate) mod setup;
+pub(crate) mod share;
 pub(crate) mod test_view;
 pub(crate) mod warnings;

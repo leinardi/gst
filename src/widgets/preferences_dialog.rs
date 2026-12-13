@@ -77,6 +77,14 @@ mod imp {
         pub(super) derived_busy: OnceCell<crate::widgets::BusyButton>,
         #[template_child]
         pub(super) reset_sensors: TemplateChild<adw::ButtonRow>,
+        #[template_child]
+        pub(super) keep_runs: TemplateChild<adw::ComboRow>,
+        #[template_child]
+        pub(super) clear_history: TemplateChild<adw::ButtonRow>,
+        #[template_child]
+        pub(super) include_serial_numbers: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub(super) include_host_name: TemplateChild<adw::SwitchRow>,
         pub(super) settings: OnceCell<gio::Settings>,
         pub(super) app: glib::WeakRef<Application>,
         pub(super) machine: RefCell<Option<Machine>>,
@@ -131,6 +139,7 @@ impl PreferencesDialog {
         imp.app.set(Some(app));
         imp.settings.set(settings.clone()).ok();
         dialog.connect_rows();
+        dialog.connect_data_rows();
         crate::widgets::spin_while_animated(&imp.checking_spinner);
         crate::widgets::spin_while_animated(&imp.derived_spinner);
         imp.derived_busy
@@ -254,6 +263,58 @@ impl PreferencesDialog {
         ));
     }
 
+    /// Writes "Keep Runs" and binds the switches of "Sharing Results"; "Clear History…" closes the
+    /// dialog and asks in the window.
+    fn connect_data_rows(&self) {
+        let imp = self.imp();
+        imp.keep_runs.connect_selected_notify(clone!(
+            #[weak(rename_to = dialog)]
+            self,
+            move |row| {
+                let choices = settings::keep_choices();
+                let keep = usize::try_from(row.selected())
+                    .ok()
+                    .and_then(|index| choices.get(index).copied())
+                    .unwrap_or_default();
+                dialog.write(|settings| settings::set_keep_runs(settings, keep));
+            }
+        ));
+        // "Clear History…" closes Preferences and asks in the window (ui.md, "Page \"Data\"").
+        imp.clear_history.connect_activated(clone!(
+            #[weak(rename_to = dialog)]
+            self,
+            move |_| {
+                let window = dialog
+                    .imp()
+                    .app
+                    .upgrade()
+                    .and_then(|app| app.active_window())
+                    .and_downcast::<crate::window::Window>();
+                dialog.close();
+                if let Some(window) = window {
+                    window.clear_history();
+                }
+            }
+        ));
+        // The settings of the share dialog too (rule 51).
+        if let Some(settings) = self.settings() {
+            settings
+                .bind(
+                    settings::INCLUDE_SERIAL_NUMBERS,
+                    &*imp.include_serial_numbers,
+                    "active",
+                )
+                .build();
+            settings
+                .bind(
+                    settings::INCLUDE_HOST_NAME,
+                    &*imp.include_host_name,
+                    "active",
+                )
+                .build();
+        }
+    }
+
     /// Writes a key, unless the rows are being set from the settings.
     fn write(&self, change: impl FnOnce(&gio::Settings) -> Result<(), glib::BoolError>) {
         if self.imp().updating.get() {
@@ -286,6 +347,13 @@ impl PreferencesDialog {
                 FirstError::GoOn => 0,
                 FirstError::Stop => 1,
             });
+        let keep = settings::keep_runs(settings);
+        let index = settings::keep_choices()
+            .iter()
+            .position(|choice| *choice == keep)
+            .and_then(|index| u32::try_from(index).ok())
+            .unwrap_or(0);
+        imp.keep_runs.set_selected(index);
         imp.updating.set(false);
         self.show_machine();
     }
@@ -401,6 +469,13 @@ impl PreferencesDialog {
     /// Whether the machine is read and shown, for the demo's check and capture.
     pub(crate) fn shows_machine(&self) -> bool {
         self.imp().machine.borrow().is_some()
+    }
+
+    /// "Keep Runs" and "Clear History…", for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn history_rows(&self) -> (adw::ComboRow, adw::ButtonRow) {
+        let imp = self.imp();
+        (imp.keep_runs.get(), imp.clear_history.get())
     }
 
     /// The rows the demo's check reads and changes: the unit, the temperature stop, its limit and

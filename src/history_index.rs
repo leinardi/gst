@@ -17,15 +17,12 @@
 //! Quick Check, and the card for an interrupted run. The scan reads every record, so it runs off
 //! the main thread.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    fs,
-    path::{Path, PathBuf},
-    sync::{LazyLock, Mutex},
-};
+use std::collections::BTreeMap;
+#[cfg(test)]
+use std::path::Path;
 
 use engine::{
-    record::{self, Loaded, Origin, Status},
+    record::{self, Entry, Loaded, Origin, Standing},
     sequence::BuiltIn,
     state::Verdict,
     test::Kind,
@@ -61,88 +58,64 @@ pub(crate) struct HistoryIndex {
     pub(crate) interrupted: Option<InterruptedRun>,
 }
 
-/// The records already reported as not loading, so each is logged once.
-static REPORTED: LazyLock<Mutex<BTreeSet<PathBuf>>> = LazyLock::new(Mutex::default);
-
-/// Scans the records in `runs`. `dismissed` is the directory name of the interrupted record the
-/// user dismissed, which brings no card back; a later one does (rule 46).
+/// Scans the records in `runs` as the history lists them ([`crate::history::scan`]), for the
+/// tests.
+#[cfg(test)]
 pub(crate) fn scan(runs: &Path, dismissed: &str) -> HistoryIndex {
-    let mut index = HistoryIndex::default();
-    let entries = match fs::read_dir(runs) {
-        Ok(entries) => entries,
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return index,
-        Err(error) => {
-            tracing::warn!(
-                "The runs in {} could not be listed: {error}",
-                runs.display()
-            );
-            return index;
-        }
-    };
-    let mut newest: Option<(u64, String, Loaded)> = None;
-    for entry in entries.flatten() {
-        let directory = entry.path();
-        if !directory.is_dir() {
-            continue;
-        }
-        let loaded = match record::load(&directory) {
-            Ok(loaded) => loaded,
-            Err(error) => {
-                report_once(&directory, &error);
-                continue;
-            }
-        };
-        index.has_runs = true;
-        let name = entry.file_name().to_string_lossy().into_owned();
-        let started = loaded.info.started_unix_ms;
-        if let Some(verdict) = verdict(&loaded) {
-            let last = LastRun {
-                verdict,
-                started_unix_ms: started,
-            };
-            match loaded.info.origin {
-                Some(Origin::Test(kind)) => keep_newer(
-                    index.last_tests.entry(kind).or_insert_with(|| last.clone()),
-                    last,
-                ),
-                Some(Origin::BuiltIn(BuiltIn::QuickCheck)) => match &mut index.last_quick_check {
-                    Some(kept) => keep_newer(kept, last),
-                    None => index.last_quick_check = Some(last),
-                },
-                // A record written before the origin was kept says nothing of where it came from,
-                // and none is inferred.
-                Some(Origin::BuiltIn(BuiltIn::Overnight) | Origin::Sequence) | None => {}
-            }
-        }
-        let is_newer = newest
-            .as_ref()
-            .is_none_or(|(kept, kept_name, _)| (started, &name) > (*kept, kept_name));
-        if is_newer {
-            newest = Some((started, name, loaded));
-        }
-    }
-    index.interrupted = newest.and_then(|(_, name, loaded)| {
-        (matches!(loaded.status, Status::WithoutResult) && name != dismissed).then(|| {
-            InterruptedRun {
-                name,
-                loaded: Box::new(loaded),
-            }
-        })
-    });
-    index
+    index(&crate::history::scan(runs).listed, dismissed)
 }
 
-/// How a record's run ended: its result, or what replaying it gives when it has none (an
-/// interrupted run, or a failed one when it had found an error); none while it is live.
-fn verdict(loaded: &Loaded) -> Option<Verdict> {
-    match &loaded.status {
-        Status::Ended(result) => Some(result.outcome.verdict.clone()),
-        Status::WithoutResult => loaded
-            .state
-            .outcome()
-            .map(|outcome| outcome.verdict.clone()),
-        Status::Live => None,
+/// The index of `entries`, the history as it lists the records that ended, newest first.
+/// `dismissed` is the directory name of the interrupted record the user dismissed, which brings
+/// no card back; a later one does (rule 46). Loading the card's record blocks on file I/O.
+pub(crate) fn index(entries: &[Entry], dismissed: &str) -> HistoryIndex {
+    let mut index = HistoryIndex {
+        has_runs: !entries.is_empty(),
+        ..HistoryIndex::default()
+    };
+    for entry in entries {
+        // A live run has no verdict yet.
+        let Some(outcome) = &entry.summary.outcome else {
+            continue;
+        };
+        let last = LastRun {
+            verdict: outcome.verdict.clone(),
+            started_unix_ms: entry.info.started_unix_ms,
+        };
+        match entry.info.origin {
+            Some(Origin::Test(kind)) => keep_newer(
+                index.last_tests.entry(kind).or_insert_with(|| last.clone()),
+                last,
+            ),
+            Some(Origin::BuiltIn(BuiltIn::QuickCheck)) => match &mut index.last_quick_check {
+                Some(kept) => keep_newer(kept, last),
+                None => index.last_quick_check = Some(last),
+            },
+            // A record written before the origin was kept says nothing of where it came from,
+            // and none is inferred.
+            Some(Origin::BuiltIn(BuiltIn::Overnight) | Origin::Sequence) | None => {}
+        }
     }
+    // The list is newest first: only the newest run can bring the card.
+    index.interrupted = entries
+        .first()
+        .filter(|entry| {
+            entry.summary.standing == Standing::WithoutResult && entry.name != dismissed
+        })
+        .and_then(|entry| match record::load(&entry.directory) {
+            Ok(loaded) => Some(InterruptedRun {
+                name: entry.name.clone(),
+                loaded: Box::new(loaded),
+            }),
+            Err(error) => {
+                tracing::warn!(
+                    "The record {} is skipped: {error}",
+                    entry.directory.display()
+                );
+                None
+            }
+        });
+    index
 }
 
 /// Keeps in `kept` whichever of the two started last.
@@ -152,21 +125,12 @@ fn keep_newer(kept: &mut LastRun, other: LastRun) {
     }
 }
 
-fn report_once(directory: &Path, error: &record::LoadError) {
-    let first = REPORTED.lock().map_or(true, |mut reported| {
-        reported.insert(directory.to_path_buf())
-    });
-    if first {
-        tracing::warn!("The record {} is skipped: {error}", directory.display());
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use std::{collections::BTreeMap, time::Duration};
+    use std::{collections::BTreeMap, fs, time::Duration};
 
     use engine::{
-        record::{FORMAT, Recorder, RunInfo, SAVE_BOUND},
+        record::{FORMAT, Recorder, RunInfo, SAVE_BOUND, Status},
         safety::Safety,
         sequence::OnFailure,
         state::{Layout, Setup, StepSetup},
@@ -178,6 +142,7 @@ mod tests {
 
     fn info(title: &str, origin: Option<Origin>, started_unix_ms: u64) -> RunInfo {
         RunInfo {
+            definition: None,
             format: FORMAT,
             title: title.to_owned(),
             setup: Setup {
@@ -215,7 +180,8 @@ mod tests {
 
     /// A run the user stopped, with its result.
     fn completed(runs: &Path, info: &RunInfo) -> Verdict {
-        let mut recorder = Recorder::create(runs, info).expect("the record is created");
+        let mut recorder = Recorder::create(runs, info, &engine::record::RunPrivate::default())
+            .expect("the record is created");
         recorder.record(&event(0, EventKind::Started));
         recorder.record(&event(5, EventKind::Stopping(StopReason::User)));
         recorder.record(&event(6, EventKind::Finished));
@@ -229,14 +195,15 @@ mod tests {
         verdict
     }
 
-    /// Waits until the record in `directory` is no longer live: the writer's thread lets go of its
-    /// live lock as it ends, just after the recorder's end.
+    /// Waits until the record in `directory` is no longer live and its writer let go of its lease:
+    /// the writer's thread lets go of both as it ends, just after the recorder's end.
     fn wait_unlocked(directory: &Path) {
         for _ in 0..200 {
             if !matches!(
                 record::load(directory).map(|loaded| loaded.status),
                 Ok(Status::Live)
-            ) {
+            ) && !record::is_writing(directory)
+            {
                 break;
             }
             std::thread::sleep(Duration::from_millis(10));
@@ -245,7 +212,8 @@ mod tests {
 
     /// A run cut without a result: its directory name.
     fn interrupted(runs: &Path, info: &RunInfo) -> String {
-        let mut recorder = Recorder::create(runs, info).expect("the record is created");
+        let mut recorder = Recorder::create(runs, info, &engine::record::RunPrivate::default())
+            .expect("the record is created");
         recorder.record(&event(0, EventKind::Started));
         recorder.record(&event(30, EventKind::Started));
         recorder.settle();
@@ -364,6 +332,33 @@ mod tests {
         assert_eq!(
             scan(runs.path(), &first).interrupted.map(|card| card.name),
             Some(second)
+        );
+    }
+
+    #[test]
+    fn retention_at_start_keeps_the_last_runs_and_the_card() {
+        let runs = TempDir::new().expect("a temporary directory");
+        let all_cores = Some(Origin::Test(Kind::AllCores));
+        let quick_check = Some(Origin::BuiltIn(BuiltIn::QuickCheck));
+        completed(runs.path(), &info("All Cores", all_cores, 500));
+        let verdict = completed(runs.path(), &info("All Cores", all_cores, 1_000));
+        let card = interrupted(runs.path(), &info("Quick Check", quick_check, 2_000));
+        // Every run is older than a month: only the older All Cores goes.
+        let now = 400 * 24 * 60 * 60 * 1_000;
+        let deleted = record::retain(runs.path(), record::Keep::Month, now);
+        assert_eq!(deleted.len(), 1, "{deleted:?}");
+        let index = scan(runs.path(), "");
+        assert_eq!(
+            index.last_tests.get(&Kind::AllCores),
+            Some(&LastRun {
+                verdict,
+                started_unix_ms: 1_000
+            })
+        );
+        assert_eq!(index.interrupted.map(|run| run.name), Some(card));
+        assert_eq!(
+            index.last_quick_check.map(|last| last.started_unix_ms),
+            Some(2_000)
         );
     }
 

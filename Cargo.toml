@@ -101,6 +101,10 @@ toml = "1.2.3"
 tempfile = "3.27.0"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+# The support report's archive, a .tar.gz (src/report/archive.rs): pure Rust, flate2 on its
+# miniz_oxide backend.
+tar = { version = "0.4", default-features = false }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
 
 # The settings tests compile the real schema into a temporary directory (src/settings.rs).
 [dev-dependencies]

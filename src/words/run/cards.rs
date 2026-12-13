@@ -563,6 +563,18 @@ pub(crate) fn no_value_now() -> String {
     gettextrs::gettext("No value right now")
 }
 
+/// The placeholder of a value a finished run's record does not hold: a sensor without a sample,
+/// a memory test that told nothing (ui.md, "Result page").
+pub(crate) fn not_recorded() -> String {
+    gettextrs::gettext("Not recorded for this run")
+}
+
+/// The placeholder of a sensor without a value: "No value right now" while live, "Not recorded
+/// for this run" when `done`.
+pub(crate) fn no_value(done: bool) -> String {
+    if done { not_recorded() } else { no_value_now() }
+}
+
 /// The note that replaces the card on a machine without sensors.
 pub(crate) fn no_sensors() -> String {
     gettextrs::gettext(
@@ -847,6 +859,9 @@ mod tests {
             "Pin sensors in the Sensors view to keep them in view here."
         );
         assert_eq!(no_value_now(), "No value right now");
+        assert_eq!(not_recorded(), "Not recorded for this run");
+        assert_eq!(no_value(false), "No value right now");
+        assert_eq!(no_value(true), "Not recorded for this run");
         assert_eq!(
             no_sensors(),
             "This machine has no sensors: no temperature, clock or power to show. The test still checks every result."

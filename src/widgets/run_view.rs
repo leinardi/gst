@@ -85,6 +85,14 @@ mod imp {
         #[template_child]
         pub saved: TemplateChild<gtk::Label>,
         #[template_child]
+        pub done_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub run_again_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub report_button: TemplateChild<gtk::Button>,
+        #[template_child]
+        pub share_button: TemplateChild<gtk::Button>,
+        #[template_child]
         pub steps: TemplateChild<adw::WrapBox>,
         #[template_child]
         pub cooling_card: TemplateChild<crate::widgets::CoolingCard>,
@@ -204,7 +212,10 @@ impl RunView {
     /// Shows `header` while the run lives; none hides the card.
     pub(crate) fn set_header(&self, header: Option<&Header>) {
         let imp = self.imp();
-        if imp.header.borrow().as_ref() == header {
+        // A new view shows its card until it is told there is none.
+        if imp.header.borrow().as_ref() == header
+            && imp.header_card.is_visible() == header.is_some()
+        {
             return;
         }
         imp.header_card.set_visible(header.is_some());
@@ -266,8 +277,31 @@ impl RunView {
             imp.note.set_label(&card.note);
             imp.saved.set_label(saved.as_deref().unwrap_or_default());
             imp.saved.set_visible(saved.is_some());
+            imp.report_button.set_visible(card.report);
         }
         imp.verdict.replace(next);
+    }
+
+    /// Makes the verdict card a past run's (ui.md, "Result page"): no "Done", "Run Again" through
+    /// `run_again`, with `tooltip` (for a run that cannot be run again), and "Share…" through
+    /// `share`.
+    pub(crate) fn set_result_actions(&self, run_again: &str, tooltip: Option<&str>, share: &str) {
+        let imp = self.imp();
+        imp.done_button.set_visible(false);
+        imp.run_again_button.set_action_name(Some(run_again));
+        imp.run_again_button.set_tooltip_text(tooltip);
+        imp.share_button.set_action_name(Some(share));
+    }
+
+    /// The tooltip of "Share…": why it cannot be used yet, or none.
+    pub(crate) fn set_share_tooltip(&self, tooltip: Option<&str>) {
+        self.imp().share_button.set_tooltip_text(tooltip);
+    }
+
+    /// "Share…" of the verdict card (tests).
+    #[cfg(test)]
+    pub(crate) fn share_button(&self) -> gtk::Button {
+        self.imp().share_button.get()
     }
 
     /// Shows the steps strip's `pills`; none hides it.
@@ -458,6 +492,18 @@ impl RunView {
     #[cfg(test)]
     pub(crate) fn header(&self) -> Option<Header> {
         self.imp().header.borrow().clone()
+    }
+
+    /// Whether the header card shows, for the checks.
+    #[cfg(test)]
+    pub(crate) fn header_card_shown(&self) -> bool {
+        self.imp().header_card.is_visible()
+    }
+
+    /// Whether the cards are laid out narrow, for the checks.
+    #[cfg(test)]
+    pub(crate) fn is_narrow(&self) -> bool {
+        self.imp().narrow.get()
     }
 }
 

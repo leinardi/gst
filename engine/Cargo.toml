@@ -41,9 +41,9 @@ toml = "1.2.3"
 tracing = "0.1.44"
 # The guard: its signal mask (rustix's is unsafe), its caught SIGTERM and SIGHUP, and the pidfds,
 # FIFOs, locks and waits of starting and ending engines (docs/architecture.md, "Starting and ending
-# processes").
+# processes"), and the terminal whose keys a run from the command line reads (src/terminal.rs).
 nix = { version = "0.31.4", default-features = false, features = ["signal"] }
-rustix = { version = "1.1.6", features = ["event", "fs", "process"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "process", "termios"] }
 signal-hook = { version = "0.3.18", default-features = false }
 
 [features]
@@ -66,6 +66,8 @@ required-features = ["test-util"]
 engine = { path = ".", features = ["test-util", "demo"] }
 machine = { path = "../machine", features = ["test-util"] }
 proptest = "1"
+# The pseudo-terminal and the pipe of src/terminal.rs's tests.
+rustix = { version = "1.1.6", features = ["pipe", "pty"] }
 tempfile = "3.27.0"
 
 [lints]

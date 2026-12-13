@@ -15,7 +15,7 @@
 
 //! Everything the crate reads at one moment, as one serialisable value.
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 use crate::{
     clock::Clocks, counters::Counters, features::Features, load::Load, memory::Memory,
@@ -23,7 +23,7 @@ use crate::{
 };
 
 /// What the machine looks like at one moment. Private values are not part of its serialisation.
-#[derive(Clone, Debug, PartialEq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[non_exhaustive]
 pub struct Snapshot {
     /// The structure of the processor.

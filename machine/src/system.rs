@@ -16,7 +16,7 @@
 //! The system around the processor: the firmware's names for the machine, the distribution, the
 //! kernel, the graphics cards and the drives.
 
-use serde::{Serialize, Serializer};
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 use crate::{
     private::Private,
@@ -25,7 +25,7 @@ use crate::{
 };
 
 /// What the system is.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct System {
     /// The firmware's names for the machine.
     pub dmi: Dmi,
@@ -37,6 +37,9 @@ pub struct System {
     pub graphics: Reading<Vec<GraphicsCard>>,
     /// The drives: block devices on a device, without their partitions.
     pub drives: Reading<Vec<Drive>>,
+    /// The host name (`/proc/sys/kernel/hostname`); private, never serialised.
+    #[serde(skip, default = "crate::reading::not_recorded")]
+    pub host_name: Reading<Private<String>>,
 }
 
 impl System {
@@ -49,17 +52,22 @@ impl System {
             kernel: read_string(root, "/proc/version"),
             graphics: read_graphics(root),
             drives: read_drives(root),
+            host_name: read_string(root, HOST_NAME).map(Private::new),
         }
     }
 }
 
 const DMI: &str = "/sys/class/dmi/id";
 
+/// The kernel's host name: the host's, also inside a Flatpak sandbox, which shares its UTS
+/// namespace.
+const HOST_NAME: &str = "/proc/sys/kernel/hostname";
+
 /// The names the firmware gives the machine (`/sys/class/dmi/id`), as it gives them: fillers such
 /// as `To be filled by O.E.M.` included. The serials and the UUID are private, and readable only by
 /// root on most systems: without privileges they give [`Reason::NeedsPrivileges`], and with them
 /// their value is never serialised, only that there is one.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Dmi {
     /// The system vendor.
     pub sys_vendor: Reading<String>,
@@ -84,16 +92,16 @@ pub struct Dmi {
     /// The SMBIOS chassis type code (3 desktop, 10 notebook, 17 main server chassis, ...).
     pub chassis_type: Reading<String>,
     /// The product serial; private.
-    #[serde(serialize_with = "presence")]
+    #[serde(serialize_with = "presence", deserialize_with = "presence_back")]
     pub product_serial: Reading<Private<String>>,
     /// The board serial; private.
-    #[serde(serialize_with = "presence")]
+    #[serde(serialize_with = "presence", deserialize_with = "presence_back")]
     pub board_serial: Reading<Private<String>>,
     /// The chassis serial; private.
-    #[serde(serialize_with = "presence")]
+    #[serde(serialize_with = "presence", deserialize_with = "presence_back")]
     pub chassis_serial: Reading<Private<String>>,
     /// The product UUID; private.
-    #[serde(serialize_with = "presence")]
+    #[serde(serialize_with = "presence", deserialize_with = "presence_back")]
     pub product_uuid: Reading<Private<String>>,
 }
 
@@ -136,6 +144,17 @@ fn presence<S: Serializer>(
     .serialize(serializer)
 }
 
+/// A private reading read back from its presence: a value, never the one that was read, or the
+/// reason it had none.
+fn presence_back<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Reading<Private<String>>, D::Error> {
+    Ok(match Reading::<()>::deserialize(deserializer)? {
+        Reading::Value(()) => Reading::Value(Private::default()),
+        Reading::NoValue(reason) => Reading::NoValue(reason),
+    })
+}
+
 /// The distribution, from `os-release`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct OsRelease {
@@ -156,6 +175,42 @@ pub struct OsRelease {
 
 /// Where the distribution keeps `os-release` when `/etc/os-release` is absent (os-release(5)).
 const USR_OS_RELEASE: &str = "/usr/lib/os-release";
+
+/// The files [`OsRelease::path`] can name.
+const OS_RELEASE_PATHS: [&str; 3] = ["/etc/os-release", USR_OS_RELEASE, "/run/host/os-release"];
+
+/// An [`OsRelease`] as a snapshot serialises it, read back.
+#[derive(Deserialize)]
+struct OsReleaseRead {
+    path: String,
+    name: Option<String>,
+    version: Option<String>,
+    id: Option<String>,
+    version_id: Option<String>,
+    pretty_name: Option<String>,
+}
+
+/// Its path is one of the files a snapshot reads, never another. Written by hand: a derived
+/// implementation would borrow the `&'static str` from the input.
+impl<'de> Deserialize<'de> for OsRelease {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let read = OsReleaseRead::deserialize(deserializer)?;
+        let path = OS_RELEASE_PATHS
+            .into_iter()
+            .find(|known| *known == read.path)
+            .ok_or_else(|| {
+                serde::de::Error::custom(format!("not an os-release file: {}", read.path))
+            })?;
+        Ok(Self {
+            path,
+            name: read.name,
+            version: read.version,
+            id: read.id,
+            version_id: read.version_id,
+            pretty_name: read.pretty_name,
+        })
+    }
+}
 
 fn read_os_release(root: &Root) -> Reading<OsRelease> {
     let path = root.os_release_path();
@@ -217,7 +272,7 @@ fn unquote(value: &str) -> String {
 const DRM: &str = "/sys/class/drm";
 
 /// A graphics card: a DRM `card<n>` and the device behind it.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct GraphicsCard {
     /// The card: `card1`.
     pub card: String,
@@ -290,7 +345,7 @@ const BLOCK: &str = "/sys/class/block";
 
 /// A drive: a block device with a device behind it (not a loop, RAM, zram or device-mapper one),
 /// and not a partition, a hidden NVMe multipath path or an MMC boot area.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Drive {
     /// The block device: `nvme0n1`, `sda`, `mmcblk0`.
     pub name: String,
@@ -303,7 +358,7 @@ pub struct Drive {
     /// Whether its medium is removable.
     pub removable: Reading<bool>,
     /// The serial, where the kernel exposes it (on NVMe drives); private, never serialised.
-    #[serde(skip)]
+    #[serde(skip, default = "crate::reading::not_recorded")]
     pub serial: Reading<Private<String>>,
 }
 

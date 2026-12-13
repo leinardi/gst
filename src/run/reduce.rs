@@ -28,7 +28,8 @@ use std::{
     time::Duration,
 };
 
-use engine::record::{PowerSource, RunSensors};
+pub(crate) use engine::record::{CpuLatest, Throttled};
+use engine::record::{Latest, OwnSensors, Row, RunSensors, SampleReader};
 use engine::{
     cooling::CoolingResult,
     session::LastStepCooling,
@@ -36,11 +37,8 @@ use engine::{
     supervisor::{EventKind, RunEvent},
 };
 use machine::{
-    Reading, derived,
-    derived::Pair,
-    load::{self, CpuTimes},
     sampler::Sample,
-    sensors::{ChannelKind, Resolution, SensorId, Sensors},
+    sensors::{ChannelKind, SensorId},
     time::{Clock, SystemClock},
 };
 
@@ -367,15 +365,6 @@ impl Statistic {
     }
 }
 
-/// What a logical CPU last showed.
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub(crate) struct CpuLatest {
-    /// Its clock, in kHz.
-    pub(crate) clock_khz: Option<u64>,
-    /// Its utilisation over the last sample, from 0 to 1.
-    pub(crate) load: Option<f64>,
-}
-
 /// What the reducer hands the main loop: the reduced data and the elapsed time.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub(crate) struct Snapshot {
@@ -402,15 +391,6 @@ pub(crate) struct Snapshot {
     pub(crate) throttles: Arc<Vec<(Duration, Duration)>>,
     /// The samples taken so far.
     pub(crate) samples: u64,
-}
-
-/// The throttling the processor counted during a run: summed over its cores.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Throttled {
-    /// The throttle events.
-    pub(crate) events: u64,
-    /// The time throttled.
-    pub(crate) time: Duration,
 }
 
 /// What a phase band of the graph is.
@@ -444,32 +424,23 @@ pub(crate) struct Reducer {
     statistics: BTreeMap<Line, Statistic>,
     latest: BTreeMap<Line, i64>,
     cpus: BTreeMap<u32, CpuLatest>,
-    times: BTreeMap<u32, CpuTimes>,
     started: Option<Duration>,
     samples: u64,
     step_clock: Option<Statistic>,
-    /// Each core's throttle count and time in ms at the first sample that read it, by the core's
-    /// first logical CPU.
-    throttle_base: BTreeMap<u32, (u64, u64)>,
     throttled: Option<Throttled>,
-    /// The logical CPUs of the efficiency cores, on a processor with two kinds.
-    efficiency: BTreeSet<u32>,
+    /// What becomes of each sample, the same as in the record.
+    reader: SampleReader,
     bands: Arc<Vec<Band>>,
     /// Each episode of throttling: its start and how long.
     throttles: Arc<Vec<(Duration, Duration)>>,
-    /// The run's own sensors, read by identity alone (its pins but the derived power, its
-    /// measured power): a sample where one does not name exactly one channel with a value clears
-    /// its latest value.
-    own: Vec<SensorId>,
     /// The pinned sensors: the graph may draw them.
     pinned: BTreeSet<SensorId>,
-    /// The run's derived pair.
-    pair: Option<Pair>,
 }
 
 impl Reducer {
     /// A reducer for a run of `setup`, with the cooling analysis of its last step if it has one.
     pub(crate) fn new(setup: Setup, cooling: Option<LastStepCooling>) -> Self {
+        let reader = SampleReader::new(OwnSensors::default(), BTreeSet::new(), setup.cores.clone());
         Self {
             state: RunState::new(setup),
             cooling,
@@ -477,18 +448,14 @@ impl Reducer {
             statistics: BTreeMap::new(),
             latest: BTreeMap::new(),
             cpus: BTreeMap::new(),
-            times: BTreeMap::new(),
             started: None,
             samples: 0,
             step_clock: None,
-            throttle_base: BTreeMap::new(),
             throttled: None,
-            efficiency: BTreeSet::new(),
+            reader,
             bands: Arc::default(),
             throttles: Arc::default(),
-            own: Vec::new(),
             pinned: BTreeSet::new(),
-            pair: None,
         }
     }
 
@@ -496,23 +463,9 @@ impl Reducer {
     /// the measured or derived power while they have a value, and only then.
     #[must_use]
     pub(crate) fn with_sensors(mut self, sensors: &RunSensors) -> Self {
-        let derived = derived::sensor_id();
-        self.pinned = sensors
-            .pinned
-            .iter()
-            .filter(|id| **id != derived)
-            .cloned()
-            .collect();
-        self.own = self.pinned.iter().cloned().collect();
-        match &sensors.power {
-            PowerSource::Measured(id) => {
-                if !self.own.contains(id) {
-                    self.own.push(id.clone());
-                }
-            }
-            PowerSource::Derived(pair) => self.pair = Some(pair.clone()),
-            PowerSource::NotMeasured(_) => {}
-        }
+        let own = OwnSensors::of(sensors);
+        self.pinned = own.pinned.iter().cloned().collect();
+        self.reader = self.reader.with_own(own);
         self
     }
 
@@ -520,7 +473,7 @@ impl Reducer {
     /// keeps the mean clock of each kind.
     #[must_use]
     pub(crate) fn with_efficiency(mut self, efficiency: BTreeSet<u32>) -> Self {
-        self.efficiency = efficiency;
+        self.reader = self.reader.with_efficiency(efficiency);
         self
     }
 
@@ -601,8 +554,13 @@ impl Reducer {
     }
 
     /// Memory rounds `first` to `last` ended at `at`: one report can cover several, which share
-    /// its time evenly; the next round opens unless the last one is done.
+    /// its time evenly; the next round opens unless the last one is done. A report of more than
+    /// [`BUCKETS`] rounds, which no worker sends, gets bands for its last [`BUCKETS`] only, the
+    /// first of them from the report's start: whatever a record says, a report adds a bounded
+    /// number of bands.
     fn rounds(&mut self, at: Duration, first: u64, last: u64) {
+        let cap = u64::try_from(BUCKETS).unwrap_or(u64::MAX);
+        let first = first.max(last.saturating_sub(cap - 1)).min(last);
         let start = match self.bands.last() {
             Some(band) => band.end.unwrap_or(band.start),
             None => at,
@@ -629,162 +587,89 @@ impl Reducer {
                 None
             }
         });
-        if rounds.is_none_or(|rounds| last < rounds) {
+        // The round after the last, unless it was the last; none after the highest round there is.
+        if rounds.is_none_or(|rounds| last < rounds)
+            && let Some(next) = last.checked_add(1)
+        {
             Arc::make_mut(&mut self.bands).push(Band {
                 start: at,
                 end: None,
-                label: BandLabel::Round(last + 1),
+                label: BandLabel::Round(next),
             });
         }
     }
 
     /// Takes the values of one sample.
     fn sample(&mut self, at: Duration, sample: &Sample) {
-        self.samples += 1;
-        let sensors = sample.sensors.value();
-        if let Some(Reading::Value(devices)) = sensors.map(|sensors| &sensors.devices) {
-            for device in devices {
-                let Reading::Value(channels) = &device.channels else {
-                    continue;
-                };
-                for channel in channels {
-                    if let (Some(id), Reading::Value(value)) = (&channel.id, &channel.value)
-                        && !self.own.contains(id)
-                    {
-                        self.push(Line::Sensor(channel.kind, id.clone()), at, *value);
-                    }
-                }
-            }
-        }
-        self.own_sensors(at, sensors);
-        if let Reading::Value(clocks) = &sample.clocks
-            && let Reading::Value(cpus) = &clocks.cpus
-        {
-            let mut sum: u64 = 0;
-            let mut count: u64 = 0;
-            let mut highest: Option<u64> = None;
-            // The sum and the count of the performance cores, then of the efficiency cores.
-            let mut kinds = [(0_u64, 0_u64); 2];
-            for clock in cpus {
-                let khz = clock.current.value().map(|current| current.khz);
-                self.cpus.entry(clock.id).or_default().clock_khz = khz;
-                if let Some(khz) = khz {
-                    sum += khz;
-                    count += 1;
-                    highest = Some(highest.map_or(khz, |highest| highest.max(khz)));
-                    let kind = &mut kinds[usize::from(self.efficiency.contains(&clock.id))];
-                    kind.0 += khz;
-                    kind.1 += 1;
-                }
-            }
-            if let Some(highest) = highest {
-                self.push(
-                    Line::HighestClock,
-                    at,
-                    i64::try_from(highest).unwrap_or(i64::MAX),
-                );
-            }
-            if !self.efficiency.is_empty() {
-                for (line, (sum, count)) in [Line::PerformanceClock, Line::EfficiencyClock]
-                    .into_iter()
-                    .zip(kinds)
-                {
-                    if let Some(mean) = sum.checked_div(count) {
-                        self.push(line, at, i64::try_from(mean).unwrap_or(i64::MAX));
-                    }
-                }
-            }
-            if let Some(mean) = sum.checked_div(count) {
-                let mean = i64::try_from(mean).unwrap_or(i64::MAX);
-                self.push(Line::MeanClock, at, mean);
-                if self.state.phase() == Phase::Running {
-                    match &mut self.step_clock {
-                        Some(statistic) => statistic.push(mean),
-                        None => self.step_clock = Some(Statistic::of(mean)),
-                    }
-                }
-            }
-        }
-        if let Reading::Value(counters) = &sample.counters
-            && let Reading::Value(throttle) = &counters.throttle
-        {
-            self.throttle(throttle);
-        }
-        if let Reading::Value(load) = &sample.load
-            && let Reading::Value(cpus) = &load.cpus
-        {
-            for (cpu, times) in cpus {
-                let Reading::Value(times) = times else {
-                    continue;
-                };
-                let utilisation = self
-                    .times
-                    .insert(*cpu, *times)
-                    .and_then(|before| load::utilisation(&before, times));
-                self.cpus.entry(*cpu).or_default().load = utilisation;
-            }
-        }
+        let row = self.reader.read(sample);
+        self.row(at, &row);
+        self.cpus.clone_from(self.reader.latest());
     }
 
-    /// Takes the values of the run's own sensors in a sample whose sensors are `sensors`: a
-    /// missing reading clears the latest value rather than keeping the last one, and adds nothing
-    /// to the statistics.
-    fn own_sensors(&mut self, at: Duration, sensors: Option<&Sensors>) {
-        let own = std::mem::take(&mut self.own);
-        for id in &own {
-            let value = match sensors.map(|sensors| sensors.resolve(id)) {
-                Some(Resolution::Unique(channel)) => {
-                    channel.value.value().map(|value| (channel.kind, *value))
-                }
-                Some(Resolution::Ambiguous | Resolution::Missing) | None => None,
-            };
+    /// Takes one row of the run's samples at `at` on its clock: what a sample of the run left, as
+    /// it goes on or from its record. One of the run's own sensors, or its derived power, without
+    /// a value clears its latest value rather than keeping the last one, and adds nothing to the
+    /// statistics.
+    pub(crate) fn row(&mut self, at: Duration, row: &Row) {
+        self.samples += 1;
+        for (kind, id, value) in &row.channels {
+            self.push(Line::Sensor(*kind, id.clone()), at, *value);
+        }
+        for (id, value) in &row.own {
             match value {
-                Some((kind, value)) => self.push(Line::Sensor(kind, id.clone()), at, value),
+                Some((kind, value)) => self.push(Line::Sensor(*kind, id.clone()), at, *value),
                 None => self
                     .latest
                     .retain(|line, _| !matches!(line, Line::Sensor(_, other) if other == id)),
             }
         }
-        self.own = own;
-        let Some(pair) = &self.pair else {
-            return;
-        };
-        match sensors.map(|sensors| derived::value(sensors, pair)) {
-            Some(Reading::Value(microwatts)) => self.push(Line::Derived, at, microwatts),
-            Some(Reading::NoValue(_)) | None => {
-                self.latest.remove(&Line::Derived);
+        if self.reader.own().pair.is_some() {
+            match row.derived {
+                Some(microwatts) => self.push(Line::Derived, at, microwatts),
+                None => {
+                    self.latest.remove(&Line::Derived);
+                }
             }
+        }
+        let clock = |khz: u64| i64::try_from(khz).unwrap_or(i64::MAX);
+        if let Some(highest) = row.clock.highest {
+            self.push(Line::HighestClock, at, clock(highest));
+        }
+        if let Some(performance) = row.clock.performance {
+            self.push(Line::PerformanceClock, at, clock(performance));
+        }
+        if let Some(efficiency) = row.clock.efficiency {
+            self.push(Line::EfficiencyClock, at, clock(efficiency));
+        }
+        if let Some(mean) = row.clock.mean {
+            let mean = clock(mean);
+            self.push(Line::MeanClock, at, mean);
+            if self.state.phase() == Phase::Running {
+                match &mut self.step_clock {
+                    Some(statistic) => statistic.push(mean),
+                    None => self.step_clock = Some(Statistic::of(mean)),
+                }
+            }
+        }
+        if row.throttled.is_some() {
+            self.throttled = row.throttled;
         }
     }
 
-    /// Takes the throttle counters of a sample: each core counted once, by its first logical CPU.
-    fn throttle(&mut self, throttle: &BTreeMap<u32, Reading<machine::counters::Throttle>>) {
-        let cores = &self.state.setup().cores;
-        let mut firsts: BTreeMap<engine::test::CoreRef, u32> = BTreeMap::new();
-        for cpu in throttle.keys() {
-            let core = cores.get(cpu).copied().unwrap_or(engine::test::CoreRef {
-                package: u32::MAX,
-                core: *cpu,
-            });
-            firsts
-                .entry(core)
-                .and_modify(|first| *first = (*first).min(*cpu))
-                .or_insert(*cpu);
-        }
-        let mut total = Throttled::default();
-        for cpu in firsts.values() {
-            let Some(Reading::Value(counted)) = throttle.get(cpu) else {
-                continue;
-            };
-            let now = (
-                counted.core_count,
-                counted.core_time_ms.value().copied().unwrap_or(0),
-            );
-            let base = *self.throttle_base.entry(*cpu).or_insert(now);
-            total.events += now.0.saturating_sub(base.0);
-            total.time += Duration::from_millis(now.1.saturating_sub(base.1));
-        }
-        self.throttled = Some(total);
+    /// The run's state.
+    pub(crate) const fn state(&self) -> &RunState {
+        &self.state
+    }
+
+    /// Takes the verdict of a past run's `result.json`, which outweighs its journal.
+    pub(crate) fn conclude(&mut self, result: &engine::record::ResultFile) {
+        self.state
+            .conclude(&result.outcome, &result.steps, result.counts);
+    }
+
+    /// Takes each CPU's last values from a past run's record.
+    pub(crate) fn latest(&mut self, latest: &Latest) {
+        self.cpus = latest.by_cpu();
     }
 
     /// Takes `value` of `line` at `at`.

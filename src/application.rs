@@ -54,6 +54,9 @@ use engine::session::StopRequest;
 /// The version of a build the release workflow has not versioned yet.
 const UNRELEASED_VERSION: &str = "0.0.0";
 
+/// The issue tracker, About's "Support Questions" too (ui.md, "Support report").
+const ISSUES: &str = "https://github.com/leinardi/gst/issues";
+
 /// The demo mode, when the application runs in it.
 #[derive(Debug)]
 pub(crate) struct DemoMode {
@@ -119,6 +122,8 @@ mod imp {
         pub(super) sequences: OnceCell<Queue>,
         /// The sensor settings, once read off the main thread.
         pub(super) sensor_settings: RefCell<Option<Store>>,
+        /// The history the window lists, read once at start.
+        pub(super) history: OnceCell<crate::history::History>,
         /// Held while the queue or the sensor settings' writer has work, so the application does
         /// not end before it is written.
         pub(super) hold: RefCell<Option<gio::ApplicationHoldGuard>>,
@@ -174,6 +179,12 @@ mod imp {
             }
             app.load_sensor_settings();
             app.setup_demo();
+            // After the demo seeded its records: retention, then the list (rule 48).
+            let history = crate::history::History::new(app.paths().runs.clone());
+            history.start(crate::settings::keep_runs(&gio::Settings::new(
+                config::APP_ID,
+            )));
+            self.history.set(history).ok();
             if app.capture().is_some() {
                 if let Some(conditions) = self.conditions.get() {
                     conditions.freeze_demo_feed();
@@ -503,6 +514,19 @@ impl Application {
         ));
     }
 
+    /// The history the window lists.
+    pub(crate) fn history(&self) -> Option<&crate::history::History> {
+        self.imp().history.get()
+    }
+
+    /// Reads the history again now (records written or deleted here), rather than when the watch
+    /// of `runs/` settles.
+    pub(crate) fn reread_history(&self) {
+        if let Some(history) = self.history() {
+            history.rescan();
+        }
+    }
+
     /// The sensor settings of the session, once read.
     pub(crate) fn sensor_settings(&self) -> Option<SensorSettings> {
         self.imp()
@@ -661,6 +685,25 @@ impl Application {
             None,
         );
         dialog.set_translator_credits(&about_words::translator_credits());
+        // Troubleshooting (ui.md, "Support report"): questions go to the issue tracker too, and
+        // the debugging information is the summary at the top of a support report's README,
+        // read off the main thread.
+        dialog.set_support_url(ISSUES);
+        dialog.set_debug_info_filename("gst-debug-info.txt");
+        let libexec = self.paths().libexec.clone();
+        glib::spawn_future_local(clone!(
+            #[weak]
+            dialog,
+            async move {
+                let read =
+                    gio::spawn_blocking(move || crate::report::summary_of_this_machine(&libexec));
+                if let Ok(summary) = read.await {
+                    dialog.set_debug_info(&summary);
+                } else {
+                    tracing::error!("Reading the debugging information panicked");
+                }
+            }
+        ));
         dialog.present(self.active_window().as_ref());
     }
 

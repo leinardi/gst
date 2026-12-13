@@ -275,3 +275,118 @@ impl TestView {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::collections::BTreeMap;
+
+    use engine::{
+        inventory::{CpuMask, Engine, Inventory},
+        record::RunInfo,
+        safety::TemperaturePreference,
+        sequence::OnFailure,
+        session::{Planned, SensorChoice},
+        supervisor::FirstError,
+        test::{
+            CoreRef, CpuChoice, Kind, Length, MemoryOptions, MemorySize, Minutes, Options, Rounds,
+        },
+    };
+
+    use super::*;
+    use crate::{demo::Machine, run::Outline};
+
+    /// What "Run Again" of a past run of `tests` from `origin` starts, planned on A with the
+    /// engines of `inventory` and read back from its `run.json`.
+    fn again(tests: Vec<Test>, origin: Origin, inventory: &Inventory) -> Option<Start> {
+        let snapshot = Machine::Desktop.snapshot();
+        let request = Request {
+            title: "Undervolt Check".to_owned(),
+            tests,
+            on_failure: OnFailure::GoOn,
+            first_error: FirstError::GoOn,
+            temperature: TemperaturePreference::default(),
+            stop_on_battery: true,
+            span: None,
+            started_unix_ms: 1,
+            versions: BTreeMap::new(),
+            origin,
+            sensors: SensorChoice::default(),
+        };
+        let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
+        let planned = Planned::new(&request, &snapshot, inventory, &mask);
+        let written = serde_json::to_vec(&planned.info).ok()?;
+        let info: RunInfo = serde_json::from_slice(&written).ok()?;
+        let outline = Outline::of_record(&info, Some(&snapshot), inventory);
+        Start::again(outline.request.as_ref()?)
+    }
+
+    fn every_engine() -> Inventory {
+        Inventory::with(std::path::Path::new("/nonexistent"), Engine::ALL)
+    }
+
+    #[test]
+    fn run_again_starts_a_past_test_with_its_options() {
+        let Options::CoreByCore {
+            size,
+            instruction_set,
+            mut cores,
+        } = Options::default_for(Kind::CoreByCore)
+        else {
+            unreachable!("the options of Core by Core");
+        };
+        cores.skip.insert(CoreRef {
+            package: 0,
+            core: 2,
+        });
+        let core_by_core = Test::new(
+            Length::Rounds(Rounds::new(2).unwrap()),
+            Options::CoreByCore {
+                size,
+                instruction_set,
+                cores,
+            },
+        )
+        .unwrap();
+        let memory = Test::new(
+            Length::Rounds(Rounds::new(1).unwrap()),
+            Options::Memory(MemoryOptions {
+                size: Some(MemorySize::from_half_gib(4).unwrap()),
+                ..MemoryOptions::default()
+            }),
+        )
+        .unwrap();
+        for test in [core_by_core, memory] {
+            let kind = test.kind();
+            let Some(Start::Test(again)) =
+                again(vec![test.clone()], Origin::Test(kind), &every_engine())
+            else {
+                panic!("{kind:?} starts again as a test");
+            };
+            assert_eq!(again, test);
+        }
+    }
+
+    #[test]
+    fn run_again_keeps_the_options_of_a_step_skipped_here() {
+        let diagnostic = Test::new(
+            Length::Minutes(Minutes::new(30).unwrap()),
+            Options::ProcessorDiagnostic {
+                cpus: CpuChoice::only("0-3".parse().unwrap()).unwrap(),
+            },
+        )
+        .unwrap();
+        let steps = vec![diagnostic, Test::default_for(Kind::Memory)];
+        // Without OpenDCDiag the diagnostic is skipped on this machine.
+        let without = Inventory::with(
+            std::path::Path::new("/nonexistent"),
+            Engine::ALL
+                .into_iter()
+                .filter(|engine| *engine != Engine::OpenDcDiag),
+        );
+        let Some(Start::Sequence(sequence)) = again(steps.clone(), Origin::Sequence, &without)
+        else {
+            panic!("the sequence starts again");
+        };
+        assert_eq!(sequence.runs().cloned().collect::<Vec<_>>(), steps);
+    }
+}

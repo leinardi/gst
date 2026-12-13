@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "outcome": {
+    "verdict": "passed",
+    "then": null,
+    "duration": {
+      "secs": 6,
+      "nanos": 40347282
+    },
+    "steps_ran": 1,
+    "steps_skipped": 0
+  },
+  "steps": [
+    {
+      "ended": "passed"
+    }
+  ],
+  "counts": {
+    "processor": 0,
+    "memory": 0,
+    "kernel": 0
+  }
+}

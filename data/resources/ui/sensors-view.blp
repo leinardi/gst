@@ -51,6 +51,16 @@ template $StressSensorsView: Adw.Bin {
               styles [
                 "compact",
               ]
+
+              child: Button {
+                label: _("Save a Support Report…");
+                halign: center;
+                action-name: "win.save-support-report";
+
+                styles [
+                  "flat",
+                ]
+              };
             }
 
             Box pinned_card {

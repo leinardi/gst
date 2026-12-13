@@ -161,6 +161,7 @@ fn selected(kind: Kind, cpus: &[u32]) -> StepSetup {
 
 fn info(steps: Vec<StepSetup>, cpus: u32, limit: Option<Limit>) -> RunInfo {
     RunInfo {
+        definition: None,
         origin: None,
         format: FORMAT,
         title: "All Cores".to_owned(),
@@ -309,7 +310,12 @@ fn shown(state: &RunState) -> String {
 fn replay_equals_the_live_state() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     let samples = (0..3)
         .map(|tick| sample(70_000 + tick * 500, 2, 2))
         .collect();
@@ -348,7 +354,7 @@ fn replay_equals_the_live_state() {
     assert_eq!(
         lines.next(),
         Some(
-            "seconds,clock_mean_khz,coretemp/platform/coretemp.0/temp1,coretemp/platform/coretemp.0/temp2,coretemp/platform/coretemp.0/temp3"
+            format!("{},coretemp/platform/coretemp.0/temp1,coretemp/platform/coretemp.0/temp2,coretemp/platform/coretemp.0/temp3", record::SAMPLES_HEADER).as_str()
         )
     );
     assert_eq!(lines.count(), 3);
@@ -362,7 +368,12 @@ fn eight_hours_on_32_cpus_stay_a_few_megabytes() {
         32,
         None,
     );
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     let event = |second: u64, kind| RunEvent {
         generation: 1,
         at: Duration::from_secs(second),
@@ -469,7 +480,12 @@ fn cut_record(bench: &Bench) -> (PathBuf, Vec<u8>, usize) {
         },
     ];
     let info = info(steps, 2, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     let turn = |core: u32, started: bool| {
         let core_ref = CoreRef { package: 0, core };
         if started {
@@ -569,7 +585,12 @@ fn a_cut_journal_loads_as_interrupted_or_failed_then_interrupted() {
 fn a_locked_record_loads_as_live_and_an_ended_one_with_its_verdict() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0])], 1, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     recorder.record(&RunEvent {
         generation: 1,
         at: Duration::ZERO,
@@ -603,7 +624,12 @@ fn a_locked_record_loads_as_live_and_an_ended_one_with_its_verdict() {
 fn an_abandoned_record_loads_as_interrupted_with_no_result() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     let event = |at: u64, kind| RunEvent {
         generation: 1,
         at: Duration::from_secs(at),
@@ -667,9 +693,12 @@ fn a_stuck_writer_holds_up_neither_a_safety_stop_nor_the_end() {
         source: LimitSource::User,
     });
     let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, limit);
-    let mut recorder = Recorder::create_with(&bench.path("runs"), &info, |_| {
-        Ok(Box::new(Stuck) as Box<dyn Sink>)
-    })
+    let mut recorder = Recorder::create_with(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+        |_| Ok(Box::new(Stuck) as Box<dyn Sink>),
+    )
     .must();
     let clock = SystemClock::new();
     let events = bench.run(
@@ -763,13 +792,18 @@ impl Sink for Gated {
 fn gated(bench: &Bench, info: &RunInfo, held: Held) -> (Recorder, Gate) {
     let gate: Gate = Arc::new((Mutex::new(false), Condvar::new()));
     let sink_gate = Arc::clone(&gate);
-    let recorder = Recorder::create_with(&bench.path("runs"), info, move |directory| {
-        Ok(Box::new(Gated {
-            files: FileSink::open(directory)?,
-            gate: sink_gate,
-            held,
-        }) as Box<dyn Sink>)
-    })
+    let recorder = Recorder::create_with(
+        &bench.path("runs"),
+        info,
+        &engine::record::RunPrivate::default(),
+        move |directory| {
+            Ok(Box::new(Gated {
+                files: FileSink::open(directory)?,
+                gate: sink_gate,
+                held,
+            }) as Box<dyn Sink>)
+        },
+    )
     .must();
     (recorder, gate)
 }
@@ -837,7 +871,12 @@ fn a_writer_released_late_publishes_the_verdict_already_reported() {
 fn the_writer_is_done_at_once_after_a_normal_save() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0])], 1, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     for (second, kind) in [
         EventKind::Started,
         EventKind::Ended {
@@ -924,7 +963,12 @@ fn a_slow_writer_that_recovers_keeps_the_errors_and_the_end() {
 fn two_channels_of_one_identity_keep_their_own_columns() {
     let bench = Bench::new();
     let info = info(vec![selected(Kind::AllCores, &[0])], 1, None);
-    let mut recorder = Recorder::create(&bench.path("runs"), &info).must();
+    let mut recorder = Recorder::create(
+        &bench.path("runs"),
+        &info,
+        &engine::record::RunPrivate::default(),
+    )
+    .must();
     // A driver that registers two hwmon devices under one device: the same identities.
     let mut twin = sample(70_000, 0, 1);
     let Reading::Value(sensors) = &mut twin.sensors else {
@@ -962,8 +1006,12 @@ fn two_channels_of_one_identity_keep_their_own_columns() {
     assert_eq!(
         samples.lines().collect::<Vec<_>>(),
         [
-            "seconds,clock_mean_khz,coretemp/platform/coretemp.0/temp1,coretemp/platform/coretemp.0/temp1#2",
-            "1,4000000,70000,55000",
+            format!(
+                "{},coretemp/platform/coretemp.0/temp1,coretemp/platform/coretemp.0/temp1#2",
+                record::SAMPLES_HEADER
+            )
+            .as_str(),
+            "1,4000000,1000,2,4000000,,,,,70000,55000",
         ]
     );
 }
@@ -996,4 +1044,97 @@ fn the_origin_is_kept_and_an_older_record_has_none() {
     );
     let back: RunInfo = serde_json::from_value(older).expect("an older record loads");
     assert_eq!(back.origin, None);
+}
+
+#[test]
+fn the_export_is_the_record_with_only_the_private_values_allowed() {
+    let bench = Bench::new();
+    let info = info(vec![selected(Kind::AllCores, &[0, 1])], 2, None);
+    let private = engine::record::RunPrivate {
+        format: FORMAT,
+        host_name: Some("export-host".to_owned()),
+        modules: vec![engine::record::ModuleSerial {
+            slot: Some("DIMM_A1".to_owned()),
+            serial: Some("SERIAL-0001".to_owned()),
+        }],
+    };
+    let mut recorder = Recorder::create(&bench.path("runs"), &info, &private).must();
+    let event = |second: u64, kind| RunEvent {
+        generation: 1,
+        at: Duration::from_secs(second),
+        kind,
+    };
+    recorder.record(&event(0, EventKind::Started));
+    for second in 1..=3 {
+        recorder.record(&event(
+            second,
+            EventKind::Sample(Box::new(sample(70_000, 1, 2))),
+        ));
+    }
+    recorder.record(&event(4, EventKind::Finished));
+    let directory = recorder.directory().to_path_buf();
+    recorder.finish(record::SAVE_BOUND).saved.must();
+    let read = |name: &str| -> serde_json::Value {
+        serde_json::from_slice(&fs::read(directory.join(name)).must()).must()
+    };
+    let journal: Vec<serde_json::Value> = fs::read_to_string(directory.join(JOURNAL))
+        .must()
+        .lines()
+        .map(|line| serde_json::from_str(line).must())
+        .collect();
+    let samples = fs::read_to_string(directory.join(SAMPLES)).must();
+    for (privacy, host, serial) in [
+        (record::Privacy::default(), false, false),
+        (
+            record::Privacy {
+                serial_numbers: true,
+                host_name: false,
+            },
+            false,
+            true,
+        ),
+        (
+            record::Privacy {
+                serial_numbers: false,
+                host_name: true,
+            },
+            true,
+            false,
+        ),
+    ] {
+        let bytes = record::export(&directory, privacy).must();
+        let text = String::from_utf8(bytes.clone()).must();
+        assert_eq!(text.contains("export-host"), host, "{privacy:?}");
+        assert_eq!(text.contains("SERIAL-0001"), serial, "{privacy:?}");
+        let exported: serde_json::Value = serde_json::from_slice(&bytes).must();
+        assert_eq!(exported["format"], 1);
+        assert_eq!(exported["run"], read(record::RUN));
+        assert_eq!(exported["result"], read(RESULT));
+        assert_eq!(
+            exported["journal"],
+            serde_json::Value::Array(journal.clone())
+        );
+        assert_eq!(exported["samples"], samples.as_str());
+        assert_eq!(
+            exported["private"]
+                .as_object()
+                .must()
+                .keys()
+                .cloned()
+                .collect::<Vec<_>>(),
+            [serial.then_some("modules"), host.then_some("host_name")]
+                .into_iter()
+                .flatten()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .map(str::to_owned)
+                .collect::<Vec<_>>(),
+        );
+    }
+    // A record without its result exports a null one.
+    fs::remove_file(directory.join(RESULT)).must();
+    let exported: serde_json::Value =
+        serde_json::from_slice(&record::export(&directory, record::Privacy::default()).must())
+            .must();
+    assert_eq!(exported["result"], serde_json::Value::Null);
 }

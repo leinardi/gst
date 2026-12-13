@@ -19,7 +19,9 @@
 //! Allow-list first: of a udev data file only the properties the readers use are kept; and only the
 //! files a reader opened are in a recording at all. Then the known private values are replaced:
 //! DMI serials and UUID, the host name, the serials of memory modules (udev and SPD), drives and
-//! power supplies, the `Serial` line of an aarch64 `cpuinfo`, and the SPD manufacturing date.
+//! power supplies, the `Serial` line of an aarch64 `cpuinfo`, the `HID_UNIQ` of a HID device's
+//! `uevent`, and the SPD manufacturing date. Last, every MAC address of the recording, in its paths
+//! as in its files, becomes `REDACTED-MAC-<n>`.
 //!
 //! Memory serials are classified first, with [`classify_text_serial`] and [`classify_spd_serial`],
 //! the functions the matcher of memory modules uses: a sentinel identifies nothing and is kept as it
@@ -29,12 +31,12 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt,
+    fmt::{self, Write as _},
 };
 
 use crate::{
     memory::{UDEV_ARRAY_KEYS, UDEV_DEVICE_FIELDS},
-    spd,
+    spd, validate,
 };
 
 /// What an unmatchable memory serial is replaced with; the matcher treats it as no identity.
@@ -144,6 +146,44 @@ impl PrivateValues {
         }
     }
 
+    /// Adds a memory module's serial number as text (udev, firmware, a run's `private.json`): a
+    /// matchable one by its four bytes, which the check finds as hex text in any case and in an SPD
+    /// image; any other but a sentinel as a text value.
+    pub fn add_serial(&mut self, value: &str) {
+        match classify_text_serial(value) {
+            SerialClass::Sentinel => {}
+            SerialClass::Matchable(bytes) => {
+                self.serials.insert(bytes);
+            }
+            SerialClass::Unmatchable => self.add_text(value),
+        }
+    }
+
+    /// Removes the text value `value`: one that turned out to identify nothing, such as a host
+    /// name left at its distribution's default.
+    pub fn remove_text(&mut self, value: &str) {
+        self.texts.remove(value.trim());
+    }
+
+    /// Adds every value of `other`.
+    pub fn extend(&mut self, other: &Self) {
+        self.texts.extend(other.texts.iter().cloned());
+        self.serials.extend(other.serials.iter().copied());
+    }
+
+    /// How many text values were collected: serial numbers of drives, boards and power supplies,
+    /// the UUID, the host name.
+    #[must_use]
+    pub fn text_count(&self) -> usize {
+        self.texts.len()
+    }
+
+    /// How many memory serial numbers were collected.
+    #[must_use]
+    pub fn serial_count(&self) -> usize {
+        self.serials.len()
+    }
+
     /// Whether no value was collected.
     #[must_use]
     pub fn is_empty(&self) -> bool {
@@ -166,6 +206,8 @@ impl fmt::Debug for PrivateValues {
 pub struct Redactor {
     serials: BTreeMap<[u8; 4], u32>,
     texts: BTreeMap<String, u32>,
+    /// The MAC addresses replaced so far, lowercase, and their numbers.
+    macs: BTreeMap<String, u32>,
     private: PrivateValues,
 }
 
@@ -201,6 +243,16 @@ impl Redactor {
                     None => line.to_owned(),
                 })
             })
+        } else if name == "uevent" {
+            // A HID device's unique identifier: a USB serial number or a Bluetooth address.
+            self.lines(contents, |redactor, line| {
+                Some(match line.strip_prefix("HID_UNIQ=") {
+                    Some(value) if !value.trim().is_empty() => {
+                        format!("HID_UNIQ={}", redactor.text(value))
+                    }
+                    _ => line.to_owned(),
+                })
+            })
         } else if matches!(name, "serial" | "wwid" | "serial_number") {
             self.text_file(contents)
         } else if path == "/proc/cpuinfo" {
@@ -215,6 +267,35 @@ impl Redactor {
         } else {
             contents.to_vec()
         }
+    }
+
+    /// `text` with every MAC address in it replaced by `REDACTED-MAC-<n>`, the same for the same
+    /// address: the name of a Bluetooth device's battery (`hid-<MAC>-battery`) is in paths,
+    /// listings and links as well as in files. None when it holds no MAC address.
+    pub(crate) fn replace_macs(&mut self, text: &str) -> Option<String> {
+        let bytes = text.as_bytes();
+        let mut replaced = String::new();
+        let mut copied = 0;
+        let mut start = 0;
+        while start < bytes.len() {
+            if validate::mac_at(bytes, start) && validate::bounded(bytes, start, validate::MAC_LEN)
+            {
+                let mac = &text[start..start + validate::MAC_LEN];
+                replaced.push_str(&text[copied..start]);
+                self.private.add_text(mac);
+                let next = u32::try_from(self.macs.len()).map_or(u32::MAX, |len| len + 1);
+                let number = *self.macs.entry(mac.to_ascii_lowercase()).or_insert(next);
+                let _infallible = write!(replaced, "{PLACEHOLDER}-MAC-{number}");
+                start += validate::MAC_LEN;
+                copied = start;
+            } else {
+                start += 1;
+            }
+        }
+        (copied > 0).then(|| {
+            replaced.push_str(&text[copied..]);
+            replaced
+        })
     }
 
     /// The original values replaced so far.

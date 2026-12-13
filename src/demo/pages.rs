@@ -13,19 +13,25 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The demo's pages on the window: the view selected and the dialog opened over it, as a reviewer
-//! opens them, for `gst demo --view` and `--dialog` and for the capture's shots of M6a
-//! (docs/architecture.md, "The demo mode").
+//! The demo's pages on the window: the view selected, the result page of a seeded run and the
+//! dialog opened over them, as a reviewer opens them, for `gst demo --view`, `--result` and
+//! `--dialog` and for the capture's shots of M6a and M6b (docs/architecture.md, "The demo mode").
+
+use std::path::PathBuf;
 
 use adw::prelude::*;
 use gtk::glib;
 
-use super::{Case, Dialog, View};
+use super::{Args, Case, Dialog, Machine, PastRun, State, View};
 use crate::{
     application::Application,
-    widgets::{DerivedPowerDialog, PreferencesDialog},
+    widgets::{DerivedPowerDialog, PreferencesDialog, ShareDialog},
     window::Window,
+    words,
 };
+
+/// The tag of the About dialog's page "Troubleshooting" (libadwaita's `AdwAboutDialog`).
+const TROUBLESHOOTING_PAGE: &str = "troubleshooting";
 
 /// The name of Preferences' first page.
 pub(crate) const GENERAL_PAGE: &str = "general";
@@ -44,10 +50,115 @@ pub(crate) fn show_view(window: &Window, view: View) {
     }
 }
 
+/// The record of `run` as `state` seeded it on `machine`, once the history of `app` lists it.
+pub(crate) fn result_directory(
+    app: &Application,
+    run: PastRun,
+    state: State,
+    machine: Machine,
+) -> Option<PathBuf> {
+    let now_ms = u64::try_from(crate::time::now().as_millisecond()).ok()?;
+    let seeded = run.seeded(state, machine, now_ms)?;
+    app.history()?
+        .listed()
+        .iter()
+        .find(|entry| {
+            entry.info.title == seeded.title && entry.info.started_unix_ms == seeded.started_unix_ms
+        })
+        .map(|entry| entry.directory.clone())
+}
+
+/// Whether `window` shows the result page of the record in `directory`.
+pub(crate) fn shows_result(window: &Window, directory: &std::path::Path) -> bool {
+    window
+        .result_page()
+        .is_some_and(|page| page.directory().as_deref() == Some(directory))
+}
+
+/// Opens the result page of `run`, whose record is in `directory`, as a reviewer would: the
+/// interrupted run through "Open Result" of its card while the card shows, once the Test view
+/// shows what it read last of the machine, any other as its row in the History view opens it.
+/// False while it cannot be asked for yet.
+pub(crate) fn open_result(
+    app: &Application,
+    window: &Window,
+    run: PastRun,
+    directory: PathBuf,
+) -> bool {
+    let view = window.test_view();
+    if run == PastRun::Interrupted {
+        let settled = app
+            .conditions()
+            .and_then(crate::conditions::Conditions::source)
+            .is_some_and(|source| view.shows(&source));
+        if !settled {
+            return false;
+        }
+        if view.shows_interrupted() {
+            if WidgetExt::activate_action(&view, "test.open-interrupted", None).is_err() {
+                tracing::error!("Demo: the Test view has no action test.open-interrupted");
+            }
+            return true;
+        }
+    }
+    window.open_result(directory, || ());
+    true
+}
+
+/// Shows the About dialog `about` on its page "Troubleshooting", as its row does; whether it
+/// shows it.
+pub(crate) fn show_troubleshooting(about: &adw::AboutDialog) -> bool {
+    let Some(navigation) = descendant::<adw::NavigationView>(about.upcast_ref()) else {
+        return false;
+    };
+    let shown = |navigation: &adw::NavigationView| {
+        navigation
+            .visible_page()
+            .and_then(|page| page.tag())
+            .as_deref()
+            == Some(TROUBLESHOOTING_PAGE)
+    };
+    if !shown(&navigation) {
+        navigation.push_by_tag(TROUBLESHOOTING_PAGE);
+    }
+    shown(&navigation)
+}
+
+/// The first widget of type `T` in `widget`'s tree, `widget` first.
+fn descendant<T: IsA<gtk::Widget>>(widget: &gtk::Widget) -> Option<T> {
+    if let Some(found) = widget.downcast_ref::<T>() {
+        return Some(found.clone());
+    }
+    let mut child = widget.first_child();
+    while let Some(current) = child {
+        if let Some(found) = descendant::<T>(&current) {
+            return Some(found);
+        }
+        child = current.next_sibling();
+    }
+    None
+}
+
+/// The heading of the alert `dialog` is, for the alerts of M6b.
+fn alert_heading(dialog: Dialog) -> Option<String> {
+    match dialog {
+        Dialog::DeleteResult => Some(words::run::result::delete_heading()),
+        Dialog::ClearHistory => Some(words::history::clear_heading()),
+        Dialog::Report => Some(words::report::heading()),
+        Dialog::DerivedPower
+        | Dialog::Preferences
+        | Dialog::Shortcuts
+        | Dialog::About
+        | Dialog::RenameSensor
+        | Dialog::Share => None,
+    }
+}
+
 /// Opens `dialog` over `window` of `app` as a reviewer would, `case` choosing the sensor of
 /// "Rename Sensor": the derived power's with derived power set up, else "Water In". False while it
-/// cannot open yet: the Rename dialog waits for the Sensors view's row. The Derived Power dialog
-/// opens once the machine is read, and only where the setup is offered.
+/// cannot open yet: the Rename dialog waits for the Sensors view's row, the dialogs of a result
+/// page for its page. The Derived Power dialog opens once the machine is read, and only where the
+/// setup is offered.
 pub(crate) fn open_dialog(app: &Application, window: &Window, dialog: Dialog, case: Case) -> bool {
     match dialog {
         Dialog::DerivedPower => {
@@ -78,6 +189,24 @@ pub(crate) fn open_dialog(app: &Application, window: &Window, dialog: Dialog, ca
                     .is_ok()
             })
         }
+        Dialog::Share | Dialog::DeleteResult => {
+            let action = if dialog == Dialog::Share {
+                "result.share"
+            } else {
+                "result.delete"
+            };
+            window
+                .result_page()
+                .is_some_and(|page| WidgetExt::activate_action(&page, action, None).is_ok())
+        }
+        Dialog::ClearHistory => {
+            window.clear_history();
+            true
+        }
+        Dialog::Report => {
+            window.ask_support_report();
+            true
+        }
     }
 }
 
@@ -98,6 +227,10 @@ pub(crate) fn shows_dialog(window: &Window, dialog: Dialog) -> bool {
                     .extra_child()
                     .is_some_and(|child| child.is::<gtk::Entry>())
             }),
+        Dialog::Share => shown.is::<ShareDialog>(),
+        Dialog::DeleteResult | Dialog::ClearHistory | Dialog::Report => shown
+            .downcast_ref::<adw::AlertDialog>()
+            .is_some_and(|alert| alert.heading().map(String::from) == alert_heading(dialog)),
     }
 }
 
@@ -105,13 +238,16 @@ pub(crate) fn shows_dialog(window: &Window, dialog: Dialog) -> bool {
 const OPEN_INTERVAL: std::time::Duration = std::time::Duration::from_millis(100);
 const OPEN_TRIES: u32 = 100;
 
-/// Shows `view` in `window` and opens `dialog` over it, trying again while it cannot open yet:
-/// the pages of `--view` and `--dialog`, once the first state is applied.
-pub(crate) fn open(app: &Application, window: &Window, view: View, dialog: Option<Dialog>) {
-    show_view(window, view);
-    let Some(dialog) = dialog else {
+/// Shows the view of `args` in `window`, opens its result page and its dialog over them, trying
+/// again while they cannot open yet: the pages of `--view`, `--result` and `--dialog`, once
+/// the first state is applied.
+pub(crate) fn open(app: &Application, window: &Window, args: Args) {
+    show_view(window, args.view);
+    if args.result.is_none() && args.dialog.is_none() {
         return;
-    };
+    }
+    let machine = args.state.machine(args.machine);
+    let opening = std::cell::Cell::new(false);
     let tries = std::cell::Cell::new(0);
     glib::timeout_add_local(
         OPEN_INTERVAL,
@@ -123,14 +259,29 @@ pub(crate) fn open(app: &Application, window: &Window, view: View, dialog: Optio
             #[upgrade_or]
             glib::ControlFlow::Break,
             move || {
-                if open_dialog(&app, &window, dialog, Case::Plain) {
+                let result_shown = args.result.is_none_or(|run| {
+                    let Some(directory) = result_directory(&app, run, args.state, machine) else {
+                        return false;
+                    };
+                    if shows_result(&window, &directory) {
+                        return true;
+                    }
+                    if !opening.get() {
+                        opening.set(open_result(&app, &window, run, directory));
+                    }
+                    false
+                });
+                let opened = result_shown
+                    && args
+                        .dialog
+                        .is_none_or(|dialog| open_dialog(&app, &window, dialog, Case::Plain));
+                if opened {
                     return glib::ControlFlow::Break;
                 }
                 tries.set(tries.get() + 1);
                 if tries.get() >= OPEN_TRIES {
                     tracing::warn!(
-                        "Demo: the dialog {} could not be opened on this machine",
-                        dialog.id()
+                        "Demo: the page or the dialog asked for could not be opened here"
                     );
                     return glib::ControlFlow::Break;
                 }

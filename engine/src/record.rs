@@ -19,13 +19,35 @@
 //! A [`Recorder`] belongs to whoever runs a test or a sequence: it takes every [`RunEvent`]
 //! without blocking, keeps the run's [`RunState`], and hands the lines to a writer thread that
 //! owns the files. [`load`] reads a record back: `result.json` when it is there, else the
-//! valid prefix of the journal, replayed.
+//! valid prefix of the journal, replayed. [`list`], [`delete`] and [`retain`] keep the records as
+//! a history; [`events`] and [`samples`] read a past run back for its result page.
+//!
+//! Everything the recorder takes that becomes a line, of the journal or of `samples.csv`, is given
+//! the next number of one counter (`seq`) as it is taken, so a past run's events and samples can
+//! be put back in the order they came in; a number missing is an item that was dropped.
+
+mod export;
+mod history;
+mod private;
+mod read;
+mod row;
+
+pub use self::{
+    export::{Privacy, export},
+    history::{
+        DeleteError, Deleted, Entry, Keep, Standing, Summary, delete, is_run_name, is_writing,
+        list, retain,
+    },
+    private::{ModuleSerial, RunPrivate, private},
+    read::{Events, MAX_READ, SampleRow, Samples, events, samples, validate_events},
+    row::{Clock, CpuLatest, Latest, LatestCpu, OwnSensors, Row, SampleReader, Throttled},
+};
 
 use std::{
-    collections::{BTreeMap, VecDeque},
+    collections::{BTreeMap, BTreeSet, VecDeque},
     fmt,
     fs::{self, File, OpenOptions},
-    io::{self, BufWriter, Read, Write},
+    io::{self, BufWriter, Write},
     path::{Path, PathBuf},
     sync::mpsc::{self, Receiver, RecvTimeoutError, SyncSender, TrySendError},
     thread,
@@ -39,15 +61,18 @@ use machine::{
     derived::{self, Offer, Pair},
     sampler::Sample,
     sensors::{Channel, ChannelKind, Resolution, SensorId, Sensors},
+    topology::CoreKinds,
 };
 use rustix::{fs::FlockOperation, io::Errno};
 
 use crate::{
+    cooling::CoolingResult,
     safety::{Safety, package_sensors, package_temperature},
-    sequence::BuiltIn,
+    sequence::{BuiltIn, OnFailure},
+    session::LastStepCooling,
     state::{Counts, ERROR_CAP, Outcome, RunState, Setup, StepState},
     supervisor::{EventKind, FirstError, RunEvent},
-    test::Kind,
+    test::{Kind, Test},
 };
 
 /// The version of every file of a record.
@@ -55,6 +80,14 @@ pub const FORMAT: u32 = 1;
 
 /// How often the journal gets a checkpoint, synced: the last values a frozen run leaves.
 pub const CHECKPOINT: Duration = Duration::from_secs(10);
+
+/// The columns of `samples.csv` before the sensors'. `seconds` into the run and the mean clock in
+/// kHz; then, absent in older records, the time on the run's clock in ms, the line's number
+/// (`seq`), the highest clock, the mean clocks of the performance and of the efficiency cores of a
+/// processor with two kinds, and the throttle events and time in ms counted since the run's first
+/// reading of them. A cell left empty has no value.
+pub const SAMPLES_HEADER: &str = "seconds,clock_mean_khz,ms,seq,clock_highest_khz,\
+     clock_performance_khz,clock_efficiency_khz,throttle_events,throttle_ms";
 
 /// How many lines of `samples.csv` are written between two flushes: ten seconds of them.
 pub const SAMPLES_PER_FLUSH: u32 = 10;
@@ -71,7 +104,7 @@ const KEPT: usize = 4096;
 
 /// How a journal line is kept while the writer is behind.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Keep {
+enum Backlog {
     /// Up to [`KEPT`], then dropped and counted.
     Routine,
     /// An error: up to [`ERROR_CAP`], the errors a state keeps, then dropped and counted.
@@ -94,6 +127,13 @@ pub const SAMPLES: &str = "samples.csv";
 pub const RESULT: &str = "result.json";
 /// Held, shared by nobody, by the live run: a record whose lock is held is live.
 pub const LIVE: &str = "live.lock";
+/// The writer's lease: held from the start until the writer's last write, which can come after
+/// the live lock is released (a late `result.json`). A record without it was written before it
+/// was kept.
+pub const WRITER: &str = "writer.lock";
+/// The run's private values ([`RunPrivate`]), readable by the user alone; absent in a record
+/// written before they were kept.
+pub const PRIVATE: &str = "private.json";
 
 /// The profile whose records these are: a development build keeps its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -147,9 +187,50 @@ pub struct RunInfo {
     /// before they were kept: see [`RunInfo::sensors`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sensors: Option<RunSensors>,
+    /// The test or the sequence as the user defined it, which a new start plans from ("Run
+    /// Again"); `None` in a record written before it was kept, or when what it holds is not a
+    /// valid definition (the rest of the record still loads).
+    #[serde(
+        default,
+        skip_serializing_if = "Option::is_none",
+        deserialize_with = "lenient_definition"
+    )]
+    pub definition: Option<Definition>,
+}
+
+/// A definition read back: `None` when it does not hold a valid one.
+fn lenient_definition<'de, D: serde::Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Definition>, D::Error> {
+    let value = <serde_json::Value as serde::Deserialize>::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
+}
+
+/// What a run was asked to be: the input its start planned from. Its setup cannot rebuild it (a
+/// layout keeps only the CPUs chosen, the memory test's leaves out the memory asked for, a skipped
+/// step keeps none).
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Definition {
+    /// The steps: one test, or a sequence's runs, each with its options as chosen.
+    pub tests: Vec<Test>,
+    /// What a failed step does to a sequence.
+    pub on_failure: OnFailure,
 }
 
 impl RunInfo {
+    /// The logical CPUs of the efficiency cores of the machine the run ran on, on a processor with
+    /// two kinds ([`machine::topology::CoreKinds::efficiency_cpus`]); none when its snapshot does
+    /// not tell.
+    #[must_use]
+    pub fn efficiency(&self) -> BTreeSet<u32> {
+        self.snapshot
+            .get("topology")
+            .and_then(|topology| topology.get("kinds"))
+            .and_then(|kinds| serde_json::from_value::<Reading<CoreKinds>>(kinds.clone()).ok())
+            .and_then(|kinds| kinds.value().map(CoreKinds::efficiency_cpus))
+            .unwrap_or_default()
+    }
+
     /// The run's sensors: those decided at its start, or for an older record no pins and the
     /// power source [`legacy_power`] reads from its snapshot.
     #[must_use]
@@ -306,6 +387,26 @@ pub enum Line {
     Event(RunEvent),
     /// The last values.
     Checkpoint(Checkpoint),
+    /// Each logical CPU's last clock and load, at the end of a step; absent in older records.
+    Latest(Latest),
+}
+
+/// A journal line as written: the line's fields and its number in the order of everything the
+/// recorder took (`seq`), which a record written before the numbers were kept lacks.
+#[derive(serde::Serialize)]
+struct NumberedRef<'line> {
+    seq: u64,
+    #[serde(flatten)]
+    line: &'line Line,
+}
+
+/// What the recorder had to drop because its writer was behind.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct Dropped {
+    /// Lines of `samples.csv`.
+    pub samples: u64,
+    /// Lines of the journal.
+    pub lines: u64,
 }
 
 /// `result.json`: the verdict and what the history lists.
@@ -319,6 +420,13 @@ pub struct ResultFile {
     pub steps: Vec<StepState>,
     /// The errors, counted.
     pub counts: Counts,
+    /// What the recorder dropped; absent in a record written before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub dropped: Option<Dropped>,
+    /// The cooling result of a run whose last step is a Cooling test that completed; absent
+    /// otherwise, and in a record written before it was kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cooling: Option<CoolingResult>,
 }
 
 /// Where the writer puts the lines: the files of a record, or a stand-in in tests.
@@ -419,6 +527,17 @@ enum Message {
 /// what `finish` reports. A failure of `samples.csv` is logged once and does not hold up the
 /// verdict: the journal and the result are the record.
 fn write_loop(
+    sink: Box<dyn Sink>,
+    lease: File,
+    messages: &Receiver<Message>,
+    done: &mpsc::Sender<Result<(), String>>,
+) {
+    write_all(sink, messages, done);
+    // The lease ends after the writer's last write: the sink, and its buffered samples, are gone.
+    drop(lease);
+}
+
+fn write_all(
     mut sink: Box<dyn Sink>,
     messages: &Receiver<Message>,
     done: &mpsc::Sender<Result<(), String>>,
@@ -511,8 +630,8 @@ pub enum SaveError {
 /// A column of `samples.csv`.
 #[derive(Clone, Debug)]
 enum Column {
-    /// A temperature or power channel of the first sample: its identity, and its position among
-    /// the channels of that identity.
+    /// A channel of the first sample: its identity, and its position among the channels of that
+    /// identity.
     Channel { id: SensorId, position: usize },
     /// A pinned sensor, or the measured power source: a value only while its identity names one
     /// channel, never one picked by `hwmonN` order.
@@ -540,9 +659,6 @@ impl Column {
             Self::Channel { id, position } => channels
                 .get(id)
                 .and_then(|channels| channels.get(*position))
-                .filter(|channel| {
-                    matches!(channel.kind, ChannelKind::Temperature | ChannelKind::Power)
-                })
                 .and_then(|channel| channel.value.value().copied()),
             Self::Unique(id) => match sensors.map(|sensors| sensors.resolve(id)) {
                 Some(Resolution::Unique(channel)) => channel.value.value().copied(),
@@ -580,7 +696,7 @@ pub struct Recorder {
     sender: SyncSender<Message>,
     done: Receiver<Result<(), String>>,
     writer: Option<thread::JoinHandle<()>>,
-    pending: VecDeque<(Message, Keep)>,
+    pending: VecDeque<(Message, Backlog)>,
     /// The routine lines and the errors in `pending`.
     routine_kept: usize,
     errors_kept: usize,
@@ -596,7 +712,13 @@ pub struct Recorder {
     columns: Option<Vec<Column>>,
     /// The run's sensors, decided at its start.
     sensors: RunSensors,
+    /// What becomes of each sample.
+    reader: SampleReader,
     samples_written: u32,
+    /// The number the next line taken gets.
+    seq: u64,
+    /// The cooling analysis of the run's last step, when it is a Cooling test.
+    cooling: Option<LastStepCooling>,
 }
 
 impl fmt::Debug for Recorder {
@@ -612,16 +734,18 @@ impl fmt::Debug for Recorder {
 
 impl Recorder {
     /// Starts the record of a run in a new directory below `runs`, durably before any engine
-    /// runs: the directory, `run.json` and an empty journal synced, then the directory and
-    /// `runs`.
+    /// runs and whole: built under a staging name with its live lock and its writer's lease held,
+    /// `run.json`, `private` as `private.json`, an empty journal and `samples.csv` synced, then
+    /// renamed into the history and `runs` synced. The lease moves into the writer thread, which
+    /// lets it go after its last write.
     ///
     /// # Errors
     ///
     /// The directory or a file cannot be made, written or synced.
-    pub fn create(runs: &Path, info: &RunInfo) -> io::Result<Self> {
-        let (directory, lock) = make_directory(runs, info)?;
-        let sink = FileSink::open(&directory)?;
-        Self::start(directory, lock, info, Box::new(sink))
+    pub fn create(runs: &Path, info: &RunInfo, private: &RunPrivate) -> io::Result<Self> {
+        let made = make_directory(runs, info, private, |_| {})?;
+        let sink = FileSink::open(&made.directory).map(|sink| Box::new(sink) as Box<dyn Sink>);
+        Self::start(made, info, sink)
     }
 
     /// The same, with the writer writing to `sink` once the start is on disk (tests).
@@ -633,27 +757,65 @@ impl Recorder {
     pub fn create_with(
         runs: &Path,
         info: &RunInfo,
+        private: &RunPrivate,
         sink: impl FnOnce(&Path) -> io::Result<Box<dyn Sink>>,
     ) -> io::Result<Self> {
-        let (directory, lock) = make_directory(runs, info)?;
-        let sink = sink(&directory)?;
-        Self::start(directory, lock, info, sink)
+        let made = make_directory(runs, info, private, |_| {})?;
+        let sink = sink(&made.directory);
+        Self::start(made, info, sink)
     }
 
-    fn start(
-        directory: PathBuf,
-        lock: File,
+    /// The same as [`Recorder::create`], calling `pause` with the record's directory while it is
+    /// being made, its locks held, before `run.json` is written (tests: a start held up there).
+    ///
+    /// # Errors
+    ///
+    /// As [`Recorder::create`].
+    #[cfg(feature = "test-util")]
+    pub fn create_paused(
+        runs: &Path,
         info: &RunInfo,
-        sink: Box<dyn Sink>,
+        private: &RunPrivate,
+        pause: impl FnOnce(&Path),
     ) -> io::Result<Self> {
+        let made = make_directory(runs, info, private, pause)?;
+        let sink = FileSink::open(&made.directory).map(|sink| Box::new(sink) as Box<dyn Sink>);
+        Self::start(made, info, sink)
+    }
+
+    /// Starts the writer of the record `made` on `sink`; a sink that could not be opened, or a
+    /// writer that could not be spawned, withdraws the record while its locks are still held.
+    fn start(made: Made, info: &RunInfo, sink: io::Result<Box<dyn Sink>>) -> io::Result<Self> {
+        let Made {
+            directory,
+            live,
+            lease,
+        } = made;
+        let sink = match sink {
+            Ok(sink) => sink,
+            Err(error) => {
+                withdraw(&directory);
+                return Err(error);
+            }
+        };
         let (sender, messages) = mpsc::sync_channel(CHANNEL);
         let (finished, done) = mpsc::channel();
-        let writer = thread::Builder::new()
+        // The lease moves into the writer, locked since the record was made: from the start to the
+        // writer's last write, one of the two locks is always held. A writer that cannot be spawned
+        // hands the lease back with its closure, dropped after the record is withdrawn.
+        let spawned = thread::Builder::new()
             .name("gst-record".to_owned())
-            .spawn(move || write_loop(sink, &messages, &finished))?;
+            .spawn(move || write_loop(sink, lease, &messages, &finished));
+        let writer = match spawned {
+            Ok(writer) => writer,
+            Err(error) => {
+                withdraw(&directory);
+                return Err(error);
+            }
+        };
         Ok(Self {
             directory,
-            lock: Some(lock),
+            lock: Some(live),
             sender,
             done,
             writer: Some(writer),
@@ -670,7 +832,14 @@ impl Recorder {
             progress: None,
             columns: None,
             sensors: info.sensors(),
+            reader: SampleReader::new(
+                OwnSensors::of(&info.sensors()),
+                info.efficiency(),
+                info.setup.cores.clone(),
+            ),
             samples_written: 0,
+            seq: 0,
+            cooling: None,
         })
     }
 
@@ -678,6 +847,12 @@ impl Recorder {
     #[must_use]
     pub fn directory(&self) -> &Path {
         &self.directory
+    }
+
+    /// Keeps the cooling analysis of the run's last step, fed every event recorded from now on,
+    /// and writes its result into `result.json`.
+    pub fn analyse_cooling(&mut self, cooling: LastStepCooling) {
+        self.cooling = Some(cooling);
     }
 
     /// The run's state, from every event recorded.
@@ -699,6 +874,9 @@ impl Recorder {
     /// kept until the writer takes it and synced when it is an error or an end.
     pub fn record(&mut self, event: &RunEvent) {
         self.state.apply(event);
+        if let Some(cooling) = &mut self.cooling {
+            cooling.observe(event);
+        }
         if matches!(event.kind, EventKind::Started) && self.started.is_none() {
             self.started = Some(event.at);
         }
@@ -712,7 +890,11 @@ impl Recorder {
             EventKind::MemoryProgress { .. } => self.progress = Some(event.clone()),
             EventKind::Ended { .. } | EventKind::Finished | EventKind::Interrupted => {
                 if let Some(progress) = self.progress.take() {
-                    self.line(&Line::Event(progress), false, Keep::Always);
+                    self.line(&Line::Event(progress), false, Backlog::Always);
+                }
+                if event.kind == EventKind::Finished && !self.reader.latest().is_empty() {
+                    let latest = Latest::of(event.at, self.reader.latest());
+                    self.line(&Line::Latest(latest), false, Backlog::Always);
                 }
                 if event.kind == EventKind::Finished {
                     // The step's self-tests, from the verified reports the journal leaves out.
@@ -723,16 +905,16 @@ impl Recorder {
                             at: event.at,
                             kind: EventKind::SelfTests(tally),
                         };
-                        self.line(&Line::Event(tally), false, Keep::Always);
+                        self.line(&Line::Event(tally), false, Backlog::Always);
                     }
                 }
-                self.line(&Line::Event(event.clone()), true, Keep::Always);
+                self.line(&Line::Event(event.clone()), true, Backlog::Always);
             }
-            EventKind::Error(_) => self.line(&Line::Event(event.clone()), true, Keep::Error),
+            EventKind::Error(_) => self.line(&Line::Event(event.clone()), true, Backlog::Error),
             EventKind::Stopping(_) | EventKind::Aborted(_) | EventKind::Settled(_) => {
-                self.line(&Line::Event(event.clone()), true, Keep::Always);
+                self.line(&Line::Event(event.clone()), true, Backlog::Always);
             }
-            EventKind::Started => self.line(&Line::Event(event.clone()), false, Keep::Always),
+            EventKind::Started => self.line(&Line::Event(event.clone()), false, Backlog::Always),
             EventKind::EngineStarted { .. }
             | EventKind::TurnStarted { .. }
             | EventKind::TurnEnded { .. }
@@ -741,7 +923,7 @@ impl Recorder {
             | EventKind::MemoryRound { .. }
             | EventKind::Throttled { .. }
             | EventKind::SwitchedToBattery => {
-                self.line(&Line::Event(event.clone()), false, Keep::Routine);
+                self.line(&Line::Event(event.clone()), false, Backlog::Routine);
             }
         }
         if self
@@ -758,10 +940,10 @@ impl Recorder {
     fn checkpoint(&mut self, at: Duration) {
         self.last_checkpoint = Some(at);
         if let Some(progress) = self.progress.clone() {
-            self.line(&Line::Event(progress), false, Keep::Routine);
+            self.line(&Line::Event(progress), false, Backlog::Routine);
         }
         let checkpoint = self.last_values(at);
-        self.line(&Line::Checkpoint(checkpoint), true, Keep::Routine);
+        self.line(&Line::Checkpoint(checkpoint), true, Backlog::Routine);
     }
 
     /// The last values of the last sample (ui.md, "Interrupted runs": `lastValues`).
@@ -853,9 +1035,6 @@ impl Recorder {
                     .enumerate()
                     .map(move |(position, channel)| (*id, position, channel))
             })
-            .filter(|(_, _, channel)| {
-                matches!(channel.kind, ChannelKind::Temperature | ChannelKind::Power)
-            })
             .map(|(id, position, _)| Column::Channel {
                 id: id.clone(),
                 position,
@@ -906,49 +1085,60 @@ impl Recorder {
             .unwrap_or_default();
         if self.columns.is_none() {
             let columns = self.columns_of(&channels);
-            let mut header = String::from("seconds,clock_mean_khz");
+            let mut header = String::from(SAMPLES_HEADER);
             for column in &columns {
                 header.push(',');
                 header.push_str(&column.name());
             }
             header.push('\n');
             self.columns = Some(columns);
-            self.send_sample(header.into_bytes(), true);
+            // The header is kept like a line that is never dropped: without it no row reads back.
+            self.keep(
+                Message::Samples {
+                    line: header.into_bytes(),
+                    flush: true,
+                },
+                Backlog::Always,
+            );
         }
-        let clocks: Vec<u64> = sample
-            .clocks
-            .value()
-            .and_then(|clocks| clocks.cpus.value())
-            .map(|cpus| {
-                cpus.iter()
-                    .filter_map(|clock| clock.current.value().map(|current| current.khz))
-                    .collect()
-            })
-            .unwrap_or_default();
-        let mean = u64::try_from(clocks.len())
-            .ok()
-            .filter(|count| *count > 0)
-            .map(|count| clocks.iter().sum::<u64>() / count);
-        let mut row = format!(
-            "{},{}",
+        let row = self.reader.read(sample);
+        let seq = self.next_seq();
+        let cell = |value: Option<u64>| value.map(|value| value.to_string()).unwrap_or_default();
+        let mut line = format!(
+            "{},{},{},{seq},{},{},{},{},{}",
             at.saturating_sub(started).as_secs(),
-            mean.map(|mean| mean.to_string()).unwrap_or_default()
+            cell(row.clock.mean),
+            u64::try_from(at.as_millis()).unwrap_or(u64::MAX),
+            cell(row.clock.highest),
+            cell(row.clock.performance),
+            cell(row.clock.efficiency),
+            cell(row.throttled.map(|throttled| throttled.events)),
+            cell(row.throttled.map(|throttled| {
+                u64::try_from(throttled.time.as_millis()).unwrap_or(u64::MAX)
+            })),
         );
         let sensors = sample.sensors.value();
         for column in self.columns.iter().flatten() {
-            row.push(',');
-            let value = column.value(&channels, sensors);
-            if let Some(value) = value {
-                row.push_str(&value.to_string());
+            line.push(',');
+            if let Some(value) = column.value(&channels, sensors) {
+                let _infallible = write!(line, "{value}");
             }
         }
-        row.push('\n');
+        line.push('\n');
         self.samples_written += 1;
         let flush = self.samples_written.is_multiple_of(SAMPLES_PER_FLUSH);
-        self.send_sample(row.into_bytes(), flush);
+        self.send_sample(line.into_bytes(), flush);
+    }
+
+    /// The number the next line taken gets.
+    const fn next_seq(&mut self) -> u64 {
+        let seq = self.seq;
+        self.seq = self.seq.saturating_add(1);
+        seq
     }
 
     fn send_sample(&mut self, line: Vec<u8>, flush: bool) {
+        self.flush();
         // Behind kept lines a sample waits for nothing: it is dropped.
         if !self.pending.is_empty() {
             self.dropped_samples += 1;
@@ -963,15 +1153,16 @@ impl Recorder {
     }
 
     /// Keeps a journal line for the writer: a routine line or an error past its bound is dropped
-    /// and counted, never a line kept [`Keep::Always`].
-    fn line(&mut self, line: &Line, sync: bool, keep: Keep) {
-        match serde_json::to_vec(line) {
+    /// and counted, never a line kept [`Backlog::Always`].
+    fn line(&mut self, line: &Line, sync: bool, keep: Backlog) {
+        let seq = self.next_seq();
+        match serde_json::to_vec(&NumberedRef { seq, line }) {
             Ok(mut bytes) => {
                 bytes.push(b'\n');
                 let room = match keep {
-                    Keep::Routine => self.routine_kept < KEPT,
-                    Keep::Error => self.errors_kept < ERROR_CAP,
-                    Keep::Always => true,
+                    Backlog::Routine => self.routine_kept < KEPT,
+                    Backlog::Error => self.errors_kept < ERROR_CAP,
+                    Backlog::Always => true,
                 };
                 if room {
                     self.keep(Message::Journal { line: bytes, sync }, keep);
@@ -983,11 +1174,11 @@ impl Recorder {
         }
     }
 
-    fn keep(&mut self, message: Message, keep: Keep) {
+    fn keep(&mut self, message: Message, keep: Backlog) {
         match keep {
-            Keep::Routine => self.routine_kept += 1,
-            Keep::Error => self.errors_kept += 1,
-            Keep::Always => {}
+            Backlog::Routine => self.routine_kept += 1,
+            Backlog::Error => self.errors_kept += 1,
+            Backlog::Always => {}
         }
         self.pending.push_back((message, keep));
     }
@@ -997,9 +1188,9 @@ impl Recorder {
         while let Some((message, keep)) = self.pending.pop_front() {
             match self.sender.try_send(message) {
                 Ok(()) => match keep {
-                    Keep::Routine => self.routine_kept -= 1,
-                    Keep::Error => self.errors_kept -= 1,
-                    Keep::Always => {}
+                    Backlog::Routine => self.routine_kept -= 1,
+                    Backlog::Error => self.errors_kept -= 1,
+                    Backlog::Always => {}
                 },
                 Err(TrySendError::Full(message)) => {
                     self.pending.push_front((message, keep));
@@ -1063,7 +1254,7 @@ impl Recorder {
                 line: Vec::new(),
                 sync: true,
             },
-            Keep::Always,
+            Backlog::Always,
         );
         while let Some((message, _)) = self.pending.pop_front() {
             // The writer's end is its failure, logged by it; nothing is left to hand it then.
@@ -1087,10 +1278,15 @@ impl Recorder {
             outcome: outcome.clone(),
             steps: self.state.steps(),
             counts: self.state.counts(),
+            dropped: Some(Dropped {
+                samples: self.dropped_samples,
+                lines: self.dropped_lines,
+            }),
+            cooling: self.cooling.as_ref().and_then(LastStepCooling::result),
         };
         let bytes = serde_json::to_vec_pretty(&result)
             .map_err(|error| SaveError::Failed(error.to_string()))?;
-        self.keep(Message::Result(bytes), Keep::Always);
+        self.keep(Message::Result(bytes), Backlog::Always);
         // The writer is given the bound in slices of this; the time is counted in slices, not
         // read from a clock, so that the bound holds while the writer is stuck.
         let slice = Duration::from_millis(10);
@@ -1117,39 +1313,133 @@ impl Recorder {
     }
 }
 
-/// Makes the record's directory durably: `runs/<start>` (`-2` and on when taken), with the lock
-/// file, held from the moment it exists so that the record is never seen as an ended one, then
-/// `run.json`, an empty journal and `samples.csv`, all synced, then the directory and `runs`
-/// synced. The directory and its held lock.
-fn make_directory(runs: &Path, info: &RunInfo) -> io::Result<(PathBuf, File)> {
+/// A record just made: its directory, its live lock and its writer's lease, both held.
+struct Made {
+    directory: PathBuf,
+    live: File,
+    lease: File,
+}
+
+/// Makes the record's directory so that it appears whole: under the history's lock, held shared,
+/// it is built as `runs/.creating-<name>` (the live lock and the writer's lease taken, then
+/// `run.json`, `private.json`, an empty journal and `samples.csv`, all synced), then renamed to
+/// `runs/<name>` without replacing anything and `runs` synced. The name is the start
+/// (`-2` and on when taken). `before_run` is called with the directory being made, before
+/// `run.json` is written. What a failed start leaves is removed by the next [`list`] that finds
+/// its live lock free.
+fn make_directory(
+    runs: &Path,
+    info: &RunInfo,
+    private: &RunPrivate,
+    before_run: impl FnOnce(&Path),
+) -> io::Result<Made> {
     fs::create_dir_all(runs)?;
+    let _history = history::lock(runs, history::Hold::Shared)?;
     let base = info.started_unix_ms.to_string();
-    let mut directory = runs.join(&base);
-    let mut suffix = 2_u32;
-    loop {
-        match fs::create_dir(&directory) {
-            Ok(()) => break,
-            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
-                directory = runs.join(format!("{base}-{suffix}"));
-                suffix += 1;
-            }
+    let mut names = std::iter::once(base.clone()).chain((2_u32..).map(|n| format!("{base}-{n}")));
+    let mut next = || names.next().unwrap_or_default();
+    let (mut name, staging) = loop {
+        let name = next();
+        if fs::symlink_metadata(runs.join(&name)).is_ok() {
+            continue;
+        }
+        let staging = runs.join(format!("{}{name}", history::CREATING));
+        match fs::create_dir(&staging) {
+            Ok(()) => break (name, staging),
+            Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
             Err(error) => return Err(error),
         }
+    };
+    let made = fill(&staging, info, private, before_run);
+    let (live, lease) = match made {
+        Ok(locks) => locks,
+        Err(error) => {
+            let _left = fs::remove_dir_all(&staging);
+            return Err(error);
+        }
+    };
+    loop {
+        match publish(&staging, &runs.join(&name)) {
+            Ok(()) => break,
+            Err(Errno::EXIST | Errno::NOTEMPTY) => name = next(),
+            Err(error) => {
+                let _left = fs::remove_dir_all(&staging);
+                return Err(error.into());
+            }
+        }
     }
-    // Nobody holds the lock of a directory just made: taking it cannot fail but for an error.
-    let lock = File::create(directory.join(LIVE))?;
-    rustix::fs::flock(&lock, FlockOperation::NonBlockingLockExclusive)?;
+    let directory = runs.join(name);
+    if let Err(error) = sync_dir(runs) {
+        withdraw(&directory);
+        return Err(error);
+    }
+    Ok(Made {
+        directory,
+        live,
+        lease,
+    })
+}
+
+/// Renames the record being made in `staging` to `target` without replacing anything. A file
+/// system that takes no flags on a rename (NFS, eCryptfs: `EINVAL`; a kernel without
+/// `renameat2`: `ENOSYS`) gets a plain rename, still under the history's lock: a directory is
+/// never renamed onto one that holds anything (`ENOTEMPTY` or `EEXIST`), and a record always
+/// holds its files, so a name taken meanwhile is still refused.
+fn publish(staging: &Path, target: &Path) -> Result<(), Errno> {
+    match rustix::fs::renameat_with(
+        rustix::fs::CWD,
+        staging,
+        rustix::fs::CWD,
+        target,
+        rustix::fs::RenameFlags::NOREPLACE,
+    ) {
+        Err(Errno::INVAL | Errno::NOSYS) => rustix::fs::rename(staging, target),
+        outcome => outcome,
+    }
+}
+
+/// Takes a record that was published but could not be started out of the history and removes it,
+/// while its caller still holds its locks: a start that failed leaves no record to list as
+/// interrupted.
+fn withdraw(directory: &Path) {
+    let (Some(runs), Some(name)) = (directory.parent(), directory.file_name()) else {
+        return;
+    };
+    let deleting = runs.join(format!("{}{}", history::DELETING, name.to_string_lossy()));
+    let removed = fs::rename(directory, &deleting).and_then(|()| fs::remove_dir_all(&deleting));
+    if let Err(error) = removed {
+        tracing::warn!(
+            "The record {} of a start that failed could not be removed: {error}",
+            directory.display()
+        );
+    }
+}
+
+/// Fills the record being made in `staging`: the live lock and the writer's lease, taken (nobody
+/// else can hold them in a directory just made), then the files, synced.
+fn fill(
+    staging: &Path,
+    info: &RunInfo,
+    private: &RunPrivate,
+    before_run: impl FnOnce(&Path),
+) -> io::Result<(File, File)> {
+    let live = File::create(staging.join(LIVE))?;
+    rustix::fs::flock(&live, FlockOperation::NonBlockingLockExclusive)?;
+    let lease = File::create(staging.join(WRITER))?;
+    rustix::fs::flock(&lease, FlockOperation::NonBlockingLockExclusive)?;
+    before_run(staging);
     let bytes = serde_json::to_vec_pretty(info).map_err(io::Error::other)?;
-    let mut run = File::create(directory.join(RUN))?;
+    let mut run = File::create(staging.join(RUN))?;
     run.write_all(&bytes)?;
     run.sync_all()?;
+    private::write(staging, private)?;
     for name in [JOURNAL, SAMPLES] {
-        File::create(directory.join(name))?.sync_all()?;
+        File::create(staging.join(name))?.sync_all()?;
     }
-    lock.sync_all()?;
-    sync_dir(&directory)?;
-    sync_dir(runs)?;
-    Ok((directory, lock))
+    live.sync_all()?;
+    lease.sync_all()?;
+    sync_dir(staging)?;
+    Ok((live, lease))
 }
 
 /// What a record says about its run.
@@ -1203,63 +1493,35 @@ pub enum LoadError {
 }
 
 /// Reads a record: `result.json` is authoritative when present and parseable, else the valid
-/// prefix of the journal is, replayed and ended as interrupted at its last line when no live run
-/// holds the record.
+/// prefix of the journal is (at most [`MAX_READ`] of it, every line checked as
+/// [`validate_events`] checks it), replayed and ended as interrupted at its last line when no live
+/// run holds the record.
 ///
 /// # Errors
 ///
 /// `run.json` or the journal cannot be read, or `run.json` does not parse.
 pub fn load(directory: &Path) -> Result<Loaded, LoadError> {
-    let read = |name: &str| -> Result<Option<Vec<u8>>, LoadError> {
-        let path = directory.join(name);
-        match File::open(&path) {
-            Ok(file) => {
-                let mut bytes = Vec::new();
-                file.take(MAX_FILE)
-                    .read_to_end(&mut bytes)
-                    .map_err(|source| LoadError::Io { path, source })?;
-                Ok(Some(bytes))
-            }
-            Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(None),
-            Err(source) => Err(LoadError::Io { path, source }),
-        }
-    };
-    let run_path = directory.join(RUN);
-    let run = read(RUN)?.ok_or_else(|| LoadError::Io {
-        path: run_path.clone(),
-        source: io::ErrorKind::NotFound.into(),
-    })?;
-    let info: RunInfo = serde_json::from_slice(&run).map_err(|source| LoadError::Run {
-        path: run_path,
-        source,
-    })?;
-    let journal = read(JOURNAL)?.unwrap_or_default();
+    let info = read::read_info(directory)?;
+    let result = read::read_result(directory)?;
+    let journal = read::read_journal(directory, &info, result.as_ref())?;
     let mut state = RunState::new(info.setup.clone());
     let mut last = None;
-    let mut last_at = None;
-    let mut ignored_lines = 0;
-    let mut lines = journal.split_inclusive(|byte| *byte == b'\n');
-    for line in lines.by_ref() {
-        let parsed = line
-            .strip_suffix(b"\n")
-            .and_then(|line| serde_json::from_slice::<Line>(line).ok());
-        let Some(parsed) = parsed else {
-            ignored_lines = 1;
-            break;
-        };
-        match parsed {
+    let mut last_at: Option<Duration> = None;
+    for line in journal.lines {
+        let at = match line {
             Line::Event(event) => {
-                last_at = Some(event.at);
                 state.apply(&event);
+                event.at
             }
             Line::Checkpoint(checkpoint) => {
-                last_at = Some(checkpoint.at);
+                let at = checkpoint.at;
                 last = Some(checkpoint);
+                at
             }
-        }
+            Line::Latest(latest) => latest.at,
+        };
+        last_at = Some(last_at.map_or(at, |last_at| last_at.max(at)));
     }
-    ignored_lines += lines.count();
-    let result = read(RESULT)?.and_then(|bytes| serde_json::from_slice::<ResultFile>(&bytes).ok());
     let status = if is_live(directory) {
         Status::Live
     } else if let Some(result) = result {
@@ -1278,13 +1540,12 @@ pub fn load(directory: &Path) -> Result<Loaded, LoadError> {
         state,
         last,
         last_at,
-        ignored_lines,
+        ignored_lines: journal.ignored_lines,
     })
 }
 
-/// Whether a live run holds the record: its lock cannot be taken.
-fn is_live(directory: &Path) -> bool {
-    File::open(directory.join(LIVE)).is_ok_and(|lock| {
-        rustix::fs::flock(&lock, FlockOperation::NonBlockingLockShared) == Err(Errno::WOULDBLOCK)
-    })
+/// Whether a live run holds the record in `directory`: its lock cannot be taken.
+#[must_use]
+pub fn is_live(directory: &Path) -> bool {
+    history::is_held(directory, LIVE)
 }

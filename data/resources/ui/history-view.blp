@@ -1,0 +1,149 @@
+using Gtk 4.0;
+using Adw 1;
+// The History view (ui.md, "History view"): the empty state, or the caption and the table of the
+// finished runs. The view fills the table from its model and keeps the sort in step with the menu
+// of the window's header bar.
+template $StressHistoryView: Adw.Bin {
+  child: Stack pages {
+    transition-type: none;
+    // Until the history is read: neither the empty state nor the table (ui.md, "Empty state").
+    StackPage {
+      name: "loading";
+
+      child: Adw.Bin {};
+    }
+
+    StackPage {
+      name: "empty";
+
+      child: Adw.StatusPage {
+        icon-name: "document-open-recent-symbolic";
+        title: _("No Runs Yet");
+        description: _(
+          "Every test you run is kept here with its full result: errors, graphs, events and the hardware it ran on."
+        );
+      };
+    }
+
+    StackPage {
+      name: "list";
+
+      child: Adw.Clamp {
+        maximum-size: 1180;
+
+        child: Box {
+          orientation: vertical;
+          spacing: 12;
+          margin-top: 18;
+          margin-bottom: 24;
+          margin-start: 12;
+          margin-end: 12;
+
+          Label caption {
+            xalign: 0;
+            wrap: true;
+
+            styles [
+              "dim-label",
+            ]
+          }
+
+          Frame {
+            vexpand: true;
+
+            styles [
+              "card",
+            ]
+
+            child: ScrolledWindow {
+              hscrollbar-policy: never;
+              vexpand: true;
+
+              child: ColumnView runs {
+                single-click-activate: true;
+                reorderable: false;
+
+                accessibility {
+                  label: _("Runs");
+                }
+
+                ColumnViewColumn date_column {
+                  title: _("Date");
+                  fixed-width: 150;
+                }
+
+                ColumnViewColumn title_column {
+                  title: _("Test or Sequence");
+                  expand: true;
+                }
+
+                ColumnViewColumn duration_column {
+                  title: _("Duration");
+                  fixed-width: 120;
+                }
+
+                ColumnViewColumn verdict_column {
+                  title: _("Verdict");
+                  fixed-width: 150;
+                }
+
+                ColumnViewColumn errors_column {
+                  title: _("Errors");
+                  fixed-width: 70;
+                }
+              };
+            };
+          }
+        };
+      };
+    }
+  };
+}
+
+menu sort_menu {
+  section {
+    item {
+      label: _("Date");
+      action: "history.sort-column";
+      target: "date";
+    }
+
+    item {
+      label: _("Test or Sequence");
+      action: "history.sort-column";
+      target: "title";
+    }
+
+    item {
+      label: _("Duration");
+      action: "history.sort-column";
+      target: "duration";
+    }
+
+    item {
+      label: _("Verdict");
+      action: "history.sort-column";
+      target: "verdict";
+    }
+
+    item {
+      label: _("Errors");
+      action: "history.sort-column";
+      target: "errors";
+    }
+  }
+
+  section {
+    item {
+      label: _("Ascending");
+      action: "history.sort-direction";
+      target: "ascending";
+    }
+
+    item {
+      label: _("Descending");
+      action: "history.sort-direction";
+      target: "descending";
+    }
+  }
+}

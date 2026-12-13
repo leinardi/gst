@@ -24,6 +24,7 @@
 mod end;
 mod outline;
 mod reduce;
+mod replay;
 mod runner;
 #[cfg(test)]
 mod tests;
@@ -46,13 +47,16 @@ use gtk::{
 };
 use machine::time::SystemClock;
 
-pub(crate) use end::End;
+pub(crate) use end::{End, of as end_of};
 pub(crate) use outline::{Outline, StepOutline};
 #[cfg(test)]
 pub(crate) use reduce::CpuLatest;
 #[cfg(test)]
+pub(crate) use reduce::Reducer;
+#[cfg(test)]
 pub(crate) use reduce::Throttled;
 pub(crate) use reduce::{Band, BandLabel, Line, Series, Snapshot, Statistic};
+pub(crate) use replay::{Notes, Past, replay};
 pub(crate) use runner::{Play, Returned, Runner};
 
 use crate::{

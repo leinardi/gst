@@ -1,0 +1,151 @@
+===== Core by Core (on)
+GST 1.0.0 · Core by Core: INTERRUPTED
+The machine froze or restarted 15 min 40 s into the run, during Core by Core, Core 20 (CPUs 10 and 11), 2 min 40 s into its turn.
+Tue 1 Dec 2026, 07:15, ran 15 min 40 s on xps
+
+Test
+  Core by Core: 1 round, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+
+Machine
+  13th Gen Intel(R) Core(TM) i7-13700H (1 package, 14 cores, 20 threads)
+  2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
+    Controller0-ChannelA-DIMM0 serial B05E1A00
+    Controller1-ChannelA-DIMM0 serial B05E1A1F
+  NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Package id 0  29.0 °C / 29.0 °C / 29.0 °C
+  Composite     23.9 °C / 23.9 °C / 23.9 °C
+  temp1         31.0 °C / 31.0 °C / 31.0 °C
+  temp2         31.0 °C / 31.0 °C / 31.0 °C
+  Sensor 1      23.9 °C / 23.9 °C / 23.9 °C
+  Sensor 2      24.9 °C / 24.9 °C / 24.9 °C
+  Mean clock    0.53 GHz / 0.53 GHz / 0.53 GHz
+
+===== Core by Core (off)
+GST 1.0.0 · Core by Core: INTERRUPTED
+The machine froze or restarted 15 min 40 s into the run, during Core by Core, Core 20 (CPUs 10 and 11), 2 min 40 s into its turn.
+Tue 1 Dec 2026, 07:15, ran 15 min 40 s
+
+Test
+  Core by Core: 1 round, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core
+
+Machine
+  13th Gen Intel(R) Core(TM) i7-13700H (1 package, 14 cores, 20 threads)
+  2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
+  NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Package id 0  29.0 °C / 29.0 °C / 29.0 °C
+  Composite     23.9 °C / 23.9 °C / 23.9 °C
+  temp1         31.0 °C / 31.0 °C / 31.0 °C
+  temp2         31.0 °C / 31.0 °C / 31.0 °C
+  Sensor 1      23.9 °C / 23.9 °C / 23.9 °C
+  Sensor 2      24.9 °C / 24.9 °C / 24.9 °C
+  Mean clock    0.53 GHz / 0.53 GHz / 0.53 GHz
+
+===== Memory (on)
+GST 1.0.0 · Memory: PASSED
+No errors in 4 min 01 s.
+Mon 30 Nov 2026, 18:30, ran 4 min 01 s on xps
+
+Test
+  Memory: 2 rounds, 52.8 GiB, 14 threads, 8 of 8 pattern tests
+
+Machine
+  13th Gen Intel(R) Core(TM) i7-13700H (1 package, 14 cores, 20 threads)
+  2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
+    Controller0-ChannelA-DIMM0 serial B05E1A00
+    Controller1-ChannelA-DIMM0 serial B05E1A1F
+  NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Package id 0  29.2 °C / 67.4 °C / 74.8 °C
+  Composite     23.9 °C / 33.4 °C / 35.3 °C
+  temp1         31.1 °C / 40.6 °C / 42.5 °C
+  temp2         31.1 °C / 40.6 °C / 42.5 °C
+  Sensor 1      23.9 °C / 33.4 °C / 35.3 °C
+  Sensor 2      24.9 °C / 34.4 °C / 36.3 °C
+  Mean clock    0.53 GHz / 3.14 GHz / 3.19 GHz
+
+===== Memory (off)
+GST 1.0.0 · Memory: PASSED
+No errors in 4 min 01 s.
+Mon 30 Nov 2026, 18:30, ran 4 min 01 s
+
+Test
+  Memory: 2 rounds, 52.8 GiB, 14 threads, 8 of 8 pattern tests
+
+Machine
+  13th Gen Intel(R) Core(TM) i7-13700H (1 package, 14 cores, 20 threads)
+  2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
+  NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Package id 0  29.2 °C / 67.4 °C / 74.8 °C
+  Composite     23.9 °C / 33.4 °C / 35.3 °C
+  temp1         31.1 °C / 40.6 °C / 42.5 °C
+  temp2         31.1 °C / 40.6 °C / 42.5 °C
+  Sensor 1      23.9 °C / 33.4 °C / 35.3 °C
+  Sensor 2      24.9 °C / 34.4 °C / 36.3 °C
+  Mean clock    0.53 GHz / 3.14 GHz / 3.19 GHz
+
+===== Quick Check (on)
+GST 1.0.0 · Quick Check: PASSED
+No errors in 12 min 16 s over 2 steps.
+Tue 24 Nov 2026, 19:00, ran 12 min 16 s on xps
+
+Test
+  1. All Cores: 10 minutes, all sizes, AVX2 (automatic)
+  2. Memory: 1 round, 52.8 GiB, 14 threads, 8 of 8 pattern tests
+
+Machine
+  13th Gen Intel(R) Core(TM) i7-13700H (1 package, 14 cores, 20 threads)
+  2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
+    Controller0-ChannelA-DIMM0 serial B05E1A00
+    Controller1-ChannelA-DIMM0 serial B05E1A1F
+  NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Package id 0  30.4 °C / 79.8 °C / 85.0 °C
+  Composite     24.2 °C / 36.6 °C / 37.9 °C
+  temp1         31.3 °C / 43.7 °C / 45.0 °C
+  temp2         31.3 °C / 43.7 °C / 45.0 °C
+  Sensor 1      24.2 °C / 36.6 °C / 37.9 °C
+  Sensor 2      25.2 °C / 37.6 °C / 38.9 °C
+  Mean clock    0.53 GHz / 3.90 GHz / 4.09 GHz
+
+===== Quick Check (off)
+GST 1.0.0 · Quick Check: PASSED
+No errors in 12 min 16 s over 2 steps.
+Tue 24 Nov 2026, 19:00, ran 12 min 16 s
+
+Test
+  1. All Cores: 10 minutes, all sizes, AVX2 (automatic)
+  2. Memory: 1 round, 52.8 GiB, 14 threads, 8 of 8 pattern tests
+
+Machine
+  13th Gen Intel(R) Core(TM) i7-13700H (1 package, 14 cores, 20 threads)
+  2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
+  NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
+  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
+  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+
+Sensors during the run (min / avg / max)
+  Package id 0  30.4 °C / 79.8 °C / 85.0 °C
+  Composite     24.2 °C / 36.6 °C / 37.9 °C
+  temp1         31.3 °C / 43.7 °C / 45.0 °C
+  temp2         31.3 °C / 43.7 °C / 45.0 °C
+  Sensor 1      24.2 °C / 36.6 °C / 37.9 °C
+  Sensor 2      25.2 °C / 37.6 °C / 38.9 °C
+  Mean clock    0.53 GHz / 3.90 GHz / 4.09 GHz

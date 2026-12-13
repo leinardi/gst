@@ -375,6 +375,22 @@ pub(crate) enum LoadError {
     UnknownFormat(i64),
 }
 
+impl LoadError {
+    /// The kind of the problem, without the parser's message.
+    pub(crate) fn problem(&self) -> crate::log::SensorFileProblem {
+        use crate::log::SensorFileProblem;
+        match self {
+            Self::Io(error) => SensorFileProblem::Io(error.kind()),
+            Self::TooLarge => SensorFileProblem::TooLarge,
+            Self::NotText => SensorFileProblem::NotText,
+            Self::Syntax(_) => SensorFileProblem::Syntax,
+            Self::NoFormat => SensorFileProblem::NoFormat,
+            Self::Future(_) => SensorFileProblem::Future,
+            Self::UnknownFormat(_) => SensorFileProblem::UnknownFormat,
+        }
+    }
+}
+
 impl fmt::Display for LoadError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -519,8 +535,18 @@ pub(crate) enum Loaded {
     Kept(LoadError),
 }
 
-/// Reads the settings at `path` from `disk`. It blocks on file I/O.
+/// Reads the settings at `path` from `disk`, a file kept untouched reported to the in-memory log
+/// by kind. It blocks on file I/O.
 pub(crate) fn load(disk: &dyn Disk, path: &Path) -> Loaded {
+    let loaded = read(disk, path);
+    if let Loaded::Kept(error) = &loaded {
+        crate::log::diagnostic!("sensor_file_not_read", problem = error.problem());
+    }
+    loaded
+}
+
+/// What [`load`] reads.
+fn read(disk: &dyn Disk, path: &Path) -> Loaded {
     let bytes = match disk.read(path) {
         Ok(bytes) => bytes,
         Err(CappedReadError::Io(error)) if error.kind() == io::ErrorKind::NotFound => {

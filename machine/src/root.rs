@@ -168,17 +168,71 @@ struct Inner {
 enum Backend {
     Live(Live),
     Recording {
-        live: Live,
+        origin: Origin,
         seen: Mutex<Observations>,
     },
     Replay(Recording),
+}
+
+/// What a recording root reads through: a live directory, or a recording replayed (a report made
+/// on a demo machine).
+#[derive(Clone)]
+pub(crate) enum Origin {
+    /// A directory of the running machine.
+    Live(Live),
+    /// A recording, already redacted.
+    Replay(Recording),
+}
+
+impl Origin {
+    fn read(&self, path: &str, bound: Bound) -> Outcome<Vec<u8>> {
+        match self {
+            Self::Live(live) => live.read(path, bound),
+            Self::Replay(recording) => within(recording.read(path), bound),
+        }
+    }
+
+    fn read_dir(&self, path: &str) -> Outcome<Vec<String>> {
+        match self {
+            Self::Live(live) => live.read_dir(path),
+            Self::Replay(recording) => recording.read_dir(path),
+        }
+    }
+
+    fn read_link(&self, path: &str) -> Outcome<String> {
+        match self {
+            Self::Live(live) => live.read_link(path),
+            Self::Replay(recording) => recording.read_link(path),
+        }
+    }
+
+    fn exists(&self, path: &str) -> bool {
+        match self {
+            Self::Live(live) => live.exists(path),
+            Self::Replay(recording) => recording.exists(path),
+        }
+    }
+
+    fn node(&self, path: &str) -> Node {
+        match self {
+            Self::Live(live) => live.node(path),
+            Self::Replay(recording) => recording.node(path),
+        }
+    }
 }
 
 impl fmt::Debug for Root {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         let kind = match &self.inner.backend {
             Backend::Live(live) => format!("live {}", live.base.display()),
-            Backend::Recording { live, .. } => format!("recording {}", live.base.display()),
+            Backend::Recording {
+                origin: Origin::Live(live),
+                ..
+            } => format!("recording {}", live.base.display()),
+            Backend::Recording {
+                origin: Origin::Replay(_),
+                ..
+            } => "recording a replay".to_owned(),
             Backend::Replay(_) => "replay".to_owned(),
         };
         formatter
@@ -190,6 +244,7 @@ impl fmt::Debug for Root {
 }
 
 /// A directory of the running machine.
+#[derive(Clone)]
 pub(crate) struct Live {
     base: PathBuf,
     /// Outcomes that replace the real ones, by resolved path (test-util).
@@ -326,12 +381,12 @@ impl Root {
         }
     }
 
-    /// A recording root over `live`; whether it runs in Flatpak is its first observation.
-    pub(crate) fn recording(live: Live) -> Self {
+    /// A recording root over `origin`; whether it runs in Flatpak is its first observation.
+    pub(crate) fn recording(origin: Origin) -> Self {
         let root = Self {
             inner: Arc::new(Inner {
                 backend: Backend::Recording {
-                    live,
+                    origin,
                     seen: Mutex::new(Observations::default()),
                 },
                 flatpak: false,
@@ -354,6 +409,16 @@ impl Root {
                 backend: Backend::Replay(recording),
                 flatpak,
             }),
+        }
+    }
+
+    /// What a recording root over this root would read through: its directory, its recording, or
+    /// what it reads through itself when it records.
+    pub(crate) fn origin(&self) -> Origin {
+        match &self.inner.backend {
+            Backend::Live(live) => Origin::Live(live.clone()),
+            Backend::Recording { origin, .. } => origin.clone(),
+            Backend::Replay(recording) => Origin::Replay(recording.clone()),
         }
     }
 
@@ -393,12 +458,12 @@ impl Root {
         let path = self.resolve(path, Follow::All)?;
         match &self.inner.backend {
             Backend::Live(live) => live.read(&path, bound),
-            Backend::Recording { live, seen } => {
+            Backend::Recording { origin, seen } => {
                 let mut seen = lock(seen);
                 let observed = seen
                     .reads
                     .entry(path)
-                    .or_insert_with_key(|path| live.read(path, Bound::CEILING));
+                    .or_insert_with_key(|path| origin.read(path, Bound::CEILING));
                 within(observed.clone(), bound)
             }
             Backend::Replay(recording) => within(recording.read(&path), bound),
@@ -423,10 +488,10 @@ impl Root {
         let path = self.resolve(path, Follow::All)?;
         match &self.inner.backend {
             Backend::Live(live) => live.read_dir(&path),
-            Backend::Recording { live, seen } => lock(seen)
+            Backend::Recording { origin, seen } => lock(seen)
                 .listings
                 .entry(path)
-                .or_insert_with_key(|path| live.read_dir(path))
+                .or_insert_with_key(|path| origin.read_dir(path))
                 .clone(),
             Backend::Replay(recording) => recording.read_dir(&path),
         }
@@ -441,7 +506,7 @@ impl Root {
         let path = self.resolve(path, Follow::Parents)?;
         match &self.inner.backend {
             Backend::Live(live) => live.read_link(&path),
-            Backend::Recording { live, seen } => {
+            Backend::Recording { origin, seen } => {
                 let mut seen = lock(seen);
                 match seen.nodes.get(&path) {
                     Some(Node::Link(target)) => return Ok(target.clone()),
@@ -450,7 +515,7 @@ impl Root {
                 }
                 seen.read_links
                     .entry(path)
-                    .or_insert_with_key(|path| live.read_link(path))
+                    .or_insert_with_key(|path| origin.read_link(path))
                     .clone()
             }
             Backend::Replay(recording) => recording.read_link(&path),
@@ -465,10 +530,10 @@ impl Root {
         };
         match &self.inner.backend {
             Backend::Live(live) => live.exists(&path),
-            Backend::Recording { live, seen } => *lock(seen)
+            Backend::Recording { origin, seen } => *lock(seen)
                 .exists
                 .entry(path)
-                .or_insert_with_key(|path| live.exists(path)),
+                .or_insert_with_key(|path| origin.exists(path)),
             Backend::Replay(recording) => recording.exists(&path),
         }
     }
@@ -505,11 +570,11 @@ impl Root {
     fn node(&self, path: &str) -> Node {
         match &self.inner.backend {
             Backend::Live(live) => live.node(path),
-            Backend::Recording { live, seen } => {
+            Backend::Recording { origin, seen } => {
                 let mut seen = lock(seen);
                 seen.nodes
                     .entry(path.to_owned())
-                    .or_insert_with(|| live.node(path))
+                    .or_insert_with(|| origin.node(path))
                     .clone()
             }
             Backend::Replay(recording) => recording.node(path),

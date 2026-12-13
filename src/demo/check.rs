@@ -107,15 +107,16 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     until(Duration::from_secs(30), "machine E", || {
         applied.get() > before && conditions.demo_machine() == Some(Machine::Virtual)
     });
-    let runs: Vec<_> = std::fs::read_dir(&app.paths().runs)
-        .expect("the runs")
-        .collect();
-    assert_eq!(runs.len(), 2, "E's history alone");
+    assert_eq!(
+        engine::record::list(&app.paths().runs).len(),
+        2,
+        "E's history alone"
+    );
 
     // State: "1 · First start" leaves no history.
     app.activate_action("demo-state", Some(&1_u32.to_variant()));
     until(Duration::from_secs(30), "the first start", || {
-        std::fs::read_dir(&app.paths().runs).is_ok_and(|mut runs| runs.next().is_none())
+        engine::record::list(&app.paths().runs).is_empty()
     });
 
     // Narrow window, and back.
@@ -137,14 +138,200 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     );
 
     the_test_view_dismisses_duplicates_and_deletes(&app, &window);
+    a_result_opens_runs_again_and_is_deleted(&app, &window);
     the_cpu_chooser_follows_its_clicks_on_d(&app, &window);
     the_setup_page_follows_its_rows(&app, &window);
     the_sequence_page_follows_its_edits(&app, &window);
     the_sensors_view_pins_hides_renames_and_resets(&app, &window);
     the_hardware_view_copies_its_text(&app, &window);
     the_shortcuts_act_and_none_while_a_dialog_is_open(&app, &window);
+    a_start_that_failed_offers_the_support_report(&app, &window);
+    the_pages_of_m6b_open_as_a_reviewer_opens_them(&app, &window);
     preferences_apply_at_once(&app, &window);
     window.destroy();
+}
+
+/// The scenario `start-failed` on A: the alert "The test could not be started" offers "Save a
+/// Support Report…", which opens the report's dialog with its contents and the switch "Include
+/// the Last Five Runs"; the primary menu offers it too.
+fn a_start_that_failed_offers_the_support_report(app: &Application, window: &Window) {
+    window.close_dialog();
+    app.activate_action("demo-machine", Some(&"a".to_variant()));
+    app.activate_action("demo-state", Some(&State::IDLE.number().to_variant()));
+    app.activate_action("demo-case", Some(&"start-failed".to_variant()));
+    let alert_of = |heading: String| {
+        move || {
+            window
+                .visible_dialog()
+                .and_downcast::<adw::AlertDialog>()
+                .filter(|alert| alert.heading().as_deref() == Some(heading.as_str()))
+        }
+    };
+    let failed = alert_of(crate::words::run::verdict::start_failed_heading());
+    until(
+        Duration::from_secs(30),
+        "the alert of a start that failed",
+        || failed().is_some(),
+    );
+    let alert = failed().expect("the alert");
+    assert!(alert.has_response("report") && alert.has_response("close"));
+    alert.emit_by_name::<()>("response", &[&"report"]);
+    let report = alert_of(crate::words::report::heading());
+    until(
+        Duration::from_secs(10),
+        "the dialog of the support report",
+        || report().is_some(),
+    );
+    let dialog = report().expect("the report's dialog");
+    assert_eq!(dialog.body(), crate::words::report::body());
+    assert!(dialog.has_response("save") && dialog.has_response("cancel"));
+    let switch = dialog
+        .extra_child()
+        .and_then(|list| list.first_child())
+        .and_downcast::<adw::SwitchRow>()
+        .expect("the switch of the last runs");
+    assert_eq!(switch.title(), crate::words::report::include_runs());
+    assert!(
+        !switch.is_active(),
+        "the runs are left out unless the user includes them"
+    );
+    // A response emitted by hand does not close its dialog, as a click does.
+    dialog.close();
+    alert.close();
+    until(Duration::from_secs(10), "the dialogs closed", || {
+        !window.dialog_open()
+    });
+    // The primary menu offers it too.
+    let menu = window.primary_menu();
+    let offered = (0..menu.n_items()).any(|section| {
+        menu.item_link(section, gio::MENU_LINK_SECTION)
+            .is_some_and(|items| {
+                (0..items.n_items()).any(|item| {
+                    items
+                        .item_attribute_value(item, "action", Some(glib::VariantTy::STRING))
+                        .and_then(|action| action.get::<String>())
+                        .as_deref()
+                        == Some("win.save-support-report")
+                })
+            })
+    });
+    assert!(offered, "the primary menu has “Save a Support Report…”");
+    WidgetExt::activate_action(window, "win.save-support-report", None).expect("the action");
+    until(Duration::from_secs(10), "the dialog from the menu", || {
+        report().is_some()
+    });
+    window.close_dialog();
+    app.activate_action("demo-case", Some(&"".to_variant()));
+}
+
+/// The demo's pages of M6b on A, as `--result` and `--dialog` open them: a seeded run's page
+/// from the history with its share dialog and "Delete This Result?", "Clear History…" over the
+/// History view, About on its page "Troubleshooting", and state 13's run through "Open Result".
+fn the_pages_of_m6b_open_as_a_reviewer_opens_them(app: &Application, window: &Window) {
+    use super::{Dialog, PastRun, View, pages};
+    window.close_dialog();
+    app.activate_action("demo-machine", Some(&"a".to_variant()));
+    app.activate_action("demo-state", Some(&State::IDLE.number().to_variant()));
+    until(Duration::from_secs(30), "state 2 on A", || {
+        app.demo_applied() == Some((Machine::Desktop, State::IDLE))
+    });
+    let open = |view, result, dialog| {
+        pages::open(
+            app,
+            window,
+            Args {
+                machine: Machine::Desktop,
+                state: app.demo_applied().map_or(State::IDLE, |(_, state)| state),
+                view,
+                result,
+                dialog,
+            },
+        );
+    };
+    let shown = |dialog| move || pages::shows_dialog(window, dialog);
+    for dialog in [Dialog::Share, Dialog::DeleteResult] {
+        open(View::History, Some(PastRun::CoreByCore), Some(dialog));
+        until(
+            Duration::from_secs(10),
+            "the dialog over Core by Core",
+            shown(dialog),
+        );
+        let page = window.result_page().expect("the result page");
+        assert_eq!(page.title(), "Core by Core");
+        assert!(window.shows_view(View::History.id()));
+        window.close_dialog();
+    }
+    a_result_page_hides_its_header_and_follows_the_narrow_window(app, window);
+    open(View::History, None, Some(Dialog::ClearHistory));
+    until(
+        Duration::from_secs(10),
+        "the alert of \"Clear History…\"",
+        shown(Dialog::ClearHistory),
+    );
+    assert!(window.result_page().is_none(), "the view's main page");
+    window.close_dialog();
+    open(View::Test, None, Some(Dialog::About));
+    until(Duration::from_secs(10), "About", shown(Dialog::About));
+    let about = window
+        .visible_dialog()
+        .and_downcast::<adw::AboutDialog>()
+        .expect("About");
+    until(Duration::from_secs(10), "About's Troubleshooting", || {
+        pages::show_troubleshooting(&about)
+    });
+    window.close_dialog();
+    // State 13: "Open Result" of the card opens the interrupted run.
+    app.activate_action(
+        "demo-state",
+        Some(&State::INTERRUPTED.number().to_variant()),
+    );
+    until(Duration::from_secs(30), "state 13 on A", || {
+        app.demo_applied() == Some((Machine::Desktop, State::INTERRUPTED))
+            && window.test_view().shows_interrupted()
+    });
+    open(View::Test, Some(PastRun::Interrupted), None);
+    until(
+        Duration::from_secs(10),
+        "the interrupted run's page",
+        || window.result_page().is_some(),
+    );
+    assert!(!window.test_view().shows_interrupted(), "the card went");
+    window.show_main_page();
+    app.activate_action("demo-state", Some(&State::IDLE.number().to_variant()));
+}
+
+/// A past run's page opened through `Window::open_result`: no header card (it has no live run),
+/// its run view narrow while the Test view is, and following the Test view's `narrow` after.
+fn a_result_page_hides_its_header_and_follows_the_narrow_window(
+    app: &Application,
+    window: &Window,
+) {
+    window.show_main_page();
+    let view = window.test_view();
+    view.set_property("narrow", true);
+    let directory = super::pages::result_directory(
+        app,
+        super::PastRun::CoreByCore,
+        State::IDLE,
+        Machine::Desktop,
+    )
+    .expect("the seeded Core by Core");
+    window.open_result(directory, || {});
+    until(Duration::from_secs(10), "the result page", || {
+        window.result_page().is_some()
+    });
+    let run_view = window.result_page().expect("the result page").run_view();
+    assert!(
+        !run_view.header_card_shown(),
+        "a past run has no header card"
+    );
+    assert!(run_view.is_narrow(), "narrow as the Test view is");
+    view.set_property("narrow", false);
+    assert!(!run_view.is_narrow(), "wide again with the Test view");
+    view.set_property("narrow", true);
+    assert!(run_view.is_narrow(), "narrow again with the Test view");
+    view.set_property("narrow", false);
+    window.show_main_page();
 }
 
 /// Every shortcut of ui.md's table on its action; with a dialog open none acts but Ctrl+. (rule
@@ -1340,12 +1527,379 @@ fn pass(time: Duration) {
     }
 }
 
+/// A record of `info` started at `started_unix_ms`, titled `title`, written into `runs` by a
+/// recorder the application does not know of, as `gst run` in another process would: live until
+/// `finish` is called on what this returns.
+fn foreign_record(
+    runs: &std::path::Path,
+    info: &engine::record::RunInfo,
+    title: &str,
+    started_unix_ms: u64,
+) -> engine::record::Recorder {
+    let info = engine::record::RunInfo {
+        title: title.to_owned(),
+        started_unix_ms,
+        ..info.clone()
+    };
+    let mut recorder =
+        engine::record::Recorder::create(runs, &info, &engine::record::RunPrivate::default())
+            .expect("the record is created");
+    recorder.record(&engine::supervisor::RunEvent {
+        generation: 1,
+        at: Duration::ZERO,
+        kind: engine::supervisor::EventKind::Started,
+    });
+    recorder
+}
+
+/// Ends the run of `recorder` as stopped by the user, and saves it.
+fn end_foreign(mut recorder: engine::record::Recorder) {
+    for (second, kind) in [
+        (
+            5,
+            engine::supervisor::EventKind::Stopping(engine::supervisor::StopReason::User),
+        ),
+        (6, engine::supervisor::EventKind::Finished),
+    ] {
+        recorder.record(&engine::supervisor::RunEvent {
+            generation: 1,
+            at: Duration::from_secs(second),
+            kind,
+        });
+    }
+    recorder
+        .finish(engine::record::SAVE_BOUND)
+        .saved
+        .expect("the result is saved");
+}
+
+/// The titles the History view shows, in its order.
+fn titles(view: &crate::widgets::HistoryView) -> Vec<String> {
+    view.shown().into_iter().map(|row| row.title).collect()
+}
+
+/// Whether `values` are in order, ascending or descending.
+fn ordered<T: PartialOrd>(values: &[T], ascending: bool) -> bool {
+    values.windows(2).all(|pair| {
+        if ascending {
+            pair[0] <= pair[1]
+        } else {
+            pair[0] >= pair[1]
+        }
+    })
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn the_history_lists_sorts_follows_and_clears() {
+    use crate::history_model::{Column, Sort};
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::IDLE,
+        ..Args::default()
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    window.show_view("history");
+    let (view, sort_button) = window.history_view();
+    // A's five seeded runs, newest first (ui.md, "Seeded runs in the prototype").
+    until(Duration::from_secs(30), "A's history", || {
+        app.demo_applied() == Some((Machine::Desktop, State::IDLE)) && view.shown().len() == 5
+    });
+    assert!(sort_button.is_visible() && sort_button.is_sensitive());
+    assert_eq!(view.sort(), Sort::default());
+    let started: Vec<u64> = view.shown().iter().map(|row| row.started_unix_ms).collect();
+    assert!(ordered(&started, false), "{started:?}");
+    assert_eq!(view.caption(), "5 runs on this machine, kept forever.");
+    the_history_sorts(&window, &view, &sort_button);
+    // The narrow layout: the run and its verdict, the rest under the title.
+    view.set_narrow(true);
+    assert_eq!(view.visible_columns(), [Column::Title, Column::Verdict]);
+    view.set_narrow(false);
+    assert_eq!(view.visible_columns(), Column::ALL);
+    // "Keep Runs" changes the caption.
+    let settings = gio::Settings::new(crate::config::APP_ID);
+    crate::settings::set_keep_runs(&settings, engine::record::Keep::Year).expect("writable");
+    until(Duration::from_secs(5), "the caption of a year", || {
+        view.caption() == "5 runs on this machine, kept for a year."
+    });
+    crate::settings::set_keep_runs(&settings, engine::record::Keep::Forever).expect("writable");
+    the_history_follows_its_records(&app, &window, &view);
+    the_history_clears(&app, &window, &view, &sort_button);
+    window.destroy();
+}
+
+/// The History view's headers and sort menu: each key both ways (ui.md, "Sorting").
+fn the_history_sorts(
+    window: &Window,
+    view: &crate::widgets::HistoryView,
+    sort_button: &gtk::MenuButton,
+) {
+    use crate::history_model::{Column, Direction, Sort};
+    // The headers: another column starts ascending, the sorted one reverses, Date starts newest
+    // first.
+    view.click_header(Column::Title);
+    assert_eq!(
+        view.sort(),
+        Sort {
+            column: Column::Title,
+            direction: Direction::Ascending
+        }
+    );
+    assert!(ordered(&titles(view), true), "{:?}", titles(view));
+    assert_eq!(
+        sort_button.icon_name().as_deref(),
+        Some("view-sort-ascending-symbolic")
+    );
+    view.click_header(Column::Title);
+    assert!(ordered(&titles(view), false), "{:?}", titles(view));
+    view.click_header(Column::Duration);
+    let durations: Vec<Duration> = view.shown().iter().map(|row| row.duration).collect();
+    assert!(ordered(&durations, true), "{durations:?}");
+    view.click_header(Column::Verdict);
+    let words: Vec<String> = view
+        .shown()
+        .into_iter()
+        .map(|row| row.verdict_word)
+        .collect();
+    assert_eq!(words.first().map(String::as_str), Some("Passed"));
+    assert_eq!(words.last().map(String::as_str), Some("Failed"));
+    view.click_header(Column::Errors);
+    let errors: Vec<u64> = view.shown().iter().map(|row| row.errors).collect();
+    assert!(ordered(&errors, true), "{errors:?}");
+    view.click_header(Column::Date);
+    assert_eq!(view.sort(), Sort::default());
+    assert_eq!(
+        sort_button.icon_name().as_deref(),
+        Some("view-sort-descending-symbolic")
+    );
+    // The menu: a column keeps the direction of the sorted one only when it is that column.
+    WidgetExt::activate_action(window, "history.sort-column", Some(&"errors".to_variant()))
+        .expect("Errors");
+    assert_eq!(
+        view.sort(),
+        Sort {
+            column: Column::Errors,
+            direction: Direction::Ascending
+        }
+    );
+    WidgetExt::activate_action(
+        window,
+        "history.sort-direction",
+        Some(&"descending".to_variant()),
+    )
+    .expect("Descending");
+    let errors: Vec<u64> = view.shown().iter().map(|row| row.errors).collect();
+    assert!(ordered(&errors, false), "{errors:?}");
+    WidgetExt::activate_action(window, "history.sort-column", Some(&"date".to_variant()))
+        .expect("Date");
+    assert_eq!(view.sort(), Sort::default());
+}
+
+/// A record written into `runs/` while the window is open appears; one still live does not, until
+/// it ends in the other process; activating a run opens its page.
+fn the_history_follows_its_records(
+    app: &Application,
+    window: &Window,
+    view: &crate::widgets::HistoryView,
+) {
+    // A record written into runs/ while the window is open appears; one still live does not,
+    // until it ends in the other process.
+    let runs = app.paths().runs.clone();
+    let (_, seeded) = records(app).into_iter().next().expect("a seeded record");
+    let now = u64::try_from(crate::time::now().as_millisecond()).expect("after 1970");
+    end_foreign(foreign_record(
+        &runs,
+        &seeded.info,
+        "Written Elsewhere",
+        now,
+    ));
+    until(
+        Duration::from_secs(10),
+        "the record written elsewhere",
+        || titles(view).contains(&"Written Elsewhere".to_owned()),
+    );
+    let live = foreign_record(&runs, &seeded.info, "Running Elsewhere", now + 1_000);
+    pass(Duration::from_secs(2));
+    assert!(
+        !titles(view).contains(&"Running Elsewhere".to_owned()),
+        "a live run is not listed"
+    );
+    end_foreign(live);
+    until(
+        Duration::from_secs(15),
+        "the run that ended elsewhere",
+        || {
+            view.shown()
+                .iter()
+                .any(|row| row.title == "Running Elsewhere" && row.verdict_word == "Stopped")
+        },
+    );
+    // Activating a run opens its page.
+    view.activate_run(0);
+    until(Duration::from_secs(10), "the result page", || {
+        window.result_page().is_some()
+    });
+    window.show_main_page();
+}
+
+/// "Clear History…" in Preferences: the alert, then the empty state and the toast.
+fn the_history_clears(
+    app: &Application,
+    window: &Window,
+    view: &crate::widgets::HistoryView,
+    sort_button: &gtk::MenuButton,
+) {
+    // A finished run in the Test view whose writer still holds its lease: "Clear History" keeps
+    // it, the Test view still shows it, and the toast says so (rule 49).
+    app.activate_action("demo-state", Some(&State::PASSED.number().to_variant()));
+    let run = app.stress_run().clone();
+    until(Duration::from_secs(60), "the run of state 9 ended", || {
+        app.demo_applied() == Some((Machine::Desktop, State::PASSED))
+            && run.lifecycle() == Lifecycle::Ended
+            && window.test_view().shows_run_completely()
+    });
+    let Some(crate::run::End::Finished { directory, .. }) = run.end() else {
+        panic!("the run's record");
+    };
+    let lease = std::fs::File::open(directory.join("writer.lock")).expect("the writer's lease");
+    lease
+        .lock()
+        .expect("the lease taken, as a writer still saving holds it");
+    window.clear_history();
+    until(Duration::from_secs(5), "the alert", || {
+        window.visible_dialog().is_some()
+    });
+    let alert = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the alert \"Clear the History?\"");
+    alert.emit_by_name::<()>("response", &[&"clear"]);
+    alert.close();
+    until(
+        Duration::from_secs(10),
+        "the history cleared but the run kept",
+        || {
+            window
+                .last_toast()
+                .and_then(|toast| toast.title())
+                .is_some_and(|title| title == "History cleared, except a run still being saved")
+        },
+    );
+    assert!(directory.exists(), "the record kept");
+    assert!(
+        window.test_view().shows_run_completely(),
+        "the Test view still shows the run"
+    );
+    drop(lease);
+    window.show_view("history");
+    until(
+        Duration::from_secs(15),
+        "the kept run listed once saved",
+        || view.shown().len() == 1,
+    );
+    // "Clear History…" in Preferences: the alert, then the empty state and the toast.
+    app.activate_action("preferences", None);
+    let preferences = app.preferences().expect("Preferences");
+    let (_, clear) = preferences.history_rows();
+    clear.emit_by_name::<()>("activated", &[]);
+    until(Duration::from_secs(5), "the alert", || {
+        window.visible_dialog().is_some()
+    });
+    let alert = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the alert \"Clear the History?\"");
+    assert_eq!(alert.heading().as_deref(), Some("Clear the History?"));
+    alert.emit_by_name::<()>("response", &[&"clear"]);
+    alert.close();
+    until(Duration::from_secs(10), "the history cleared", || {
+        view.is_empty()
+            && !sort_button.is_sensitive()
+            && window
+                .last_toast()
+                .and_then(|toast| toast.title())
+                .is_some_and(|title| title == "History cleared")
+    });
+}
+
+#[test]
+#[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
+fn a_first_launch_without_runs_lists_a_run_that_ends_elsewhere() {
+    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
+    let args = Args {
+        machine: Machine::Desktop,
+        state: State::FIRST_START,
+        ..Args::default()
+    };
+    let session = super::prepare(args, env::var_os("GSETTINGS_BACKEND").as_deref())
+        .expect("the demo is prepared");
+    let runs = session.paths().runs;
+    match std::fs::remove_dir_all(&runs) {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => panic!("{}: {error}", runs.display()),
+    }
+    let root = super::load(&session.recording(Machine::Desktop)).expect("A loads");
+    let app = Application::demo(session, root, None);
+    app.register(None::<&gio::Cancellable>)
+        .expect("the application registers");
+    let window = Window::new(&app);
+    window.present();
+    window.show_view("history");
+    let (view, sort_button) = window.history_view();
+    until(Duration::from_secs(30), "the empty history", || {
+        app.demo_applied() == Some((Machine::Desktop, State::FIRST_START))
+            && app
+                .history()
+                .is_some_and(|history| history.is_loaded() && !history.is_reading())
+            && view.is_empty()
+    });
+    assert!(runs.is_dir(), "runs/ made at start");
+    assert!(!sort_button.is_sensitive());
+    let info: engine::record::RunInfo = serde_json::from_str(
+        &std::fs::read_to_string(
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("engine/tests/testdata/records/m3-harness/run.json"),
+        )
+        .expect("the M3 record"),
+    )
+    .expect("its run.json");
+    let now = u64::try_from(crate::time::now().as_millisecond()).expect("after 1970");
+    let live = foreign_record(&runs, &info, "Running Elsewhere", now);
+    pass(Duration::from_secs(2));
+    assert!(view.is_empty(), "a live run is not listed");
+    end_foreign(live);
+    until(
+        Duration::from_secs(15),
+        "the run that ended elsewhere",
+        || {
+            view.shown()
+                .iter()
+                .any(|row| row.title == "Running Elsewhere" && row.verdict_word == "Stopped")
+        },
+    );
+    assert!(sort_button.is_sensitive());
+    window.destroy();
+}
+
 /// The records in the demo's history, loaded: each must load.
 fn records(app: &Application) -> Vec<(std::path::PathBuf, engine::record::Loaded)> {
     std::fs::read_dir(&app.paths().runs)
         .expect("the runs")
+        .map(|entry| entry.expect("an entry"))
+        .filter(|entry| engine::record::is_run_name(&entry.file_name().to_string_lossy()))
         .map(|entry| {
-            let directory = entry.expect("an entry").path();
+            let directory = entry.path();
             let loaded = engine::record::load(&directory)
                 .unwrap_or_else(|error| panic!("{}: {error}", directory.display()));
             (directory, loaded)
@@ -1519,6 +2073,16 @@ fn the_graph_follows_its_view_and_draws_in_time() {
     assert!(graph.reads_out());
     shoot(&window, "graph-a-done");
     graph.point_at(None);
+    // The history lists the run once its writer let go of the record, and the Test view follows.
+    let history = app.history().expect("the history");
+    until(Duration::from_secs(15), "the run in the history", || {
+        !history.is_reading()
+            && matches!(
+                run.end(),
+                Some(crate::run::End::Finished { directory, .. })
+                    if history.listed().iter().any(|entry| entry.directory == directory)
+            )
+    });
     // Nothing changes: no frame is drawn.
     pass(Duration::from_millis(500));
     let paints = Rc::new(Cell::new(0_u32));
@@ -1585,6 +2149,7 @@ fn the_cooling_result_and_the_sections_of_a_finished_run() {
     );
     pass(Duration::from_millis(300));
     shoot(&window, "cooling-a");
+    the_share_dialog_previews_follows_its_switches_and_copies(&window);
     // "Done": the run leaves the view, and its card and sections with it.
     view.dismiss_run();
     assert!(!card.is_visible() && !sections.is_visible());
@@ -2146,7 +2711,180 @@ fn a_freeze_shows_the_card_of_the_run(app: &Application, window: &Window) {
                 .and_then(|toast| toast.title())
                 .is_some_and(|title| title == super::simulate::FROZEN)
     });
-    assert!(window.test_view().shows_interrupted());
+    // The history reads the record again once its writer let go of it (rule 46: the card).
+    until(
+        Duration::from_secs(10),
+        "the card of the interrupted run",
+        || window.test_view().shows_interrupted(),
+    );
+    // "Open Result": the run's page, interrupted, and the card dismissed (rule 46).
+    WidgetExt::activate_action(&window.test_view(), "test.open-interrupted", None)
+        .expect("Open Result");
+    until(
+        Duration::from_secs(10),
+        "the interrupted run's page",
+        || window.result_page().is_some(),
+    );
+    let page = window.result_page().expect("the page");
+    let verdict = page.run_view().verdict().expect("the verdict");
+    assert_eq!(verdict.title, "Interrupted");
+    assert!(!window.test_view().shows_interrupted());
+    window.show_main_page();
+}
+
+/// A past run's page: opened, "Run Again" through the warnings and cancelled, then deleted.
+fn a_result_opens_runs_again_and_is_deleted(app: &Application, window: &Window) {
+    // State 4 · Warnings: Power Saver is on, so a start asks first.
+    app.activate_action("demo-state", Some(&State::WARNINGS.number().to_variant()));
+    until(Duration::from_secs(10), "state 4", || {
+        app.demo_applied()
+            .is_some_and(|(_, state)| state == State::WARNINGS)
+    });
+    let (directory, loaded) = records(app)
+        .into_iter()
+        .find(|(_, loaded)| matches!(loaded.status, engine::record::Status::Ended(_)))
+        .expect("a seeded result");
+    // A sensor renamed before the page opens has its new name from the first drawing (rule 5),
+    // and the page follows when the rename is undone.
+    let machine: machine::Snapshot =
+        serde_json::from_value(loaded.info.snapshot.clone()).expect("the record's machine");
+    let pinned = loaded.info.sensors().pinned[0].clone();
+    let renamed = "Renamed in the check";
+    let rename = |name: &str| {
+        app.edit_sensor_settings(|settings| {
+            let target = settings
+                .target(&machine.sensors, &pinned, "")
+                .expect("the pinned sensor");
+            settings.rename(&target, name);
+        })
+        .expect("the sensor settings are read");
+    };
+    let first_pinned = |page: &crate::widgets::ResultPage| {
+        page.run_view()
+            .pinned_values()
+            .first()
+            .map(|(name, _)| name.clone())
+    };
+    rename(renamed);
+    window.open_result(directory.clone(), || ());
+    until(Duration::from_secs(10), "the result page", || {
+        window.result_page().is_some()
+    });
+    let page = window.result_page().expect("the page");
+    assert_eq!(page.title(), loaded.info.title);
+    assert!(page.run_view().verdict().is_some());
+    assert_eq!(
+        first_pinned(&page).as_deref(),
+        Some(renamed),
+        "{:?}",
+        page.run_view().pinned_values()
+    );
+    rename("");
+    assert_ne!(first_pinned(&page).as_deref(), Some(renamed));
+    // "Share Result…" opens the share dialog of the run.
+    WidgetExt::activate_action(&page, "result.share", None).expect("Share Result…");
+    until(Duration::from_secs(5), "the share dialog", || {
+        window
+            .visible_dialog()
+            .and_downcast::<crate::widgets::ShareDialog>()
+            .is_some()
+    });
+    let dialog = window
+        .visible_dialog()
+        .and_downcast::<crate::widgets::ShareDialog>()
+        .expect("the share dialog");
+    assert_eq!(dialog.title(), format!("Share “{}”", loaded.info.title));
+    assert!(dialog.preview().starts_with("GST "));
+    dialog.close();
+    until(Duration::from_secs(5), "the dialog closed", || {
+        window.visible_dialog().is_none()
+    });
+    WidgetExt::activate_action(&page, "result.run-again", None).expect("Run Again");
+    until(Duration::from_secs(10), "the warnings", || {
+        window.dialog_open()
+    });
+    window.close_dialog();
+    pass(Duration::from_millis(300));
+    assert_eq!(app.stress_run().lifecycle(), Lifecycle::Idle);
+    WidgetExt::activate_action(&page, "result.delete", None).expect("Delete Result");
+    until(Duration::from_secs(5), "the alert", || {
+        window.visible_dialog().is_some()
+    });
+    let alert = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .expect("the alert \"Delete a result\"");
+    assert_eq!(alert.heading().as_deref(), Some("Delete This Result?"));
+    alert.emit_by_name::<()>("response", &[&"delete"]);
+    alert.close();
+    until(Duration::from_secs(10), "the result deleted", || {
+        !directory.exists()
+            && window.result_page().is_none()
+            && window
+                .last_toast()
+                .and_then(|toast| toast.title())
+                .is_some_and(|title| title == "Result deleted")
+    });
+}
+
+/// "Share…" of the Test view's verdict card (ui.md, "Share dialog"): the dialog of the run, its
+/// preview changing at once with a switch that is also Preferences', and "Copy Text".
+fn the_share_dialog_previews_follows_its_switches_and_copies(window: &Window) {
+    let view = window.test_view();
+    let button = view.run_view().share_button();
+    assert!(
+        button.is_sensitive(),
+        "the record is saved: it can be shared"
+    );
+    WidgetExt::activate_action(&view, "test.share", None).expect("Share…");
+    until(Duration::from_secs(10), "the share dialog", || {
+        window
+            .visible_dialog()
+            .and_downcast::<crate::widgets::ShareDialog>()
+            .is_some()
+    });
+    let dialog = window
+        .visible_dialog()
+        .and_downcast::<crate::widgets::ShareDialog>()
+        .expect("the share dialog");
+    assert_eq!(dialog.title(), "Share “Cooling”");
+    let preview = dialog.preview();
+    assert_eq!(preview, dialog.text());
+    assert!(preview.starts_with("GST "), "{preview}");
+    assert!(
+        preview.contains("\n\nCooling\n  Limited by temperature (inferred)."),
+        "{preview}"
+    );
+    assert!(!preview.contains("threadripper") && !preview.contains(" serial "));
+    let settings = gio::Settings::new(crate::config::APP_ID);
+    let [serials, host] = dialog.switches();
+    host.set_active(true);
+    assert!(
+        settings.boolean(crate::settings::INCLUDE_HOST_NAME),
+        "the setting of Preferences"
+    );
+    assert!(
+        dialog.preview().contains(" on threadripper\n"),
+        "{}",
+        dialog.preview()
+    );
+    serials.set_active(true);
+    assert!(dialog.preview().contains("    DIMM_A1 serial E1A4C3F2\n"));
+    serials.set_active(false);
+    host.set_active(false);
+    assert_eq!(dialog.preview(), preview);
+    dialog.copy();
+    until(Duration::from_secs(5), "the toast", || {
+        window
+            .last_toast()
+            .and_then(|toast| toast.title())
+            .is_some_and(|title| title == "Result copied as text")
+    });
+    assert_eq!(clipboard_text(window), preview);
+    dialog.close();
+    until(Duration::from_secs(5), "the dialog closed", || {
+        window.visible_dialog().is_none()
+    });
 }
 
 /// Whether the demo applied state `number` on `machine` and its run plays.

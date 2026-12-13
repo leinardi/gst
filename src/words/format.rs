@@ -274,6 +274,24 @@ pub(crate) fn date(at: Timestamp, now: &ZonedDateTime, case: DateCase) -> String
     )
 }
 
+/// A date in shared text and exports, absolute and with the year (rule 3), in `zone`: "Mon 30 Nov
+/// 2026, 19:49".
+pub(crate) fn absolute_date(at: Timestamp, zone: &jiff::tz::TimeZone) -> String {
+    let at = at.to_zoned_datetime(zone.clone());
+    gettext_f(
+        // Translators: a date with its year, as in "Mon 30 Nov 2026, 19:49"; {weekday} and {month}
+        // are abbreviated.
+        "{weekday} {day} {month} {year}, {time}",
+        &[
+            ("weekday", &weekday(at.weekday())),
+            ("day", &at.day().to_string()),
+            ("month", &month(at.month())),
+            ("year", &at.year().to_string()),
+            ("time", &format!("{:02}:{:02}", at.hour(), at.minute())),
+        ],
+    )
+}
+
 /// The abbreviated name of a day of the week.
 fn weekday(day: Weekday) -> String {
     match day {
@@ -477,6 +495,20 @@ mod tests {
         assert_eq!(
             date(at("2025-11-30T19:51"), &now, DateCase::InSentence),
             "Sun 30 Nov 19:51"
+        );
+    }
+
+    #[test]
+    fn shared_dates_are_absolute_with_the_year() {
+        // ui.md, "Shared formats", and rule 3: the same in any day, in the zone given.
+        let zone = jiff::tz::TimeZone::get("Europe/Berlin").expect("the zone");
+        assert_eq!(
+            absolute_date(instant("2026-11-30T18:49Z"), &zone),
+            "Mon 30 Nov 2026, 19:49"
+        );
+        assert_eq!(
+            absolute_date(instant("2026-01-04T23:05Z"), &zone),
+            "Mon 5 Jan 2026, 00:05"
         );
     }
 
