@@ -117,7 +117,7 @@ fn asks_help(args: &[String]) -> bool {
 /// Runs `command` with `args`; its exit status.
 pub(crate) fn run(command: Command, args: &[String]) -> u8 {
     if asks_help(args) && command != Command::Help {
-        return print(&words::help(command));
+        return print(&words::help(command, config::APP_ID));
     }
     match command {
         Command::Run => run::run(args),
@@ -128,7 +128,7 @@ pub(crate) fn run(command: Command, args: &[String]) -> u8 {
         Command::Help => match args {
             [] => print(&words::usage()),
             [name] => match Command::of(name) {
-                Some(command) => print(&words::help(command)),
+                Some(command) => print(&words::help(command, config::APP_ID)),
                 None => usage_error(Command::Help, &words::unknown_command(name)),
             },
             [_, extra, ..] => usage_error(Command::Help, &words::unknown_argument(extra)),

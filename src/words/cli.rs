@@ -213,8 +213,8 @@ fn run_help(options: &str) -> String {
     )
 }
 
-/// `gst COMMAND --help`.
-pub(crate) fn help(command: Command) -> String {
+/// `gst COMMAND --help`; `app_id` names the Flatpak data folder where a report goes by default.
+pub(crate) fn help(command: Command, app_id: &str) -> String {
     let options = gettext("Options:");
     match command {
         Command::Run => run_help(&options),
@@ -276,13 +276,15 @@ pub(crate) fn help(command: Command) -> String {
             ),
             &options,
             &[
-                (
-                    "-o, --output FILE",
-                    gettext("Where to save it; by default gst-report-DATE.tar.gz here"),
-                ),
+                ("-o, --output FILE", gettext("Where to save it")),
                 ("--runs", gettext("Include the last five runs")),
             ],
-            None,
+            Some(&gettext_f(
+                // Translators: the last paragraph of "gst report --help"; {folder} is a path such
+                // as "~/.var/app/com.leinardi.gst/data".
+                "Without -o, the report is saved as gst-report-DATE.tar.gz in the current folder, or in {folder} when GST runs as a Flatpak.",
+                &[("folder", &format!("~/.var/app/{app_id}/data"))],
+            )),
         ),
         Command::Help => usage(),
     }
@@ -557,7 +559,7 @@ mod tests {
     #[test]
     fn every_command_has_its_help() {
         for command in Command::ALL {
-            let help = help(command);
+            let help = help(command, "com.leinardi.gst");
             assert!(help.starts_with("Usage: gst"), "{command:?}");
             assert!(help.contains(command.name()), "{command:?}");
         }

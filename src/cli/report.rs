@@ -14,7 +14,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! `gst report [-o FILE] [--runs]`: the support report (`crate::report`), saved as
-//! `gst-report-<date>.tar.gz` in the current directory or as FILE.
+//! `gst-report-<date>.tar.gz` in the current directory (in the Flatpak, the application's data
+//! directory: [`default_directory`]) or as FILE.
 
 use std::{fs, path::PathBuf};
 
