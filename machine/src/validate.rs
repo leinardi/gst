@@ -33,6 +33,10 @@
 //! | The udev `MEMORY_DEVICE_<n>_PART_NUMBER` value, the SPD part-number bytes, a `part_number` field of the snapshot | A module part number |
 //! | The `microcode` lines of `/proc/cpuinfo`, the `microcode` field of the snapshot | A microcode revision, the same on every processor of a model that runs it (`0xa0011d5`) |
 //! | The binary fields of an SPD image of a known layout: its base configuration, its manufacturing fields (the part number among them), its XMP and EXPO structures but the XMP 3.0 profile names | Any: they are numbers, and the serial among them redaction replaced |
+//! | A device's `modalias`, and the `MODALIAS` line of its `uevent` | The bus and the vendor's, device's and class's numbers, the same on every machine with the part |
+//! | The `WMI_GUID` line of a device's `uevent` | A WMI GUID, as in a WMI device's name |
+//! | The `model_name` of a power supply, and the `POWER_SUPPLY_MODEL_NAME` line of its `uevent` | A battery's model, a part number |
+//! | The load addresses of `/proc/modules` (`0x...`) | Kernel addresses, zero for an unprivileged reader |
 
 use std::{fmt, ops::Range};
 
@@ -148,11 +152,36 @@ pub fn check(recording: &Recording, snapshot: &str, private: &PrivateValues) -> 
         };
         check_path(&resolved, private, &mut findings);
     }
+    findings.extend(check_snapshot(snapshot, private));
+    findings
+}
+
+/// Every finding in a snapshot (the JSON text) alone, given the original values redaction
+/// replaced: what [`check`] finds in it, for a snapshot that has no recording (a run's).
+#[must_use]
+pub fn check_snapshot(snapshot: &str, private: &PrivateValues) -> Vec<Finding> {
+    let mut findings = Vec::new();
     match serde_json::from_str::<Value>(snapshot) {
         Ok(value) => check_json(&mut Vec::new(), &value, private, &mut findings),
         Err(_) => check_text(SNAPSHOT_PLACE, snapshot.as_bytes(), private, &mut findings),
     }
     findings
+}
+
+/// Whether `haystack` holds one of the original `private` values: a text value as a whole word,
+/// a memory serial as hex text in any case, and in a binary SPD image (`binary`) as its bytes.
+#[must_use]
+pub fn holds_private(haystack: &[u8], binary: bool, private: &PrivateValues) -> bool {
+    let lowercase = haystack.to_ascii_lowercase();
+    let text_found = private
+        .texts
+        .iter()
+        .any(|text| contains_word(haystack, text.as_bytes()));
+    let serial_found = private.serials.iter().any(|serial| {
+        let hex = format!("{:08x}", u32::from_be_bytes(*serial));
+        contains(&lowercase, hex.as_bytes()) || binary && contains(haystack, serial)
+    });
+    text_found || serial_found
 }
 
 const MANIFEST_PLACE: &str = "recording.json";
@@ -410,10 +439,74 @@ fn check_contents(
     if path == "/proc/cpuinfo" {
         mask_microcode(&mut masked);
     }
-    if is_drive_model(path) {
+    if is_drive_model(path) || is_public_attribute(path) {
         masked.fill(b' ');
     }
+    if name == "uevent" {
+        mask_uevent(path, &mut masked);
+    }
+    if path == "/proc/modules" {
+        mask_module_addresses(&mut masked);
+    }
     push_shapes(path, &masked, findings);
+}
+
+/// Whether `path` is an attribute whose whole value is a public identifier: a device's
+/// `modalias`, a power supply's `model_name`.
+fn is_public_attribute(path: &str) -> bool {
+    let name = path.rsplit('/').next().unwrap_or_default();
+    name == "modalias" || (name == "model_name" && path.contains("/power_supply/"))
+}
+
+/// Masks the value of the `MODALIAS` and `WMI_GUID` lines of a `uevent`, and of the
+/// `POWER_SUPPLY_MODEL_NAME` line of a power supply's.
+fn mask_uevent(path: &str, contents: &mut [u8]) {
+    let power_supply = path.contains("/power_supply/");
+    mask_lines(contents, |line| {
+        let equals = line.iter().position(|byte| *byte == b'=')?;
+        let key = &line[..equals];
+        (key == b"MODALIAS"
+            || key == b"WMI_GUID"
+            || (power_supply && key == b"POWER_SUPPLY_MODEL_NAME"))
+            .then_some(equals + 1)
+    });
+}
+
+/// Masks the words of `/proc/modules` that start with `0x`: the load addresses.
+fn mask_module_addresses(contents: &mut [u8]) {
+    let mut start = 0;
+    while start < contents.len() {
+        if contents[start..].starts_with(b"0x")
+            && start
+                .checked_sub(1)
+                .and_then(|before| contents.get(before))
+                .is_none_or(u8::is_ascii_whitespace)
+        {
+            let end = contents[start..]
+                .iter()
+                .position(u8::is_ascii_whitespace)
+                .map_or(contents.len(), |offset| start + offset);
+            contents[start..end].fill(b' ');
+            start = end;
+        } else {
+            start += 1;
+        }
+    }
+}
+
+/// Masks every line `value_from` gives an offset for, from that offset to the line's end.
+fn mask_lines(contents: &mut [u8], value_from: impl Fn(&[u8]) -> Option<usize>) {
+    let mut start = 0;
+    while start < contents.len() {
+        let end = contents[start..]
+            .iter()
+            .position(|byte| *byte == b'\n')
+            .map_or(contents.len(), |offset| start + offset);
+        if let Some(offset) = value_from(&contents[start..end]) {
+            contents[(start + offset).min(end)..end].fill(b' ');
+        }
+        start = end + 1;
+    }
 }
 
 /// Masks the value of every `microcode` line of `/proc/cpuinfo`.
@@ -469,16 +562,7 @@ fn check_private(
     private: &PrivateValues,
     findings: &mut Vec<Finding>,
 ) {
-    let lowercase = haystack.to_ascii_lowercase();
-    let text_found = private
-        .texts
-        .iter()
-        .any(|text| contains_word(haystack, text.as_bytes()));
-    let serial_found = private.serials.iter().any(|serial| {
-        let hex = format!("{:08x}", u32::from_be_bytes(*serial));
-        contains(&lowercase, hex.as_bytes()) || binary && contains(haystack, serial)
-    });
-    if text_found || serial_found {
+    if holds_private(haystack, binary, private) {
         findings.push(Finding {
             place: place.to_owned(),
             kind: FindingKind::PrivateValue,
@@ -522,7 +606,7 @@ fn push_shapes(place: &str, bytes: &[u8], findings: &mut Vec<Finding>) {
 }
 
 const UUID_LEN: usize = 36;
-const MAC_LEN: usize = 17;
+pub(crate) const MAC_LEN: usize = 17;
 
 /// The identifier shapes in `bytes`, with where they are.
 pub(crate) fn shapes(bytes: &[u8]) -> Vec<(Shape, Range<usize>)> {
@@ -595,7 +679,7 @@ fn uuid_at(bytes: &[u8], start: usize) -> bool {
 }
 
 /// Whether a MAC address starts at `start` (its boundaries not checked).
-fn mac_at(bytes: &[u8], start: usize) -> bool {
+pub(crate) fn mac_at(bytes: &[u8], start: usize) -> bool {
     bytes.get(start..start + MAC_LEN).is_some_and(|candidate| {
         let separator = candidate[2];
         (separator == b':' || separator == b'-')
@@ -610,7 +694,7 @@ fn mac_at(bytes: &[u8], start: usize) -> bool {
 }
 
 /// Whether the match at `start..start + len` stands alone: no letter or digit around it.
-fn bounded(bytes: &[u8], start: usize, len: usize) -> bool {
+pub(crate) fn bounded(bytes: &[u8], start: usize, len: usize) -> bool {
     let before = start
         .checked_sub(1)
         .and_then(|index| bytes.get(index))

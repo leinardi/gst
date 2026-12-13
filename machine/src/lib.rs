@@ -22,6 +22,7 @@
 //! the [`Reason`]. Serial numbers are [`Private`]. [`compare`] tells what a sandbox reads
 //! differently from the host.
 
+pub mod capture;
 pub mod clock;
 pub mod compare;
 pub mod counters;

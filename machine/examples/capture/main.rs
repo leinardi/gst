@@ -24,12 +24,15 @@
 //!   equal, 1 difference, 2 state change, 4 suspect.
 //! - `capture --recurring <comparison>...` prints, as JSON, the suspects found in at least two of
 //!   the comparison files (`machine::compare::recurring`), and exits with 1 when there is one.
+//! - `capture --scan <dir>` names every file below `<dir>`, a support report unpacked, that holds
+//!   one of this machine's private values (never the value), and exits with 1 when there is one.
 //!
 //! Any failure (a usage error, a file that cannot be read or parsed) exits with 5.
 //!
 //! It needs no GTK, so a static build (`make machine-capture`) runs on any x86-64 Linux.
 
 mod publish;
+mod scan;
 mod write;
 
 use std::{
@@ -51,12 +54,13 @@ const FAILED: u8 = 5;
 
 const USAGE: &str = "usage: capture <out-dir> | capture --snapshot | \
                      capture --compare <host-before> <sandbox> <host-after> | \
-                     capture --recurring <comparison>...";
+                     capture --recurring <comparison>... | capture --scan <dir>";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let result = match args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         ["--snapshot"] => print_snapshot(),
+        ["--scan", dir] => scan_report(Path::new(dir)),
         ["--compare", before, sandbox, after] => compare_triple([before, sandbox, after]),
         ["--recurring", ref comparisons @ ..] if !comparisons.is_empty() => {
             find_recurring(comparisons)
@@ -118,4 +122,23 @@ fn print(text: &str) -> Result<(), String> {
         .lock()
         .write_all(text.as_bytes())
         .map_err(|err| err.to_string())
+}
+
+/// Prints the files below `dir` that hold a private value of this machine; 1 when there is one.
+fn scan_report(dir: &Path) -> Result<u8, String> {
+    let hits = scan::scan(dir).map_err(|err| format!("{}: {err}", dir.display()))?;
+    let mut out = io::stdout().lock();
+    for hit in &hits {
+        writeln!(out, "{hit}: holds a private value of this machine")
+            .map_err(|err| err.to_string())?;
+    }
+    if hits.is_empty() {
+        writeln!(
+            out,
+            "no private value of this machine below {}",
+            dir.display()
+        )
+        .map_err(|err| err.to_string())?;
+    }
+    Ok(u8::from(!hits.is_empty()))
 }

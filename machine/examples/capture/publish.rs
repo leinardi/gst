@@ -17,9 +17,9 @@
 //!
 //! The machine is read through a recording root, the observations are redacted, and the recording
 //! and the snapshot of its replay are written into a staging directory beside the output. The staging
-//! is then loaded back and checked: no private value, no identifier of a suspect shape
-//! ([`machine::validate`]), the same recording as in memory, and a replay that gives its
-//! `snapshot.json`. Only then is it renamed to the output; on any failure it is removed.
+//! is then loaded back and checked ([`machine::capture::check`]): no private value, no identifier
+//! of a suspect shape ([`machine::validate`]), the same recording as in memory, and a replay that
+//! gives its `snapshot.json`. Only then is it renamed to the output; on any failure it is removed.
 
 use std::{
     fmt, fs, io,
@@ -28,8 +28,9 @@ use std::{
 
 use machine::{
     Bound, Root,
+    capture::{self, CheckError},
     recording::{LoadRecordingError, Recorder, Recording},
-    validate::{self, Finding},
+    validate::Finding,
 };
 use serde::Serialize;
 
@@ -157,17 +158,12 @@ pub fn capture<S: Serialize>(
     fs::write(&snapshot_path, &snapshot).map_err(io_error(&snapshot_path))?;
 
     let loaded = Recording::load(&staging.path).map_err(CaptureError::Load)?;
-    let findings = validate::check(&loaded, &snapshot, &capture.private);
-    if !findings.is_empty() {
-        return Err(CaptureError::Findings(findings));
-    }
-    if loaded != capture.recording {
-        return Err(CaptureError::NotWritten);
-    }
-    let replayed = to_json(&read(&loaded.into_root()))?;
-    if replayed != snapshot {
-        return Err(CaptureError::Replay);
-    }
+    capture::check(loaded, &capture, &snapshot, read).map_err(|error| match error {
+        CheckError::Findings(findings) => CaptureError::Findings(findings),
+        CheckError::NotWritten => CaptureError::NotWritten,
+        CheckError::Replay => CaptureError::Replay,
+        CheckError::Json(source) => CaptureError::Json(source),
+    })?;
     fs::rename(&staging.path, out_dir).map_err(io_error(out_dir))?;
     staging.published = true;
     Ok(())
@@ -179,7 +175,5 @@ pub fn capture<S: Serialize>(
 ///
 /// [`CaptureError::Json`] if it does not serialise.
 pub fn to_json(value: &impl Serialize) -> Result<String, CaptureError> {
-    let mut json = serde_json::to_string_pretty(value).map_err(CaptureError::Json)?;
-    json.push('\n');
-    Ok(json)
+    capture::to_json(value).map_err(CaptureError::Json)
 }

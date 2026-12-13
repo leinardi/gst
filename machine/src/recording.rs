@@ -31,7 +31,7 @@
 
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fs, io,
+    fs, io, mem,
     path::{Path, PathBuf},
 };
 
@@ -39,7 +39,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     redact::{PrivateValues, Redactor},
-    root::{Bound, Failure, Live, Node, Outcome, Root},
+    root::{Bound, Failure, Live, Node, Origin, Outcome, Root},
 };
 
 /// The manifest of a recording, in its directory.
@@ -132,9 +132,24 @@ impl Recording {
             path: manifest_path.clone(),
             source,
         })?;
+        Self::read_from(dir, &text, |file| fs::read(file))
+    }
+
+    /// The recording whose manifest is `manifest` (the bytes of [`MANIFEST`] in `dir`), each
+    /// file it lists read by `read` from its place below `dir` ([`tree_path`]): from disk, or
+    /// from an archive held in memory. It reads nothing else.
+    ///
+    /// # Errors
+    ///
+    /// A [`LoadRecordingError`] when `read` fails or the manifest is invalid.
+    pub fn read_from(
+        dir: &Path,
+        manifest: &[u8],
+        mut read: impl FnMut(&Path) -> io::Result<Vec<u8>>,
+    ) -> Result<Self, LoadRecordingError> {
         let manifest: Manifest =
-            serde_json::from_slice(&text).map_err(|source| LoadRecordingError::Manifest {
-                path: manifest_path,
+            serde_json::from_slice(manifest).map_err(|source| LoadRecordingError::Manifest {
+                path: dir.join(MANIFEST),
                 source,
             })?;
         if manifest.format != FORMAT {
@@ -147,7 +162,7 @@ impl Recording {
         for path in &manifest.files {
             let file = tree_path(dir, path)
                 .ok_or_else(|| LoadRecordingError::Path { path: path.clone() })?;
-            let bytes = fs::read(&file).map_err(|source| LoadRecordingError::Read {
+            let bytes = read(&file).map_err(|source| LoadRecordingError::Read {
                 path: file.clone(),
                 source,
             })?;
@@ -288,6 +303,9 @@ pub fn tree_path(dir: &Path, path: &str) -> Option<PathBuf> {
 pub struct Recorder {
     root: Root,
     kernel: Option<String>,
+    /// Whether what it reads is redacted: not when it reads a recording, which was redacted when
+    /// it was taken.
+    redacts: bool,
 }
 
 /// What [`Recorder::finish`] gives: the redacted recording and the private values redaction
@@ -315,13 +333,29 @@ impl Recorder {
         Self::from_live(Live::new(base.into(), failures))
     }
 
+    /// A recorder that reads through `root`: its live directory, or the recording it replays,
+    /// which is taken as it is, already redacted.
+    #[must_use]
+    pub fn over(root: &Root) -> Self {
+        Self::from_origin(root.origin())
+    }
+
     fn from_live(live: Live) -> Self {
-        let root = Root::recording(live);
+        Self::from_origin(Origin::Live(live))
+    }
+
+    fn from_origin(origin: Origin) -> Self {
+        let redacts = matches!(origin, Origin::Live(_));
+        let root = Root::recording(origin);
         let kernel = root
             .read_text(OSRELEASE, Bound::ATTRIBUTE)
             .ok()
             .map(|text| text.trim().to_owned());
-        Self { root, kernel }
+        Self {
+            root,
+            kernel,
+            redacts,
+        }
     }
 
     /// The recording root. Its clones share the observations.
@@ -330,7 +364,9 @@ impl Recorder {
         &self.root
     }
 
-    /// Redacts what the root observed into a recording. Only files a reader opened are in it.
+    /// Redacts what the root observed into a recording. Only files a reader opened are in it. A
+    /// recorder over a recording keeps its contents as they are: they were redacted when it was
+    /// taken, and its private values are not known.
     #[must_use]
     pub fn finish(self) -> Capture {
         let (observations, flatpak) = self.root.take_observations().unwrap_or_default();
@@ -346,7 +382,11 @@ impl Recorder {
         for (path, outcome) in observations.reads {
             match outcome {
                 Ok(bytes) => {
-                    let redacted = redactor.redact(&path, &bytes);
+                    let redacted = if self.redacts {
+                        redactor.redact(&path, &bytes)
+                    } else {
+                        bytes
+                    };
                     manifest.files.insert(path.clone());
                     contents.insert(path, redacted);
                 }
@@ -386,9 +426,58 @@ impl Recorder {
                 }
             }
         }
+        let mut recording = Recording { manifest, contents };
+        if self.redacts {
+            recording.replace_macs(&mut redactor);
+        }
         Capture {
-            recording: Recording { manifest, contents },
+            recording,
             private: redactor.into_private(),
         }
     }
+}
+
+impl Recording {
+    /// Replaces every MAC address in the paths, the listings, the links and the text files with
+    /// the redactor's placeholder, the same everywhere, so that the recording replays as it read.
+    fn replace_macs(&mut self, redactor: &mut Redactor) {
+        let mut path = |text: String| redactor.replace_macs(&text).unwrap_or(text);
+        let manifest = &mut self.manifest;
+        manifest.files = mem::take(&mut manifest.files)
+            .into_iter()
+            .map(&mut path)
+            .collect();
+        manifest.failed_reads = rekey(mem::take(&mut manifest.failed_reads), &mut path);
+        manifest.listings = mem::take(&mut manifest.listings)
+            .into_iter()
+            .map(|(dir, names)| (path(dir), names.into_iter().map(&mut path).collect()))
+            .collect();
+        manifest.failed_listings = rekey(mem::take(&mut manifest.failed_listings), &mut path);
+        manifest.links = mem::take(&mut manifest.links)
+            .into_iter()
+            .map(|(link, target)| (path(link), path(target)))
+            .collect();
+        manifest.failed_links = rekey(mem::take(&mut manifest.failed_links), &mut path);
+        manifest.exists = rekey(mem::take(&mut manifest.exists), &mut path);
+        self.contents = mem::take(&mut self.contents)
+            .into_iter()
+            .map(|(file, bytes)| {
+                let bytes = match String::from_utf8(bytes) {
+                    Ok(text) => path(text).into_bytes(),
+                    Err(error) => error.into_bytes(),
+                };
+                (path(file), bytes)
+            })
+            .collect();
+    }
+}
+
+/// `map` with each key passed through `key`.
+fn rekey<V>(
+    map: BTreeMap<String, V>,
+    key: &mut impl FnMut(String) -> String,
+) -> BTreeMap<String, V> {
+    map.into_iter()
+        .map(|(name, value)| (key(name), value))
+        .collect()
 }
