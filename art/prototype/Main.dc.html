@@ -1315,6 +1315,7 @@ function verdictView(M, r) {
 }
 
 /* ---------- CPU map ---------- */
+var RANK_NOTE = '★ the best core of its cache group, ● the second best. The numbers are the preference rank, as the system reports it: higher is preferred.';
 var SMALL_MAP = 24; /* the small form of the map, from this many cores up */
 function legendFor(states) { return STATE_ORDER.filter(function (k) { return states.indexOf(k) >= 0; }); }
 function buildMap(M, o) {
@@ -1322,10 +1323,16 @@ function buildMap(M, o) {
   var tile = small ? (two ? 22 : 18) : (o.narrow ? 64 : 76);
   var pkgs = M.topo.pkgs.map(function (p) {
     return { title: p.title, sub: p.sub || '', groups: p.groups.map(function (g) {
+      /* the best and second-best cores of each cache group, by the system's preference rank; ties share the mark, a group of equal cores has none */
+      var rk = g.cores.map(function (c) { return c.rank; }).filter(function (x) { return x != null; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).sort(function (a, b) { return b - a; });
+      var markOf = function (c) { if (!o.showRank || c.rank == null || rk.length < 2) return null; return c.rank === rk[0] ? 'best' : c.rank === rk[1] ? 'second' : null; };
+      var tieOf = function (c) { return g.cores.filter(function (x) { return x !== c && x.rank === c.rank; }).map(function (x) { return x.label; }); };
       return { title: g.title, sub: g.sub, coresStyle: { gridTemplateColumns: 'repeat(auto-fill,minmax(' + tile + 'px,1fr))' }, cores: g.cores.map(function (c) {
         var ct = o.coreTemp ? o.coreTemp(c.idx) : null;
-        return { name: c.label, kind: c.kind || '', hasKind: !!c.kind, rank: o.showRank && c.rank != null ? '★' + c.rank : '', hasRank: !!(o.showRank && c.rank != null),
-          temp: ct == null ? '' : fmtT0(ct), hasTemp: ct != null, tip: c.label + (c.kind ? (c.kind === 'P' ? ', performance core' : ', efficiency core') : '') + (ct != null ? ', ' + fmtT(ct) : '') + (o.showRank && c.rank != null ? ', preference ' + c.rank : ''),
+        var mk = markOf(c), tie = mk ? tieOf(c) : [];
+        return { name: c.label, kind: c.kind || '', hasKind: !!c.kind, rank: o.showRank && c.rank != null ? String(c.rank) : '', hasRank: !!(o.showRank && c.rank != null),
+          mark: mk === 'best' ? '★' : mk === 'second' ? '●' : '', hasMark: !!mk, markCls: 'gs-rmark is-' + (mk || 'none'),
+          temp: ct == null ? '' : fmtT0(ct), hasTemp: ct != null, tip: c.label + (c.kind ? (c.kind === 'P' ? ', performance core' : ', efficiency core') : '') + (ct != null ? ', ' + fmtT(ct) : '') + (o.showRank && c.rank != null ? ', preference rank ' + c.rank + (mk ? ', ' + (mk === 'best' ? 'the best' : 'the second best') + ' in ' + g.title + (tie.length ? ', shared with ' + tie.join(' and ') : '') : '') : ''),
           cells: c.threads.map(function (cpu) {
             var st = o.states ? o.states[cpu] : 'idle', g = gl(STATE_GL[st] || 'none'), v = o.value ? o.value(cpu) : '';
             var lbl = STATE_LABEL[st] || '';
@@ -1557,7 +1564,7 @@ function buildRV(s, M, r, self, where) {
   };
   rv.map = buildMap(M, { states: states, value: valueFn, tip: tipFn, narrow: narrow, legend: legendFor(states), showRank: st.test === 'core' && c.order === 'pref',
     coreTemp: vm === 'temp' && M.perCoreTemp ? function (ci) { return coreTemp(M, ctx, ci); } : null,
-    note: st.test === 'memory' ? 'The memory test uses ' + plural(c.threads, 'thread') + '; its result is not per CPU.' : '' });
+    note: st.test === 'memory' ? 'The memory test uses ' + plural(c.threads, 'thread') + '; its result is not per CPU.' : st.test === 'core' && c.order === 'pref' ? RANK_NOTE : '' });
   var vkeys = (M.mhz ? ['clock'] : []).concat(['temp', 'tests', 'load']), vlabels = { clock: 'Clock', temp: 'Temperature', tests: 'Self-Tests', load: 'Load' };
   rv.valueItems = vkeys.map(function (k2) { return { label: vlabels[k2] }; }); rv.valueSel = Math.max(0, vkeys.indexOf(vm)); rv.onValue = function (i) { if (vkeys[i] === 'temp' && !M.perCoreTemp) { self.toast('No temperature per core on this processor'); return; } self.setState({ cpuValue: vkeys[i] }); };
   rv.mapTitle = st.test === 'memory' ? 'Processor' : 'Logical CPUs';
@@ -2083,7 +2090,7 @@ function buildHardware(s, M, self) {
   o.mitig = 'Mitigated: ' + cpu.mitig[0] + ' · Not affected: ' + cpu.mitig[1] + ' · Vulnerable: ' + cpu.mitig[2];
   o.mitigRows = [['Spectre v1', 'Mitigation: usercopy/swapgs barriers'], ['Spectre v2', 'Mitigation: Retpolines; IBPB conditional'], ['Speculative store bypass', 'Mitigation: disabled via prctl'], ['Meltdown', M.cpu.vendor === 'GenuineIntel' && M.key === 'C' ? 'Mitigation: PTI' : 'Not affected'],
     ['MDS', M.key === 'C' ? 'Vulnerable: clear CPU buffers attempted, no microcode' : 'Not affected']].map(function (x) { return { label: x[0], value: x[1] }; });
-  o.structMap = buildMap(M, { states: null, value: function (cpu2) { return ''; }, showRank: !!cpu.rank, narrow: s.narrow, note: (cpu.rank ? '★ preference rank, as the system reports it. ' : '') + 'Cells are logical CPUs; boxes are cores, grouped by shared cache.' });
+  o.structMap = buildMap(M, { states: null, value: function (cpu2) { return ''; }, showRank: !!cpu.rank, narrow: s.narrow, note: (cpu.rank ? RANK_NOTE + ' ' : '') + 'Cells are logical CPUs; boxes are cores, grouped by shared cache.' });
   var mem = M.mem, filled = mem.slots.filter(function (x) { return !x.empty; });
   o.memRows = [prow('Total', fmtGiB(mem.total)), prow('Available', fmtGiB(mem.free)), prow('Swap', mem.swap ? fmtGiB(mem.swap) : 'None'), prow('Reports memory errors to the system', mem.eccText)];
   o.hasSlots = mem.slots.length > 0; o.noSlots = mem.noSlots || ''; o.hasNoSlots = !!mem.noSlots;

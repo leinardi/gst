@@ -170,7 +170,11 @@ p{margin:0}
 .gs-core-head b{color:var(--window-fg-color);font-weight:700}
 .gs-core-head .gs-ct{margin-inline-start:auto;font-variant-numeric:tabular-nums}
 .gs-kind{font-size:9.5px;font-weight:800;padding:0 4px;border-radius:4px;background:var(--button-bg-color);color:var(--window-fg-color);line-height:14px}
-.gs-rank{font-size:10px;color:var(--accent-color);font-weight:700}
+/* preference rank: the number dimmed; ★ (accent) the best core of its cache group, ● (dimmed) the second best */
+.gs-rank{display:inline-flex;align-items:center;gap:2px;font-size:10px;color:var(--dimmed-fg-color);font-weight:600;font-variant-numeric:tabular-nums}
+.gs-rmark{font-size:10px;line-height:1}
+.gs-rmark.is-best{color:var(--accent-color);font-size:11px}
+.gs-rmark.is-second{color:var(--dimmed-fg-color);font-size:8px}
 .gs-thr{display:flex;align-items:center;gap:4px;height:20px;padding:0 5px;border-radius:4px;font-size:11.5px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;box-sizing:border-box;border:0;font-family:inherit;width:100%;text-align:start;color:inherit;background:none}
 button.gs-thr{cursor:default}
 button.gs-thr:focus-visible{outline:2px solid var(--focus-ring-color);outline-offset:1px}
