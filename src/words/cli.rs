@@ -117,6 +117,10 @@ pub(crate) fn usage() -> String {
                 "history",
                 gettext("List the past runs, or show one as its shared text"),
             ),
+            (
+                "report",
+                gettext("Save a support report, to attach to an issue"),
+            ),
             ("help", gettext("Show this help, or the help of a command")),
         ],
         Some(&gettext(
@@ -262,6 +266,21 @@ pub(crate) fn help(command: Command) -> String {
                 ),
                 ("--host-name", gettext("Include the host name")),
                 ("--json", gettext("The list, or the run’s record, as JSON")),
+            ],
+            None,
+        ),
+        Command::Report => help_text(
+            &["gst report [-o FILE] [--runs]"],
+            &gettext(
+                "Saves a support report to attach to an issue: GST’s version and the test engines found, the hardware without serial numbers, a recording of the sensors and of the hardware files GST reads, and GST’s diagnostic log. Serial numbers, the host name and the names you gave are left out, and every file is checked for private values before it is saved.",
+            ),
+            &options,
+            &[
+                (
+                    "-o, --output FILE",
+                    gettext("Where to save it; by default gst-report-DATE.tar.gz here"),
+                ),
+                ("--runs", gettext("Include the last five runs")),
             ],
             None,
         ),

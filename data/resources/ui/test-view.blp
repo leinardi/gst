@@ -57,6 +57,16 @@ template $StressTestView: Adw.Bin {
                   ]
                 }
 
+                Button {
+                  label: _("Save a Support Report…");
+                  halign: center;
+                  action-name: "win.save-support-report";
+
+                  styles [
+                    "flat",
+                  ]
+                }
+
                 Adw.PreferencesGroup engines_group {
                   title: _("Test Engines");
                 }

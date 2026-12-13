@@ -26,6 +26,7 @@ use crate::{
     application::Application, config, widgets::TestView, words::run::verdict as verdict_words,
 };
 
+mod report;
 mod run;
 
 /// The views, by the names of their pages, in the order of the switcher and of Alt+1 to Alt+4.
@@ -113,6 +114,9 @@ mod imp {
             });
             klass.install_action("win.derived-power", None, |window, _, _| {
                 window.open_derived_power();
+            });
+            klass.install_action("win.save-support-report", None, |window, _, _| {
+                window.ask_support_report();
             });
             klass.install_action(
                 "win.show-view",
@@ -704,9 +708,22 @@ impl Window {
     /// its record is not saved").
     pub(crate) fn alert_start_failed(&self, body: &str) {
         let alert = adw::AlertDialog::new(Some(&verdict_words::start_failed_heading()), Some(body));
+        alert.add_response("report", &crate::words::report::action());
         alert.add_response("close", &verdict_words::start_failed_close());
         alert.set_default_response(Some("close"));
         alert.set_close_response("close");
+        alert.connect_response(
+            None,
+            clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |_, response| {
+                    if response == "report" {
+                        window.ask_support_report();
+                    }
+                }
+            ),
+        );
         alert.present(Some(self));
     }
 

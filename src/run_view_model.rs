@@ -80,6 +80,8 @@ pub(crate) struct VerdictCard {
     pub(crate) sentence: String,
     /// The dimmed note.
     pub(crate) note: String,
+    /// Whether the card offers "Save a Support Report…": an aborted run's does.
+    pub(crate) report: bool,
 }
 
 /// One pill of the steps strip (ui.md 1769 to 1792).
@@ -250,6 +252,7 @@ pub(crate) fn verdict_card(
         title: verdict::title(&outcome.verdict),
         sentence: verdict::sentence(outcome, &facts),
         note: verdict::note(&outcome.verdict, tally.memory > 0),
+        report: matches!(outcome.verdict, Verdict::Aborted(_)),
     })
 }
 

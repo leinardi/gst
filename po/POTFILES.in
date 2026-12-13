@@ -44,6 +44,7 @@ src/words/history.rs
 src/words/interrupted.rs
 src/words/kinds.rs
 src/words/preferences.rs
+src/words/report.rs
 src/words/run/cards.rs
 src/words/run/cooling.rs
 src/words/run/errors.rs

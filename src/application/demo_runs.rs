@@ -296,7 +296,7 @@ impl Application {
                 Case::HiddenFan => {
                     self.edit_sensor_settings(|settings| settings.hide(&cases.hidden));
                 }
-                Case::Plain | Case::MemoryErrors => {}
+                Case::Plain | Case::MemoryErrors | Case::StartFailed => {}
             }
         }
         if current == Case::HiddenFan || wanted == Case::HiddenFan {
@@ -333,6 +333,19 @@ impl Application {
         }
         if let Some(window) = self.active_window().and_downcast::<Window>() {
             demo::pages::open(self, &window, args.view, args.dialog);
+        }
+    }
+
+    /// The case `Case::StartFailed`: an installed engine failed to launch, as the session tells
+    /// it (`StartError::Start`), so every window shows the alert "The test could not be
+    /// started".
+    pub(crate) fn demo_start_failed(&self) {
+        let reason = std::io::Error::from(std::io::ErrorKind::PermissionDenied).to_string();
+        let body = crate::words::run::verdict::start_failed_body(None, &reason);
+        for window in self.windows() {
+            if let Some(window) = window.downcast_ref::<Window>() {
+                window.alert_start_failed(&body);
+            }
         }
     }
 
@@ -383,6 +396,14 @@ impl Application {
                     window.test_view().open_sequence(target);
                 }
             }
+        }
+        if self
+            .imp()
+            .demo
+            .get()
+            .is_some_and(|demo| demo.applied_case.get() == Case::StartFailed)
+        {
+            self.demo_start_failed();
         }
     }
 

@@ -54,6 +54,9 @@ use engine::session::StopRequest;
 /// The version of a build the release workflow has not versioned yet.
 const UNRELEASED_VERSION: &str = "0.0.0";
 
+/// The issue tracker, About's "Support Questions" too (ui.md, "Support report").
+const ISSUES: &str = "https://github.com/leinardi/gst/issues";
+
 /// The demo mode, when the application runs in it.
 #[derive(Debug)]
 pub(crate) struct DemoMode {
@@ -682,6 +685,25 @@ impl Application {
             None,
         );
         dialog.set_translator_credits(&about_words::translator_credits());
+        // Troubleshooting (ui.md, "Support report"): questions go to the issue tracker too, and
+        // the debugging information is the summary at the top of a support report's README,
+        // read off the main thread.
+        dialog.set_support_url(ISSUES);
+        dialog.set_debug_info_filename("gst-debug-info.txt");
+        let libexec = self.paths().libexec.clone();
+        glib::spawn_future_local(clone!(
+            #[weak]
+            dialog,
+            async move {
+                let read =
+                    gio::spawn_blocking(move || crate::report::summary_of_this_machine(&libexec));
+                if let Ok(summary) = read.await {
+                    dialog.set_debug_info(&summary);
+                } else {
+                    tracing::error!("Reading the debugging information panicked");
+                }
+            }
+        ));
         dialog.present(self.active_window().as_ref());
     }
 

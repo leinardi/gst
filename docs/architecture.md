@@ -105,6 +105,7 @@ is as good as a live one. That is the seam for tests and for the demo mode.
 | `derived` | `sensors`, `power` | What derived power is on the machine (`offer`), the one rule for the processor's power channel (`eligible_power`), and the product of the user's pair (`value`) |
 | `memory` | `/proc/meminfo`, `/proc/pressure`, the udev database, SPD EEPROM files | Totals, swap, pressure; one entry per slot; what a module declares about itself |
 | `spd` | bytes from `memory` | Decoder for DDR4 and DDR5 SPD, XMP and EXPO; pure functions over a byte slice |
+| `capture` | the snapshot's files and a fixed list of places | The support report's recording: a snapshot read through `Recorder` with every hwmon device, `/proc/modules`, the devices behind the sensors and the SPD, `/sys/class/power_supply` and `/sys/class/thermal` (a power supply's `serial_number` is never read), redacted by `Redactor`; the capture tool's checks (`check`): the recording written back replays to the snapshot and passes `validate` |
 | `system` | `/sys/class/dmi/id`, `os-release`, `/proc/version`, `/sys` | Vendor, product, board, firmware, kernel, distribution; graphics cards and drives by name. In a Flatpak the distribution is read from `/run/host/os-release`, since `/etc/os-release` is the runtime's |
 
 What the research settled for this crate:
@@ -1527,10 +1528,53 @@ input that can be wrong.
   it. The layer is strict besides: it keeps an event only in the macro's shape (a name as a string,
   every other field a value of `log::Safe`), and drops whole an event with a message, a second
   name, or a number, a boolean or an error written by hand. They log at the debug level, so
-  standard error is unchanged unless `RUST_LOG` asks for them.
+  standard error is unchanged unless `RUST_LOG` asks for them. A sensor identity a diagnostic
+  carries is registered when it is formatted (`log::sensor_of`), so the report's `log.txt` writes
+  it replaced as in the rest of the report.
 - What reaches the user: a toast for something that happened, a banner for a condition that lasts, a
   dialog when a decision is needed, a status page when a view has nothing to show and can say why.
 - A problem with an engine is a result of the run (Aborted, with the reason), not an error dialog.
+
+### The support report
+
+"Save a Support Report…" (ui.md, "Support report") and `gst report [-o FILE] [--runs]` make one
+archive, `gst-report-<date>.tar.gz` (`src/report.rs`, `report::build`, off the main thread),
+whose files are in English for whoever reads the issue. Its top directory is
+`gst-report-<date>/`, its files mode 0644 and dated at the moment it was made:
+
+- `README.txt` first: the summary (GST's version and build, the Flatpak runtime and Flatpak's
+  version from `/.flatpak-info`, the architecture, the kernel, the engines and their versions;
+  the top of it is About's debugging information), the moment it was made, the files, how many
+  values of each kind were removed, and the rules below.
+- `hardware.txt` (`cli::hardware::text`, serial numbers hidden, default sensor settings so no
+  name of the user's) and `hardware.json` (`{"format": 1, "snapshot": …}`), sensor identities
+  replaced.
+- `recording/`: the recording of `machine::capture`, which passes the capture tool's checks
+  before anything else is made. Besides the snapshot's redaction, a HID device's `HID_UNIQ` (a
+  USB serial number or a Bluetooth address) is replaced, and every MAC address, wherever it is (a
+  Bluetooth device's battery is `hid-<MAC>-battery` in paths, listings, links and files), becomes
+  `REDACTED-MAC-<n>`, the same everywhere, so the recording still replays.
+- `log.txt`: the diagnostic ring (`src/log.rs`), the home directory written `~`.
+- With "Include the Last Five Runs" (`--runs`): `runs/run-<n>/run.json` and `samples.csv` for
+  the five newest runs that are not live, newest first. A run is never copied: it is read field
+  by field into `report::RunExtract` (`src/report/extract.rs`), an allowlist of kinds, numbers,
+  enums, versions and times: the setup, the verdict and the reason as an enum, the durations and
+  counts, each error as its kind, CPU, core, size, instruction set, round, moment and signal
+  (never an engine's output), each event as its kind and moment, the samples as numbers, the
+  snapshot through `Snapshot`'s `Deserialize` and `Serialize` (left out unless it passes
+  `validate::check_snapshot`). A title the user wrote becomes "Sequence 1", "Sequence 2"… by first
+  appearance; sensor names are left out. `private.json` is never included, but its host name and
+  serial numbers join the private values.
+
+Sensor identities are replaced the same way in every file (`report::Remap`): the driver stays,
+the device becomes `device-<n>` and the channel a `temp1`-style name by first appearance; the
+mapping is not included. Before the archive is written, every file is scanned for every private
+value GST knows: those `Redactor` collected, the host name, and those of each run included. A
+host name that is `localhost` or the distribution's ID identifies no one and is not among them,
+even where `Redactor` took it. A hit refuses the
+report and logs the file, never the value; so does a capture that fails its checks, which logs
+each place and the kind found there. A report above 20 MiB compressed is refused too. The archive
+is `tar` and `flate2` with its pure Rust backend (`miniz_oxide`), deterministic for one moment.
 
 ## Sandbox, modules and architectures
 
@@ -1626,6 +1670,13 @@ a stable build, `gst-devel/` for Devel.
   the run's shared text (`words::share::text` of `run_view_model::share::shared`), and with
   `--json` its export (`record::export`) under the same privacy. It only reads the records:
   "Keep Runs" is the window's.
+- `gst report [-o FILE] [--runs]` saves the support report (see
+  [The support report](#the-support-report)) as `FILE`, or `gst-report-<date>.tar.gz` in the
+  current directory (in the Flatpak, in the application's data directory,
+  `~/.var/app/<id>/data`: the sandbox writes nowhere else the host sees), with the last five runs
+  when `--runs` is given, and prints where. A report
+  that would hold a private value, fails its checks or is too large is an error (status 1), and
+  nothing is written.
 
 Exit statuses: 0 success or passed, 1 error, 2 failed, 3 another verdict (or none), 4 refused, 5
 the record not saved, 64 a usage error. `gst harness run` shares 0 to 5, a refusal of the lock
@@ -1806,7 +1857,9 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   slower than the save bound that the reseed waits for, and the freeze. A third injects eight
   wrong words into the memory run of state 6 on A: one row with its bit histogram, the rows closed
   at first, the eight newest events and "Show All {n} Events"; with `GST_CHECK_SHOTS` it saves the
-  shot `memory-error-a`.
+  shot `memory-error-a`. Another opens the alert of `start-failed` on A, takes its response "Save
+  a Support Report…" to the report's dialog (its body, its responses, the switch off), and checks
+  that the primary menu's item and the window action open the same dialog.
 - **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
@@ -1815,7 +1868,9 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   that two shots of one state and machine are distinct. A scenario can also be a case of the
   state's run (`demo::Case`), which the capture asks for through the action `demo-case`, not in
   the menu: `memory-error` plays state 8 on A as a Memory run with six wrong words scripted into
-  it, its row open and its bit histogram in view. Each entry makes four shots a machine, wide
+  it, its row open and its bit histogram in view; `start-failed` shows over state 2 on A the alert
+  "The test could not be started", its body a permission refused, with its response "Save a
+  Support Report…". Each entry makes four shots a machine, wide
   and narrow, light and dark, saved as `<state>-<machine>-<width>-<style>.png` or
   `<state>-<scenario>-<machine>-<width>-<style>.png`, the state's number in the review control's
   list on two digits. In a capture the scripted run's clock stands still at the state's moment, so
@@ -1949,3 +2004,12 @@ Left open on purpose, each settled by the first task that needs it:
   other engines or keep its record where History does not look. The commands set the locale with
   the application's one `unsafe` item, `set_locale`, decided with the user on 2026-12-12: the
   first thing `main` does for a command, while the process has one thread.
+- **The support report** (M6b). The archive is `.tar.gz`, written by `tar` and `flate2` with the
+  pure Rust backend, so no C library joins the build. libadwaita 1.9's About dialog has no place
+  for a link on its "Troubleshooting" page, so "Save a Support Report…" is an item of the primary
+  menu, and About's "Troubleshooting" shows the summary and links to the issue tracker. The
+  report's files are in English, for whoever reads the issue, while the dialog and `gst report`
+  speak the user's language. A host name that is `localhost` or the distribution's ID is not a
+  private value: it would refuse every report of a machine left at its default. A Recorder over a
+  recording replayed (the demo's machines) keeps that recording as it is, already redacted.
+  "Save a Support Report…" is on the card of every aborted run, whatever the reason.

@@ -20,11 +20,12 @@
 //! fixed name and fields of the types that implement [`Safe`]: counts, durations, versions, sensor
 //! identities and enums. A path, a title or a message has no such impl, so a field of one does not
 //! compile. Nothing else writes the target (the `diagnostics` meta-test), and an event of it that
-//! does not have the macro's shape is dropped whole. The report's `log.txt` and About's summary read only this ring, formatted when read
-//! ([`text`]).
+//! does not have the macro's shape is dropped whole. The support report's `log.txt` reads only
+//! this ring, formatted when read ([`Ring::text_with`]), with its sensor identities replaced
+//! ([`sensor_of`]).
 
 use std::{
-    collections::VecDeque,
+    collections::{BTreeMap, VecDeque},
     fmt::{self, Write as _},
     io,
     sync::{Arc, LazyLock, Mutex, PoisonError},
@@ -116,12 +117,30 @@ impl Safe for Duration {
     }
 }
 
-/// A sensor's identity: its driver, its device and its channel, read from sysfs.
+/// A sensor's identity: its driver, its device and its channel, read from sysfs. The text it is
+/// shown as is kept with it ([`sensor_of`]), so that the report can replace it.
 impl sealed::Sealed for SensorId {}
 impl Safe for SensorId {
     fn shown(&self) -> Shown {
-        Shown(format!("{}/{}/{}", self.driver, self.device, self.channel))
+        let text = format!("{}/{}/{}", self.driver, self.device, self.channel);
+        let mut shown = SENSORS.lock().unwrap_or_else(PoisonError::into_inner);
+        if shown.len() < CAPACITY || shown.contains_key(&text) {
+            shown.insert(text.clone(), self.clone());
+        }
+        Shown(text)
     }
+}
+
+/// The sensor identities diagnostics named, by the text they were shown as: at most [`CAPACITY`].
+static SENSORS: LazyLock<Mutex<BTreeMap<String, SensorId>>> = LazyLock::new(Mutex::default);
+
+/// The sensor identity a diagnostic's field `value` shows, if it shows one.
+pub(crate) fn sensor_of(value: &str) -> Option<SensorId> {
+    SENSORS
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get(value)
+        .cloned()
 }
 
 /// GST's own version, the only one a diagnostic names.
@@ -267,7 +286,8 @@ pub(crate) struct Ring {
 }
 
 impl Ring {
-    fn new() -> Self {
+    /// An empty ring, whose clock starts now.
+    pub(crate) fn new() -> Self {
         Self {
             clock: SystemClock::new(),
             entries: Mutex::new(VecDeque::with_capacity(CAPACITY)),
@@ -282,16 +302,30 @@ impl Ring {
         entries.push_back(entry);
     }
 
+    /// Adds a diagnostic of `name` with `fields` as they are written, for the tests of what
+    /// reads the ring.
+    #[cfg(test)]
+    pub(crate) fn push_line(&self, name: &str, fields: &[(&'static str, &str)]) {
+        self.push(Entry {
+            at: Duration::ZERO,
+            name: name.to_owned(),
+            fields: fields
+                .iter()
+                .map(|(field, value)| (*field, (*value).to_owned()))
+                .collect(),
+        });
+    }
+
     /// The diagnostics, oldest first, a line each: the seconds since the start, the name and the
     /// fields.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the report and About read the ring from M6b's task 6 on"
-        )
-    )]
-    fn text(&self) -> String {
+    #[cfg(test)]
+    pub(crate) fn text(&self) -> String {
+        self.text_with(|_| None)
+    }
+
+    /// The diagnostics as `Ring::text` gives them, each field's value replaced by what
+    /// `replace` gives for it, if anything.
+    pub(crate) fn text_with(&self, mut replace: impl FnMut(&str) -> Option<String>) -> String {
         let entries = self.entries.lock().unwrap_or_else(PoisonError::into_inner);
         let mut text = String::new();
         for entry in entries.iter() {
@@ -303,6 +337,7 @@ impl Ring {
                 entry.name
             );
             for (field, value) in &entry.fields {
+                let value = replace(value).unwrap_or_else(|| value.clone());
                 let _infallible = write!(text, " {field}={value}");
             }
             text.push('\n');
@@ -314,13 +349,9 @@ impl Ring {
 /// The ring of this process.
 static RING: LazyLock<Arc<Ring>> = LazyLock::new(|| Arc::new(Ring::new()));
 
-/// The diagnostics this process kept, oldest first, a line each.
-#[expect(
-    dead_code,
-    reason = "the report and About read the ring from M6b's task 6 on"
-)]
-pub(crate) fn text() -> String {
-    RING.text()
+/// The ring of this process, which the support report reads.
+pub(crate) fn ring() -> Arc<Ring> {
+    Arc::clone(&RING)
 }
 
 /// Whether `metadata` is of a diagnostic event: the filter of the [`DiagnosticLayer`].
@@ -335,11 +366,14 @@ pub(crate) struct DiagnosticLayer {
 }
 
 impl DiagnosticLayer {
-    /// The layer of this process's ring, which [`text`] reads.
+    /// The layer of this process's ring, which [`ring`] gives.
     pub(crate) fn new() -> Self {
-        Self {
-            ring: Arc::clone(&RING),
-        }
+        Self::with_ring(Arc::clone(&RING))
+    }
+
+    /// A layer that fills `ring`.
+    pub(crate) const fn with_ring(ring: Arc<Ring>) -> Self {
+        Self { ring }
     }
 }
 

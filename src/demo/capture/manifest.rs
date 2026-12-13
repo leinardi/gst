@@ -55,6 +55,10 @@ pub(crate) const FANS: &str = "fans";
 /// The scenario of Preferences on its Data page.
 pub(crate) const DATA: &str = "data";
 
+/// The scenario of the alert "The test could not be started" over state 2 (`Case::StartFailed`):
+/// an installed engine that failed to launch, and the response "Save a Support Report…".
+pub(crate) const START_FAILED: &str = Case::StartFailed.id();
+
 /// One state of the manifest and the machines it is captured on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Entry {
@@ -100,6 +104,14 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::IDLE,
         machines: &Machine::ALL,
         scenario: None,
+        view: View::Test,
+        dialog: None,
+    },
+    // The support report (M6b, task 6): the alert of an engine that could not start, on A.
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(START_FAILED),
         view: View::Test,
         dialog: None,
     },

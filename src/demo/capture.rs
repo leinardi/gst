@@ -242,6 +242,27 @@ fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
     }
 }
 
+/// Whether `window` shows the alert of the scenario `start-failed`, with its response "Save a
+/// Support Report…". Applying the case shows it; a shot after the first, whose set-up closed it,
+/// asks for it again, once.
+fn start_failed_ready(app: &Application, window: &Window, requested: &Cell<bool>) -> Readiness {
+    let heading = crate::words::run::verdict::start_failed_heading();
+    let shown = window
+        .visible_dialog()
+        .and_downcast::<adw::AlertDialog>()
+        .is_some_and(|alert| {
+            alert.heading().as_deref() == Some(heading.as_str()) && alert.has_response("report")
+        });
+    if !shown && !window.dialog_open() && !requested.get() {
+        requested.set(true);
+        app.demo_start_failed();
+    }
+    check(
+        shown,
+        "the alert of a start that failed is shown, with its support report",
+    )
+}
+
 /// Whether `window` shows `shot` completely. Every shot checks first that the demo shows its
 /// machine and state, so that none can pass on another; the conditions of the state follow.
 fn ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>) -> Readiness {
@@ -283,6 +304,9 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Cell<bool>)
     )?;
     if shot.milestone() == Milestone::M6a {
         return page_ready(shot, app, window, requested);
+    }
+    if shot.case() == Case::StartFailed {
+        return start_failed_ready(app, window, requested);
     }
     check(!window.dialog_open(), "no dialog is open")?;
     if shot.state.milestone() == Milestone::M4b && shot.state.setup_kind_on(shot.machine).is_none()

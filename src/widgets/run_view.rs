@@ -89,6 +89,8 @@ mod imp {
         #[template_child]
         pub run_again_button: TemplateChild<gtk::Button>,
         #[template_child]
+        pub report_button: TemplateChild<gtk::Button>,
+        #[template_child]
         pub share_button: TemplateChild<gtk::Button>,
         #[template_child]
         pub steps: TemplateChild<adw::WrapBox>,
@@ -272,6 +274,7 @@ impl RunView {
             imp.note.set_label(&card.note);
             imp.saved.set_label(saved.as_deref().unwrap_or_default());
             imp.saved.set_visible(saved.is_some());
+            imp.report_button.set_visible(card.report);
         }
         imp.verdict.replace(next);
     }

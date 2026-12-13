@@ -886,15 +886,19 @@ pub(crate) enum Case {
     DerivedPower,
     /// A with "CPU Fan" hidden and "Show Hidden Sensors" on.
     HiddenFan,
+    /// The state, then an installed engine that fails to launch: the alert "The test could not be
+    /// started" with its response "Save a Support Report…" (ui.md, "Support report").
+    StartFailed,
 }
 
 impl Case {
     /// Every case.
-    pub(crate) const ALL: [Self; 4] = [
+    pub(crate) const ALL: [Self; 5] = [
         Self::Plain,
         Self::MemoryErrors,
         Self::DerivedPower,
         Self::HiddenFan,
+        Self::StartFailed,
     ];
 
     /// Its value in the action's target and the shot's scenario.
@@ -904,6 +908,7 @@ impl Case {
             Self::MemoryErrors => "memory-error",
             Self::DerivedPower => "derived",
             Self::HiddenFan => "hidden",
+            Self::StartFailed => "start-failed",
         }
     }
 

@@ -14,13 +14,14 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The command line for users, in every build (docs/architecture.md, "The command line"): `gst
-//! run`, `gst sensors`, `gst hardware`, `gst history` and `gst help`, dispatched by `main`
+//! run`, `gst sensors`, `gst hardware`, `gst history`, `gst report` and `gst help`, dispatched by `main`
 //! before the harness, the demo and GTK. Its words are translated (`words::cli`); what it prints
 //! as JSON is not.
 
 pub(crate) mod hardware;
 pub(crate) mod history;
 pub(crate) mod printer;
+pub(crate) mod report;
 pub(crate) mod run;
 pub(crate) mod run_args;
 pub(crate) mod sensors;
@@ -66,17 +67,20 @@ pub(crate) enum Command {
     Hardware,
     /// `gst history`.
     History,
+    /// `gst report`.
+    Report,
     /// `gst help`.
     Help,
 }
 
 impl Command {
     /// Every command, in the order the usage lists them.
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Run,
         Self::Sensors,
         Self::Hardware,
         Self::History,
+        Self::Report,
         Self::Help,
     ];
 
@@ -87,6 +91,7 @@ impl Command {
             Self::Sensors => "sensors",
             Self::Hardware => "hardware",
             Self::History => "history",
+            Self::Report => "report",
             Self::Help => "help",
         }
     }
@@ -119,6 +124,7 @@ pub(crate) fn run(command: Command, args: &[String]) -> u8 {
         Command::Sensors => sensors::run(args),
         Command::Hardware => hardware::run(args),
         Command::History => history::run(args),
+        Command::Report => report::run(args),
         Command::Help => match args {
             [] => print(&words::usage()),
             [name] => match Command::of(name) {

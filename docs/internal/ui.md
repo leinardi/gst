@@ -306,10 +306,12 @@ The main page has an AdwHeaderBar with three parts. (Main 2391-2407)
 - **End side**: a GtkMenuButton, the primary menu, with the icon open-menu and the tooltip "Main
   Menu". Its menu has three sections:
   1. "Copy Hardware Information" (Shift+Ctrl+C).
-  2. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "About GST".
+  2. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "Save a Support Report…", "About
+     GST".
   3. "Quit" (Ctrl+Q).
 
-"Preferences", "Keyboard Shortcuts" and "About GST" open their dialogs. "Copy Hardware Information"
+"Preferences", "Keyboard Shortcuts" and "About GST" open their dialogs, "Save a Support Report…"
+the dialog of "Support report". "Copy Hardware Information"
 does the same as the "Copy as Text" button. "Quit" follows the rules in "Closing the window and
 quitting".
 
@@ -615,6 +617,43 @@ The toasts of the application, verbatim:
 
 The helper that copies text has a fallback toast "Copied to clipboard"; every call gives its own
 text, so it is never shown. (Main 2186)
+
+### Support report
+
+Settled in M6b. A support report is one archive, `gst-report-<date>.tar.gz`, made to be attached to
+an issue (architecture.md, "The support report"). Five places offer it, each with the words "Save a
+Support Report…" and the window action `win.save-support-report`: the primary menu, a flat button
+on the Sensors view's empty state, one under "No Test Engines Installed", one on the verdict card of
+an aborted run, and the response of the alert "The test could not be started".
+
+libadwaita 1.9's About dialog keeps its links on the main page and has only the debugging
+information on its "Troubleshooting" page, with no place for a link of the application's, so the
+link the plan put there is the primary menu's item instead. The About dialog's "Troubleshooting"
+page shows the top of the report's README (GST's version and build, the Flatpak runtime, the
+architecture, the kernel and the engines found), saved as `gst-debug-info.txt`, and its support
+link opens the issue tracker.
+
+Every place opens the same AdwAlertDialog:
+
+- Heading "Save a Support Report?"; body "A support report helps find the cause of a problem:
+  attach it to an issue. It holds GST’s version and the test engines found, the hardware without
+  serial numbers, a recording of the sensors and of the hardware files GST reads, and GST’s
+  diagnostic log. Serial numbers, the host name and the names you gave are left out, and every
+  file is checked for private values before it is saved."
+- Under it a boxed list with one switch row, off at every opening: "Include the Last Five Runs",
+  subtitle "Their settings, verdicts, errors and sensor values, without the engines’ output".
+- Responses "Cancel" and "Save…" (suggested, the default). "Save…" opens the file chooser with
+  the name `gst-report-<date>.tar.gz` and the filter "Support reports"; the report is made off the
+  main thread once a file is chosen.
+- Toasts: "Support report saved as {name}"; "The support report was not saved: it would have held
+  a private value" when a check refuses it; "The support report was not saved: it is larger than
+  20 MiB"; "The support report could not be saved" when writing fails. Dismissing the chooser says
+  nothing.
+
+In the demo the report is that of the machine shown, its recording replayed, without a host name.
+The demo's scenario `start-failed` (a case of state 2, on A) shows the alert "The test could not
+be started" with its body for a permission refused, so the shot and `make demo-check` can see its
+response "Save a Support Report…".
 
 ### Keyboard
 
@@ -1066,7 +1105,8 @@ groups "Tests" and "Sequences" are replaced by a compact AdwStatusPage: icon `ap
 title "No Test Engines Installed", description "GST runs its tests with separate engine programs,
 and none of them was found in {directory}. The GST Flatpak from Flathub includes them all. Sensors
 and Hardware work without them." Under it a pill button in the suggested style, "Check Again", looks
-for the engines again (the machine's snapshot is kept), and a group "Test Engines" lists one row per
+for the engines again (the machine's snapshot is kept), with a flat "Save a Support Report…" under
+it (the dialog of "Support report"), and a group "Test Engines" lists one row per
 engine with the icon `action-unavailable`, the engine's name as title and "Not installed · runs
 {tests}" as subtitle: "Mlucas" (All Cores, Core by Core, Cooling, Processor and Memory),
 "OpenDCDiag" (Processor Diagnostic; only on x86-64, the one architecture it is built for) and "GST
@@ -1822,6 +1862,8 @@ Buttons:
   the result:" and the list of warnings, responses "Cancel" and "Start Anyway". If a test is running
   it only shows the toast "A test is already running".
 - "Share…": always; opens the share dialog for this run.
+- "Save a Support Report…" (flat, on a line of its own under the row): only when the run was
+  aborted; opens the dialog of "Support report".
 
 (Main 2241-2261)
 
@@ -1834,8 +1876,9 @@ Settled in M4b, from the ends `engine::session` returns (architecture.md, "A run
   ending".
 - Any other failure to start (an unwritable runtime directory, the record, an engine): an alert
   with the heading "The test could not be started", the reason as its body, and the response
-  "Close". When a later step of a sequence cannot start, the body names it: "Step {i} of {n},
-  {test title}, could not be started: {reason}".
+  "Close", then "Save a Support Report…", which opens the dialog of "Support report". When a later
+  step of a sequence cannot start, the body names it: "Step {i} of {n}, {test title}, could not be
+  started: {reason}".
 - On the verdict card, a record not saved in time: "The record was not saved within {bound}" (it
   may still be published); a record that could not be saved: "The record could not be saved:
   {reason}".
@@ -2633,7 +2676,8 @@ Until the machine is read and the first sample of its sensors has come, the view
 When the machine has no sensor at all (machine E), an AdwStatusPage in its compact form is shown
 first: icon gst-thermometer (a thermometer), title "No Sensors on This Machine", description "The
 system exposes no temperature, fan, voltage or power sensor here, which is usual in a virtual
-machine. Tests still run, and still check every result." The Processor card still follows it. The
+machine. Tests still run, and still check every result." Its child is a flat button, "Save a Support
+Report…", which opens the dialog of "Support report". The Processor card still follows it. The
 two header bar buttons, the captions, the pin hint and the groups are absent.
 
 (Main 77-79, 2399)

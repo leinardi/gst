@@ -219,8 +219,10 @@ template $StressRunView: Adw.Bin {
           ]
         }
 
-        Box {
-          spacing: 10;
+        // Wraps in a narrow window, where the three pills do not fit one line.
+        Adw.WrapBox {
+          child-spacing: 10;
+          line-spacing: 6;
           margin-top: 6;
 
           Button done_button {
@@ -250,6 +252,19 @@ template $StressRunView: Adw.Bin {
               "pill",
             ]
           }
+        }
+
+        // Only on an aborted run's card (ui.md, "Support report"), on its own line so that the
+        // row of pills still fits a narrow window.
+        Button report_button {
+          label: _("Save a Support Report…");
+          action-name: "win.save-support-report";
+          halign: start;
+          visible: false;
+
+          styles [
+            "flat",
+          ]
         }
       }
     }

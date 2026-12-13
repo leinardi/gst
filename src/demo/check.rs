@@ -145,8 +145,82 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     the_sensors_view_pins_hides_renames_and_resets(&app, &window);
     the_hardware_view_copies_its_text(&app, &window);
     the_shortcuts_act_and_none_while_a_dialog_is_open(&app, &window);
+    a_start_that_failed_offers_the_support_report(&app, &window);
     preferences_apply_at_once(&app, &window);
     window.destroy();
+}
+
+/// The scenario `start-failed` on A: the alert "The test could not be started" offers "Save a
+/// Support Report…", which opens the report's dialog with its contents and the switch "Include
+/// the Last Five Runs"; the primary menu offers it too.
+fn a_start_that_failed_offers_the_support_report(app: &Application, window: &Window) {
+    window.close_dialog();
+    app.activate_action("demo-machine", Some(&"a".to_variant()));
+    app.activate_action("demo-state", Some(&State::IDLE.number().to_variant()));
+    app.activate_action("demo-case", Some(&"start-failed".to_variant()));
+    let alert_of = |heading: String| {
+        move || {
+            window
+                .visible_dialog()
+                .and_downcast::<adw::AlertDialog>()
+                .filter(|alert| alert.heading().as_deref() == Some(heading.as_str()))
+        }
+    };
+    let failed = alert_of(crate::words::run::verdict::start_failed_heading());
+    until(
+        Duration::from_secs(30),
+        "the alert of a start that failed",
+        || failed().is_some(),
+    );
+    let alert = failed().expect("the alert");
+    assert!(alert.has_response("report") && alert.has_response("close"));
+    alert.emit_by_name::<()>("response", &[&"report"]);
+    let report = alert_of(crate::words::report::heading());
+    until(
+        Duration::from_secs(10),
+        "the dialog of the support report",
+        || report().is_some(),
+    );
+    let dialog = report().expect("the report's dialog");
+    assert_eq!(dialog.body(), crate::words::report::body());
+    assert!(dialog.has_response("save") && dialog.has_response("cancel"));
+    let switch = dialog
+        .extra_child()
+        .and_then(|list| list.first_child())
+        .and_downcast::<adw::SwitchRow>()
+        .expect("the switch of the last runs");
+    assert_eq!(switch.title(), crate::words::report::include_runs());
+    assert!(
+        !switch.is_active(),
+        "the runs are left out unless the user includes them"
+    );
+    // A response emitted by hand does not close its dialog, as a click does.
+    dialog.close();
+    alert.close();
+    until(Duration::from_secs(10), "the dialogs closed", || {
+        !window.dialog_open()
+    });
+    // The primary menu offers it too.
+    let menu = window.primary_menu();
+    let offered = (0..menu.n_items()).any(|section| {
+        menu.item_link(section, gio::MENU_LINK_SECTION)
+            .is_some_and(|items| {
+                (0..items.n_items()).any(|item| {
+                    items
+                        .item_attribute_value(item, "action", Some(glib::VariantTy::STRING))
+                        .and_then(|action| action.get::<String>())
+                        .as_deref()
+                        == Some("win.save-support-report")
+                })
+            })
+    });
+    assert!(offered, "the primary menu has “Save a Support Report…”");
+    WidgetExt::activate_action(window, "win.save-support-report", None).expect("the action");
+    until(Duration::from_secs(10), "the dialog from the menu", || {
+        report().is_some()
+    });
+    window.close_dialog();
+    app.activate_action("demo-case", Some(&"".to_variant()));
 }
 
 /// Every shortcut of ui.md's table on its action; with a dialog open none acts but Ctrl+. (rule
