@@ -212,6 +212,7 @@ button.gs-thr:focus-visible{outline:2px solid var(--focus-ring-color);outline-of
 .gs-gnote{font-size:12px;fill:var(--dimmed-fg-color);font-family:var(--font-sans);text-anchor:middle}
 .gs-gl{fill:none;stroke-width:1.75;stroke-linejoin:round;stroke-linecap:round}
 .gs-gl.is-dash{stroke-dasharray:4 3;stroke-width:1.25}
+/* every data line is the accent colour; a second line in a panel differs by style (dashed), the efficiency cores of a hybrid processor by purple */
 .c0{stroke:var(--accent-color)}
 .c1{stroke:var(--orange-4)}
 .c2{stroke:var(--purple-3)}

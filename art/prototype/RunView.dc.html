@@ -59,6 +59,7 @@ body{margin:0}
           <sc-if value="{{rv.verdict.inTest}}" hint-placeholder-val="{{ true }}"><x-import component-from-global-scope="Adw.Button" label="Done" shape="pill" variant="suggested" on-click="{{rv.verdict.onDone}}"></x-import></sc-if>
           <x-import component-from-global-scope="Adw.Button" label="Run Again" shape="pill" on-click="{{rv.verdict.onAgain}}"></x-import>
           <x-import component-from-global-scope="Adw.Button" label="Share…" shape="pill" on-click="{{rv.verdict.onExport}}"></x-import>
+          <sc-if value="{{rv.verdict.canReport}}" hint-placeholder-val="{{ false }}"><x-import component-from-global-scope="Adw.Button" label="Save Support Report…" shape="pill" on-click="{{rv.verdict.onReport}}"></x-import></sc-if>
         </div>
       </div>
     </section>

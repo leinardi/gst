@@ -35,7 +35,8 @@ revision that built the decisions of
 [`docs/internal/ui.md`](../../docs/internal/ui.md#decisions-on-the-gaps), and again on 2026-12-12
 after the loading states, the page without test engines and the "Animations" review switch were
 aligned with the application (ui.md, "Loading"), and again on 2026-12-13 after the marks of the
-preference rank were revised ("★" the best core of a cache group, "●" the second best). The files are
+preference rank were revised ("★" the best core of a cache group, "●" the second best), the graphs
+drawn in the accent colour and the support report designed. The files are
 byte-identical to the
 canvas, with one exception: `Main.dc.html` refers to the application icon as
 `assets/c227fe26cde2eb1e56347caf2cfc4f8a.svg`, where the canvas has
