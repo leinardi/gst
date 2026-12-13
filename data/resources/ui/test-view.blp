@@ -46,25 +46,30 @@ template $StressTestView: Adw.Bin {
                 orientation: vertical;
                 spacing: 24;
 
-                Button {
-                  label: _("Check Again");
+                Adw.WrapBox {
                   halign: center;
-                  action-name: "test.check-engines";
+                  child-spacing: 12;
+                  line-spacing: 12;
+                  align: 0.5;
 
-                  styles [
-                    "pill",
-                    "suggested-action",
-                  ]
-                }
+                  Button {
+                    label: _("Check Again");
+                    action-name: "test.check-engines";
 
-                Button {
-                  label: _("Save a Support Report…");
-                  halign: center;
-                  action-name: "win.save-support-report";
+                    styles [
+                      "pill",
+                      "suggested-action",
+                    ]
+                  }
 
-                  styles [
-                    "flat",
-                  ]
+                  Button {
+                    label: _("Save Support Report…");
+                    action-name: "win.save-support-report";
+
+                    styles [
+                      "pill",
+                    ]
+                  }
                 }
 
                 Adw.PreferencesGroup engines_group {

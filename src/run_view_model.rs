@@ -80,7 +80,7 @@ pub(crate) struct VerdictCard {
     pub(crate) sentence: String,
     /// The dimmed note.
     pub(crate) note: String,
-    /// Whether the card offers "Save a Support Report…": an aborted run's does.
+    /// Whether the card offers "Save Support Report…": an aborted run's does.
     pub(crate) report: bool,
 }
 

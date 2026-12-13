@@ -1540,7 +1540,7 @@ input that can be wrong.
 
 ### The support report
 
-"Save a Support Report…" (ui.md, "Support report") and `gst report [-o FILE] [--runs]` make one
+"Save Support Report…" (ui.md, "Support report") and `gst report [-o FILE] [--runs]` make one
 archive, `gst-report-<date>.tar.gz` (`src/report.rs`, `report::build`, off the main thread),
 whose files are in English for whoever reads the issue. Its top directory is
 `gst-report-<date>/`, its files mode 0644 and dated at the moment it was made:
@@ -1888,8 +1888,8 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   state's run (`demo::Case`), which the capture asks for through the action `demo-case`, not in
   the menu: `memory-error` plays state 8 on A as a Memory run with six wrong words scripted into
   it, its row open and its bit histogram in view; `start-failed` shows over state 2 on A the alert
-  "The test could not be started", its body a permission refused, with its response "Save a
-  Support Report…". Each entry makes four shots a machine, wide
+  "Could Not Start the Test", its body a permission refused, with its response "Save Support
+  Report…". Each entry makes four shots a machine, wide
   and narrow, light and dark, saved as `<state>-<machine>-<width>-<style>.png` or
   `<state>-<scenario>-<machine>-<width>-<style>.png`, the state's number in the review control's
   list on two digits. In a capture the scripted run's clock stands still at the state's moment, so
@@ -2036,10 +2036,10 @@ Left open on purpose, each settled by the first task that needs it:
   first thing `main` does for a command, while the process has one thread.
 - **The support report** (M6b). The archive is `.tar.gz`, written by `tar` and `flate2` with the
   pure Rust backend, so no C library joins the build. libadwaita 1.9's About dialog has no place
-  for a link on its "Troubleshooting" page, so "Save a Support Report…" is an item of the primary
+  for a link on its "Troubleshooting" page, so "Save Support Report…" is an item of the primary
   menu, and About's "Troubleshooting" shows the summary and links to the issue tracker. The
   report's files are in English, for whoever reads the issue, while the dialog and `gst report`
   speak the user's language. A host name that is `localhost` or the distribution's ID is not a
   private value: it would refuse every report of a machine left at its default. A Recorder over a
   recording replayed (the demo's machines) keeps that recording as it is, already redacted.
-  "Save a Support Report…" is on the card of every aborted run, whatever the reason.
+  "Save Support Report…" is on the card of every aborted run, whatever the reason.

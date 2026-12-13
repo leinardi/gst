@@ -55,8 +55,8 @@ pub(crate) const FANS: &str = "fans";
 /// The scenario of Preferences on its Data page.
 pub(crate) const DATA: &str = "data";
 
-/// The scenario of the alert "The test could not be started" over state 2 (`Case::StartFailed`):
-/// an installed engine that failed to launch, and the response "Save a Support Report…".
+/// The scenario of the alert "Could Not Start the Test" over state 2 (`Case::StartFailed`): an
+/// installed engine that failed to launch, and the response "Save Support Report…".
 pub(crate) const START_FAILED: &str = Case::StartFailed.id();
 
 /// The scenario of the share dialog with both its switches on: the serial numbers and the host

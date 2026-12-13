@@ -118,6 +118,16 @@ impl Facts {
     }
 }
 
+/// How many of the test engines are found: Mlucas in any build, OpenDCDiag, the memory engine.
+pub(crate) fn engine_kinds(engines: &[Engine]) -> usize {
+    let mlucas = engines
+        .iter()
+        .any(|engine| matches!(engine, Engine::Mlucas(_)));
+    usize::from(mlucas)
+        + usize::from(engines.contains(&Engine::OpenDcDiag))
+        + usize::from(engines.contains(&Engine::Ramtest))
+}
+
 /// The name of a build of Mlucas.
 const fn build_name(build: MlucasBuild) -> &'static str {
     match build {
@@ -170,27 +180,29 @@ pub(crate) fn text(facts: &Facts) -> String {
             Engine::OpenDcDiag | Engine::Ramtest => None,
         })
         .collect();
-    let mut engines = Vec::new();
-    if !mlucas.is_empty() {
-        engines.push(format!(
+    // Every engine this architecture has, found or "not installed": OpenDCDiag is built for
+    // x86-64 alone.
+    let mut engines = vec![if mlucas.is_empty() {
+        "Mlucas: not installed".to_owned()
+    } else {
+        format!(
             "Mlucas {} ({}): {}",
             versions.mlucas,
             versions.mlucas_snapshot,
             mlucas.join(", ")
-        ));
-    }
+        )
+    }];
     if facts.engines.contains(&Engine::OpenDcDiag) {
         engines.push(format!("OpenDCDiag ({})", versions.opendcdiag_snapshot));
+    } else if arch == "x86_64" {
+        engines.push("OpenDCDiag: not installed".to_owned());
     }
-    if facts.engines.contains(&Engine::Ramtest) {
-        engines.push(format!("GST memory engine {}", versions.memory));
-    }
-    let engines = if engines.is_empty() {
-        "none found".to_owned()
+    engines.push(if facts.engines.contains(&Engine::Ramtest) {
+        format!("GST memory engine {}", versions.memory)
     } else {
-        engines.join("; ")
-    };
-    let _infallible = writeln!(text, "Engines: {engines}");
+        "GST memory engine: not installed".to_owned()
+    });
+    let _infallible = writeln!(text, "Engines: {}", engines.join("; "));
     text
 }
 
@@ -233,7 +245,7 @@ mod tests {
         assert_eq!(
             text(&facts),
             format!(
-                "GST 1.0.0 (release build)\nFlatpak: runtime org.gnome.Platform/x86_64/50, Flatpak 1.16.1\nArchitecture: x86_64\nKernel: 6.17.0-test\nEngines: Mlucas {} ({}): AVX2, SSE2; GST memory engine 1.0.0\n",
+                "GST 1.0.0 (release build)\nFlatpak: runtime org.gnome.Platform/x86_64/50, Flatpak 1.16.1\nArchitecture: x86_64\nKernel: 6.17.0-test\nEngines: Mlucas {} ({}): AVX2, SSE2; OpenDCDiag: not installed; GST memory engine 1.0.0\n",
                 versions.mlucas, versions.mlucas_snapshot
             )
         );
@@ -245,6 +257,10 @@ mod tests {
         };
         assert!(text(&bare).contains("Flatpak: no\n"));
         assert!(text(&bare).contains("Kernel: unknown\n"));
-        assert!(text(&bare).ends_with("Engines: none found\n"));
+        assert!(text(&bare).ends_with(
+            "Engines: Mlucas: not installed; OpenDCDiag: not installed; GST memory engine: not installed\n"
+        ));
+        assert_eq!(engine_kinds(&facts.engines), 2);
+        assert_eq!(engine_kinds(&[]), 0);
     }
 }

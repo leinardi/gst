@@ -13,9 +13,13 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The support report from the window (ui.md, "Support report"): the alert dialog that lists its
-//! contents, with the switch "Include the Last Five Runs", then the file chooser; the report is
-//! made off the main thread and saved through the portal.
+//! The support report from the window (ui.md, "Support report"): the dialog "Save Support Report"
+//! that lists what the report holds, with this machine's summaries and the switch "Include the
+//! Last Five Runs", then the file chooser; the report is made off the main thread and saved
+//! through the portal, and the dialog shows it is saving until a toast or an alert tells how it
+//! went.
+
+use std::{cell::Cell, rc::Rc};
 
 use adw::prelude::*;
 use gtk::{
@@ -28,44 +32,140 @@ use super::Window;
 use crate::{
     application::Application,
     log,
-    report::{self, ReportError, Request},
+    report::{self, ReportError, Request, summary},
     words::report as words,
 };
 
+/// One MiB, for the size an alert names.
+const MIB: usize = 1024 * 1024;
+
+/// The parts of an open dialog that saving changes.
+struct Open {
+    dialog: adw::Dialog,
+    save: gtk::Button,
+    status: gtk::Label,
+    include: adw::SwitchRow,
+    /// The file's name, `gst-report-<date>.tar.gz`.
+    name: String,
+    /// Whether the report is being made or written.
+    saving: Cell<bool>,
+    /// Whether the dialog was closed: a report made meanwhile is not written.
+    closed: Cell<bool>,
+}
+
+/// How saving ended, when it did not end saved.
+enum Failure {
+    /// A check found a private value.
+    Refused,
+    /// The archive is this many bytes, over the limit.
+    TooLarge(usize),
+    /// The report could not be made: why.
+    NotMade(String),
+    /// The chosen file could not be written: why.
+    NotWritten(String),
+}
+
 impl Window {
-    /// Opens the dialog of the support report over the window: what it holds, and the switch
-    /// "Include the Last Five Runs".
+    /// Opens the dialog of the support report over the window, the runs left out.
     pub(crate) fn ask_support_report(&self) {
-        let alert = adw::AlertDialog::new(Some(&words::heading()), Some(&words::body()));
-        let include = adw::SwitchRow::builder()
-            .title(words::include_runs())
-            .subtitle(words::include_runs_subtitle())
+        self.present_support_report(false, false);
+    }
+
+    /// Opens the dialog with the switch of the runs at `include_runs`, and with `save_now` goes on
+    /// to the file chooser at once, as "Choose Another Folder…" does.
+    fn present_support_report(&self, include_runs: bool, save_now: bool) {
+        let Some(app) = self.application().and_downcast::<Application>() else {
+            return;
+        };
+        let name = report::file_name(&crate::time::now_local());
+        let runs = app.history().map_or(0, |history| history.listed().len());
+        let sensors = sensor_count(&app);
+
+        let cancel = gtk::Button::with_label(&words::cancel());
+        let save = gtk::Button::builder()
+            .label(words::save())
+            .css_classes(["suggested-action"])
             .build();
-        let list = gtk::ListBox::builder()
-            .selection_mode(gtk::SelectionMode::None)
-            .css_classes(["boxed-list"])
+        let header = adw::HeaderBar::builder()
+            .show_start_title_buttons(false)
+            .show_end_title_buttons(false)
             .build();
-        list.append(&include);
-        alert.set_extra_child(Some(&list));
-        alert.add_responses(&[("cancel", &words::cancel()), ("save", &words::save())]);
-        alert.set_response_appearance("save", adw::ResponseAppearance::Suggested);
-        alert.set_default_response(Some("save"));
-        alert.set_close_response("cancel");
-        alert.connect_response(
-            None,
-            clone!(
-                #[weak(rename_to = window)]
-                self,
-                #[weak]
-                include,
-                move |_, response| {
-                    if response == "save" {
-                        window.save_support_report(include.is_active());
-                    }
+        header.pack_start(&cancel);
+        header.pack_end(&save);
+
+        let (page, status, system, include) = report_page(&name, runs, sensors, include_runs);
+        let view = adw::ToolbarView::new();
+        view.add_top_bar(&header);
+        view.set_content(Some(&page));
+        let dialog = adw::Dialog::builder()
+            .title(words::heading())
+            .content_width(560)
+            .content_height(680)
+            .child(&view)
+            .default_widget(&save)
+            .build();
+
+        let open = Rc::new(Open {
+            dialog: dialog.clone(),
+            save: save.clone(),
+            status,
+            include,
+            name,
+            saving: Cell::new(false),
+            closed: Cell::new(false),
+        });
+        cancel.connect_clicked(clone!(
+            #[weak]
+            dialog,
+            move |_| {
+                dialog.close();
+            }
+        ));
+        dialog.connect_closed(clone!(
+            #[strong]
+            open,
+            move |_| open.closed.set(true)
+        ));
+        save.connect_clicked(clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[strong]
+            open,
+            move |_| window.save_support_report(&open)
+        ));
+        dialog.present(Some(self));
+        self.read_system_summary(&system);
+        if save_now {
+            self.save_support_report(&open);
+        }
+    }
+
+    /// Fills the subtitle of "GST and This System" with this machine's summary, read off the main
+    /// thread.
+    fn read_system_summary(&self, row: &adw::ActionRow) {
+        let Some(app) = self.application().and_downcast::<Application>() else {
+            return;
+        };
+        let Some(source) = app
+            .conditions()
+            .and_then(crate::conditions::Conditions::source)
+        else {
+            return;
+        };
+        let root = source.root().clone();
+        let libexec = app.paths().libexec.clone();
+        glib::spawn_future_local(clone!(
+            #[weak]
+            row,
+            async move {
+                let read = gio::spawn_blocking(move || summary::Facts::read(&root, &libexec)).await;
+                if let Ok(facts) = read {
+                    row.set_subtitle(&summary_of(&facts));
+                } else {
+                    tracing::error!("Reading the report's summary panicked");
                 }
-            ),
-        );
-        alert.present(Some(self));
+            }
+        ));
     }
 
     /// The request of a report of the machine the window shows, this one or the demo's, and
@@ -89,18 +189,25 @@ impl Window {
         Some((request, live))
     }
 
-    /// Asks where to save the report, makes it off the main thread and writes it there; a toast
-    /// tells how it went.
-    fn save_support_report(&self, include_runs: bool) {
+    /// Asks where to save the report, then shows the dialog saving while the report is made off
+    /// the main thread and written there; a toast or an alert tells how it went. A dialog closed
+    /// meanwhile writes nothing.
+    fn save_support_report(&self, open: &Rc<Open>) {
+        if open.saving.get() {
+            return;
+        }
+        let include_runs = open.include.is_active();
         let Some((request, live)) = self.report_request(include_runs) else {
             tracing::warn!("No support report: the window has no machine yet");
+            open.dialog.close();
             self.toast(&words::not_saved());
             return;
         };
-        let name = report::file_name(&request.now);
         glib::spawn_future_local(clone!(
             #[weak(rename_to = window)]
             self,
+            #[strong]
+            open,
             async move {
                 let filter = gtk::FileFilter::new();
                 filter.set_name(Some(&words::filter()));
@@ -109,7 +216,7 @@ impl Window {
                 let filters = gio::ListStore::new::<gtk::FileFilter>();
                 filters.append(&filter);
                 let chooser = gtk::FileDialog::builder()
-                    .initial_name(name.as_str())
+                    .initial_name(open.name.as_str())
                     .filters(&filters)
                     .modal(true)
                     .build();
@@ -118,62 +225,346 @@ impl Window {
                     Err(error) => {
                         if !error.matches(gtk::DialogError::Dismissed) {
                             tracing::warn!(%error, "The file chooser failed");
+                            open.dialog.close();
                             window.toast(&words::not_saved());
                         }
                         return;
                     }
                 };
-                // The host name is read off the main thread, with the rest of the report.
-                let built = gio::spawn_blocking(move || {
-                    let mut request = request;
-                    if live {
-                        request.host_name = report::host_name();
+                if open.closed.get() {
+                    return;
+                }
+                show_saving(&open, true);
+                let ended = make_and_write(&file, request, live, &open).await;
+                if open.closed.get() {
+                    return;
+                }
+                show_saving(&open, false);
+                open.dialog.close();
+                match ended {
+                    Ok(()) => {
+                        let shown = file.basename().map_or_else(
+                            || open.name.clone(),
+                            |base| base.to_string_lossy().into_owned(),
+                        );
+                        window.toast_saved(&shown, &file);
                     }
-                    report::build(&request)
-                })
-                .await;
-                let report = match built {
-                    Ok(Ok(report)) => report,
-                    Ok(Err(error)) => {
-                        tracing::error!(%error, "The support report was not made");
-                        window.toast(&match error {
-                            ReportError::Capture(CheckError::Findings(_))
-                            | ReportError::PrivateValue(_) => words::refused(),
-                            ReportError::TooLarge(_) => words::too_large(),
-                            ReportError::Capture(
-                                CheckError::NotWritten | CheckError::Replay | CheckError::Json(_),
-                            )
-                            | ReportError::Io(_) => words::not_saved(),
-                        });
-                        return;
-                    }
-                    Err(_) => {
-                        tracing::error!("Making the support report panicked");
-                        window.toast(&words::not_saved());
-                        return;
-                    }
-                };
-                match file
-                    .replace_contents_future(
-                        report.bytes,
-                        None,
-                        false,
-                        gio::FileCreateFlags::REPLACE_DESTINATION,
-                    )
-                    .await
-                {
-                    Ok(_) => {
-                        let shown = file
-                            .basename()
-                            .map_or(name, |base| base.to_string_lossy().into_owned());
-                        window.toast(&words::saved(&shown));
-                    }
-                    Err((_, error)) => {
-                        tracing::error!(%error, "The support report could not be written");
-                        window.toast(&words::not_saved());
-                    }
+                    Err(failure) => window.alert_report_failed(&failure, include_runs, &open.name),
                 }
             }
         ));
     }
+
+    /// The toast of a saved report, with "Open Folder", which shows `file` in its folder.
+    fn toast_saved(&self, name: &str, file: &gio::File) {
+        let toast = adw::Toast::builder()
+            .title(words::saved(name))
+            .use_markup(false)
+            .button_label(words::open_folder())
+            .build();
+        toast.connect_button_clicked(clone!(
+            #[weak(rename_to = window)]
+            self,
+            #[strong]
+            file,
+            move |_| {
+                gtk::FileLauncher::new(Some(&file)).open_containing_folder(
+                    Some(&window),
+                    gio::Cancellable::NONE,
+                    |result| {
+                        if let Err(error) = result {
+                            tracing::warn!(%error, "The report's folder could not be opened");
+                        }
+                    },
+                );
+            }
+        ));
+        self.add_toast(toast);
+    }
+
+    /// The alert of a report that was not saved, with what can be done next: without the runs
+    /// when they were included, or in another folder when the file could not be written.
+    fn alert_report_failed(&self, failure: &Failure, include_runs: bool, name: &str) {
+        let (heading, body) = match failure {
+            Failure::Refused => (words::refused_heading(), words::refused_body(include_runs)),
+            Failure::TooLarge(bytes) => (
+                words::too_large_heading(),
+                words::too_large_body(&format!("{} MiB", bytes.div_ceil(MIB)), include_runs),
+            ),
+            Failure::NotMade(reason) => {
+                (words::not_written_heading(), words::not_made_body(reason))
+            }
+            Failure::NotWritten(reason) => (
+                words::not_written_heading(),
+                words::not_written_body(name, reason),
+            ),
+        };
+        let alert = adw::AlertDialog::new(Some(&heading), Some(&body));
+        alert.add_response("close", &words::close());
+        let another_folder = matches!(failure, Failure::NotWritten(_));
+        let again = match failure {
+            Failure::NotWritten(_) => Some(words::another_folder()),
+            Failure::Refused | Failure::TooLarge(_) if include_runs => Some(words::without_runs()),
+            Failure::Refused | Failure::TooLarge(_) | Failure::NotMade(_) => None,
+        };
+        if let Some(label) = again {
+            alert.add_response("again", &label);
+            alert.set_response_appearance("again", adw::ResponseAppearance::Suggested);
+            alert.set_default_response(Some("again"));
+        } else {
+            alert.set_default_response(Some("close"));
+        }
+        alert.set_close_response("close");
+        alert.connect_response(
+            None,
+            clone!(
+                #[weak(rename_to = window)]
+                self,
+                move |_, response| {
+                    if response == "again" {
+                        window
+                            .present_support_report(another_folder && include_runs, another_folder);
+                    }
+                }
+            ),
+        );
+        alert.present(Some(self));
+    }
+}
+
+/// The dialog's page: the intro and its status line, "Always Included" with this machine's
+/// summaries, "Optional" with the switch of the runs, and the privacy promise. Returns the page,
+/// the status line, the row of the system, filled in once read, and the switch.
+fn report_page(
+    name: &str,
+    runs: usize,
+    sensors: usize,
+    include_runs: bool,
+) -> (
+    adw::PreferencesPage,
+    gtk::Label,
+    adw::ActionRow,
+    adw::SwitchRow,
+) {
+    let status = gtk::Label::builder()
+        .label(words::ready(name))
+        .wrap(true)
+        .xalign(0.0)
+        .accessible_role(gtk::AccessibleRole::Status)
+        .css_classes(["caption", "dim-label"])
+        .build();
+    let text = gtk::Box::new(gtk::Orientation::Vertical, 6);
+    text.append(
+        &gtk::Label::builder()
+            .label(words::intro())
+            .wrap(true)
+            .xalign(0.0)
+            .build(),
+    );
+    text.append(&status);
+    let top = adw::PreferencesGroup::new();
+    top.add(&text);
+
+    let system = row(
+        &words::system_title(),
+        &words::system_summary(
+            crate::config::VERSION,
+            None,
+            std::env::consts::ARCH,
+            None,
+            0,
+        ),
+        "computer-symbolic",
+    );
+    let always = adw::PreferencesGroup::builder()
+        .title(words::always_included())
+        .build();
+    always.add(&system);
+    always.add(&row(
+        &words::hardware_title(),
+        &words::hardware_subtitle(),
+        "gst-cpu-symbolic",
+    ));
+    always.add(&row(
+        &words::recording_title(),
+        &words::recording_subtitle(sensors),
+        "media-record-symbolic",
+    ));
+    always.add(&row(
+        &words::log_title(),
+        &words::log_subtitle(),
+        "utilities-terminal-symbolic",
+    ));
+
+    let include = adw::SwitchRow::builder()
+        .title(words::include_runs())
+        .subtitle(words::include_runs_subtitle(runs))
+        .active(include_runs && runs > 0)
+        .sensitive(runs > 0)
+        .build();
+    let optional = adw::PreferencesGroup::builder()
+        .title(words::optional())
+        .build();
+    optional.add(&include);
+
+    let note = gtk::Box::builder().spacing(12).build();
+    note.append(
+        &gtk::Image::builder()
+            .icon_name("channel-secure-symbolic")
+            .valign(gtk::Align::Start)
+            .accessible_role(gtk::AccessibleRole::Presentation)
+            .css_classes(["dim-label"])
+            .build(),
+    );
+    note.append(
+        &gtk::Label::builder()
+            .label(words::privacy())
+            .wrap(true)
+            .xalign(0.0)
+            .hexpand(true)
+            .css_classes(["dim-label"])
+            .build(),
+    );
+    let privacy = adw::PreferencesGroup::new();
+    privacy.add(&note);
+
+    let page = adw::PreferencesPage::new();
+    for group in [&top, &always, &optional, &privacy] {
+        page.add(group);
+    }
+    (page, status, system, include)
+}
+
+/// The number of sensor channels of the machine the window shows, once read; zero before.
+fn sensor_count(app: &Application) -> usize {
+    app.conditions()
+        .and_then(|conditions| {
+            let source = conditions.source()?;
+            conditions.reads().snapshot_read(&source)
+        })
+        .map_or(0, |snapshot| {
+            snapshot.sensors.devices.value().map_or(0, |devices| {
+                devices
+                    .iter()
+                    .filter_map(|device| device.channels.value())
+                    .map(Vec::len)
+                    .sum()
+            })
+        })
+}
+
+/// An action row of the dialog's list, with its icon.
+fn row(title: &str, subtitle: &str, icon: &str) -> adw::ActionRow {
+    let row = adw::ActionRow::builder()
+        .title(title)
+        .subtitle(subtitle)
+        .use_markup(false)
+        .build();
+    row.add_prefix(
+        &gtk::Image::builder()
+            .icon_name(icon)
+            .accessible_role(gtk::AccessibleRole::Presentation)
+            .build(),
+    );
+    row
+}
+
+/// The summary of "GST and This System" from the facts of the report's README.
+fn summary_of(facts: &summary::Facts) -> String {
+    // "org.gnome.Platform/x86_64/50" reads "org.gnome.Platform 50".
+    let runtime = facts
+        .flatpak
+        .as_ref()
+        .and_then(|flatpak| flatpak.runtime.as_deref())
+        .map(|runtime| {
+            let mut parts = runtime.split('/');
+            let name = parts.next().unwrap_or(runtime);
+            parts
+                .next_back()
+                .map_or_else(|| name.to_owned(), |branch| format!("{name} {branch}"))
+        });
+    let kernel = facts
+        .kernel
+        .as_deref()
+        .map(|kernel| kernel.split('-').next().unwrap_or(kernel));
+    words::system_summary(
+        &facts.version,
+        runtime.as_deref(),
+        &facts.arch.replace('_', "-"),
+        kernel,
+        summary::engine_kinds(&facts.engines),
+    )
+}
+
+/// Shows the dialog saving, or not: a spinner in place of "Save…", at its size, the status line
+/// that says so, and the switch insensitive.
+fn show_saving(open: &Open, saving: bool) {
+    open.saving.set(saving);
+    if saving {
+        open.save.set_width_request(open.save.width());
+        let spinner = adw::Spinner::new();
+        spinner.update_property(&[gtk::accessible::Property::Label(&words::saving_label())]);
+        open.save.set_child(Some(&spinner));
+        open.status.set_label(&words::saving(&open.name));
+    } else {
+        open.save.set_label(&words::save());
+        open.save.set_width_request(-1);
+        open.status.set_label(&words::ready(&open.name));
+    }
+    open.save.set_sensitive(!saving);
+    open.include.set_sensitive(!saving);
+}
+
+/// Makes the report off the main thread, then writes it to `file` unless the dialog was closed
+/// meanwhile.
+async fn make_and_write(
+    file: &gio::File,
+    request: Request,
+    live: bool,
+    open: &Open,
+) -> Result<(), Failure> {
+    // The host name is read off the main thread, with the rest of the report.
+    let built = gio::spawn_blocking(move || {
+        let mut request = request;
+        if live {
+            request.host_name = report::host_name();
+        }
+        report::build(&request)
+    })
+    .await;
+    let report = match built {
+        Ok(Ok(report)) => report,
+        Ok(Err(error)) => {
+            tracing::error!(%error, "The support report was not made");
+            return Err(match error {
+                ReportError::Capture(CheckError::Findings(_)) | ReportError::PrivateValue(_) => {
+                    Failure::Refused
+                }
+                ReportError::TooLarge(bytes) => Failure::TooLarge(bytes),
+                ReportError::Capture(
+                    CheckError::NotWritten | CheckError::Replay | CheckError::Json(_),
+                )
+                | ReportError::Io(_) => Failure::NotMade(error.to_string()),
+            });
+        }
+        Err(_) => {
+            tracing::error!("Making the support report panicked");
+            return Err(Failure::NotMade(words::not_saved()));
+        }
+    };
+    if open.closed.get() {
+        return Ok(());
+    }
+    file.replace_contents_future(
+        report.bytes,
+        None,
+        false,
+        gio::FileCreateFlags::REPLACE_DESTINATION,
+    )
+    .await
+    .map(|_| ())
+    .map_err(|(_, error)| {
+        tracing::error!(%error, "The support report could not be written");
+        Failure::NotWritten(error.message().to_owned())
+    })
 }

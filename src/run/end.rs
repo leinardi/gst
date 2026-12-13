@@ -32,7 +32,7 @@ use crate::words::{kinds, run::verdict, warnings};
 pub(crate) enum End {
     /// It never started and nothing changes: a toast with this text.
     Refused(String),
-    /// It could not start, or a later step could not: the alert "The test could not be started"
+    /// It could not start, or a later step could not: the alert "Could Not Start the Test"
     /// with this body.
     Failed(String),
     /// The session returned with its record.

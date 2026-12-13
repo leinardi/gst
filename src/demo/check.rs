@@ -151,9 +151,9 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
     window.destroy();
 }
 
-/// The scenario `start-failed` on A: the alert "The test could not be started" offers "Save a
-/// Support Report…", which opens the report's dialog with its contents and the switch "Include
-/// the Last Five Runs"; the primary menu offers it too.
+/// The scenario `start-failed` on A: the alert "Could Not Start the Test" offers "Save Support
+/// Report…", which opens the dialog "Save Support Report" with its contents and the switch
+/// "Include the Last Five Runs" off; the primary menu offers it too.
 fn a_start_that_failed_offers_the_support_report(app: &Application, window: &Window) {
     window.close_dialog();
     app.activate_action("demo-machine", Some(&"a".to_variant()));
@@ -176,19 +176,18 @@ fn a_start_that_failed_offers_the_support_report(app: &Application, window: &Win
     let alert = failed().expect("the alert");
     assert!(alert.has_response("report") && alert.has_response("close"));
     alert.emit_by_name::<()>("response", &[&"report"]);
-    let report = alert_of(crate::words::report::heading());
+    let report = || {
+        window
+            .visible_dialog()
+            .filter(|_| super::pages::shows_dialog(window, super::Dialog::Report))
+    };
     until(
         Duration::from_secs(10),
         "the dialog of the support report",
         || report().is_some(),
     );
     let dialog = report().expect("the report's dialog");
-    assert_eq!(dialog.body(), crate::words::report::body());
-    assert!(dialog.has_response("save") && dialog.has_response("cancel"));
-    let switch = dialog
-        .extra_child()
-        .and_then(|list| list.first_child())
-        .and_downcast::<adw::SwitchRow>()
+    let switch = super::pages::descendant::<adw::SwitchRow>(dialog.upcast_ref())
         .expect("the switch of the last runs");
     assert_eq!(switch.title(), crate::words::report::include_runs());
     assert!(
@@ -215,7 +214,7 @@ fn a_start_that_failed_offers_the_support_report(app: &Application, window: &Win
                 })
             })
     });
-    assert!(offered, "the primary menu has “Save a Support Report…”");
+    assert!(offered, "the primary menu has “Save Support Report…”");
     WidgetExt::activate_action(window, "win.save-support-report", None).expect("the action");
     until(Duration::from_secs(10), "the dialog from the menu", || {
         report().is_some()

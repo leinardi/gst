@@ -125,7 +125,7 @@ pub(crate) fn show_troubleshooting(about: &adw::AboutDialog) -> bool {
 }
 
 /// The first widget of type `T` in `widget`'s tree, `widget` first.
-fn descendant<T: IsA<gtk::Widget>>(widget: &gtk::Widget) -> Option<T> {
+pub(crate) fn descendant<T: IsA<gtk::Widget>>(widget: &gtk::Widget) -> Option<T> {
     if let Some(found) = widget.downcast_ref::<T>() {
         return Some(found.clone());
     }
@@ -144,8 +144,8 @@ fn alert_heading(dialog: Dialog) -> Option<String> {
     match dialog {
         Dialog::DeleteResult => Some(words::run::result::delete_heading()),
         Dialog::ClearHistory => Some(words::history::clear_heading()),
-        Dialog::Report => Some(words::report::heading()),
-        Dialog::DerivedPower
+        Dialog::Report
+        | Dialog::DerivedPower
         | Dialog::Preferences
         | Dialog::Shortcuts
         | Dialog::About
@@ -228,7 +228,10 @@ pub(crate) fn shows_dialog(window: &Window, dialog: Dialog) -> bool {
                     .is_some_and(|child| child.is::<gtk::Entry>())
             }),
         Dialog::Share => shown.is::<ShareDialog>(),
-        Dialog::DeleteResult | Dialog::ClearHistory | Dialog::Report => shown
+        Dialog::Report => {
+            !shown.is::<adw::AlertDialog>() && shown.title() == words::report::heading()
+        }
+        Dialog::DeleteResult | Dialog::ClearHistory => shown
             .downcast_ref::<adw::AlertDialog>()
             .is_some_and(|alert| alert.heading().map(String::from) == alert_heading(dialog)),
     }

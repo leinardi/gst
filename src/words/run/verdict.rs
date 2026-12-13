@@ -426,7 +426,7 @@ pub(crate) fn still_ending() -> String {
 
 /// The heading of the alert when a run could not be started.
 pub(crate) fn start_failed_heading() -> String {
-    gettextrs::gettext("The test could not be started")
+    gettextrs::gettext("Could Not Start the Test")
 }
 
 /// The body of that alert: the reason, and for a step of a sequence which step.
@@ -850,7 +850,7 @@ mod tests {
             "The record could not be saved: No space left on device"
         );
         assert_eq!(still_ending(), "The previous test is still ending");
-        assert_eq!(start_failed_heading(), "The test could not be started");
+        assert_eq!(start_failed_heading(), "Could Not Start the Test");
         assert_eq!(
             start_failed_body(None, "Permission denied"),
             "Permission denied"

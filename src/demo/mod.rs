@@ -379,7 +379,7 @@ pub(crate) enum Dialog {
     DeleteResult,
     /// The alert of "Clear History…", over the History view.
     ClearHistory,
-    /// The dialog of the support report, "Save a Support Report…" of the primary menu.
+    /// The dialog of the support report, "Save Support Report…" of the primary menu.
     Report,
 }
 
@@ -1095,8 +1095,8 @@ pub(crate) enum Case {
     DerivedPower,
     /// A with "CPU Fan" hidden and "Show Hidden Sensors" on.
     HiddenFan,
-    /// The state, then an installed engine that fails to launch: the alert "The test could not be
-    /// started" with its response "Save a Support Report…" (ui.md, "Support report").
+    /// The state, then an installed engine that fails to launch: the alert "Could Not Start the
+    /// Test" with its response "Save Support Report…" (ui.md, "Support report").
     StartFailed,
 }
 

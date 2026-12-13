@@ -30,7 +30,7 @@ pub(crate) fn empty_title() -> String {
 /// The empty state's description.
 pub(crate) fn empty_description() -> String {
     gettextrs::gettext(
-        "The system exposes no temperature, fan, voltage or power sensor here, which is usual in a virtual machine. Tests still run, and still check every result.",
+        "The system exposes no temperature, fan, voltage or power sensor here, which is usual in a virtual machine. Tests still run, and still check every result. If this machine should have sensors, a support report helps find out why it shows none.",
     )
 }
 

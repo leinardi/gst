@@ -704,13 +704,16 @@ impl Window {
         self.imp().closing.get()
     }
 
-    /// The alert "The test could not be started" with `body` (ui.md, "When a run cannot start, or
+    /// The alert "Could Not Start the Test" with `body` and the support report's hint (ui.md, "When a run cannot start, or
     /// its record is not saved").
     pub(crate) fn alert_start_failed(&self, body: &str) {
-        let alert = adw::AlertDialog::new(Some(&verdict_words::start_failed_heading()), Some(body));
-        alert.add_response("report", &crate::words::report::action());
+        let body = format!("{body}\n\n{}", crate::words::report::start_failed_hint());
+        let alert =
+            adw::AlertDialog::new(Some(&verdict_words::start_failed_heading()), Some(&body));
         alert.add_response("close", &verdict_words::start_failed_close());
-        alert.set_default_response(Some("close"));
+        alert.add_response("report", &crate::words::report::action());
+        alert.set_response_appearance("report", adw::ResponseAppearance::Suggested);
+        alert.set_default_response(Some("report"));
         alert.set_close_response("close");
         alert.connect_response(
             None,
