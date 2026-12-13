@@ -30,7 +30,10 @@
 # sensor of this machine pinned there must have its value in the checkpoints of All Cores. Last, the
 # command line for users: `gst run` and the harness refuse to start while the other runs (status
 # 4), and a `gst run` stopped by Ctrl+C while its standard output is stalled, or closed, is saved
-# within the save bound and exits with the stopped status within the drain bound after it.
+# within the save bound and exits with the stopped status within the drain bound after it. On a
+# terminal (a pseudo-terminal of script(1)), the Ctrl+C key stops `gst run` with `flatpak run`
+# still waiting for it, which exits with the stopped status, and the terminal gets its settings
+# back.
 # Everything temporary is removed on exit.
 #
 # Usage: scripts/harness-check.sh <bundle.flatpak> [seconds per kind, default 20]
@@ -407,5 +410,43 @@ mkfifo "$closed"
 true <"$closed" &
 stop_with_output closed "$closed"
 
+# Ctrl+C typed on a terminal: `gst run` reads it as a key, so `flatpak run`, which a signal from
+# the terminal would end at once, waits for the run and exits with the stopped status; the
+# terminal's settings come back (isig, not -isig). The keys come through a FIFO held open here.
+command -v script >/dev/null || die "script (util-linux) is not installed"
+keys=$work/keys.fifo
+mkfifo "$keys"
+exec {typing}<>"$keys"
+before=$(records)
+typescript=$work/terminal.typescript
+script -qefc "flatpak run --user --no-documents-portal --command=gst $APP_ID run all-cores --until-stopped; status=\$?; stty -a | tr ' ;' '\n\n' | grep -x -- '-*isig'; exit \$status" \
+	"$typescript" <"$keys" >"$work/terminal.out" 2>&1 &
+terminal_job=$!
+if ! record=$(await_record "$before"); then
+	cat "$work/terminal.out" >&2
+	echo "harness-check: the run on a terminal did not start" >&2
+	failures=$((failures + 1))
+	kill "$terminal_job" 2>/dev/null || true
+else
+	sleep 3
+	typed=$(date +%s.%N)
+	printf '\003' >&"$typing"
+	status=0
+	wait "$terminal_job" || status=$?
+	ended=$(date +%s.%N)
+	verdict=$(harness replay "$record" | jq -r '.result.verdict')
+	if [[ $status -ne 3 || $verdict != stopped ]] ||
+		! grep -q 'Kept in the history' "$typescript" ||
+		[[ $(tr -d '\r' <"$typescript" | grep -x -- '-*isig') != isig ]] ||
+		! within "$(elapsed "$typed" "$ended")" "$((SAVE_BOUND + DRAIN + SLACK))"; then
+		cat "$typescript" >&2
+		echo "harness-check: on a terminal: status $status, verdict $verdict, exited $(elapsed "$typed" "$ended") s after Ctrl+C" >&2
+		failures=$((failures + 1))
+	else
+		echo "harness-check: on a terminal, the Ctrl+C key stopped the run, flatpak run exited $(elapsed "$typed" "$ended") s later with status 3 and the terminal's settings came back"
+	fi
+fi
+exec {typing}>&-
+
 [[ $failures -eq 0 ]] || die "$failures checks failed"
-echo "harness-check: every kind passed or was refused as expected on $arch, and so did a sequence, the dry runs, the lock between gst run and the harness, and Ctrl+C with a stalled or closed output"
+echo "harness-check: every kind passed or was refused as expected on $arch, and so did a sequence, the dry runs, the lock between gst run and the harness, Ctrl+C with a stalled or closed output, and the Ctrl+C key on a terminal"

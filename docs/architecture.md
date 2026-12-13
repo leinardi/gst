@@ -849,7 +849,8 @@ duplicate of the locked descriptor). While the run's state has a next step it ma
 directory below `$XDG_RUNTIME_DIR/gst`, starts a sampler and the supervisor (each step a
 generation), records each event and hands it on, and ends at `Finished`. A `session::Stop` stops
 the run, which also ends a sequence: it holds no request or one `StopRequest`, "Stop" (`User`, also
-SIGINT or SIGTERM in the harness through `stop_on_signals`), the window closed (`WindowClosed`) or
+SIGINT or SIGTERM in the harness through `stop_on_signals`, the interrupt key of a terminal through
+`Stop::on_terminal_keys`), the window closed (`WindowClosed`) or
 GST quit (`Quit`); the first request wins and is the stop the run logs. Requested before a step
 starts, the step is recorded as started and stopped at once for that reason with no engine
 started, so the run still ends Stopped and is saved. The record is ended within the save bound
@@ -1638,7 +1639,17 @@ a stable build, `gst-devel/` for Devel.
   starts the installed engines, for each step's own length, and keeps its record where the window
   reads it. The run starts with the window's `sensors.toml` and is recorded in the profile's
   records with its origin, so it appears in History and in "Last run". Ctrl+C is the Stop button
-  (`stop_on_signals`): the run ends as Stopped and is saved. It is refused while the window or
+  (`stop_on_signals`): the run ends as Stopped and is saved. On a terminal in the foreground the
+  run reads Ctrl+C as a key instead (`Stop::on_terminal_keys`, `engine::terminal`): the
+  terminal sends no signals for its keys and echoes nothing until the run ends, and its interrupt
+  key requests the same stop. Under `flatpak run` the terminal's foreground process group holds
+  the sandbox's wrapper too, which a SIGINT from the terminal ends at once: the shell would take
+  the terminal back while the run was still stopping and lose its exit status. While a run goes
+  on, Ctrl+Z and Ctrl+\ do nothing; `kill -INT` and `kill -TERM` still stop it. The terminal's
+  settings come back when the run ends (not when the process is killed with SIGKILL: `stty sane`
+  then restores them). A run started in the background leaves the terminal alone, except in the
+  sandbox, where the foreground cannot be told and the run stops on SIGTTOU until brought to the
+  foreground, as any program that sets the terminal does. It is refused while the window or
   another `gst run` holds the active-run lock, and when nothing of it can run here.
   - Output: a line per event that matters, the window's words for it (a step started, finished or
     skipped, an error, a stop, the end), and on a terminal a status line once a second with the

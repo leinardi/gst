@@ -128,6 +128,12 @@ pub(crate) fn run(args: &[String]) -> u8 {
         Ok(stop) => stop,
         Err(error) => return super::error(Command::Run, &error.to_string()),
     };
+    // Ctrl+C read as a key: under `flatpak run` a SIGINT from the terminal would end the
+    // sandbox's wrapper too, and the shell would take the terminal back before the run stopped.
+    let keys = match stop.on_terminal_keys(std::io::stdin()) {
+        Ok(keys) => keys,
+        Err(error) => return super::error(Command::Run, &error.to_string()),
+    };
     let mut progress = Progress::new(&request, &planned, &snapshot, output);
     let mut analysis = LastStepCooling::of(&planned, planned.reported_limit);
     let returned = session::run(&planned, &environment, &stop, |event| {
@@ -137,6 +143,7 @@ pub(crate) fn run(args: &[String]) -> u8 {
         }
         progress.event(event, &printer);
     });
+    drop(keys);
     // The window's words for the end, and the log's diagnostics.
     let end = end_of(returned.as_ref(), None);
     let (last, code) = last_lines(&returned, end, analysis.as_ref(), output, printer.dropped());

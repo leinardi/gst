@@ -21,6 +21,7 @@
 use std::{
     collections::{BTreeMap, BTreeSet},
     fs, io,
+    os::fd::AsFd,
     path::PathBuf,
     process,
     sync::{
@@ -50,6 +51,7 @@ use crate::{
     sequence::OnFailure,
     state::{Layout, Outcome, Setup, StepSetup},
     supervisor::{self, Bounds, Command, EventKind, FirstError, RunEvent, Settings, StopReason},
+    terminal::TerminalKeys,
     test::{CoreRef, Options, Test},
 };
 
@@ -362,6 +364,17 @@ impl Stop {
         self.requested
             .compare_exchange(0, request.code(), Ordering::AcqRel, Ordering::Acquire)
             .is_ok()
+    }
+
+    /// Reads the keys of `terminal` while the returned [`TerminalKeys`] lives: its interrupt key
+    /// (Ctrl+C) is read as SIGINT is by [`stop_on_signals`], a [`StopRequest::User`]. None when
+    /// `terminal` is not a terminal in the foreground.
+    ///
+    /// # Errors
+    ///
+    /// See [`TerminalKeys::start`].
+    pub fn on_terminal_keys(&self, terminal: impl AsFd) -> io::Result<Option<TerminalKeys>> {
+        TerminalKeys::start(terminal, Arc::clone(&self.signalled))
     }
 
     /// The request, once there is one.
