@@ -2386,7 +2386,8 @@ snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST 
 counted by kind and joined by " · ", a module the firmware gives no maker and part, or no type and
 speed, without them ("4 × 16 GiB DDR4-3600"); the firmware's date is written as ISO
 ("2021-09-14"); a value the machine does not give reads "Unknown" ("Unknown, kernel 6.17.8");
-"Versions" leaves out OpenDCDiag where it is not built (aarch64).
+"Versions" leaves out OpenDCDiag where it is not built (aarch64): for a run on an Arm processor,
+and, where the run's processor is not known, in a build for aarch64.
 
 ### Cooling result card
 

@@ -412,7 +412,14 @@ fn hardware(
         result_words::gst(config::VERSION),
         kinds::mlucas_name(versions),
     ];
-    if cfg!(target_arch = "x86_64") {
+    // OpenDCDiag is built for x86-64 alone: named when the run's machine was one, and by the
+    // build's architecture when its processor is not known.
+    let x86_64 = match snapshot.features.cpu.value() {
+        Some(CpuInfo::X86_64(_)) => true,
+        Some(CpuInfo::Aarch64(_)) => false,
+        None => cfg!(target_arch = "x86_64"),
+    };
+    if x86_64 {
         engines.push(kinds::opendcdiag_name(versions));
     }
     engines.push(kinds::memory_name(versions));

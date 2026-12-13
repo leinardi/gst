@@ -226,15 +226,10 @@ fn the_parameters_of_each_test() {
 fn the_hardware_as_the_run_started() {
     // ui.md 2206 to 2213, on the recordings of A, D and E.
     let version = crate::config::VERSION;
-    let versions = if cfg!(target_arch = "x86_64") {
-        format!(
-            "GST {version} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {version}"
-        )
-    } else {
-        format!(
-            "GST {version} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · GST memory engine {version}"
-        )
-    };
+    // A's processor is an x86-64 one: OpenDCDiag is named whatever the build's architecture.
+    let versions = format!(
+        "GST {version} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {version}"
+    );
     let (desktop, _) = frames(Machine::Desktop, Kind::AllCores);
     assert_eq!(
         pairs(&desktop.hardware),
@@ -305,6 +300,29 @@ fn the_hardware_where_the_machine_gives_less() {
     }
     let versions = kinds::built_versions(crate::config::VERSION);
     assert_eq!(hardware(&nameless, 1, &versions)[0].1, "Unknown");
+}
+
+#[test]
+fn opendcdiag_is_named_by_the_run_s_processor_not_by_the_build() {
+    // A run on an Arm processor names no OpenDCDiag, one on an x86-64 processor does, whichever
+    // architecture this build is for; a run whose processor is not known follows the build.
+    let versions = kinds::built_versions(crate::config::VERSION);
+    let names_opendcdiag =
+        |snapshot: &machine::Snapshot| hardware(snapshot, 1, &versions)[4].1.contains("OpenDCDiag");
+    let x86_64 = Machine::Desktop.snapshot();
+    assert!(names_opendcdiag(&x86_64));
+    let mut arm = x86_64.clone();
+    arm.features.cpu = machine::Reading::Value(CpuInfo::Aarch64(machine::features::ArmCpu {
+        implementer: 0x41,
+        part: 0xd0c,
+        variant: None,
+        revision: None,
+        features: ["asimd".to_owned()].into(),
+    }));
+    assert!(!names_opendcdiag(&arm));
+    let mut unknown = x86_64;
+    unknown.features.cpu = machine::Reading::NoValue(machine::Reason::NotRecorded);
+    assert_eq!(names_opendcdiag(&unknown), cfg!(target_arch = "x86_64"));
 }
 
 /// A statistic of `values`.
