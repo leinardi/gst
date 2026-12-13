@@ -64,7 +64,7 @@ make meson-install # meson install -C _build
 make demo-check    # the demo's actions on the real window, on a private headless weston
 
 make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (meson test: engine self-test)
-make flatpak-install  # the same, installed for the user: flatpak run com.leinardi.gst.Devel
+make flatpak-install  # the same without meson test (FLATPAK_TESTS=1 runs it), installed for the user
 make flatpak-bundle   # _flatpak/com.leinardi.gst.Devel.flatpak
 make smoke-test    # flatpak-bundle, then launch it on a headless weston: window mapped, app.quit, exit 0
 make demo-capture  # flatpak-install, then every shot of the demo's manifest into _demo/captures

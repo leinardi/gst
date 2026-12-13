@@ -53,7 +53,7 @@ Flatpak it installs next to the stable application.
 make meson-setup     # once: meson setup _build -Dprofile=development
 make meson-compile   # build with Meson
 make meson-run       # run uninstalled, with the compiled resources and schema
-make flatpak-install # build the Devel Flatpak with the engines and install it for the user
+make flatpak-install # build the Devel Flatpak with the engines, without its tests, and install it
 flatpak run com.leinardi.gst.Devel
 ```
 

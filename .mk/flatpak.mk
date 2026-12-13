@@ -61,9 +61,15 @@ CARGO_GENERATOR := $(FLATPAK_DIR)/tools/flatpak-cargo-generator-$(CARGO_GENERATO
 flatpak-build: ## Build the Devel Flatpak into _flatpak/repo (runs meson test inside the SDK)
 	$(FLATPAK_BUILDER) $(FLATPAK_BUILDER_ARGS) $(FLATPAK_DIR)/build $(FLATPAK_DEVEL_MANIFEST)
 
+# An install for trying the application skips meson test: its cargo test is make verify's again,
+# and the engine self-test guards the engine modules, whose changes go through flatpak-build.
+# FLATPAK_TESTS=1 runs them here too.
+FLATPAK_TESTS ?= 0
+FLATPAK_INSTALL_TEST_ARGS := $(if $(filter 1,$(FLATPAK_TESTS)),,--disable-tests)
+
 .PHONY: flatpak-install
-flatpak-install: ## Build the Devel Flatpak and install it for the user (flatpak run com.leinardi.gst.Devel)
-	$(FLATPAK_BUILDER) $(FLATPAK_BUILDER_ARGS) --install $(FLATPAK_DIR)/build $(FLATPAK_DEVEL_MANIFEST)
+flatpak-install: ## Build the Devel Flatpak and install it for the user, without meson test (FLATPAK_TESTS=1 runs it)
+	$(FLATPAK_BUILDER) $(FLATPAK_BUILDER_ARGS) $(FLATPAK_INSTALL_TEST_ARGS) --install $(FLATPAK_DIR)/build $(FLATPAK_DEVEL_MANIFEST)
 
 .PHONY: flatpak-bundle
 flatpak-bundle: flatpak-build ## Export the Devel build as a single-file bundle, _flatpak/com.leinardi.gst.Devel.flatpak
