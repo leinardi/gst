@@ -216,6 +216,35 @@ fn a_sequence_runs_its_steps_into_one_record_that_replays_to_its_verdict() {
     assert!(left.is_empty(), "{left:?}");
 }
 
+/// A run killed before its end leaves its steps' directories behind. In a Flatpak sandbox the next
+/// run has the same process ID, so a leftover can be named as its own step's directory, with the
+/// engine's directory already in it: the run removes every leftover and runs.
+#[test]
+fn the_directories_a_killed_run_left_are_removed_and_the_next_run_runs() {
+    let bench = Bench::new();
+    let gst = bench.path("runtime").join("gst");
+    for leftover in [
+        format!("run-{}-1/mlucas-0", std::process::id()),
+        "run-99999-2/mlucas-3".to_owned(),
+    ] {
+        fs::create_dir_all(gst.join(leftover)).must();
+    }
+    let planned = planned(vec![Ok(
+        bench.plan("run", Span::Time(Duration::from_secs(2)))
+    )]);
+    let ended = session::run(&planned, &bench.environment(), &Stop::new(), |_| {}).must();
+    assert_eq!(
+        ended.outcome.map(|outcome| outcome.verdict),
+        Some(Verdict::Passed)
+    );
+    let left: Vec<_> = fs::read_dir(&gst)
+        .must()
+        .map(|entry| entry.must().file_name())
+        .filter(|name| name.to_string_lossy().starts_with("run-"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
 #[test]
 fn a_stop_ends_the_run_and_its_sequence() {
     let bench = Bench::new();

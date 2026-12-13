@@ -498,10 +498,9 @@ fn run_step(
     recorder: &mut Recorder,
     on_event: &mut impl FnMut(&RunEvent),
 ) -> Result<(), StartError> {
-    let directory = environment
-        .runtime
-        .join(lock::DIRECTORY)
-        .join(format!("run-{}-{generation}", process::id()));
+    let parent = environment.runtime.join(lock::DIRECTORY);
+    remove_stale(&parent);
+    let directory = parent.join(format!("run-{}-{generation}", process::id()));
     fs::create_dir_all(&directory).map_err(StartError::Start)?;
     let started = Sampler::start((environment.sources)(), Arc::clone(&environment.clock)).and_then(
         |(sampler, readings)| {
@@ -560,6 +559,24 @@ fn run_step(
     }
     remove(&directory);
     Ok(())
+}
+
+/// Removes the steps' directories that a run killed before its end left in `parent`. The caller
+/// holds the active-run lock, so no other run is live and every `run-*` directory is stale. They
+/// have to go: in a Flatpak sandbox GST's process ID is the same from one start to the next, so a
+/// leftover named after it would be the directory of this step, and its engines' directories in it
+/// would already exist, aborting the step as not started.
+fn remove_stale(parent: &std::path::Path) {
+    let Ok(entries) = fs::read_dir(parent) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        if entry.file_name().to_string_lossy().starts_with("run-")
+            && entry.file_type().is_ok_and(|kind| kind.is_dir())
+        {
+            remove(&entry.path());
+        }
+    }
 }
 
 /// Removes a step's directory; one that cannot be removed stays, and is logged.

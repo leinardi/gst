@@ -846,12 +846,14 @@ before any record exists: a refused start leaves nothing in History. It then cre
 holds the lock until the record has ended, across every step, so no other run starts between two
 steps of a sequence (each start of the supervisor gets a share of it, `ActiveRun::share`, a
 duplicate of the locked descriptor). While the run's state has a next step it makes the step's
-directory below `$XDG_RUNTIME_DIR/gst`, starts a sampler and the supervisor (each step a
-generation), records each event and hands it on, and ends at `Finished`. A `session::Stop` stops
-the run, which also ends a sequence: it holds no request or one `StopRequest`, "Stop" (`User`, also
-SIGINT or SIGTERM in the harness through `stop_on_signals`, the interrupt key of a terminal through
-`Stop::on_terminal_keys`), the window closed (`WindowClosed`) or
-GST quit (`Quit`); the first request wins and is the stop the run logs. Requested before a step
+directory below `$XDG_RUNTIME_DIR/gst` (first removing the `run-*` directories a killed run left:
+under the lock none is live, and in the Flatpak a leftover can carry this run's process ID), starts
+a sampler and the supervisor (each step a generation), records each event and hands it on, and ends
+at `Finished`. A `session::Stop` stops the run, which also ends a sequence: it holds no request or
+one `StopRequest`, "Stop" (`User`, also SIGINT or SIGTERM in the harness through `stop_on_signals`,
+the interrupt key of a terminal through `Stop::on_terminal_keys`), the window closed
+(`WindowClosed`) or GST quit (`Quit`); the first request wins and is the stop the run logs.
+Requested before a step
 starts, the step is recorded as started and stopped at once for that reason with no engine
 started, so the run still ends Stopped and is saved. The record is ended within the save bound
 whatever happens, and `Ended::writer` (a `WriterDone`) resolves once the record's writer thread
