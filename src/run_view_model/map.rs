@@ -311,6 +311,8 @@ pub(crate) fn map_view(frame: &MapFrame, input: &MapInput<'_>) -> MapView {
         );
     }
     let cores = core_views(layout, input, &readings);
+    // The note explains the marks, so only a map that draws one has it.
+    let marked = cores.values().any(|core| core.mark.is_some());
     MapView {
         heading: words::heading(memory),
         caption,
@@ -324,7 +326,7 @@ pub(crate) fn map_view(frame: &MapFrame, input: &MapInput<'_>) -> MapView {
         note: threads
             .filter(|_| memory)
             .map(words::memory_note)
-            .or_else(|| input.ranks.map(|_| words::rank_note())),
+            .or_else(|| marked.then(words::rank_note)),
     }
 }
 

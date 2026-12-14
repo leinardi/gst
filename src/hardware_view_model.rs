@@ -559,7 +559,7 @@ fn structure(input: &Input<'_>) -> MapView {
         cells,
         cores,
         legend: Vec::new(),
-        note: Some(words::structure_note(ranks.is_some())),
+        note: Some(words::structure_note(!marks.is_empty())),
     }
 }
 

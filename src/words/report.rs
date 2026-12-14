@@ -258,11 +258,8 @@ pub(crate) fn not_written_body(name: &str, reason: &str) -> String {
 }
 
 /// Its body when the report itself could not be made.
-pub(crate) fn not_made_body(reason: &str) -> String {
-    gettext_f(
-        "GST could not make the report: {reason}.",
-        &[("reason", reason)],
-    )
+pub(crate) fn not_made_body() -> String {
+    gettext("GST could not make the report. Its diagnostic log has the details.")
 }
 
 /// The response that asks for another folder.

@@ -57,8 +57,9 @@ const STRIP: f32 = 30.0;
 const STRIP_GAP: f32 = 12.0;
 /// The panels' heights, temperature, clock and power: wide, then narrow (ui.md 1594).
 const HEIGHTS: [[f32; 3]; 2] = [[140.0, 100.0, 80.0], [100.0, 72.0, 64.0]];
-/// The height of a panel that holds a note in place of lines, "This machine has no temperature
-/// sensor": room for two lines of text, not for a scale.
+/// The least height of a panel that holds a note in place of lines, "This machine has no
+/// temperature sensor": room for two lines of text, not for a scale; a note that wraps further
+/// makes it higher.
 const NOTE_HEIGHT: f32 = 44.0;
 /// The narrowest band whose label is laid out.
 const BAND_LABEL: f32 = 18.0;
@@ -432,20 +433,25 @@ impl Graph {
         geometry.bands = y;
         y += BAND_ROW;
         let heights = HEIGHTS[usize::from(imp.narrow.get())];
-        let notes: Vec<bool> = input.as_ref().map_or_else(Vec::new, |input| {
+        let notes: Vec<Option<String>> = input.as_ref().map_or_else(Vec::new, |input| {
             input
                 .frame
                 .panels
                 .iter()
-                .map(|panel| panel.note.is_some())
+                .map(|panel| panel.note.clone())
                 .collect()
         });
+        // A note wraps as `draw_panel` lays it out, so its panel grows with a longer translation
+        // or a narrow window.
+        let note_width = geometry.right - geometry.left - 12.0;
         for (index, note) in notes.into_iter().enumerate() {
-            let height = if note {
-                NOTE_HEIGHT
-            } else {
-                heights.get(index).copied().unwrap_or(heights[2])
-            };
+            let height = note.map_or_else(
+                || heights.get(index).copied().unwrap_or(heights[2]),
+                |note| {
+                    let (_, text) = Self::size(&self.text(&note, Type::Body, Some(note_width)));
+                    NOTE_HEIGHT.max(text + 16.0)
+                },
+            );
             let title = y;
             y += TITLE_ROW;
             geometry.panels.push((title, y, y + height));

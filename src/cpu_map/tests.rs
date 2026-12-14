@@ -149,3 +149,41 @@ fn e_has_two_virtual_processors_and_no_cache_layout() {
         "CPU 0 · Core 0 · Tested"
     );
 }
+
+#[test]
+fn the_best_and_the_second_best_rank_of_each_group_are_marked() {
+    let layout = Layout::new(&Machine::Desktop.snapshot());
+    let groups: Vec<Vec<CoreRef>> = layout.packages[0]
+        .groups
+        .iter()
+        .map(|group| group.cores.iter().map(|core| core.core).collect())
+        .collect();
+    let (first, second) = (&groups[0], &groups[1]);
+    // The first group: two cores share the best rank and two the second, one is lower, the rest
+    // are not ranked. The second group: all equal, so no mark.
+    let mut ranks = BTreeMap::from([
+        (first[0], 236),
+        (first[3], 236),
+        (first[5], 231),
+        (first[6], 231),
+        (first[7], 166),
+    ]);
+    ranks.extend(second.iter().map(|core| (*core, 200)));
+    let marks = layout.rank_marks(&ranks);
+    assert_eq!(
+        marks,
+        BTreeMap::from([
+            (first[0], RankMark::Best),
+            (first[3], RankMark::Best),
+            (first[5], RankMark::Second),
+            (first[6], RankMark::Second),
+        ])
+    );
+    // One rank alone in its group marks nothing either.
+    assert!(
+        layout
+            .rank_marks(&BTreeMap::from([(first[0], 236)]))
+            .is_empty()
+    );
+    assert!(layout.rank_marks(&BTreeMap::new()).is_empty());
+}

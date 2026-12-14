@@ -39,30 +39,91 @@ use crate::{
 /// One MiB, for the size an alert names.
 const MIB: usize = 1024 * 1024;
 
-/// The parts of an open dialog that saving changes.
+/// The parts of an open dialog that saving changes. The dialog's handlers hold it, so it holds the
+/// widgets weakly: a closed dialog is freed.
 struct Open {
-    dialog: adw::Dialog,
-    save: gtk::Button,
-    status: gtk::Label,
-    include: adw::SwitchRow,
+    dialog: glib::WeakRef<adw::Dialog>,
+    save: glib::WeakRef<gtk::Button>,
+    status: glib::WeakRef<gtk::Label>,
+    include: glib::WeakRef<adw::SwitchRow>,
     /// The file's name, `gst-report-<date>.tar.gz`.
     name: String,
     /// Whether the report is being made or written.
     saving: Cell<bool>,
-    /// Whether the dialog was closed: a report made meanwhile is not written.
-    closed: Cell<bool>,
+    /// Cancelled when the dialog closes: a report made meanwhile is not written, and a write under
+    /// way stops, leaving no file.
+    cancellable: gio::Cancellable,
+}
+
+impl Open {
+    /// Whether the dialog was closed.
+    fn closed(&self) -> bool {
+        self.cancellable.is_cancelled()
+    }
+
+    /// Closes the dialog, if it is still there.
+    fn close(&self) {
+        if let Some(dialog) = self.dialog.upgrade() {
+            dialog.close();
+        }
+    }
+
+    /// Whether the switch includes the last runs.
+    fn include_runs(&self) -> bool {
+        self.include
+            .upgrade()
+            .is_some_and(|include| include.is_active())
+    }
 }
 
 /// How saving ended, when it did not end saved.
+#[derive(Clone, Debug, PartialEq, Eq)]
 enum Failure {
     /// A check found a private value.
     Refused,
     /// The archive is this many bytes, over the limit.
     TooLarge(usize),
-    /// The report could not be made: why.
-    NotMade(String),
-    /// The chosen file could not be written: why.
+    /// The report could not be made; the log says why.
+    NotMade,
+    /// The chosen file could not be written: why, in GLib's words.
     NotWritten(String),
+}
+
+impl Failure {
+    /// The failure of a report that was not made.
+    fn of(error: &ReportError) -> Self {
+        match error {
+            ReportError::Capture(CheckError::Findings(_)) | ReportError::PrivateValue(_) => {
+                Self::Refused
+            }
+            ReportError::TooLarge(bytes) => Self::TooLarge(*bytes),
+            ReportError::Capture(
+                CheckError::NotWritten | CheckError::Replay | CheckError::Json(_),
+            )
+            | ReportError::Io(_) => Self::NotMade,
+        }
+    }
+}
+
+/// What the alert of a failure offers besides "Close".
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Retry {
+    /// "Try Without the Runs": the dialog again, the runs left out.
+    WithoutRuns,
+    /// "Choose Another Folder…": the dialog again as it was, and the file chooser at once.
+    AnotherFolder,
+}
+
+impl Retry {
+    /// The retry of `failure`, if any: without the runs when they were included and could be the
+    /// cause, another folder when the file could not be written.
+    const fn of(failure: &Failure, include_runs: bool) -> Option<Self> {
+        match failure {
+            Failure::NotWritten(_) => Some(Self::AnotherFolder),
+            Failure::Refused | Failure::TooLarge(_) if include_runs => Some(Self::WithoutRuns),
+            Failure::Refused | Failure::TooLarge(_) | Failure::NotMade => None,
+        }
+    }
 }
 
 impl Window {
@@ -106,13 +167,13 @@ impl Window {
             .build();
 
         let open = Rc::new(Open {
-            dialog: dialog.clone(),
-            save: save.clone(),
-            status,
-            include,
+            dialog: dialog.downgrade(),
+            save: save.downgrade(),
+            status: status.downgrade(),
+            include: include.downgrade(),
             name,
             saving: Cell::new(false),
-            closed: Cell::new(false),
+            cancellable: gio::Cancellable::new(),
         });
         cancel.connect_clicked(clone!(
             #[weak]
@@ -124,7 +185,7 @@ impl Window {
         dialog.connect_closed(clone!(
             #[strong]
             open,
-            move |_| open.closed.set(true)
+            move |_| open.cancellable.cancel()
         ));
         save.connect_clicked(clone!(
             #[weak(rename_to = window)]
@@ -196,10 +257,10 @@ impl Window {
         if open.saving.get() {
             return;
         }
-        let include_runs = open.include.is_active();
+        let include_runs = open.include_runs();
         let Some((request, live)) = self.report_request(include_runs) else {
             tracing::warn!("No support report: the window has no machine yet");
-            open.dialog.close();
+            open.close();
             self.toast(&words::not_saved());
             return;
         };
@@ -225,22 +286,22 @@ impl Window {
                     Err(error) => {
                         if !error.matches(gtk::DialogError::Dismissed) {
                             tracing::warn!(%error, "The file chooser failed");
-                            open.dialog.close();
+                            open.close();
                             window.toast(&words::not_saved());
                         }
                         return;
                     }
                 };
-                if open.closed.get() {
+                if open.closed() {
                     return;
                 }
                 show_saving(&open, true);
                 let ended = make_and_write(&file, request, live, &open).await;
-                if open.closed.get() {
+                if open.closed() {
                     return;
                 }
                 show_saving(&open, false);
-                open.dialog.close();
+                open.close();
                 match ended {
                     Ok(()) => {
                         let shown = file.basename().map_or_else(
@@ -291,9 +352,7 @@ impl Window {
                 words::too_large_heading(),
                 words::too_large_body(&format!("{} MiB", bytes.div_ceil(MIB)), include_runs),
             ),
-            Failure::NotMade(reason) => {
-                (words::not_written_heading(), words::not_made_body(reason))
-            }
+            Failure::NotMade => (words::not_written_heading(), words::not_made_body()),
             Failure::NotWritten(reason) => (
                 words::not_written_heading(),
                 words::not_written_body(name, reason),
@@ -301,13 +360,12 @@ impl Window {
         };
         let alert = adw::AlertDialog::new(Some(&heading), Some(&body));
         alert.add_response("close", &words::close());
-        let another_folder = matches!(failure, Failure::NotWritten(_));
-        let again = match failure {
-            Failure::NotWritten(_) => Some(words::another_folder()),
-            Failure::Refused | Failure::TooLarge(_) if include_runs => Some(words::without_runs()),
-            Failure::Refused | Failure::TooLarge(_) | Failure::NotMade(_) => None,
-        };
-        if let Some(label) = again {
+        let retry = Retry::of(failure, include_runs);
+        if let Some(retry) = retry {
+            let label = match retry {
+                Retry::WithoutRuns => words::without_runs(),
+                Retry::AnotherFolder => words::another_folder(),
+            };
             alert.add_response("again", &label);
             alert.set_response_appearance("again", adw::ResponseAppearance::Suggested);
             alert.set_default_response(Some("again"));
@@ -321,9 +379,14 @@ impl Window {
                 #[weak(rename_to = window)]
                 self,
                 move |_, response| {
-                    if response == "again" {
-                        window
-                            .present_support_report(another_folder && include_runs, another_folder);
+                    match (response, retry) {
+                        ("again", Some(Retry::WithoutRuns)) => {
+                            window.present_support_report(false, false);
+                        }
+                        ("again", Some(Retry::AnotherFolder)) => {
+                            window.present_support_report(include_runs, true);
+                        }
+                        _ => {}
                     }
                 }
             ),
@@ -500,23 +563,33 @@ fn summary_of(facts: &summary::Facts) -> String {
 /// that says so, and the switch insensitive.
 fn show_saving(open: &Open, saving: bool) {
     open.saving.set(saving);
-    if saving {
-        open.save.set_width_request(open.save.width());
-        let spinner = adw::Spinner::new();
-        spinner.update_property(&[gtk::accessible::Property::Label(&words::saving_label())]);
-        open.save.set_child(Some(&spinner));
-        open.status.set_label(&words::saving(&open.name));
-    } else {
-        open.save.set_label(&words::save());
-        open.save.set_width_request(-1);
-        open.status.set_label(&words::ready(&open.name));
+    if let Some(save) = open.save.upgrade() {
+        if saving {
+            save.set_width_request(save.width());
+            let spinner = adw::Spinner::new();
+            spinner.update_property(&[gtk::accessible::Property::Label(&words::saving_label())]);
+            save.set_child(Some(&spinner));
+        } else {
+            save.set_label(&words::save());
+            save.set_width_request(-1);
+        }
+        save.set_sensitive(!saving);
     }
-    open.save.set_sensitive(!saving);
-    open.include.set_sensitive(!saving);
+    if let Some(status) = open.status.upgrade() {
+        status.set_label(&if saving {
+            words::saving(&open.name)
+        } else {
+            words::ready(&open.name)
+        });
+    }
+    if let Some(include) = open.include.upgrade() {
+        include.set_sensitive(!saving);
+    }
 }
 
-/// Makes the report off the main thread, then writes it to `file` unless the dialog was closed
-/// meanwhile.
+/// Makes the report off the main thread, then writes it to `file`. Closing the dialog meanwhile
+/// cancels both: a report made is not written, and a write under way stops without leaving a
+/// file. A cancelled save ends `Ok`; the caller sees the dialog closed.
 async fn make_and_write(
     file: &gio::File,
     request: Request,
@@ -536,35 +609,71 @@ async fn make_and_write(
         Ok(Ok(report)) => report,
         Ok(Err(error)) => {
             tracing::error!(%error, "The support report was not made");
-            return Err(match error {
-                ReportError::Capture(CheckError::Findings(_)) | ReportError::PrivateValue(_) => {
-                    Failure::Refused
-                }
-                ReportError::TooLarge(bytes) => Failure::TooLarge(bytes),
-                ReportError::Capture(
-                    CheckError::NotWritten | CheckError::Replay | CheckError::Json(_),
-                )
-                | ReportError::Io(_) => Failure::NotMade(error.to_string()),
-            });
+            return Err(Failure::of(&error));
         }
         Err(_) => {
             tracing::error!("Making the support report panicked");
-            return Err(Failure::NotMade(words::not_saved()));
+            return Err(Failure::NotMade);
         }
     };
-    if open.closed.get() {
+    if open.closed() {
         return Ok(());
     }
-    file.replace_contents_future(
+    let (sender, receiver) = async_channel::bounded(1);
+    file.replace_contents_async(
         report.bytes,
         None,
         false,
         gio::FileCreateFlags::REPLACE_DESTINATION,
-    )
-    .await
-    .map(|_| ())
-    .map_err(|(_, error)| {
-        tracing::error!(%error, "The support report could not be written");
-        Failure::NotWritten(error.message().to_owned())
-    })
+        Some(&open.cancellable),
+        move |result| {
+            let _closed = sender.try_send(result.map(|_| ()).map_err(|(_, error)| error));
+        },
+    );
+    match receiver.recv().await {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(error)) if error.matches(gio::IOErrorEnum::Cancelled) => Ok(()),
+        Ok(Err(error)) => {
+            tracing::error!(%error, "The support report could not be written");
+            Err(Failure::NotWritten(error.message().to_owned()))
+        }
+        Err(_) => {
+            tracing::error!("Writing the support report ended without a result");
+            Err(Failure::NotWritten(words::not_saved()))
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::io;
+
+    use super::*;
+
+    #[test]
+    fn each_failure_offers_its_retry() {
+        assert_eq!(
+            Failure::of(&ReportError::PrivateValue("log.txt".to_owned())),
+            Failure::Refused
+        );
+        assert_eq!(
+            Failure::of(&ReportError::TooLarge(28 * MIB)),
+            Failure::TooLarge(28 * MIB)
+        );
+        assert_eq!(
+            Failure::of(&ReportError::Io(io::Error::other("no room"))),
+            Failure::NotMade
+        );
+        assert_eq!(Retry::of(&Failure::Refused, true), Some(Retry::WithoutRuns));
+        assert_eq!(Retry::of(&Failure::Refused, false), None);
+        assert_eq!(
+            Retry::of(&Failure::TooLarge(1), true),
+            Some(Retry::WithoutRuns)
+        );
+        assert_eq!(Retry::of(&Failure::NotMade, true), None);
+        assert_eq!(
+            Retry::of(&Failure::NotWritten("no space".to_owned()), false),
+            Some(Retry::AnotherFolder)
+        );
+    }
 }

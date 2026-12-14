@@ -704,8 +704,8 @@ impl Window {
         self.imp().closing.get()
     }
 
-    /// The alert "Could Not Start the Test" with `body` and the support report's hint (ui.md, "When a run cannot start, or
-    /// its record is not saved").
+    /// The alert "Could Not Start the Test" with `body` and the support report's hint (ui.md,
+    /// "When a run cannot start, or its record is not saved").
     pub(crate) fn alert_start_failed(&self, body: &str) {
         let body = format!("{body}\n\n{}", crate::words::report::start_failed_hint());
         let alert =

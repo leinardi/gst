@@ -764,7 +764,6 @@ fn set_value(widget: &adw::ActionRow, row: &Row) {
     }
 }
 
-/// A slot's tile: the size, the type, the contacts and the short name.
 /// A slot's tile in the flow box, read-only: neither focused nor activated by a click, since the
 /// tile only shows the slot (its module is the expander row of the same title below).
 fn slot_child(tile: &Tile) -> gtk::FlowBoxChild {
@@ -775,6 +774,7 @@ fn slot_child(tile: &Tile) -> gtk::FlowBoxChild {
         .build()
 }
 
+/// A slot's tile: the size, the type, the contacts and the short name.
 fn tile_widget(tile: &Tile) -> gtk::Widget {
     let filled = tile.size.is_some();
     let tile_box = gtk::Box::builder()

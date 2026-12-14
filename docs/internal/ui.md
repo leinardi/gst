@@ -661,8 +661,9 @@ Every place opens the same AdwDialog, titled "Save Support Report", 560 pixels w
 reports"; dismissing it says nothing. Once a file is chosen the report is made off the main thread
 and written there, and meanwhile "Save…" shows a spinner at its own width (accessible label
 "Saving the report"), the switch is insensitive and the status line reads "Saving {name}…", which
-tells the state with animations off too. "Cancel" still stops it: a report made after the dialog
-closed is not written. Then the dialog closes and:
+tells the state with animations off too. Closing the dialog ("Cancel", Escape) still stops it: a
+report made after it closed is not written, and a write under way is cancelled without leaving a
+file; nothing is said. Otherwise the dialog closes and:
 
 - Saved: the toast "Report saved as {name}" with the button "Open Folder", which shows the file in
   its folder.
@@ -679,7 +680,8 @@ closed is not written. Then the dialog closes and:
 - Not written: the alert "Could Not Save the Report", "GST could not write {name} in the folder
   you chose: {reason}.", the reason as GLib gives it, with "Close" and "Choose Another Folder…"
   (suggested), which opens the dialog again as it was and the file chooser at once. A report that
-  could not be made at all says "GST could not make the report: {reason}." with "Close" alone.
+  could not be made at all says "GST could not make the report. Its diagnostic log has the
+  details." with "Close" alone.
 
 In the demo the report is that of the machine shown, its recording replayed, without a host name.
 The demo's scenario `start-failed` (a case of state 2, on A) shows the alert "Could Not Start the
@@ -2001,8 +2003,8 @@ shapes carry the meaning, not a gold or silver colour. Its tooltip is "Core {n}[
 core|, efficiency core][, {temperature}][, preference {rank}[, the best of its cache group|, the
 second best of its cache group]]", for example "Core 0, performance core, 45.2 °C, preference 70,
 the best of its cache group". The tooltip names the rank and the temperature only when the header
-shows them. With the ranks shown the note under the map is "★ the best core of its cache group, ●
-the second best. The numbers are the preference rank, as the system reports it: higher is
+shows them. When the map draws a mark, the note under the map is "★ the best core of its cache
+group, ● the second best. The numbers are the preference rank, as the system reports it: higher is
 preferred." (settled after M6b, with the prototype's revision of the marks).
 
 A cell shows the state glyph, the CPU number (dimmed) and the value at the end. It is not
@@ -2223,8 +2225,9 @@ scale value at the left:
 
 A panel with no value in the time shown has the note "No value in this time". A title too long for
 the panel ends in "…". A panel that holds a note in place of lines from the start (no sensor, no
-clock information, power not measured) is 44 pixels high, room for two lines of text, where a panel
-with lines has the height of its place; every frame has its four sides (settled after M6b).
+clock information, power not measured) is at least 44 pixels high, room for two lines of text, and
+higher for a note that wraps further, where a panel with lines has the height of its place; every
+frame has its four sides (settled after M6b).
 
 **Limit line.** In the temperature panel a dashed line in the error colour marks the stop
 temperature, labelled at its right end "Limit {T}" when it is the processor's own limit or "Stop at

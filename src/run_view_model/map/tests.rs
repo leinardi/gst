@@ -286,7 +286,8 @@ fn the_ranks_go_to_the_core_header() {
             .filter(|(core, _)| **core != first)
             .all(|(_, view)| view.rank.is_none())
     );
-    assert_eq!(map.note, Some(words::rank_note()));
+    // No mark drawn, so no note to explain one.
+    assert_eq!(map.note, None);
 }
 
 #[test]
@@ -322,6 +323,7 @@ fn the_best_and_second_best_cores_of_a_group_are_marked() {
         map.cores[&group[0]].tooltip,
         "Core 0, preference 236, the best of its cache group"
     );
+    assert_eq!(map.note, Some(words::rank_note()));
 }
 
 fn run_at(setup: Setup, events: &[(u64, EventKind)]) -> RunState {
