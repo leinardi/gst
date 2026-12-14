@@ -281,6 +281,12 @@ impl TestView {
         };
         if !started {
             self.toast(&words::already_running());
+            return;
+        }
+        // A run starts from any page on the Test view's main page, where it shows (ui.md,
+        // "Starting a run from any page").
+        if let Some(window) = self.root().and_downcast::<crate::window::Window>() {
+            window.show_base();
         }
     }
 }

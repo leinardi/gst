@@ -807,7 +807,8 @@ impl Window {
         self.imp().stack.visible_child_name().as_deref() == Some(VIEWS[0])
     }
 
-    /// Shows the base of the demo's states: the Test view's main page.
+    /// Shows the Test view's main page, whatever view and pages were shown: where a run that
+    /// starts shows, and the base of the demo's states.
     pub(crate) fn show_base(&self) {
         let imp = self.imp();
         imp.stack.set_visible_child_name(VIEWS[0]);
