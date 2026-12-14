@@ -37,9 +37,9 @@ after the loading states, the page without test engines and the "Animations" rev
 aligned with the application (ui.md, "Loading"), and again on 2026-12-13 after the marks of the
 preference rank were revised ("★" the best core of a cache group, "●" the second best), the graphs
 drawn in the accent colour and the support report designed, its start alert giving the reason
-GST got back. The files are
-byte-identical to the
-canvas, with one exception: `Main.dc.html` refers to the application icon as
+GST got back, and again on 2026-12-14 after the "Pinned Sensors" graph of the Sensors view gained
+its range switch (5 minutes, 30 minutes, 1 hour) and showed the time before GST was open. The
+files are byte-identical to the canvas, with one exception: `Main.dc.html` refers to the application icon as
 `assets/c227fe26cde2eb1e56347caf2cfc4f8a.svg`, where the canvas has
 `/_blob/c227fe26cde2eb1e56347caf2cfc4f8a` (three places). `support.js` is the runtime of the canvas
 under the name the pages load it by.

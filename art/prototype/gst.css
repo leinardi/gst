@@ -326,3 +326,10 @@ button.gs-tr:focus-visible{outline:2px solid var(--focus-ring-color);outline-off
 
 /* spinners turn only while animations are on; with reduced motion the text beside them tells the state */
 @media (prefers-reduced-motion: reduce){.adw-spinner{display:none !important}.gs-loadbtn.is-loading .adw-button__label{visibility:visible}.gs-loadbtn.is-loading{opacity:.55}}
+
+/* time GST was not open: hatched, with its reason in words */
+.gs-ggap{stroke:none}
+.gs-hatch-l{stroke:var(--dimmed-fg-color);stroke-width:1.2;opacity:.28}
+.gs-ggap-edge{stroke:var(--dimmed-fg-color);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
+.gs-gap-t{paint-order:stroke;stroke:var(--card-bg-color);stroke-width:4px}
+.gs-readout-note{display:block;margin-top:4px;opacity:.7;font-size:11.5px}

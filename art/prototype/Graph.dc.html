@@ -43,6 +43,11 @@ body{margin:0}
       <rect class="{{b.cls}}" x="{{b.x}}" y="{{b.y}}" width="{{b.w}}" height="{{b.h}}"></rect>
       <text class="gs-gtxt is-mid" x="{{b.lx}}" y="{{b.ly}}">{{b.label}}</text>
     </sc-for>
+    <sc-if value="{{g.hasGap}}" hint-placeholder-val="{{ false }}">
+      <defs><pattern id="gs-hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line class="gs-hatch-l" x1="0" y1="0" x2="0" y2="7"></line></pattern></defs>
+      <rect class="gs-ggap" x="{{g.gap.x}}" y="{{g.gap.y}}" width="{{g.gap.w}}" height="{{g.gap.h}}" fill="url(#gs-hatch)"></rect>
+      <line class="gs-ggap-edge" x1="{{g.gap.ex}}" x2="{{g.gap.ex}}" y1="{{g.gap.y}}" y2="{{g.gap.y2}}"></line>
+    </sc-if>
     <sc-for list="{{g.panels}}" as="p" hint-placeholder-count="3">
       <text class="gs-gtitle" x="{{p.tx}}" y="{{p.ty}}">{{p.title}}</text>
       <rect class="gs-gframe" x="{{p.fx}}" y="{{p.fy}}" width="{{p.fw}}" height="{{p.fh}}"></rect>
@@ -58,6 +63,7 @@ body{margin:0}
       <line class="{{mk.cls}}" x1="{{mk.x}}" x2="{{mk.x}}" y1="{{mk.y1}}" y2="{{mk.y2}}"></line>
       <circle class="{{mk.dcls}}" cx="{{mk.x}}" cy="{{mk.cy}}" r="4"><title>{{mk.label}}</title></circle>
     </sc-for>
+    <sc-if value="{{g.hasGap}}" hint-placeholder-val="{{ false }}"><sc-for list="{{g.gap.lines}}" as="gl" hint-placeholder-count="1"><text class="gs-gnote gs-gap-t" x="{{gl.x}}" y="{{gl.y}}">{{gl.t}}</text></sc-for></sc-if>
     <line class="gs-gaxis" x1="{{g.axisX1}}" x2="{{g.axisX2}}" y1="{{g.axisY}}" y2="{{g.axisY}}"></line>
     <sc-for list="{{g.ticks}}" as="tk" hint-placeholder-count="5"><text class="gs-gtxt is-mid" x="{{tk.x}}" y="{{tk.y}}">{{tk.label}}</text></sc-for>
     <sc-if value="{{g.hasHover}}" hint-placeholder-val="{{ false }}"><line class="gs-ghover" x1="{{g.hover.x}}" x2="{{g.hover.x}}" y1="{{g.hover.y1}}" y2="{{g.hover.y2}}"></line></sc-if>
@@ -66,6 +72,7 @@ body{margin:0}
     <div class="gs-readout" style="{{g.readout.style}}" aria-hidden="true">
       <b>{{g.readout.title}}</b>
       <sc-for list="{{g.readout.rows}}" as="x" hint-placeholder-count="3"><div class="gs-readout-row"><span>{{x.label}}</span><b class="{{x.cls}}">{{x.value}}</b></div></sc-for>
+      <sc-if value="{{g.readout.hasNote}}" hint-placeholder-val="{{ false }}"><span class="gs-readout-note">{{g.readout.note}}</span></sc-if>
     </div>
   </sc-if>
   <sc-if value="{{g.hasCaption}}" hint-placeholder-val="{{ false }}"><p class="caption gs-dim">{{g.caption}}</p></sc-if>

@@ -1386,7 +1386,7 @@ function wrapText(t, max) { var words = t.split(' '), lines = [], cur = ''; word
 function buildGraph(o) {
   var W = o.W, G = 46, R = 12, PW = W - G - R, t0 = o.t0, t1 = Math.max(o.t1, o.t0 + 1), N = o.N || (W > 600 ? 180 : 90), y = 4, i;
   function X(t) { return G + (t - t0) / (t1 - t0) * PW; }
-  var out = { W: W, panels: [], bands: [], marks: [], ticks: [], hasOv: false, hasHover: false, hasReadout: false };
+  var out = { W: W, panels: [], bands: [], marks: [], ticks: [], hasOv: false, hasHover: false, hasReadout: false, hasGap: false, gap: { lines: [] } };
   if (o.overview) {
     var ov = o.overview, OT0 = ov.t0, OT1 = Math.max(ov.t1, ov.t0 + 1), oh = 30, pts = [], mn = Infinity, mx = -Infinity;
     for (i = 0; i <= N; i++) { var tt = OT0 + (OT1 - OT0) * i / N, v = ov.fn(tt); pts.push([tt, v]); if (v != null) { mn = Math.min(mn, v); mx = Math.max(mx, v); } }
@@ -1429,17 +1429,26 @@ function buildGraph(o) {
     if (m.t < t0 || m.t > t1) return; var x = X(m.t);
     out.marks.push({ x: x, y1: laneY + 9, y2: bottom, cls: m.kind === 'err' ? 'gs-gerr' : 'gs-gthr', dcls: m.kind === 'err' ? 'gs-gerr-dot' : 'gs-gthr-dot', cy: laneY + 6, label: m.label });
   });
-  var span = t1 - t0, step = niceStep(span);
+  /* time before GST was open: hatched and said in words, never drawn as a flat line */
+  if (o.gapBefore != null && o.gapBefore > t0) {
+    var gx2 = X(Math.min(o.gapBefore, t1)), gw = gx2 - G, gl = gw > 90 ? wrapText(o.gapLabel || 'Not recorded', Math.floor((gw - 12) / 6.4)) : [];
+    out.hasGap = true; out.gap = { x: G, y: top0, w: gw, h: bottom - top0, y2: bottom, ex: gx2, lines: gl.map(function (t, k) { return { t: t, x: G + gw / 2, y: top0 + (bottom - top0) / 2 + 4 - (gl.length - 1) * 8 + k * 16 }; }) };
+  }
+  var span = t1 - t0, step = o.tickStep || niceStep(span);
   if (o.tickFmt) { for (var te = t1; te >= t0 - 0.001; te -= step) out.ticks.push({ x: X(te), y: bottom + 15, label: o.tickFmt(te) }); }
   else for (var tk = Math.ceil(t0 / step) * step; tk <= t1 + 0.001; tk += step) out.ticks.push({ x: X(tk), y: bottom + 15, label: tickLabel(tk, o.absT1 || t1) });
   out.axisY = bottom; out.axisX1 = G; out.axisX2 = G + PW;
   out.H = bottom + 22; out.viewBox = '0 0 ' + W + ' ' + out.H;
   if (o.hover != null && o.hover >= t0 && o.hover <= t1) {
     var hx = X(o.hover), rows = [];
-    o.panels.forEach(function (p) { if (p.note) return; p.lines.forEach(function (ln) { var v = ln.fn(o.hover); rows.push({ label: ln.name, value: v == null ? 'No value' : p.fmt(v, true), cls: v == null ? 'gs-placeholder' : '' }); }); });
+    var unrec = o.gapBefore != null && o.hover < o.gapBefore;
+    o.panels.forEach(function (p) { if (p.note) return; p.lines.forEach(function (ln) {
+      if (unrec) { rows.push({ label: ln.name, value: 'Not recorded', cls: 'gs-placeholder' }); return; }
+      var rg = ln.range ? ln.range(o.hover) : null, v = ln.fn(o.hover);
+      rows.push({ label: ln.name, value: rg ? (Math.abs(rg[1] - rg[0]) < 1e-9 ? p.fmt(rg[0], true) : p.fmt(rg[0], true) + ' to ' + p.fmt(rg[1], true)) : v == null ? 'No value' : p.fmt(v, true), cls: v == null && !rg ? 'gs-placeholder' : '' }); }); });
     out.hasHover = true; out.hover = { x: hx, y1: top0, y2: bottom };
     out.hasReadout = true;
-    out.readout = { style: { left: (hx / W * 100) + '%', top: ((o.ctrlH || 44) + top0) + 'px', transform: hx / W > 0.6 ? 'translateX(calc(-100% - 12px))' : 'translateX(12px)' }, title: o.hoverTitle ? o.hoverTitle(o.hover) : 'At ' + fmtHMS(o.hover), rows: rows };
+    out.readout = { style: { left: (hx / W * 100) + '%', top: ((o.ctrlH || 44) + top0) + 'px', transform: hx / W > 0.6 ? 'translateX(calc(-100% - 12px))' : 'translateX(12px)' }, title: o.hoverTitle ? o.hoverTitle(o.hover) : 'At ' + fmtHMS(o.hover), rows: rows, note: unrec ? 'GST was not open' : (o.readoutNote || ''), hasNote: unrec || !!o.readoutNote };
   }
   out.onMove = function (e) {
     var rc = e.currentTarget.getBoundingClientRect(), x = (e.clientX - rc.left) / rc.width * W, yy = (e.clientY - rc.top) / rc.height * out.H;
@@ -2057,6 +2066,10 @@ function sensorRows(s, M, self, list) {
         'sn.inputs': { activate: function () { self.openPower(); } }, 'sn.remove': { activate: function () { self.setDerived(null); } } } };
   });
 }
+var PIN_RANGES = { '5m': { label: '5 Minutes', span: 300, tick: 60, bucket: 0, cap: 'The last 5 minutes.', aria: 'the last 5 minutes' },
+  '30m': { label: '30 Minutes', span: 1800, tick: 300, bucket: 10, cap: 'The last 30 minutes.', aria: 'the last 30 minutes' },
+  '1h': { label: '1 Hour', span: 3600, tick: 600, bucket: 10, cap: 'The last hour.', aria: 'the last hour' } };
+var PIN_RANGE_KEYS = ['5m', '30m', '1h'];
 function buildSensors(s, M, self) {
   if (!(s.ready.machine && s.ready.sample)) return { loading: true, ready: false, has: false, none: false, groups: [], hasPins: false, noPins: false, power: { show: false } };
   var o = { loading: false, ready: true, has: M.sensorList.length > 0, none: M.sensorList.length === 0, onReport: function () { self.openReport(); } }, ctx = clockCtx(s, M, s.clock);
@@ -2081,11 +2094,22 @@ function buildSensors(s, M, self) {
   var pins = (s.pins[M.key] || []).map(function (id) { return M.sensors[id]; }).filter(function (x) { return x && (x.special !== 'derived' || DERIV); });
   o.hasPins = pins.length > 0; o.noPins = pins.length === 0 && o.has;
   if (pins.length) {
-    var t1 = s.clock, t0 = t1 - 300;
-    o.graph = buildGraph({ W: s.narrow ? 340 : 1080, t0: t0, t1: t1, N: s.narrow ? 60 : 120, panels: pins.map(function (sn) { return sensorPanel(M, sn, function (ct) { return sensVal(M, sn, clockCtx(s, M, ct)); }, s.renames, 60); }),
+    /* one range for the whole graph, remembered: 5 minutes, 30 minutes or 1 hour. GST keeps history only while it is open */
+    var PR = PIN_RANGES[s.pinRange] || PIN_RANGES['5m'], t1 = s.clock, t0 = t1 - PR.span, start = s.sessionStart, bucket = PR.bucket;
+    var raw = function (sn) { return function (ct) { return ct < start ? null : sensVal(M, sn, clockCtx(s, M, ct)); }; };
+    /* on the longer ranges a point stands for 10 s of samples: the line goes through their average, the readout gives the lowest and highest */
+    var spanOf = function (f, t) { var vs = []; for (var k = 0; k < bucket; k++) { var v = f(t - k); if (v != null) vs.push(v); } return vs; };
+    var avgFn = function (f) { return bucket ? function (t) { var vs = spanOf(f, t); return vs.length ? vs.reduce(function (a, b) { return a + b; }, 0) / vs.length : null; } : f; };
+    var missing = Math.max(0, start - t0), had = t1 - start;
+    o.graph = buildGraph({ W: s.narrow ? 340 : 1080, t0: t0, t1: t1, N: bucket ? Math.round(PR.span / bucket) : (s.narrow ? 60 : 120),
+      panels: pins.map(function (sn) { var f = raw(sn), p = sensorPanel(M, sn, avgFn(f), s.renames, 60); p.lines[0].range = bucket ? function (t) { var vs = spanOf(f, t); return vs.length ? [Math.min.apply(null, vs), Math.max.apply(null, vs)] : null; } : null; return p; }),
+      gapBefore: missing > 0 ? start : null, gapLabel: 'Not recorded: GST was not open', readoutNote: bucket ? 'Lowest to highest in these ' + bucket + ' s' : '',
       hover: s.hover && s.hover.key === 'sensors' ? s.hover.t : null, onHover: function (t) { self.setHover('sensors', t); }, title: 'Pinned Sensors',
-      tickFmt: function (t) { var dd = Math.round(t1 - t); return dd <= 0 ? 'now' : '−' + Math.floor(dd / 60) + ':' + pad(dd % 60); }, hoverTitle: function (t) { var dd = Math.round(t1 - t); return dd <= 0 ? 'Now' : fmtDur(dd) + ' ago'; },
-      caption: 'The last 5 minutes. Pinned sensors also appear in the live view of a test.', aria: 'Pinned sensors over the last 5 minutes' });
+      ranges: PIN_RANGE_KEYS.map(function (k) { return { label: PIN_RANGES[k].label }; }), rangeSel: PIN_RANGE_KEYS.indexOf(s.pinRange in PIN_RANGES ? s.pinRange : '5m'), onRange: function (i) { self.setState({ pinRange: PIN_RANGE_KEYS[i] }); },
+      tickStep: PR.tick * (s.narrow && bucket ? 2 : 1), tickFmt: function (t) { var dd = Math.round((t1 - t) / 60); return dd <= 0 ? 'now' : dd >= 60 ? '−1 h' : '−' + dd + ' min'; },
+      hoverTitle: function (t) { var dd = Math.round(t1 - t); return dd <= 0 ? 'Now' : bucket ? 'About ' + fmtDur(Math.round(dd / bucket) * bucket) + ' ago' : fmtDur(dd) + ' ago'; },
+      caption: PR.cap + (missing > 0 ? ' GST has been open for ' + fmtDur(had) + ', so the ' + (had < 60 ? 'rest' : 'first ' + fmtDur(missing)) + ' is not recorded: GST keeps history only while it is open.' : '') + (bucket ? ' Each point is the average of 10 s; the readout gives the lowest and highest.' : '') + ' Pinned sensors also appear in the live view of a test.',
+      aria: 'Pinned sensors over ' + PR.aria + (missing > 0 ? ', recorded for the last ' + fmtDur(had) : '') });
   }
   o.statsSince = 'Minimum, average and maximum since ' + (s.statsFrom[M.key] ? 'you reset them, ' + fmtDur(s.clock - s.statsFrom[M.key]) + ' ago' : 'GST started, ' + fmtDur(s.clock - s.sessionStart) + ' ago') + '.';
   return o;
@@ -2199,7 +2223,7 @@ class Component extends DCLogic {
     });
     var base = { mk: 'A', theme: 'light', narrow: false, speed: 1, clock: 1000, sequences: seedSeqs(), pins: { A: MA.pins.slice(), B: MB.pins.slice(), C: MC.pins.slice(), D: [], E: [] },
       ready: { machine: true, sample: true }, pending: null, animations: true, report: null, reportOutcome: 'saved', startFails: false, loadMode: 'slow', engines: { mlucas: true, dcdiag: true, mem: true },
-      renames: {}, hidden: {}, derived: {}, sessionStart: 0, seqName0: null, powerDlg: null, showHidden: false, showZero: {}, statsFrom: {}, prefs: basePrefs(), presetIdx: 1, histSort: { col: 'date', dir: -1 }, serials: false, modOpen: {}, patOpen: false, drag: null, notifs: [] };
+      renames: {}, hidden: {}, derived: {}, sessionStart: 0, pinRange: '5m', seqName0: null, powerDlg: null, showHidden: false, showZero: {}, statsFrom: {}, prefs: basePrefs(), presetIdx: 1, histSort: { col: 'date', dir: -1 }, serials: false, modOpen: {}, patOpen: false, drag: null, notifs: [] };
     this.state = Object.assign(base, this.presetState('A', 'idle', base));
   }
   /* leaving the sequence page settles its name: never empty, and a name already in use gets " (2)" */
@@ -2506,7 +2530,8 @@ class Component extends DCLogic {
     if (liveRun(s)) { this.note('Stop the test first: starting GST again would end it.'); return; }
     this.clearLoads();
     var mode = s.loadMode, now = mode === 'instant';
-    this.setState({ ready: { machine: now, sample: now }, pending: null, powerDlg: null, nav: ['main'], view: 'test', alert: null, windowShown: true, appRunning: true, run: s.run && s.run.phase === 'done' ? null : s.run });
+    /* a new start has no history: the pinned graph shows what is not recorded yet */
+    this.setState({ sessionStart: s.clock, statsFrom: {}, ready: { machine: now, sample: now }, pending: null, powerDlg: null, nav: ['main'], view: 'test', alert: null, windowShown: true, appRunning: true, run: s.run && s.run.phase === 'done' ? null : s.run });
     if (mode === 'slow') {
       this.later(1600, () => { this.setState({ ready: Object.assign({}, this.state.ready, { machine: true }) }); });
       this.later(2500, () => { this.setState({ ready: Object.assign({}, this.state.ready, { sample: true }) }); });
