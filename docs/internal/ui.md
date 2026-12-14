@@ -2738,9 +2738,19 @@ two header bar buttons, the captions, the pin hint and the groups are absent.
 A card with the accessible label "Pinned sensors" that holds one graph (the custom graph element, a
 GtkDrawingArea or similar).
 
-- Heading: "Pinned Sensors". There is no range switch.
+- Heading: "Pinned Sensors", with the range switch beside it (above it in a narrow window): the
+  same control as the run graph's, with the choices "5 Minutes", "30 Minutes" and "1 Hour" and the
+  accessible label "Time shown". "5 Minutes" is the default. One choice covers every panel, and
+  GST remembers it (the GSettings key `pinned-sensors-range`). The small graphs of the sensor rows
+  stay at 5 minutes, and the run graph is unchanged.
 - One panel per pinned sensor, in the order they were pinned, all on one time axis that covers the
-  last 5 minutes. The derived power is included only while it is set up.
+  range chosen. The derived power is included only while it is set up. On "5 Minutes" a point is a
+  sample, one a second; on "30 Minutes" and "1 Hour" a point is the average of 10 s of samples,
+  and the line goes through the averages.
+- GST keeps history only while it is open. The time of the range before GST started is hatched
+  across all panels and labelled "Not recorded: GST was not open" (where it is wide enough for the
+  label), with a dashed edge where the recording began, and the lines start there; it is never
+  drawn as a flat line. A sensor pinned late shows everything GST recorded since it started.
 - Panel title: "{sensor name} · {device title}", for example "Water In · Motherboard"; for the
   derived power only the name, "Derived power". The sensor name is the user's name when the sensor
   is renamed. A title too long for the width of the graph is cut and ends with "…".
@@ -2755,15 +2765,28 @@ GtkDrawingArea or similar).
   and power the bottom is always zero ("0 RPM", "0 A", "0 W").
 - A pinned sensor that has no value shows the text "This sensor has no value right now" inside its
   panel instead of a line. A panel whose samples are all missing shows "No value in this time".
-- Time axis labels, one per minute, from right to left: "now", "−1:00", "−2:00", "−3:00", "−4:00",
-  "−5:00".
+- Time axis labels, from right to left: on "5 Minutes" "now", "−1 min" to "−5 min"; on "30
+  Minutes" "now", "−5 min" to "−30 min" (in a narrow window "now", "−10 min", "−20 min", "−30
+  min"); on "1 Hour" "now", "−10 min" to "−50 min", "−1 h" (narrow: "now", "−20 min", "−40 min",
+  "−1 h").
 - Pointing at the graph shows a vertical line and a readout: title "Now" or "{long duration} ago",
   then one row per panel that draws a line, with the sensor name and its value (temperatures with
   one decimal and unit, the others as on the axis). A missing value reads "No value" in the
   placeholder style. A panel that shows "This sensor has no value right now" has no row.
-- Caption under the graph: "The last 5 minutes. Pinned sensors also appear in the live view of a
-  test."
-- Accessible label of the drawing: "Pinned sensors over the last 5 minutes".
+- On "30 Minutes" and "1 Hour" the readout's title is approximate, "About 2 min ago"; each row
+  gives the lowest and the highest value of the 10 s, "36.8 °C to 37.1 °C" (one value where they
+  are equal), and a note under the rows reads "Lowest to highest in these 10 s". Over the time GST
+  was not open each row reads "Not recorded" in the placeholder style and the note "GST was not
+  open".
+- Caption under the graph, its sentences in this order: the range ("The last 5 minutes.", "The
+  last 30 minutes.", "The last hour."); when part of the range is not recorded, "GST has been open
+  for {duration}, so the first {missing} is not recorded: GST keeps history only while it is
+  open." ("so the rest is not recorded" while GST has been open less than a minute); on the longer
+  ranges, "Each point is the average of 10 s; the readout gives the lowest and highest."; then
+  "Pinned sensors also appear in the live view of a test."
+- Accessible label of the drawing: "Pinned sensors over the last 5 minutes" ("the last 30
+  minutes", "the last hour"), followed by ", recorded for the last {duration}" when part of the
+  range is not recorded.
 
 (Main 80-82, 1288-1293, 1295-1365, 1378-1383, 1980-1988; Graph.dc.html, readout 65-70)
 

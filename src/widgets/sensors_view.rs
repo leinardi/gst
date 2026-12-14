@@ -149,6 +149,15 @@ mod imp {
         #[template_child]
         pub(super) pinned_graph: TemplateChild<PinnedGraph>,
         #[template_child]
+        pub(super) pinned_bar: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub(super) pinned_ranges: TemplateChild<adw::ToggleGroup>,
+        #[template_child]
+        pub(super) pinned_caption: TemplateChild<gtk::Label>,
+        /// How far back the pinned graph goes: the setting, or the user's choice where the
+        /// setting cannot be written.
+        pub(super) pinned_range: Cell<crate::words::sensors::PinnedRange>,
+        #[template_child]
         pub(super) hint: TemplateChild<gtk::Box>,
         #[template_child]
         pub(super) processor_map: TemplateChild<CpuMap>,
@@ -406,8 +415,82 @@ impl SensorsView {
                 move |_, _| view.refresh()
             ),
         );
+        settings.connect_changed(
+            Some(settings::PINNED_SENSORS_RANGE),
+            clone!(
+                #[weak(rename_to = view)]
+                self,
+                move |settings, _| view.show_range(settings::pinned_range(settings))
+            ),
+        );
+        self.setup_ranges(settings::pinned_range(&settings));
         imp.settings.set(settings).ok();
         self.refresh();
+    }
+
+    /// The switch of the pinned graph's range, on `range`.
+    fn setup_ranges(&self, range: crate::words::sensors::PinnedRange) {
+        let imp = self.imp();
+        imp.pinned_ranges
+            .update_property(&[gtk::accessible::Property::Label(
+                &crate::words::run::graph::range_switch(),
+            )]);
+        for each in crate::words::sensors::PinnedRange::ALL {
+            imp.pinned_ranges.add(
+                adw::Toggle::builder()
+                    .name(settings::pinned_range_name(each))
+                    .label(words::pinned_range(each))
+                    .build(),
+            );
+        }
+        imp.pinned_range.set(range);
+        imp.pinned_ranges
+            .set_active_name(Some(settings::pinned_range_name(range)));
+        imp.pinned_ranges.connect_active_name_notify(clone!(
+            #[weak(rename_to = view)]
+            self,
+            move |group| {
+                let Some(range) = group
+                    .active_name()
+                    .as_deref()
+                    .and_then(settings::pinned_range_named)
+                else {
+                    return;
+                };
+                view.choose_range(range);
+            }
+        ));
+    }
+
+    /// The user chose `range`: remembered, and shown.
+    fn choose_range(&self, range: crate::words::sensors::PinnedRange) {
+        let imp = self.imp();
+        if imp.pinned_range.get() == range {
+            return;
+        }
+        if let Some(settings) = imp.settings.get()
+            && let Err(error) = settings::set_pinned_range(settings, range)
+        {
+            tracing::warn!("The range of the pinned sensors graph cannot be saved: {error}");
+        }
+        self.show_range(range);
+    }
+
+    /// Shows the pinned graph over `range`.
+    fn show_range(&self, range: crate::words::sensors::PinnedRange) {
+        let imp = self.imp();
+        if imp.pinned_range.replace(range) == range {
+            return;
+        }
+        imp.pinned_ranges
+            .set_active_name(Some(settings::pinned_range_name(range)));
+        self.refresh();
+    }
+
+    /// Chooses the pinned graph's range named `name` as the user would, for the checks.
+    #[cfg(test)]
+    pub(crate) fn choose_pinned_range(&self, name: &str) {
+        self.imp().pinned_ranges.set_active_name(Some(name));
     }
 
     fn app(&self) -> Option<Application> {
@@ -516,6 +599,7 @@ impl SensorsView {
                 feed: &feed,
                 settings: &settings,
                 unit,
+                range: imp.pinned_range.get(),
                 show_hidden: imp.show_hidden.get(),
                 open_fans: &open_fans,
                 power_saver: gathered.power_saver,
@@ -533,7 +617,15 @@ impl SensorsView {
         }
         imp.empty.set_visible(!view.has_sensors);
         imp.pinned_card.set_visible(!view.pinned.is_empty());
-        imp.pinned_graph.set_panels(view.pinned.clone(), unit);
+        imp.pinned_graph.set_panels(
+            view.pinned.clone(),
+            view.pinned_time,
+            unit,
+            &view.pinned_label,
+        );
+        if imp.pinned_caption.label() != view.pinned_caption {
+            imp.pinned_caption.set_label(&view.pinned_caption);
+        }
         imp.hint.set_visible(view.hint);
         imp.processor_map
             .set_map(Some((&machine.map, &view.processor.map)));
@@ -808,6 +900,12 @@ impl SensorsView {
     fn show_narrow(&self) {
         let imp = self.imp();
         let narrow = imp.narrow.get();
+        imp.pinned_graph.set_narrow(narrow);
+        imp.pinned_bar.set_orientation(if narrow {
+            gtk::Orientation::Vertical
+        } else {
+            gtk::Orientation::Horizontal
+        });
         for widget in &imp.wide.borrow().0 {
             widget.set_visible(!narrow);
         }

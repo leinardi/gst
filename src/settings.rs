@@ -19,7 +19,7 @@
 use engine::{record::Keep, supervisor::FirstError};
 use gtk::{gio, glib, prelude::*};
 
-use crate::words::format::TemperatureUnit;
+use crate::words::{format::TemperatureUnit, sensors::PinnedRange};
 
 /// `temperature-unit`.
 pub(crate) const TEMPERATURE_UNIT: &str = "temperature-unit";
@@ -47,6 +47,15 @@ pub(crate) const KEEP_RUNS: &str = "keep-runs";
 pub(crate) const INCLUDE_SERIAL_NUMBERS: &str = "include-serial-numbers";
 /// `include-host-name`.
 pub(crate) const INCLUDE_HOST_NAME: &str = "include-host-name";
+/// `pinned-sensors-range`.
+pub(crate) const PINNED_SENSORS_RANGE: &str = "pinned-sensors-range";
+
+/// The values of `pinned-sensors-range`, in the order of the switch.
+const PINNED_RANGE_VALUES: [(PinnedRange, &str); 3] = [
+    (PinnedRange::FiveMinutes, "5-minutes"),
+    (PinnedRange::ThirtyMinutes, "30-minutes"),
+    (PinnedRange::OneHour, "1-hour"),
+];
 
 /// The values of `keep-runs`, in the order of "Keep Runs".
 const KEEP_VALUES: [(Keep, &str); 4] = [
@@ -106,6 +115,39 @@ pub(crate) fn set_temperature_unit(
         TemperatureUnit::Fahrenheit => "fahrenheit",
     };
     settings.set_string(TEMPERATURE_UNIT, value)
+}
+
+/// How far back the pinned sensors graph goes.
+pub(crate) fn pinned_range(settings: &gio::Settings) -> PinnedRange {
+    pinned_range_named(&settings.string(PINNED_SENSORS_RANGE)).unwrap_or_default()
+}
+
+/// The value of `range` in `pinned-sensors-range`, also the name of its toggle.
+pub(crate) fn pinned_range_name(range: PinnedRange) -> &'static str {
+    PINNED_RANGE_VALUES
+        .iter()
+        .find(|(each, _)| *each == range)
+        .map_or("5-minutes", |(_, name)| name)
+}
+
+/// The range named `name` in `pinned-sensors-range`.
+pub(crate) fn pinned_range_named(name: &str) -> Option<PinnedRange> {
+    PINNED_RANGE_VALUES
+        .iter()
+        .find(|(_, each)| *each == name)
+        .map(|(range, _)| *range)
+}
+
+/// Remembers how far back the pinned sensors graph goes.
+///
+/// # Errors
+///
+/// When the key is not writable (locked down by the administrator).
+pub(crate) fn set_pinned_range(
+    settings: &gio::Settings,
+    range: PinnedRange,
+) -> Result<(), glib::BoolError> {
+    settings.set_string(PINNED_SENSORS_RANGE, pinned_range_name(range))
 }
 
 /// The temperature stop.
@@ -299,6 +341,7 @@ pub(crate) mod tests {
         assert_eq!(preferences(&settings), DEFAULT_PREFERENCES);
         assert_eq!(dismissed_interrupted_run(&settings), "");
         assert_eq!(keep_runs(&settings), Keep::Forever);
+        assert_eq!(pinned_range(&settings), PinnedRange::FiveMinutes);
         assert!(!settings.boolean(INCLUDE_SERIAL_NUMBERS));
         assert!(!settings.boolean(INCLUDE_HOST_NAME));
         assert_eq!(settings.int("window-width"), 1220);
@@ -330,6 +373,11 @@ pub(crate) mod tests {
         for keep in keep_choices() {
             set_keep_runs(&settings, keep).expect("writable");
             assert_eq!(keep_runs(&settings), keep);
+        }
+        for range in PinnedRange::ALL {
+            set_pinned_range(&settings, range).expect("writable");
+            assert_eq!(pinned_range(&settings), range);
+            assert_eq!(pinned_range_named(pinned_range_name(range)), Some(range));
         }
         dismiss_interrupted_run(&settings, "1764000000000").expect("writable");
         assert_eq!(dismissed_interrupted_run(&settings), "1764000000000");

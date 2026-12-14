@@ -77,19 +77,28 @@ template $StressSensorsView: Adw.Bin {
                 label: _("Pinned sensors");
               }
 
-              Label {
-                label: _("Pinned Sensors");
-                xalign: 0;
+              Box pinned_bar {
+                spacing: 12;
 
-                styles [
-                  "heading",
-                ]
+                Label {
+                  label: _("Pinned Sensors");
+                  xalign: 0;
+                  hexpand: true;
+
+                  styles [
+                    "heading",
+                  ]
+                }
+
+                Adw.ToggleGroup pinned_ranges {
+                  valign: center;
+                  halign: start;
+                }
               }
 
               $StressPinnedGraph pinned_graph {}
 
-              Label {
-                label: _("The last 5 minutes. Pinned sensors also appear in the live view of a test.");
+              Label pinned_caption {
                 xalign: 0;
                 wrap: true;
 

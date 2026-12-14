@@ -15,8 +15,9 @@
 
 //! The live values of the machine's sensors for the Sensors view and the pinned graphs (ui.md
 //! rule 38): the statistics of every sensor since GST started or since the last reset, the last
-//! five minutes of every sensor, and the derived power of the active pair. No GTK: the
-//! conditions' forwarding thread feeds it once a tick, and the main thread reads it.
+//! five minutes of every sensor, sample by sample, its last hour in spans of [`SPAN`] samples,
+//! and the derived power of the active pair. No GTK: the conditions' forwarding thread feeds it
+//! once a tick, and the main thread reads it.
 #![cfg_attr(
     not(test),
     expect(
@@ -25,7 +26,10 @@
     )
 )]
 
-use std::{collections::VecDeque, time::Duration};
+use std::{
+    collections::{BTreeMap, VecDeque},
+    time::Duration,
+};
 
 use machine::{
     Reading,
@@ -34,6 +38,72 @@ use machine::{
     sensors::{Resolution, SensorId},
     statistics::{RING, Statistics, Summary},
 };
+
+/// How many samples, one a second, a span of the longer ranges of the pinned graph stands for.
+pub(crate) const SPAN: u64 = 10;
+/// How many closed spans each sensor keeps: an hour.
+const SPANS: usize = 360;
+
+/// The lowest, the average and the highest value of a span of samples.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Span {
+    pub(crate) low: i64,
+    pub(crate) average: i64,
+    pub(crate) high: i64,
+}
+
+impl Span {
+    /// A span of one value.
+    pub(crate) const fn of(value: i64) -> Self {
+        Self {
+            low: value,
+            average: value,
+            high: value,
+        }
+    }
+
+    fn summed(summary: &Summary) -> Self {
+        Self {
+            low: summary.min,
+            average: summary.average(),
+            high: summary.max,
+        }
+    }
+}
+
+/// The spans of one sensor: the closed ones, oldest first, at most [`SPANS`], and the one being
+/// filled. A span in which the sensor gave no value is `None`.
+#[derive(Clone, Debug, Default)]
+struct Spans {
+    closed: VecDeque<Option<Span>>,
+    open: Option<Summary>,
+}
+
+impl Spans {
+    fn add(&mut self, value: i64) {
+        match &mut self.open {
+            Some(summary) => summary.add(value),
+            None => self.open = Some(Summary::new(value)),
+        }
+    }
+
+    fn close(&mut self) {
+        if self.closed.len() == SPANS {
+            self.closed.pop_front();
+        }
+        self.closed
+            .push_back(self.open.take().as_ref().map(Span::summed));
+    }
+
+    /// The closed spans and, when `filling`, the one being filled, oldest first.
+    fn points(&self, filling: bool) -> Vec<Option<Span>> {
+        let mut points: Vec<Option<Span>> = self.closed.iter().copied().collect();
+        if filling {
+            points.push(self.open.as_ref().map(Span::summed));
+        }
+        points
+    }
+}
 
 /// Since when the statistics run, on the sampler's clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -44,13 +114,14 @@ pub(crate) enum Since {
     Reset(Duration),
 }
 
-/// The derived power of one pair: its own statistics and five minutes, dropped with the pair, so
-/// that a value of another pair never shows under this pair's name.
+/// The derived power of one pair: its own statistics, five minutes and spans, dropped with the
+/// pair, so that a value of another pair never shows under this pair's name.
 #[derive(Clone, Debug)]
 struct DerivedSeries {
     pair: Pair,
     summary: Option<Summary>,
     ring: VecDeque<Option<i64>>,
+    spans: Spans,
 }
 
 /// The sensors' statistics and recent values.
@@ -59,6 +130,10 @@ pub(crate) struct SensorFeed {
     statistics: Statistics,
     since: Option<Since>,
     derived: Option<DerivedSeries>,
+    /// The spans of every sensor whose identity names one channel.
+    spans: BTreeMap<SensorId, Spans>,
+    /// How many samples came since the feed started: the seconds GST has recorded.
+    pushed: u64,
 }
 
 impl SensorFeed {
@@ -68,10 +143,19 @@ impl SensorFeed {
     }
 
     /// Adds a sample: the statistics of every sensor whose identity names one channel, the ring,
-    /// and the derived power of the active pair.
+    /// the spans, and the derived power of the active pair.
     pub(crate) fn push(&mut self, sample: &Sample) {
         self.since.get_or_insert(Since::Started(sample.at));
         self.statistics.record(sample);
+        if let Reading::Value(sensors) = &sample.sensors {
+            for (id, channels) in sensors.by_id() {
+                if let [channel] = channels.as_slice()
+                    && let Reading::Value(value) = channel.value
+                {
+                    self.spans.entry(id.clone()).or_default().add(value);
+                }
+            }
+        }
         if let Some(derived) = &mut self.derived {
             let value = match &sample.sensors {
                 Reading::Value(sensors) => derived::value(sensors, &derived.pair).value().copied(),
@@ -87,6 +171,16 @@ impl SensorFeed {
                 derived.ring.pop_front();
             }
             derived.ring.push_back(value);
+            if let Some(value) = value {
+                derived.spans.add(value);
+            }
+        }
+        self.pushed += 1;
+        if self.pushed.is_multiple_of(SPAN) {
+            self.spans.values_mut().for_each(Spans::close);
+            if let Some(derived) = &mut self.derived {
+                derived.spans.close();
+            }
         }
     }
 
@@ -101,6 +195,7 @@ impl SensorFeed {
             pair: pair.clone(),
             summary: None,
             ring: VecDeque::new(),
+            spans: Spans::default(),
         });
         true
     }
@@ -134,6 +229,12 @@ impl SensorFeed {
         };
         self.latest()
             .map_or(Duration::ZERO, |sample| sample.at.saturating_sub(start))
+    }
+
+    /// How long the feed has recorded, a second a sample: since GST started, or since the demo
+    /// machine changed.
+    pub(crate) const fn recorded(&self) -> Duration {
+        Duration::from_secs(self.pushed)
     }
 
     /// The last sample.
@@ -175,6 +276,23 @@ impl SensorFeed {
             .samples()
             .map(|sample| value_of(sample, id))
             .collect()
+    }
+
+    /// The last hour of `id` in spans of [`SPAN`] samples, oldest first; the last is the span
+    /// being filled, while one is. A sensor pinned now has them at once.
+    pub(crate) fn spans(&self, id: &SensorId) -> Vec<Option<Span>> {
+        let filling = !self.pushed.is_multiple_of(SPAN);
+        if *id == derived::sensor_id() {
+            return self
+                .derived
+                .as_ref()
+                .map(|derived| derived.spans.points(filling))
+                .unwrap_or_default();
+        }
+        self.spans
+            .get(id)
+            .map(|spans| spans.points(filling))
+            .unwrap_or_default()
     }
 }
 

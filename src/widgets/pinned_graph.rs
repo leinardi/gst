@@ -14,20 +14,18 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! `StressPinnedGraph`: the graph of the pinned sensors card (ui.md, "Pinned sensors card"): a
-//! panel per pinned sensor on one time axis over the last five minutes, each with its title, its
-//! line and the top and bottom of its range, or the note that stands for the line; pointing at it
-//! shows a vertical line and the readout of that moment. The drawing is one image to assistive
-//! technology, with its label.
+//! panel per pinned sensor on one time axis over the range chosen, each with its title, its line
+//! and the top and bottom of its range, or the note that stands for the line; the time before GST
+//! was open hatched across the panels; pointing at it shows a vertical line and the readout of
+//! that moment. The drawing is one image to assistive technology, with its label.
 
 use gtk::{gdk, glib, graphene, gsk, pango, prelude::*, subclass::prelude::*};
 
 use crate::{
-    sensors_view_model::{self as model, PinnedPanel},
+    sensors_view_model::{self as model, PinnedPanel, PinnedTime, ReadoutValue},
     words::{format::TemperatureUnit, sensors as words},
 };
 
-/// The seconds the time axis covers.
-const SPAN: f32 = 300.0;
 /// The width of the value labels on the left.
 const GUTTER: f32 = 72.0;
 /// The margin on the right.
@@ -46,12 +44,18 @@ mod imp {
 
     use gtk::{glib, prelude::*, subclass::prelude::*};
 
-    use super::{PinnedPanel, TemperatureUnit};
+    use super::{PinnedPanel, PinnedTime, TemperatureUnit};
 
     #[derive(Debug, Default)]
     pub struct PinnedGraph {
         /// The panels drawn.
         pub(super) panels: RefCell<Vec<PinnedPanel>>,
+        /// The range and how much of it is recorded.
+        pub(super) time: Cell<PinnedTime>,
+        /// A narrow window: fewer labels on the time axis.
+        pub(super) narrow: Cell<bool>,
+        /// The accessible label set last.
+        pub(super) label: RefCell<String>,
         /// The unit of temperatures, for the readout.
         pub(super) unit: Cell<TemperatureUnit>,
         /// The pointer, for the readout.
@@ -150,7 +154,6 @@ fn faded(color: &gdk::RGBA, alpha: f32) -> gdk::RGBA {
 
 impl PinnedGraph {
     fn setup(&self) {
-        self.update_property(&[gtk::accessible::Property::Label(&words::pinned_drawing())]);
         let motion = gtk::EventControllerMotion::new();
         motion.connect_motion(glib::clone!(
             #[weak(rename_to = graph)]
@@ -179,19 +182,38 @@ impl PinnedGraph {
         self.imp().accent_handler.replace(Some(handler));
     }
 
-    /// Draws `panels`, temperatures in `unit`.
-    pub(crate) fn set_panels(&self, panels: Vec<PinnedPanel>, unit: TemperatureUnit) {
+    /// Draws `panels` over `time`, temperatures in `unit`; `label` is the drawing's accessible
+    /// label.
+    pub(crate) fn set_panels(
+        &self,
+        panels: Vec<PinnedPanel>,
+        time: PinnedTime,
+        unit: TemperatureUnit,
+        label: &str,
+    ) {
         let imp = self.imp();
+        if *imp.label.borrow() != label {
+            self.update_property(&[gtk::accessible::Property::Label(label)]);
+            imp.label.replace(label.to_owned());
+        }
         let resize = imp.panels.borrow().len() != panels.len();
-        if *imp.panels.borrow() == panels && imp.unit.get() == unit {
+        if *imp.panels.borrow() == panels && imp.unit.get() == unit && imp.time.get() == time {
             return;
         }
         imp.panels.replace(panels);
         imp.unit.set(unit);
+        imp.time.set(time);
         if resize {
             self.queue_resize();
         }
         self.queue_draw();
+    }
+
+    /// Fewer labels on the time axis in a narrow window.
+    pub(crate) fn set_narrow(&self, narrow: bool) {
+        if self.imp().narrow.replace(narrow) != narrow {
+            self.queue_draw();
+        }
     }
 
     fn point(&self, pointer: Option<(f64, f64)>) {
@@ -199,17 +221,36 @@ impl PinnedGraph {
         self.queue_draw();
     }
 
-    /// How many seconds before now `x` is.
-    fn back_at(&self, x: f32) -> usize {
+    /// The seconds the time axis covers and the seconds a point stands for.
+    fn seconds(&self) -> (f32, f32) {
+        let range = self.imp().time.get().range;
+        #[expect(clippy::cast_precision_loss, reason = "at most an hour in seconds")]
+        let seconds = (
+            range.span().as_secs() as f32,
+            range.step().as_secs().max(1) as f32,
+        );
+        seconds
+    }
+
+    /// How many points before now `x` is.
+    fn points_at(&self, x: f32) -> usize {
         let (left, right) = self.edges();
+        let (span, step) = self.seconds();
         let fraction = ((right - x) / (right - left).max(1.0)).clamp(0.0, 1.0);
         #[expect(
             clippy::cast_possible_truncation,
             clippy::cast_sign_loss,
-            reason = "a fraction of five minutes, in whole seconds"
+            reason = "a fraction of at most 360 points"
         )]
-        let back = (fraction * (SPAN - 1.0)).round() as usize;
-        back
+        let points = (fraction * (span / step - 1.0)).round() as usize;
+        points
+    }
+
+    /// The position of the time `back` seconds before now.
+    fn x_of(&self, back: f32) -> f32 {
+        let (left, right) = self.edges();
+        let (span, _) = self.seconds();
+        right - back / span * (right - left)
     }
 
     fn edges(&self) -> (f32, f32) {
@@ -250,8 +291,13 @@ impl PinnedGraph {
         let accent = adw::StyleManager::default().accent_color_rgba();
         let (left, right) = self.edges();
         let width = right - left;
+        let time = imp.time.get();
+        // The time before GST was open, from the left edge to where the recording starts.
+        #[expect(clippy::cast_precision_loss, reason = "at most an hour in seconds")]
+        let gap_end = (!time.missing().is_zero())
+            .then(|| self.x_of(time.recorded.as_secs() as f32).max(left));
         let mut top = 0.0;
-        for panel in panels.iter() {
+        for (index, panel) in panels.iter().enumerate() {
             // The title, cut with "…" when too long.
             let title = self.layout(&panel.title, true);
             title.set_width(pango::units_from_double(f64::from(right)));
@@ -268,6 +314,14 @@ impl PinnedGraph {
                 &[1.0; 4],
                 &[grid; 4],
             );
+            if let Some(gap_end) = gap_end {
+                Self::hatch(
+                    snapshot,
+                    &graphene::Rect::new(left, frame_top, gap_end - left, PLOT),
+                    &faded(&dim, 0.28),
+                );
+                self.draw_gap(snapshot, gap_end, frame_top, index == 0, &dim);
+            }
             match (&panel.note, &panel.scale) {
                 (Some(_), _) | (None, None) => {
                     let note = self.layout(note_or_empty(panel.note.as_deref()), false);
@@ -287,22 +341,17 @@ impl PinnedGraph {
                     Self::text(snapshot, &high, 0.0, frame_top, &dim);
                     let low = self.layout(&scale.low_label, false);
                     Self::text(snapshot, &low, 0.0, frame_bottom - 14.0, &dim);
-                    Self::line(
-                        snapshot,
-                        panel,
-                        scale,
-                        (left, right, frame_top),
-                        &accent,
-                        imp.unit.get(),
-                    );
+                    self.line(snapshot, panel, scale, frame_top, &accent, imp.unit.get());
                 }
             }
             top = frame_bottom + PANEL_GAP;
         }
-        // The time axis: a label a minute, "now" on the right.
-        for minute in 0..=5_u64 {
-            #[expect(clippy::cast_precision_loss, reason = "a minute from 0 to 5")]
-            let x = right - (minute as f32 * 60.0) / SPAN * width;
+        // The time axis: a label a step, "now" on the right.
+        let step = time.range.tick_minutes(imp.narrow.get());
+        let minutes = time.range.span().as_secs() / 60;
+        for minute in (0..=minutes).step_by(usize::try_from(step).unwrap_or(1)) {
+            #[expect(clippy::cast_precision_loss, reason = "at most 60 minutes")]
+            let x = self.x_of(minute as f32 * 60.0);
             let label = self.layout(&words::axis_label(minute), false);
             let (_, extent) = label.pixel_extents();
             #[expect(clippy::cast_precision_loss, reason = "a text's width in pixels")]
@@ -316,16 +365,85 @@ impl PinnedGraph {
         }
     }
 
-    /// A panel's line: segments between seconds that both have a value.
+    /// Hatches `rect`: the time before GST was open.
+    fn hatch(snapshot: &gtk::Snapshot, rect: &graphene::Rect, color: &gdk::RGBA) {
+        if rect.width() <= 0.0 {
+            return;
+        }
+        snapshot.push_clip(rect);
+        let builder = gsk::PathBuilder::new();
+        let mut x = rect.x() - rect.height();
+        while x < rect.x() + rect.width() {
+            builder.move_to(x, rect.y() + rect.height());
+            builder.line_to(x + rect.height(), rect.y());
+            x += 7.0;
+        }
+        snapshot.append_stroke(&builder.to_path(), &gsk::Stroke::new(1.2), color);
+        snapshot.pop();
+    }
+
+    /// The dashed edge where the recording starts on the panel whose frame starts at
+    /// `frame_top`, and on the first panel the label of the time before it, where it fits.
+    fn draw_gap(
+        &self,
+        snapshot: &gtk::Snapshot,
+        gap_end: f32,
+        frame_top: f32,
+        first: bool,
+        dim: &gdk::RGBA,
+    ) {
+        let (left, _) = self.edges();
+        let builder = gsk::PathBuilder::new();
+        builder.move_to(gap_end, frame_top);
+        builder.line_to(gap_end, frame_top + PLOT);
+        let stroke = gsk::Stroke::new(1.0);
+        stroke.set_dash(&[3.0, 3.0]);
+        snapshot.append_stroke(&builder.to_path(), &stroke, &faded(dim, 0.6));
+        let width = gap_end - left;
+        if !first || width <= 90.0 {
+            return;
+        }
+        let label = self.layout(&words::not_recorded_label(), false);
+        label.set_width(pango::units_from_double(f64::from(width - 12.0)));
+        label.set_wrap(pango::WrapMode::WordChar);
+        label.set_alignment(pango::Alignment::Center);
+        let (_, extent) = label.pixel_extents();
+        #[expect(clippy::cast_precision_loss, reason = "a text's size in pixels")]
+        let (text_width, text_height) = (extent.width() as f32, extent.height() as f32);
+        let x = left + 6.0;
+        let y = frame_top + (PLOT - text_height) / 2.0;
+        let background = self
+            .imp()
+            .readout_ink
+            .borrow()
+            .as_ref()
+            .map(gtk::prelude::WidgetExt::color);
+        if let Some(background) = background {
+            snapshot.append_color(
+                &background,
+                &graphene::Rect::new(
+                    left + (width - text_width) / 2.0 - 4.0,
+                    y - 2.0,
+                    text_width + 8.0,
+                    text_height + 4.0,
+                ),
+            );
+        }
+        Self::text(snapshot, &label, x, y, dim);
+    }
+
+    /// A panel's line: segments between points that both have a value, through their average.
     fn line(
+        &self,
         snapshot: &gtk::Snapshot,
         panel: &PinnedPanel,
         scale: &model::AxisScale,
-        (left, right, frame_top): (f32, f32, f32),
+        frame_top: f32,
         color: &gdk::RGBA,
         unit: TemperatureUnit,
     ) {
         let count = panel.values.len();
+        let (_, step) = self.seconds();
         let span = (scale.high - scale.low).max(f64::EPSILON);
         let builder = gsk::PathBuilder::new();
         let mut drawing = false;
@@ -334,10 +452,10 @@ impl PinnedGraph {
                 drawing = false;
                 continue;
             };
-            #[expect(clippy::cast_precision_loss, reason = "at most 300 seconds")]
-            let back = (count - 1 - index) as f32;
-            let x = right - back / SPAN * (right - left);
-            let shown = model::shown_value(panel.kind, *value, unit);
+            #[expect(clippy::cast_precision_loss, reason = "at most 360 points")]
+            let back = (count - 1 - index) as f32 * step;
+            let x = self.x_of(back);
+            let shown = model::shown_value(panel.kind, value.average, unit);
             #[expect(clippy::cast_possible_truncation, reason = "a fraction of a panel")]
             let fraction = ((shown - scale.low) / span).clamp(0.0, 1.0) as f32;
             let y = frame_top + PLOT * (1.0 - fraction);
@@ -368,9 +486,10 @@ impl PinnedGraph {
         if x < left || x > right {
             return;
         }
-        let back = self.back_at(x);
-        #[expect(clippy::cast_precision_loss, reason = "at most 300 seconds")]
-        let line_x = right - back as f32 / SPAN * (right - left);
+        let points = self.points_at(x);
+        let (_, step) = self.seconds();
+        #[expect(clippy::cast_precision_loss, reason = "at most 360 points")]
+        let line_x = self.x_of(points as f32 * step);
         #[expect(
             clippy::cast_precision_loss,
             reason = "a height of a few hundred pixels"
@@ -380,20 +499,30 @@ impl PinnedGraph {
             &faded(accent, 0.6),
             &graphene::Rect::new(line_x, 0.0, 1.0, bottom),
         );
-        let (title, rows) = model::readout(&panels, back, imp.unit.get());
-        // A missing value reads "No value", dimmed as a placeholder.
-        let mut markup = glib::markup_escape_text(&title).to_string();
-        for (name, value) in &rows {
+        let readout = model::readout(&panels, imp.time.get(), points, imp.unit.get());
+        // A missing value reads "No value", time GST was not open "Not recorded", both dimmed as
+        // placeholders.
+        let mut markup = glib::markup_escape_text(&readout.title).to_string();
+        for (name, value) in &readout.rows {
             markup.push('\n');
             markup.push_str(&glib::markup_escape_text(name));
             markup.push_str("  ");
-            if let Some(value) = value {
-                markup.push_str(&glib::markup_escape_text(value));
-            } else {
-                markup.push_str("<span alpha=\"55%\">");
-                markup.push_str(&glib::markup_escape_text(&words::readout_no_value()));
-                markup.push_str("</span>");
-            }
+            let placeholder = match value {
+                ReadoutValue::Value(value) => {
+                    markup.push_str(&glib::markup_escape_text(value));
+                    continue;
+                }
+                ReadoutValue::NoValue => words::readout_no_value(),
+                ReadoutValue::NotRecorded => words::readout_not_recorded(),
+            };
+            markup.push_str("<span alpha=\"55%\">");
+            markup.push_str(&glib::markup_escape_text(&placeholder));
+            markup.push_str("</span>");
+        }
+        if let Some(note) = &readout.note {
+            markup.push_str("\n<span alpha=\"70%\">");
+            markup.push_str(&glib::markup_escape_text(note));
+            markup.push_str("</span>");
         }
         let layout = self.layout("", false);
         layout.set_markup(&markup);

@@ -34,13 +34,13 @@ use machine::{
 use crate::{
     cpu_map::Thread,
     run_view_model::map::{CellView, CoreView, MapFrame, MapView},
-    sensor_feed::{SensorFeed, Since},
+    sensor_feed::{SensorFeed, Since, Span},
     sensor_names::{self, Named},
     sensor_settings::{Refused, SensorSettings, Target},
     words::{
         format::TemperatureUnit,
         run::{self as run_words, cards, map as map_words},
-        sensors::{self as words, BatteryState, Fact},
+        sensors::{self as words, BatteryState, Fact, PinnedRange},
         setup::{MEMORY_DRIVERS, device_title},
     },
 };
@@ -60,6 +60,8 @@ pub(crate) struct Input<'input> {
     pub(crate) settings: &'input SensorSettings,
     /// The unit of temperatures.
     pub(crate) unit: TemperatureUnit,
+    /// How far back the pinned graph goes.
+    pub(crate) range: PinnedRange,
     /// "Show Hidden Sensors" is on.
     pub(crate) show_hidden: bool,
     /// The groups whose fans at zero are shown.
@@ -196,12 +198,29 @@ pub(crate) struct PinnedPanel {
     pub(crate) name: String,
     /// What it measures.
     pub(crate) kind: ChannelKind,
-    /// The last five minutes, a value a second, oldest first; the last is now.
-    pub(crate) values: Vec<Option<i64>>,
+    /// The points of the range, oldest first, one a step of the range; the last is now. A point of
+    /// a second has one value; one of ten seconds their lowest, average and highest.
+    pub(crate) values: Vec<Option<Span>>,
     /// The value axis; none with a note.
     pub(crate) scale: Option<AxisScale>,
     /// The note that stands for the line.
     pub(crate) note: Option<String>,
+}
+
+/// The time of the pinned graph: its range and how much of it GST recorded.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct PinnedTime {
+    /// The range shown.
+    pub(crate) range: PinnedRange,
+    /// How long GST has recorded.
+    pub(crate) recorded: Duration,
+}
+
+impl PinnedTime {
+    /// The part of the range before GST was open.
+    pub(crate) fn missing(self) -> Duration {
+        self.range.span().saturating_sub(self.recorded)
+    }
 }
 
 /// A pinned panel's value axis, in the unit shown.
@@ -223,6 +242,12 @@ pub(crate) struct SensorsView {
     pub(crate) has_sensors: bool,
     /// The pinned card's panels; none hides the card.
     pub(crate) pinned: Vec<PinnedPanel>,
+    /// The pinned graph's time.
+    pub(crate) pinned_time: PinnedTime,
+    /// The caption under the pinned graph.
+    pub(crate) pinned_caption: String,
+    /// The accessible label of the pinned graph.
+    pub(crate) pinned_label: String,
     /// The hint about pinning is shown.
     pub(crate) hint: bool,
     /// The Processor card.
@@ -264,11 +289,18 @@ pub(crate) fn sensors_view(input: &Input<'_>) -> SensorsView {
     groups.extend(device_groups(input, sensors, devices, &mut names));
     let pinned = pinned_panels(input, sensors, &names);
     let since = input.feed.since();
+    let pinned_time = PinnedTime {
+        range: input.range,
+        recorded: input.feed.recorded(),
+    };
     let hidden = (!input.show_hidden && names.hidden > 0).then(|| words::hidden(names.hidden));
     SensorsView {
         has_sensors,
         hint: has_sensors && pinned.is_empty(),
         pinned,
+        pinned_time,
+        pinned_caption: words::pinned_caption(pinned_time.range, pinned_time.recorded),
+        pinned_label: words::pinned_drawing(pinned_time.range, pinned_time.recorded),
         processor: processor_view(input, sensors),
         statistics: words::statistics(matches!(since, Some(Since::Reset(_))), input.feed.elapsed()),
         hidden: hidden.filter(|_| has_sensors),
@@ -703,11 +735,20 @@ fn pinned_panels(input: &Input<'_>, sensors: &Sensors, names: &Names) -> Vec<Pin
             } else {
                 words::panel_title(name, device)
             };
-            let values = input.feed.series(id);
+            let values: Vec<Option<Span>> = if input.range.step() > Duration::from_secs(1) {
+                input.feed.spans(id)
+            } else {
+                input
+                    .feed
+                    .series(id)
+                    .into_iter()
+                    .map(|value| value.map(Span::of))
+                    .collect()
+            };
             let shown: Vec<f64> = values
                 .iter()
                 .flatten()
-                .map(|value| shown_value(*kind, *value, input.unit))
+                .map(|span| shown_value(*kind, span.average, input.unit))
                 .collect();
             let note = if shown.is_empty() {
                 Some(words::panel_no_value())
@@ -781,35 +822,81 @@ pub(crate) fn axis_scale(kind: ChannelKind, shown: &[f64]) -> Option<AxisScale> 
     })
 }
 
-/// The readout `back` seconds before now: its title, and a row per panel that draws a line, with
-/// the sensor's name and its value then (none without one).
+/// The value of a readout's row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) enum ReadoutValue {
+    /// "37.1 °C", or "36.8 °C to 37.1 °C" for a point of ten seconds.
+    Value(String),
+    /// The sensor gave no value then.
+    NoValue,
+    /// GST was not open then.
+    NotRecorded,
+}
+
+/// The readout at a point of the pinned graph.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Readout {
+    /// "Now", "12 min 05 s ago", "About 2 min ago".
+    pub(crate) title: String,
+    /// A row per panel that draws a line: the sensor's name and its value then.
+    pub(crate) rows: Vec<(String, ReadoutValue)>,
+    /// "GST was not open", or "Lowest to highest in these 10 s".
+    pub(crate) note: Option<String>,
+}
+
+/// The readout `points` points before now on a graph of `time`.
 pub(crate) fn readout(
     panels: &[PinnedPanel],
-    back: usize,
+    time: PinnedTime,
+    points: usize,
     unit: TemperatureUnit,
-) -> (String, Vec<(String, Option<String>)>) {
+) -> Readout {
+    let step = time.range.step();
+    let spanned = step > Duration::from_secs(1);
+    let back = step.saturating_mul(u32::try_from(points).unwrap_or(u32::MAX));
+    let unrecorded = back >= time.recorded;
+    let format = |kind: ChannelKind, value: i64| match kind {
+        ChannelKind::Temperature => run_words::temperature(value, unit),
+        ChannelKind::Fan => words::axis_rpm(shown_value(kind, value, unit)),
+        ChannelKind::Voltage => words::axis_volts(shown_value(kind, value, unit)),
+        ChannelKind::Current => words::axis_amperes(shown_value(kind, value, unit)),
+        ChannelKind::Power => words::axis_watts(shown_value(kind, value, unit)),
+    };
     let rows = panels
         .iter()
         .filter(|panel| panel.note.is_none())
         .map(|panel| {
-            let value = panel
+            if unrecorded {
+                return (panel.name.clone(), ReadoutValue::NotRecorded);
+            }
+            let span = panel
                 .values
                 .len()
-                .checked_sub(back + 1)
-                .and_then(|index| panel.values.get(index).copied().flatten())
-                .map(|value| match panel.kind {
-                    ChannelKind::Temperature => run_words::temperature(value, unit),
-                    ChannelKind::Fan => words::axis_rpm(shown_value(panel.kind, value, unit)),
-                    ChannelKind::Voltage => words::axis_volts(shown_value(panel.kind, value, unit)),
-                    ChannelKind::Current => {
-                        words::axis_amperes(shown_value(panel.kind, value, unit))
-                    }
-                    ChannelKind::Power => words::axis_watts(shown_value(panel.kind, value, unit)),
-                });
+                .checked_sub(points + 1)
+                .and_then(|index| panel.values.get(index).copied().flatten());
+            let value = span.map_or(ReadoutValue::NoValue, |span| {
+                ReadoutValue::Value(if span.low == span.high {
+                    format(panel.kind, span.low)
+                } else {
+                    words::readout_range(
+                        &format(panel.kind, span.low),
+                        &format(panel.kind, span.high),
+                    )
+                })
+            });
             (panel.name.clone(), value)
         })
         .collect();
-    (words::readout_title(Duration::from_secs(back as u64)), rows)
+    let note = if unrecorded {
+        Some(words::readout_not_open())
+    } else {
+        spanned.then(words::readout_span)
+    };
+    Readout {
+        title: words::readout_title(back, spanned),
+        rows,
+        note,
+    }
 }
 
 /// The Processor card.

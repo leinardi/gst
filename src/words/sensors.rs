@@ -298,28 +298,96 @@ pub(crate) fn panel_no_value_now() -> String {
     gettextrs::gettext("This sensor has no value right now")
 }
 
-/// A pinned panel without a value in five minutes.
+/// A pinned panel without a value in the time shown.
 pub(crate) fn panel_no_value() -> String {
     gettextrs::gettext("No value in this time")
 }
 
-/// The labels of the time axis, newest first: "now", "−1:00" to "−5:00".
+/// How far back the pinned graph goes (ui.md, "Pinned sensors card"): one setting for every
+/// panel, remembered.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum PinnedRange {
+    /// The last five minutes, a point a second.
+    #[default]
+    FiveMinutes,
+    /// The last 30 minutes, a point every ten seconds.
+    ThirtyMinutes,
+    /// The last hour, a point every ten seconds.
+    OneHour,
+}
+
+impl PinnedRange {
+    /// Every range, in the order of the switch.
+    pub(crate) const ALL: [Self; 3] = [Self::FiveMinutes, Self::ThirtyMinutes, Self::OneHour];
+
+    /// The time the graph covers.
+    pub(crate) const fn span(self) -> Duration {
+        match self {
+            Self::FiveMinutes => Duration::from_mins(5),
+            Self::ThirtyMinutes => Duration::from_mins(30),
+            Self::OneHour => Duration::from_hours(1),
+        }
+    }
+
+    /// The time a point stands for.
+    pub(crate) const fn step(self) -> Duration {
+        match self {
+            Self::FiveMinutes => Duration::from_secs(1),
+            Self::ThirtyMinutes | Self::OneHour => Duration::from_secs(crate::sensor_feed::SPAN),
+        }
+    }
+
+    /// The minutes between two labels of the time axis; every other label in a narrow window on
+    /// the longer ranges.
+    pub(crate) const fn tick_minutes(self, narrow: bool) -> u64 {
+        let minutes = match self {
+            Self::FiveMinutes => return 1,
+            Self::ThirtyMinutes => 5,
+            Self::OneHour => 10,
+        };
+        if narrow { minutes * 2 } else { minutes }
+    }
+}
+
+/// A choice of the pinned graph's switch: "5 Minutes", "30 Minutes", "1 Hour".
+pub(crate) fn pinned_range(range: PinnedRange) -> String {
+    match range {
+        PinnedRange::FiveMinutes => gettextrs::gettext("5 Minutes"),
+        PinnedRange::ThirtyMinutes => gettextrs::gettext("30 Minutes"),
+        PinnedRange::OneHour => gettextrs::gettext("1 Hour"),
+    }
+}
+
+/// The labels of the time axis, newest first: "now", "−1 min", "−30 min", "−1 h".
 pub(crate) fn axis_label(minutes: u64) -> String {
     if minutes == 0 {
         gettextrs::gettext("now")
+    } else if minutes.is_multiple_of(60) {
+        gettext_f(
+            // Translators: hours before now on the time axis, as in "−1 h".
+            "−{hours} h",
+            &[("hours", &(minutes / 60).to_string())],
+        )
     } else {
         gettext_f(
-            // Translators: minutes before now on the time axis, as in "−2:00".
-            "−{minutes}:00",
+            // Translators: minutes before now on the time axis, as in "−5 min".
+            "−{minutes} min",
             &[("minutes", &minutes.to_string())],
         )
     }
 }
 
-/// The readout's title: "Now", or "12 min 05 s ago".
-pub(crate) fn readout_title(ago: Duration) -> String {
+/// The readout's title: "Now", or "12 min 05 s ago"; "About 2 min ago" where a point stands for
+/// ten seconds.
+pub(crate) fn readout_title(ago: Duration, about: bool) -> String {
     if ago.is_zero() {
         gettextrs::gettext("Now")
+    } else if about {
+        gettext_f(
+            // Translators: the time of a point of the pinned graph that stands for ten seconds.
+            "About {duration} ago",
+            &[("duration", &format::duration(ago))],
+        )
     } else {
         gettext_f("{duration} ago", &[("duration", &format::duration(ago))])
     }
@@ -330,9 +398,98 @@ pub(crate) fn readout_no_value() -> String {
     gettextrs::gettext("No value")
 }
 
-/// The accessible label of the pinned drawing.
-pub(crate) fn pinned_drawing() -> String {
-    gettextrs::gettext("Pinned sensors over the last 5 minutes")
+/// The readout's value where GST was not open.
+pub(crate) fn readout_not_recorded() -> String {
+    gettextrs::gettext("Not recorded")
+}
+
+/// The readout's note where GST was not open.
+pub(crate) fn readout_not_open() -> String {
+    gettextrs::gettext("GST was not open")
+}
+
+/// The readout's note where a point stands for ten seconds.
+pub(crate) fn readout_span() -> String {
+    gettext_f(
+        "Lowest to highest in these {seconds} s",
+        &[("seconds", &crate::sensor_feed::SPAN.to_string())],
+    )
+}
+
+/// The lowest and the highest value of a point: "36.8 °C to 37.1 °C".
+pub(crate) fn readout_range(low: &str, high: &str) -> String {
+    gettext_f(
+        // Translators: the lowest and the highest value of ten seconds.
+        "{low} to {high}",
+        &[("low", low), ("high", high)],
+    )
+}
+
+/// The label of the time before GST was open, on the graph.
+pub(crate) fn not_recorded_label() -> String {
+    gettextrs::gettext("Not recorded: GST was not open")
+}
+
+/// The caption under the pinned graph: the range, the time not recorded, the points of ten
+/// seconds, and where else the pinned sensors appear.
+pub(crate) fn pinned_caption(range: PinnedRange, recorded: Duration) -> String {
+    let mut sentences = vec![match range {
+        PinnedRange::FiveMinutes => gettextrs::gettext("The last 5 minutes."),
+        PinnedRange::ThirtyMinutes => gettextrs::gettext("The last 30 minutes."),
+        PinnedRange::OneHour => gettextrs::gettext("The last hour."),
+    }];
+    let missing = range.span().saturating_sub(recorded);
+    if !missing.is_zero() {
+        let open = format::duration(recorded);
+        sentences.push(if recorded < Duration::from_mins(1) {
+            gettext_f(
+                "GST has been open for {open}, so the rest is not recorded: GST keeps history only while it is open.",
+                &[("open", &open)],
+            )
+        } else {
+            gettext_f(
+                "GST has been open for {open}, so the first {missing} is not recorded: GST keeps history only while it is open.",
+                &[("open", &open), ("missing", &format::duration(missing))],
+            )
+        });
+    }
+    if range.step() > Duration::from_secs(1) {
+        sentences.push(gettext_f(
+            "Each point is the average of {seconds} s; the readout gives the lowest and highest.",
+            &[("seconds", &crate::sensor_feed::SPAN.to_string())],
+        ));
+    }
+    sentences.push(gettextrs::gettext(
+        "Pinned sensors also appear in the live view of a test.",
+    ));
+    sentences.join(" ")
+}
+
+/// The accessible label of the pinned drawing: the range, and how much of it is recorded.
+pub(crate) fn pinned_drawing(range: PinnedRange, recorded: Duration) -> String {
+    let missing = !range.span().saturating_sub(recorded).is_zero();
+    let open = format::duration(recorded);
+    match (range, missing) {
+        (PinnedRange::FiveMinutes, false) => {
+            gettextrs::gettext("Pinned sensors over the last 5 minutes")
+        }
+        (PinnedRange::ThirtyMinutes, false) => {
+            gettextrs::gettext("Pinned sensors over the last 30 minutes")
+        }
+        (PinnedRange::OneHour, false) => gettextrs::gettext("Pinned sensors over the last hour"),
+        (PinnedRange::FiveMinutes, true) => gettext_f(
+            "Pinned sensors over the last 5 minutes, recorded for the last {duration}",
+            &[("duration", &open)],
+        ),
+        (PinnedRange::ThirtyMinutes, true) => gettext_f(
+            "Pinned sensors over the last 30 minutes, recorded for the last {duration}",
+            &[("duration", &open)],
+        ),
+        (PinnedRange::OneHour, true) => gettext_f(
+            "Pinned sensors over the last hour, recorded for the last {duration}",
+            &[("duration", &open)],
+        ),
+    }
 }
 
 /// A temperature on a pinned panel's axis: "40°".
@@ -620,12 +777,51 @@ mod tests {
     #[test]
     fn the_pinned_card() {
         assert_eq!(axis_label(0), "now");
-        assert_eq!(axis_label(3), "−3:00");
+        assert_eq!(axis_label(3), "−3 min");
+        assert_eq!(axis_label(30), "−30 min");
+        assert_eq!(axis_label(60), "−1 h");
         assert_eq!(axis_temperature(40.0), "40°");
         assert_eq!(axis_rpm(3000.0), "3,000 RPM");
         assert_eq!(axis_volts(1.39), "1.39 V");
         assert_eq!(axis_amperes(9.0), "9 A");
         assert_eq!(axis_watts(12.0), "12 W");
-        assert_eq!(readout_title(Duration::ZERO), "Now");
+        assert_eq!(readout_title(Duration::ZERO, false), "Now");
+        assert_eq!(
+            readout_title(Duration::from_secs(125), false),
+            "2 min 05 s ago"
+        );
+        assert_eq!(
+            readout_title(Duration::from_secs(120), true),
+            "About 2 min ago"
+        );
+        assert_eq!(readout_span(), "Lowest to highest in these 10 s");
+        assert_eq!(readout_range("36.8 °C", "37.1 °C"), "36.8 °C to 37.1 °C");
+        let ranges: Vec<String> = PinnedRange::ALL.into_iter().map(pinned_range).collect();
+        assert_eq!(ranges, ["5 Minutes", "30 Minutes", "1 Hour"]);
+    }
+
+    #[test]
+    fn the_pinned_caption_says_what_is_not_recorded() {
+        let hour = Duration::from_hours(1);
+        assert_eq!(
+            pinned_caption(PinnedRange::FiveMinutes, hour),
+            "The last 5 minutes. Pinned sensors also appear in the live view of a test."
+        );
+        assert_eq!(
+            pinned_caption(PinnedRange::OneHour, Duration::from_mins(10)),
+            "The last hour. GST has been open for 10 min, so the first 50 min is not recorded: GST keeps history only while it is open. Each point is the average of 10 s; the readout gives the lowest and highest. Pinned sensors also appear in the live view of a test."
+        );
+        assert_eq!(
+            pinned_caption(PinnedRange::FiveMinutes, Duration::from_secs(30)),
+            "The last 5 minutes. GST has been open for 30 s, so the rest is not recorded: GST keeps history only while it is open. Pinned sensors also appear in the live view of a test."
+        );
+        assert_eq!(
+            pinned_drawing(PinnedRange::ThirtyMinutes, hour),
+            "Pinned sensors over the last 30 minutes"
+        );
+        assert_eq!(
+            pinned_drawing(PinnedRange::OneHour, Duration::from_mins(10)),
+            "Pinned sensors over the last hour, recorded for the last 10 min"
+        );
     }
 }

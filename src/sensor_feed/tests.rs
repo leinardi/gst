@@ -191,3 +191,52 @@ fn a_sensor_pinned_after_the_ring_filled_has_five_minutes_at_once() {
     assert_eq!(series.len(), RING);
     assert!(series.iter().all(|value| *value == Some(12_000)));
 }
+
+#[test]
+fn spans_of_ten_seconds_keep_the_lowest_average_and_highest_for_an_hour() {
+    let mut feed = SensorFeed::new();
+    // 25 seconds: two closed spans and one being filled; the water gone in the second.
+    for second in 0..25 {
+        let water = (!(10..20).contains(&second))
+            .then_some(30_000 + i64::try_from(second).unwrap_or_default() * 100);
+        feed.push(&sample(second, &machine(water, 9000)));
+    }
+    assert_eq!(feed.recorded(), Duration::from_secs(25));
+    let spans = feed.spans(&id("temp7"));
+    assert_eq!(
+        spans,
+        [
+            Some(Span {
+                low: 30_000,
+                average: 30_450,
+                high: 30_900,
+            }),
+            None,
+            Some(Span {
+                low: 32_000,
+                average: 32_200,
+                high: 32_400,
+            }),
+        ]
+    );
+    // The derived power keeps its own spans from the moment its pair is set up.
+    feed.set_pair(Some(&pair("in1")));
+    for second in 25..30 {
+        feed.push(&sample(second, &machine(Some(30_000), 9000)));
+    }
+    assert_eq!(
+        feed.spans(&id("temp7")).len(),
+        3,
+        "the third span is closed"
+    );
+    assert_eq!(
+        feed.spans(&derived::sensor_id()),
+        [Some(Span::of(108_000_000))]
+    );
+    // An hour at most.
+    let sensors = machine(Some(30_000), 9000);
+    for second in 30..4000 {
+        feed.push(&sample(second, &sensors));
+    }
+    assert_eq!(feed.spans(&id("in1")).len(), 360);
+}

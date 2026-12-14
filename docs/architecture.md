@@ -1193,10 +1193,14 @@ What the Test view reads comes off the main thread:
   `SensorFeed` behind a mutex, which keeps the statistics of every sensor (minimum, average and
   maximum since GST started or since "Reset Minimum, Average and Maximum", ui.md rule 38) and the
   last 300 samples, from which a pin's graph and sparkline are projected, so that a sensor pinned
-  after five minutes shows its last five minutes at once. The derived power's statistics and
-  five minutes belong to the active pair: a change of pair or "Turn Off" drops them, setting a
-  pair up starts them afresh, and the physical sensors' are never touched by it. The main thread
-  reads the feed when the conditions' `changed` arrives, once a tick. A demo machine has no
+  after five minutes shows its last five minutes at once. For the longer ranges of the pinned
+  graph it also keeps the last hour of every sensor in spans of ten samples, each its lowest,
+  average and highest value (360 spans of 32 bytes, so a hundred sensors take about 1.2 MB), and
+  counts the samples since it started, the time GST has recorded: the graph hatches the part of
+  its range before that. The derived power's statistics, five minutes and spans belong to the
+  active pair: a change of pair or "Turn Off" drops them, setting a pair up starts them afresh,
+  and the physical sensors' are never touched by it. The main thread reads the feed when the
+  conditions' `changed` arrives, once a tick. A demo machine has no
   sampler: its recorded values, varied by a fixed pattern (`src/demo/feed.rs`), fill twelve
   minutes and five seconds of history at once, read off the main thread, then come one a second,
   except in a capture, where they stop after the history so that a shot is the same every time.

@@ -179,6 +179,8 @@ pub(crate) fn view_of(
             feed,
             settings,
             unit,
+            // The command line shows no graph.
+            range: crate::words::sensors::PinnedRange::default(),
             show_hidden: all,
             open_fans,
             power_saver: false,

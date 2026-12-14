@@ -569,6 +569,41 @@ fn sensors_view_of(
     view.view().expect("a view")
 }
 
+/// The range of the pinned graph (ui.md, "Pinned sensors card"): 30 minutes of the demo's 12 min
+/// 06 s show what is not recorded, and "5 Minutes" again shows it all.
+fn the_pinned_range_switch(view: &crate::widgets::SensorsView, window: &Window) {
+    use crate::words::sensors::PinnedRange;
+    view.choose_pinned_range("30-minutes");
+    until(Duration::from_secs(10), "the range of 30 minutes", || {
+        view.view()
+            .is_some_and(|shown| shown.pinned_time.range == PinnedRange::ThirtyMinutes)
+    });
+    let shown = view.view().expect("a view");
+    assert!(
+        !shown.pinned_time.missing().is_zero(),
+        "the demo recorded 12 minutes"
+    );
+    assert!(
+        shown
+            .pinned_caption
+            .starts_with("The last 30 minutes. GST has been open for"),
+        "{}",
+        shown.pinned_caption
+    );
+    // The longer caption lays the card out again: let a frame or two draw before the shot.
+    let context = glib::MainContext::default();
+    for _ in 0..50 {
+        context.iteration(false);
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    shoot(window, "sensors-a-30-minutes");
+    view.choose_pinned_range("5-minutes");
+    until(Duration::from_secs(10), "the range of 5 minutes", || {
+        view.view()
+            .is_some_and(|shown| shown.pinned_time.range == PinnedRange::FiveMinutes)
+    });
+}
+
 /// The Sensors view on A (ui.md, "Sensors view"): the default pins, pinning, hiding with Undo,
 /// renaming and restoring, the fans at zero, the hidden sensors shown, and the reset; then the
 /// machines without derived power and without sensors.
@@ -626,6 +661,7 @@ fn the_sensors_view_pins_hides_renames_and_resets(app: &Application, window: &Wi
     view.activate_action("sensors.pin", Some(&index("Tctl").to_variant()))
         .expect("unpinned");
     assert_eq!(view.view().expect("a view").pinned.len(), 2);
+    the_pinned_range_switch(&view, window);
 
     hiding_and_renaming_on_a(window);
     the_derived_power_dialog_sets_up_and_turns_off(app, window);

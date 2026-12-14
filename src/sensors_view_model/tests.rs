@@ -27,6 +27,7 @@ struct Options {
     open_fans: BTreeSet<String>,
     power_saver: bool,
     on_battery: bool,
+    range: PinnedRange,
 }
 
 /// The view of a demo machine, its feed filled with the demo's history.
@@ -45,6 +46,7 @@ fn view_with(machine: Machine, settings: &SensorSettings, options: &Options) -> 
         feed: &feed,
         settings,
         unit: TemperatureUnit::Celsius,
+        range: options.range,
         show_hidden: options.show_hidden,
         open_fans: &options.open_fans,
         power_saver: options.power_saver,
@@ -499,7 +501,7 @@ fn the_readout_names_each_line() {
             title: "Water In · Motherboard".to_owned(),
             name: "Water In".to_owned(),
             kind: ChannelKind::Temperature,
-            values: vec![Some(36_800), None, Some(37_200)],
+            values: vec![Some(Span::of(36_800)), None, Some(Span::of(37_200))],
             scale: axis_scale(ChannelKind::Temperature, &[36.8, 37.2]),
             note: None,
         },
@@ -512,12 +514,89 @@ fn the_readout_names_each_line() {
             note: Some("No value in this time".to_owned()),
         },
     ];
-    let (title, rows) = readout(&panels, 0, TemperatureUnit::Celsius);
-    assert_eq!(title, "Now");
-    assert_eq!(rows, [("Water In".to_owned(), Some("37.2 °C".to_owned()))]);
-    let (title, rows) = readout(&panels, 1, TemperatureUnit::Celsius);
-    assert_eq!(title, "1 s ago");
-    assert_eq!(rows[0].1, None);
+    let time = PinnedTime {
+        range: PinnedRange::FiveMinutes,
+        recorded: Duration::from_secs(3),
+    };
+    let now = readout(&panels, time, 0, TemperatureUnit::Celsius);
+    assert_eq!(now.title, "Now");
+    assert_eq!(
+        now.rows,
+        [(
+            "Water In".to_owned(),
+            ReadoutValue::Value("37.2 °C".to_owned())
+        )]
+    );
+    assert_eq!(now.note, None);
+    let before = readout(&panels, time, 1, TemperatureUnit::Celsius);
+    assert_eq!(before.title, "1 s ago");
+    assert_eq!(before.rows[0].1, ReadoutValue::NoValue);
+    // Before GST started, nothing was recorded.
+    let unrecorded = readout(&panels, time, 3, TemperatureUnit::Celsius);
+    assert_eq!(unrecorded.rows[0].1, ReadoutValue::NotRecorded);
+    assert_eq!(unrecorded.note.as_deref(), Some("GST was not open"));
+}
+
+#[test]
+fn the_readout_of_ten_seconds_gives_the_lowest_and_highest() {
+    let panels = vec![PinnedPanel {
+        title: "Water In · Motherboard".to_owned(),
+        name: "Water In".to_owned(),
+        kind: ChannelKind::Temperature,
+        values: vec![
+            Some(Span {
+                low: 36_800,
+                average: 36_950,
+                high: 37_100,
+            }),
+            Some(Span::of(37_000)),
+        ],
+        scale: axis_scale(ChannelKind::Temperature, &[36.95, 37.0]),
+        note: None,
+    }];
+    let time = PinnedTime {
+        range: PinnedRange::OneHour,
+        recorded: Duration::from_secs(15),
+    };
+    let readout = readout(&panels, time, 1, TemperatureUnit::Celsius);
+    assert_eq!(readout.title, "About 10 s ago");
+    assert_eq!(
+        readout.rows[0].1,
+        ReadoutValue::Value("36.8 °C to 37.1 °C".to_owned())
+    );
+    assert_eq!(
+        readout.note.as_deref(),
+        Some("Lowest to highest in these 10 s")
+    );
+}
+
+#[test]
+fn the_longer_ranges_show_spans_and_what_is_not_recorded() {
+    // The demo has recorded 12 min 06 s: 72 spans of ten seconds and one being filled.
+    let mut settings = SensorSettings::default();
+    settings.pin(&target(Machine::Desktop, "Water In"));
+    let options = Options {
+        range: PinnedRange::ThirtyMinutes,
+        ..Options::default()
+    };
+    let view = view_with(Machine::Desktop, &settings, &options);
+    assert_eq!(view.pinned[0].values.len(), 73);
+    assert_eq!(view.pinned_time.missing(), Duration::from_secs(1074));
+    assert_eq!(
+        view.pinned_caption,
+        "The last 30 minutes. GST has been open for 12 min 06 s, so the first 17 min 54 s is not recorded: GST keeps history only while it is open. Each point is the average of 10 s; the readout gives the lowest and highest. Pinned sensors also appear in the live view of a test."
+    );
+    assert_eq!(
+        view.pinned_label,
+        "Pinned sensors over the last 30 minutes, recorded for the last 12 min 06 s"
+    );
+    let view = view_with(Machine::Desktop, &settings, &Options::default());
+    assert_eq!(view.pinned[0].values.len(), 300);
+    assert!(view.pinned_time.missing().is_zero());
+    assert_eq!(
+        view.pinned_caption,
+        "The last 5 minutes. Pinned sensors also appear in the live view of a test."
+    );
 }
 
 /// The facts of `machine`'s Processor card, as label and value.
@@ -634,6 +713,7 @@ fn a_row_without_statistics_shows_only_its_value_now() {
         feed: &feed,
         settings: &settings,
         unit: TemperatureUnit::Celsius,
+        range: PinnedRange::FiveMinutes,
         show_hidden: false,
         open_fans: &open_fans,
         power_saver: false,
