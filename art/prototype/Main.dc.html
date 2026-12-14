@@ -379,6 +379,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
         </x-import>
 
         <x-import component-from-global-scope="Adw.AlertDialog" open="{{alertOpen}}" heading="{{alert.heading}}" body="{{alert.body}}" responses="{{alert.responses}}" default-response="{{alert.def}}" close-response="{{alert.close}}" on-response="{{onAlertResponse}}">
+          <sc-if value="{{alertHasNote}}" hint-placeholder-val="{{ false }}"><p class="body" style="margin: 0; text-align: center">{{alertNote}}</p></sc-if>
           <sc-if value="{{alertHasList}}" hint-placeholder-val="{{ false }}">
             <ul class="body" style="margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 6px; text-align: start"><sc-for list="{{alertList}}" as="it" hint-placeholder-count="2"><li>{{it}}</li></sc-for></ul>
           </sc-if>
@@ -608,7 +609,7 @@ a{color:var(--accent-color)}a:hover{color:var(--accent-color)}
 
       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Support Report">
         <x-import component-from-global-scope="Adw.ComboRow" title="Saving Ends With" items="{{repItems}}" selected="{{repSel}}" on-select="{{onRepOutcome}}"></x-import>
-        <x-import component-from-global-scope="Adw.SwitchRow" title="Starting a Test Fails" subtitle="The engine stops at once; the alert offers the report" active="{{startFails}}" on-toggle="{{onStartFails}}"></x-import>
+        <x-import component-from-global-scope="Adw.SwitchRow" title="Starting a Test Fails" subtitle="The alert gives the reason GST got back and offers the report" active="{{startFails}}" on-toggle="{{onStartFails}}"></x-import>
       </x-import>
 
       <x-import component-from-global-scope="Adw.PreferencesGroup" title="Loading" description="How long the machine takes to answer. On a real machine engines, sensors and hardware take a few seconds to read.">
@@ -2375,8 +2376,10 @@ class Component extends DCLogic {
     var s = this.state, M = MACH[s.mk];
     if (liveRun(s)) { this.toast('A test is already running'); return; }
     if (s.startFails) {
-      var st0 = (def.seq ? def.seq.steps.filter(function (x) { return !unavailable(M, x.test); })[0] : def) || { test: 'cpu-all' }, eng = enginesOf(st0.test)[0];
-      this.setState({ alert: { id: 'startfail', heading: 'Could Not Start the Test', body: (eng === 'mem' ? 'The GST memory engine' : 'The ' + ENGINE_NAME[eng] + ' engine') + ' stopped before the test began (exit status 127), so nothing ran. A support report gives the developer what is needed to find out why.',
+      /* the body is the reason GST got back (the runtime directory, the run's record or an engine), in a sequence prefixed with its step */
+      var steps = def.seq ? def.seq.steps : null, si = steps ? Math.max(0, steps.findIndex(function (x) { return !unavailable(M, x.test); })) : 0;
+      var reason = steps ? 'Step ' + (si + 1) + ' of ' + steps.length + ', ' + TESTS[steps[si].test].title + ', could not be started: no room' : 'permission denied';
+      this.setState({ alert: { id: 'startfail', heading: 'Could Not Start the Test', body: reason, note: 'A support report gives the developer what is needed to find out why.',
         responses: [{ id: 'close', label: 'Close' }, { id: 'report', label: 'Save Support Report…', appearance: 'suggested' }], def: 'report', close: 'close' } });
       return;
     }
@@ -2658,7 +2661,7 @@ class Component extends DCLogic {
       resRV: resRV, hasResult: !!resRV, resultTitle: resRun ? resRun.title : 'Result', resultTop: resultTop,
       sens: sensors, hw: hw && hw.ready ? hw : { cpuRows: [], feats: [], memRows: [], slots: [], modules: [], machineRows: [], mitigRows: [] }, hasHw: !!(hw && hw.ready), hwLoading: !!(hw && hw.loading), hist: hist,
       onHistoryClear: function () { self.setState({ alert: { id: 'clearhist', heading: 'Clear the History?', body: 'Every result on this machine is deleted, with its errors, graphs and events.', responses: [{ id: 'cancel', label: 'Cancel' }, { id: 'ok', label: 'Clear History', appearance: 'destructive' }], def: 'cancel', close: 'cancel' }, prefsOpen: false }); },
-      alertOpen: !!s.alert, alert: a, alertHasList: !!(a.list && a.list.length), alertList: a.list || [], alertHasEntry: !!a.hasEntry, renameValue: s.renameValue || '', onRenameChange: this.onRenameChange, onRenameActivate: this.onRenameActivate, onAlertResponse: this.onAlertResponse,
+      alertOpen: !!s.alert, alert: a, alertHasList: !!(a.list && a.list.length), alertHasNote: !!(s.alert && s.alert.note), alertNote: s.alert && s.alert.note ? s.alert.note : '', alertList: a.list || [], alertHasEntry: !!a.hasEntry, renameValue: s.renameValue || '', onRenameChange: this.onRenameChange, onRenameActivate: this.onRenameActivate, onAlertResponse: this.onAlertResponse,
       exportOpen: !!exRun, exportText: exText, exportTitle: exRun ? 'Share “' + exRun.title + '”' : 'Share', exportHost: s.prefs.exportHost, exportSerial: s.prefs.exportSerial, exportHostName: M.board.host,
       onExportHost: function (v) { self.setPref({ exportHost: v }); }, onExportSerial: function (v) { self.setPref({ exportSerial: v }); },
       onExportCopy: function () { self.copy(exText, 'Result copied as text'); }, onExportJson: function () { self.setState({ exportId: null }); self.toast('Saved as gst-result-' + (exRun ? new Date(exRun.startedAt).toISOString().slice(0, 10) : '') + '.json'); },
