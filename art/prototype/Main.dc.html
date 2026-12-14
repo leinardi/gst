@@ -1386,7 +1386,7 @@ function wrapText(t, max) { var words = t.split(' '), lines = [], cur = ''; word
 function buildGraph(o) {
   var W = o.W, G = 46, R = 12, PW = W - G - R, t0 = o.t0, t1 = Math.max(o.t1, o.t0 + 1), N = o.N || (W > 600 ? 180 : 90), y = 4, i;
   function X(t) { return G + (t - t0) / (t1 - t0) * PW; }
-  var out = { W: W, panels: [], bands: [], marks: [], ticks: [], hasOv: false, hasHover: false, hasReadout: false, hasGap: false, gap: { lines: [] } };
+  var out = { W: W, panels: [], bands: [], marks: [], ticks: [], hasOv: false, hasHover: false, hasReadout: false, hasGap: false, gap: { rects: [], lines: [], hasLabel: false, strip: {} } };
   if (o.overview) {
     var ov = o.overview, OT0 = ov.t0, OT1 = Math.max(ov.t1, ov.t0 + 1), oh = 30, pts = [], mn = Infinity, mx = -Infinity;
     for (i = 0; i <= N; i++) { var tt = OT0 + (OT1 - OT0) * i / N, v = ov.fn(tt); pts.push([tt, v]); if (v != null) { mn = Math.min(mn, v); mx = Math.max(mx, v); } }
@@ -1430,9 +1430,15 @@ function buildGraph(o) {
     out.marks.push({ x: x, y1: laneY + 9, y2: bottom, cls: m.kind === 'err' ? 'gs-gerr' : 'gs-gthr', dcls: m.kind === 'err' ? 'gs-gerr-dot' : 'gs-gthr-dot', cy: laneY + 6, label: m.label });
   });
   /* time before GST was open: hatched and said in words, never drawn as a flat line */
-  if (o.gapBefore != null && o.gapBefore > t0) {
-    var gx2 = X(Math.min(o.gapBefore, t1)), gw = gx2 - G, gl = gw > 90 ? wrapText(o.gapLabel || 'Not recorded', Math.floor((gw - 12) / 6.4)) : [];
-    out.hasGap = true; out.gap = { x: G, y: top0, w: gw, h: bottom - top0, y2: bottom, ex: gx2, lines: gl.map(function (t, k) { return { t: t, x: G + gw / 2, y: top0 + (bottom - top0) / 2 + 4 - (gl.length - 1) * 8 + k * 16 }; }) };
+  /* each panel hatches its own unrecorded part and marks where recording starts; the label sits in the first panel only, when the gap is wide enough */
+  if (o.gapBefore != null && o.gapBefore > t0 && out.panels.length) {
+    var gx2 = X(Math.min(o.gapBefore, t1)), gw = gx2 - G, f0 = out.panels[0], gl = gw > 90 ? wrapText(o.gapLabel || 'Not recorded', Math.floor((gw - 20) / 6.4)) : [];
+    if (gl.length * 16 + 6 > f0.fh) gl = [];
+    var lw = gl.reduce(function (a, t) { return Math.max(a, t.length * 6.4); }, 0) + 14, lh = gl.length * 16 + 4, cy = f0.fy + f0.fh / 2;
+    out.hasGap = true;
+    out.gap = { rects: out.panels.map(function (P) { return { x: G, y: P.fy, w: gw, h: P.fh, ex: gx2, y2: P.fy + P.fh }; }), hasLabel: gl.length > 0,
+      strip: { x: G + gw / 2 - lw / 2, y: cy - lh / 2, w: lw, h: lh },
+      lines: gl.map(function (t, k) { return { t: t, x: G + gw / 2, y: cy + 4 - (gl.length - 1) * 8 + k * 16 }; }) };
   }
   var span = t1 - t0, step = o.tickStep || niceStep(span);
   if (o.tickFmt) { for (var te = t1; te >= t0 - 0.001; te -= step) out.ticks.push({ x: X(te), y: bottom + 15, label: o.tickFmt(te) }); }

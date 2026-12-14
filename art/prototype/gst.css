@@ -331,5 +331,5 @@ button.gs-tr:focus-visible{outline:2px solid var(--focus-ring-color);outline-off
 .gs-ggap{stroke:none}
 .gs-hatch-l{stroke:var(--dimmed-fg-color);stroke-width:1.2;opacity:.28}
 .gs-ggap-edge{stroke:var(--dimmed-fg-color);stroke-width:1;stroke-dasharray:3 3;opacity:.6}
-.gs-gap-t{paint-order:stroke;stroke:var(--card-bg-color);stroke-width:4px}
+.gs-gap-strip{fill:var(--card-bg-color);stroke:none}
 .gs-readout-note{display:block;margin-top:4px;opacity:.7;font-size:11.5px}

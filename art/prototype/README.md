@@ -38,7 +38,8 @@ aligned with the application (ui.md, "Loading"), and again on 2026-12-13 after t
 preference rank were revised ("★" the best core of a cache group, "●" the second best), the graphs
 drawn in the accent colour and the support report designed, its start alert giving the reason
 GST got back, and again on 2026-12-14 after the "Pinned Sensors" graph of the Sensors view gained
-its range switch (5 minutes, 30 minutes, 1 hour) and showed the time before GST was open. The
+its range switch (5 minutes, 30 minutes, 1 hour) and showed the time before GST was open, its
+label then moved into the first panel's hatched area as in the application. The
 files are byte-identical to the canvas, with one exception: `Main.dc.html` refers to the application icon as
 `assets/c227fe26cde2eb1e56347caf2cfc4f8a.svg`, where the canvas has
 `/_blob/c227fe26cde2eb1e56347caf2cfc4f8a` (three places). `support.js` is the runtime of the canvas
