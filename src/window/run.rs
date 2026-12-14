@@ -147,7 +147,13 @@ impl Window {
         let Some(run) = self.stress_run() else {
             return;
         };
-        if live(&run) != Live::Stoppable || self.imp().stop_alert.borrow().is_some() {
+        if live(&run) != Live::Stoppable {
+            return;
+        }
+        // Open already; one closed without an answer ("Hide GST" closes every dialog) is asked
+        // again.
+        let open = self.imp().stop_alert.borrow().clone();
+        if open.is_some_and(|open| self.visible_dialog().as_ref() == Some(open.upcast_ref())) {
             return;
         }
         let words = header::stop_alert();
@@ -162,8 +168,10 @@ impl Window {
             #[weak(rename_to = window)]
             self,
             async move {
-                let response = alert.choose_future(Some(&window)).await;
-                window.imp().stop_alert.replace(None);
+                let response = alert.clone().choose_future(Some(&window)).await;
+                if window.imp().stop_alert.borrow().as_ref() == Some(&alert) {
+                    window.imp().stop_alert.replace(None);
+                }
                 if response == "stop" && run.number() == number && live(&run) == Live::Stoppable {
                     run.stop(StopRequest::User);
                 }
