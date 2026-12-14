@@ -565,10 +565,15 @@ columnview.padded-table > listview > row {
 /* The Hardware view's slots (gst.css 260-267): a filled slot tinted in the accent colour with a
  * solid outline, an empty one dashed and dimmed, the contacts a striped strip; smaller tiles with
  * more than 8 slots. */
-/* The flow box's child of a tile shows nothing of its own: no padding and no focus ring. */
-.slot-tiles > flowboxchild.slot-child {
+/* The flow box's child of a tile shows nothing of its own: no padding, no focus ring, and no
+ * hover or press background, since a tile is read-only. */
+.slot-tiles > flowboxchild.slot-child,
+.slot-tiles > flowboxchild.slot-child:hover,
+.slot-tiles > flowboxchild.slot-child:active,
+.slot-tiles > flowboxchild.slot-child:selected {
   padding: 0;
   outline: none;
+  background: none;
 }
 
 .slot-tile {
