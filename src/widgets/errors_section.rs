@@ -44,7 +44,7 @@ mod imp {
         #[template_child]
         pub empty: TemplateChild<gtk::Box>,
         #[template_child]
-        pub none: TemplateChild<gtk::Label>,
+        pub no_errors: TemplateChild<gtk::Label>,
         #[template_child]
         pub rows: TemplateChild<gtk::Box>,
         /// The run whose errors are shown.
@@ -105,7 +105,7 @@ impl ErrorsSection {
         };
         let rows = match errors {
             Errors::None(sentence) => {
-                imp.none.set_label(sentence);
+                imp.no_errors.set_label(sentence);
                 self.clear();
                 &[][..]
             }
