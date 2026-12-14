@@ -66,6 +66,13 @@ pub(crate) const PRIVATE: &str = "private";
 /// The scenario of the About dialog on its page "Troubleshooting".
 pub(crate) const TROUBLESHOOTING: &str = "troubleshooting";
 
+/// The scenario of Preferences on a desktop with no tray ("Tray Available" off).
+pub(crate) const NO_TRAY: &str = "no-tray";
+
+/// The scenario of Preferences with background running denied ("Background Running Allowed"
+/// off).
+pub(crate) const DENIED: &str = "background-denied";
+
 /// One state of the manifest and the machines it is captured on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Entry {
@@ -105,7 +112,9 @@ pub(crate) struct Entry {
 /// Cooling, D's Memory and E's Quick Check; state 13's run opened through "Open Result" on every
 /// machine; the share dialog of A's Core by Core with its switches off and on, and of E's Quick
 /// Check; the alerts "Delete This Result?" and of "Clear History…", About's "Troubleshooting" and
-/// the dialog of the support report on A (`in_table`).
+/// the dialog of the support report on A (`in_table`). M7 (task 4) adds state 17 on every machine,
+/// "Quit and Stop the Test?" over state 7 on A, and Preferences on A with no tray and with
+/// background running denied; state 16 hides the window, so it has no shot.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -322,6 +331,42 @@ pub(crate) const MANIFEST: &[Entry] = &[
         scenario: None,
         view: View::Test,
         dialog: None,
+        result: None,
+    },
+    // M7 (task 4): the alert "A Test Is Running" of a desktop with no tray, on A to E.
+    Entry {
+        state: State::NO_TRAY,
+        machines: &Machine::ALL,
+        scenario: None,
+        view: View::Test,
+        dialog: None,
+        result: None,
+    },
+    // "Quit and Stop the Test?" over a running test, on A.
+    Entry {
+        state: State::RUNNING,
+        machines: &[Machine::Desktop],
+        scenario: None,
+        view: View::Test,
+        dialog: Some(Dialog::QuitRunning),
+        result: None,
+    },
+    // Preferences' subtitles of "Closing the Window During a Test" on A: with no tray, and with
+    // background running denied (the default's is Preferences' own shot).
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(NO_TRAY),
+        view: View::Test,
+        dialog: Some(Dialog::Preferences),
+        result: None,
+    },
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(DENIED),
+        view: View::Test,
+        dialog: Some(Dialog::Preferences),
         result: None,
     },
     // The Cooling result (task 10): on A to D, where the test exists, at the top and with its
@@ -819,9 +864,13 @@ impl Shot {
         self.view != View::Test || self.result.is_some() || self.dialog.is_some()
     }
 
-    /// The milestone that shows it: M6b for the History view, a result page, a dialog of M6b and
-    /// About's "Troubleshooting"; M6a for the other demo pages; else its state's.
+    /// The milestone that shows it: M7 for the alerts of closing and quitting during a run; M6b for
+    /// the History view, a result page, a dialog of M6b and About's "Troubleshooting"; M6a for the
+    /// other demo pages; else its state's.
     pub(crate) fn milestone(self) -> Milestone {
+        if self.dialog.map(Dialog::milestone) == Some(Milestone::M7) {
+            return Milestone::M7;
+        }
         let m6b = self.view == View::History
             || self.result.is_some()
             || self.dialog.map(Dialog::milestone) == Some(Milestone::M6b)
@@ -873,8 +922,8 @@ impl Shot {
 pub(crate) enum ManifestError {
     /// The state never shows on the machine: it always moves to another one.
     Excluded(State, Machine),
-    /// The state arrives with a later milestone, so its shot could never be ready.
-    NotYet(State),
+    /// The state hides the window, so there is nothing to capture: state 16.
+    WindowHidden(State),
     /// The state, or one of its machines, is listed twice under the same scenario.
     Twice(State, Machine, Option<&'static str>),
     /// The view, result page, dialog and scenario are not a combination of the tables of M6a's
@@ -908,10 +957,10 @@ impl fmt::Display for ManifestError {
                 machine.title(),
                 state.machine(*machine).title()
             ),
-            Self::NotYet(state) => {
+            Self::WindowHidden(state) => {
                 write!(
                     formatter,
-                    "“{}” arrives with a later milestone",
+                    "“{}” hides the window: there is nothing to capture",
                     state.title()
                 )
             }
@@ -949,15 +998,15 @@ impl fmt::Display for ManifestError {
 ///
 /// # Errors
 ///
-/// [`ManifestError`] for an entry whose state never shows on one of its machines, arrives with a
-/// later milestone (M7), shows a page outside the demo's tables (`in_table`), or comes twice under
-/// the same view, result page, dialog and scenario.
+/// [`ManifestError`] for an entry whose state never shows on one of its machines, hides the
+/// window (state 16), shows a page outside the demo's tables (`in_table`), or comes twice under the
+/// same view, result page, dialog and scenario.
 pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
     let mut shots = Vec::new();
     let mut seen = Vec::new();
     for entry in manifest {
-        if entry.state.milestone() == Milestone::M7 {
-            return Err(ManifestError::NotYet(entry.state));
+        if entry.state == State::WINDOW_CLOSED {
+            return Err(ManifestError::WindowHidden(entry.state));
         }
         for &machine in entry.machines {
             if entry.state.machine(machine) != machine {
@@ -1013,18 +1062,30 @@ pub(crate) fn shots(manifest: &[Entry]) -> Result<Vec<Shot>, ManifestError> {
 /// up; Preferences on every machine, on either page; Keyboard Shortcuts and About on A, being the
 /// same everywhere; and A's runs in states 7 and 10 with derived power. M6b: the History view on
 /// every machine, and on A in state 1, empty; "Clear History…", About's "Troubleshooting" and the
-/// support report on A; and the result pages of `result_in_table`. The pages show over state 2,
-/// but for the History view's empty state and state 13's result. The Test view's own scenarios
-/// are the states' and are not checked here.
+/// support report on A; and the result pages of `result_in_table`. M7: Preferences on A with no
+/// tray and with background running denied, and "Quit and Stop the Test?" over state 7 on A ("A
+/// Test Is Running" is state 17's). The pages show over state 2, but for the History view's empty
+/// state, state 13's result and the quit's alert. The Test view's own scenarios are the states'
+/// and are not checked here.
 fn in_table(entry: &Entry, machine: Machine) -> bool {
     let on_a = machine == Machine::Desktop;
     if let Some(run) = entry.result {
         return result_in_table(entry, run, machine);
     }
+    match entry.dialog {
+        Some(Dialog::QuitRunning) => {
+            return on_a
+                && entry.state == State::RUNNING
+                && entry.view == View::Test
+                && entry.scenario.is_none();
+        }
+        Some(Dialog::CloseRunning) => return false,
+        _ => {}
+    }
     if entry.view == View::Test && entry.dialog.is_none() {
         return match entry.scenario {
             Some(DERIVED) => on_a && matches!(entry.state, State::RUNNING | State::PASSED),
-            Some(HIDDEN | FANS | DATA | PRIVATE | TROUBLESHOOTING) => false,
+            Some(HIDDEN | FANS | DATA | PRIVATE | TROUBLESHOOTING | NO_TRAY | DENIED) => false,
             _ => true,
         };
     }
@@ -1042,6 +1103,7 @@ fn in_table(entry: &Entry, machine: Machine) -> bool {
             Some(Dialog::DerivedPower | Dialog::RenameSensor),
             None | Some(DERIVED),
         )
+        | (View::Test, Some(Dialog::Preferences), Some(NO_TRAY | DENIED))
         | (View::Test, Some(Dialog::Shortcuts | Dialog::Report), None)
         | (View::Test, Some(Dialog::About), None | Some(TROUBLESHOOTING))
         | (View::History, Some(Dialog::ClearHistory), None) => false,

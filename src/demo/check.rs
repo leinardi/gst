@@ -45,6 +45,8 @@ use crate::{
     window::Window,
 };
 
+mod desktop;
+
 /// Iterates the default context until `done`, failing after `within`.
 #[expect(
     clippy::disallowed_methods,

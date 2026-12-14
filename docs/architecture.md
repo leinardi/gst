@@ -1898,12 +1898,22 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
 - **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
   property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
   machine, state, the simulation's speed (1×, 10×, 60×, 600×), the four "Before the Start"
-  switches, "Narrow Window" (400 × 820, the wide window 1220 × 856) and the style; what the panel
+  switches, "Window and Desktop" ("Tray Available" and "Background Running Allowed", both on by
+  default, with "Close the Window", `app.demo-close-window`, the close button while the window is
+  shown), "Narrow Window" (400 × 820, the wide window 1220 × 856) and the style; what the panel
   injects into the running test and its safety stops and freeze are the application's action
   `app.demo-simulate` (`demo::simulate`), each checked against the run of the shown machine and
   refused with the panel's line of ui.md, shown as a toast.
-  Choosing a state or a machine resets the base of ui.md (the Test view's main page, the switches
-  off, no card dismissed, the temperature stop at the machine's default) and writes the machine's
+  The demo spawns no tray and asks no portal: "Tray Available" is whether the desktop shows a tray,
+  whose model is published but served to no host, "Background Running Allowed" answers every close
+  attempt, and the notifications go to the recording. Since no host shows the icon and the demo is
+  not the single instance, a second launch cannot reach a hidden window either: outside the capture
+  and the checks, which click the tray through the code, a hidden window is shown again after 5 s
+  with a toast that says why.
+  Choosing a state or a machine resets the base of ui.md (the window shown on the Test view's main
+  page, no close attempt and no notification left, the switches off but the desktop's on, no card
+  dismissed, the close preference and the temperature stop at their defaults) and writes the
+  machine's
   history again off the main thread, the last choice winning: the jobs run one at a time, and one
   that is no longer the last stops before it touches the files. A run that plays goes first: the
   demo lets it go at once (its record left without a result) and waits until its session returned;
@@ -1911,8 +1921,11 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   each writer to exit, even past the save bound, before it removes the directory, whichever choice
   took the writer. Choices made meanwhile collapse to the last, and a start in the Test view is a
   choice too: it takes a ticket, is prepared under the same lock, and plays only if no later choice
-  was made. States 6 to 13, 18 and 19 then play the state's run; 16 and 17 log that they come with
-  M7 and change nothing. The switches a state turns on are not simulations in the run let go.
+  was made. States 6 to 13 and 16 to 19 then play the state's run; 16 and 17 close the window once
+  the run stands at its moment, state 16 with a tray (hidden, "GST Keeps Testing"), state 17 with
+  "Tray Available" off (the alert "A Test Is Running"). "Freeze the Machine" also shows the window
+  and removes the notifications. The switches a state turns on are not simulations in the run let
+  go.
 - **The scripted runs** (`demo::script`, `demo::player`) go through the run's bridge as a
   `Runner::Player`, so the window cannot tell them from a session. A scenario plans the state's
   test on the machine's recording as a real start does, and schedules its events (a turn, a worker,
@@ -1941,11 +1954,17 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   that the primary menu's item and the window action open the same dialog. Another opens the pages
   of M6b on A as `--result` and `--dialog` do: Core by Core's page with its share dialog and "Delete
   This Result?", the alert of "Clear History…", About's "Troubleshooting", and state 13's run
-  through "Open Result".
+  through "Open Result". Another (`demo::check::desktop`) follows the desktop: Preferences'
+  subtitle with the switches, an idle close into the tray, state 16's notification and tray model,
+  the tray's "Show GST", "Hide GST" and "Stop Test", "Stop Test" from the notification and
+  "Stopping…", Quit while hidden, a close with "Ask" and with neither a tray nor the right,
+  a freeze while hidden, state 17, and the preference "Stop the test" ending the run and the
+  window.
 - **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
-  E's only, as ui.md forces it), a state of M7 and a state listed twice under one scenario. An entry
+  E's only, as ui.md forces it), state 16, which hides the window, and a state listed twice under
+  one scenario. An entry
   may name a scenario of its state (the graph or the errors scrolled into view, a data case), so
   that two shots of one state and machine are distinct. A scenario can also be a case of the
   state's run (`demo::Case`), which the capture asks for through the action `demo-case`, not in
@@ -1996,7 +2015,15 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   run is listed and its page, opened once, is on top. The share dialog's switches, which are
   Preferences' too, are on for the shot `private` only, and the scenario `troubleshooting` shows
   About on its page "Troubleshooting". The seeded records keep each machine's host name and serial
-  numbers (`demo::private`), which the share dialog shows with its switches on.
+  numbers (`demo::private`), which the share dialog shows with its switches on. M7 (task 4) adds
+  state 17 on every machine, ready once its run stands at its moment and the alert of a desktop
+  with no tray shows its two responses; `quit-running` ("Quit and Stop the Test?") over state 7 on
+  A; and Preferences on A with the scenarios `no-tray` and `background-denied`, each ready once
+  the subtitle of "Closing the Window During a Test" is the desktop's. `--dialog close-running`
+  ("A Test Is Running" with the preference "Ask": its body and three responses) and `quit-running`
+  open by hand over the live run of state 6, 7 or 8, and the arguments refuse them over any other
+  state; `close-running` has no shot, being outside the plan's table of M7, which captures that
+  alert as state 17's.
 - **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
   `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
   states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality

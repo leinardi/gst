@@ -47,9 +47,10 @@ use self::{
 use super::{Capture, Case, Dialog, Milestone, PastRun, State, View, pages, seed};
 use crate::{
     application::Application,
+    background::{AskBody, Subtitle},
     widgets::{DerivedPowerDialog, PreferencesDialog, ScrollTarget, ScrollTo, ShareDialog},
     window::Window,
-    words::test_view as words,
+    words::{background as background_words, test_view as words},
 };
 
 /// The sensor A's shot of a hidden sensor shows: the one `Case::HiddenFan` hides.
@@ -194,8 +195,12 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
         return;
     };
     // The dialog of the shot before is closed, and its fans at zero shown only by the shot that
-    // asks: the session keeps both.
-    window.close_dialog();
+    // asks: the session keeps both. State 17's alert stays for its other widths and styles: only
+    // its state's close opens it.
+    if shot.state != State::NO_TRAY || window.close_alert().is_none() {
+        app.call_off_close();
+        window.close_dialog();
+    }
     if !shows_fans_at_zero(shot) {
         window.sensors_view().show_fans_at_zero(false);
     }
@@ -220,6 +225,15 @@ fn set_up(shot: Shot, app: &Application, window: &Window) {
     }
     if controls.state_value() != shot.state {
         app.activate_action("demo-state", Some(&shot.state.number().to_variant()));
+    }
+    // The desktop's switches, after the state that sets them: Preferences' subtitles, state 17.
+    let tray = shot.state.tray_available() && shot.scenario != Some(manifest::NO_TRAY);
+    let background = shot.scenario != Some(manifest::DENIED);
+    if controls.tray_available() != tray {
+        controls.set_tray_available(tray);
+    }
+    if controls.background_allowed() != background {
+        controls.set_background_allowed(background);
     }
     app.activate_action("demo-style", Some(&shot.look.style().id().to_variant()));
     if controls.narrow() != shot.width.narrow() {
@@ -333,8 +347,10 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) 
         adw::StyleManager::default().is_dark() == shot.look.dark(),
         "the window has the shot's style",
     )?;
-    if matches!(shot.milestone(), Milestone::M6a | Milestone::M6b) {
-        return page_ready(shot, app, window, requested);
+    match shot.milestone() {
+        Milestone::M6a | Milestone::M6b => return page_ready(shot, app, window, requested),
+        Milestone::M7 => return desktop_ready(shot, app, window, requested),
+        Milestone::M4a | Milestone::M4b => {}
     }
     if shot.case() == Case::StartFailed {
         return start_failed_ready(app, window, requested);
@@ -394,6 +410,31 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) 
         "the Test view shows what it read last of the shot's machine",
     )?;
     state_ready(shot.state, &view)
+}
+
+/// The conditions of a shot of M7 over a run: the run at its moment, and the alert of state 17,
+/// which the state opens by closing the window, or the dialog the shot opens.
+fn desktop_ready(
+    shot: Shot,
+    app: &Application,
+    window: &Window,
+    requested: &Requested,
+) -> Readiness {
+    run_view_ready(shot, app, window)?;
+    if shot.dialog.is_some() {
+        return dialog_ready(shot, app, window, requested);
+    }
+    let alert = window.close_alert();
+    check(
+        alert.as_ref().is_some_and(|alert| {
+            window.visible_dialog().as_ref() == Some(alert.upcast_ref())
+                && alert.body() == background_words::running_body(AskBody::NoTray)
+                && alert.has_response("keep")
+                && alert.has_response("stop")
+                && !alert.has_response("background")
+        }),
+        "the alert “A Test Is Running” of a desktop with no tray is shown, with two responses",
+    )
 }
 
 /// The conditions of a demo page: the shot's view drawn for its machine as the shot asks, then its
@@ -499,6 +540,15 @@ fn dialog_ready(
                 preferences.set_visible_page_name(page);
                 return Err("Preferences shows the shot's page");
             }
+            let subtitle = match shot.scenario {
+                Some(manifest::NO_TRAY) => Subtitle::NoTray,
+                Some(manifest::DENIED) => Subtitle::NotAllowed,
+                _ => Subtitle::Reachable,
+            };
+            check(
+                preferences.close_subtitle() == background_words::subtitle(subtitle),
+                "Preferences tells what closing the window does on the shot's desktop",
+            )?;
             check(
                 preferences.shows_machine(),
                 "Preferences shows what it read of the machine",
@@ -529,7 +579,9 @@ fn dialog_ready(
         | Dialog::RenameSensor
         | Dialog::DeleteResult
         | Dialog::ClearHistory
-        | Dialog::Report => Ok(()),
+        | Dialog::Report
+        | Dialog::CloseRunning
+        | Dialog::QuitRunning => Ok(()),
     }
 }
 

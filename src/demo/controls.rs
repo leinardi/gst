@@ -14,7 +14,8 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The review controls of the demo: a `GObject` whose properties are the machine, the state, the
-//! simulation's speed, the four "Before the Start" switches, the narrow window and the style, each
+//! simulation's speed, the four "Before the Start" switches, the two of "Window and Desktop", the
+//! narrow window and the style, each
 //! changed by a property action of the same name in the primary menu's "Demo" section (ui.md, "The
 //! states of the review controls"). The application reacts to their changes; what the controls
 //! inject into the running test and the safety stops are the application's action
@@ -96,7 +97,7 @@ pub(crate) const fn switch_property(switch: Switch) -> &'static str {
 
 /// The properties of the review controls, in the menu's order; each has the action
 /// `demo-<property>`.
-pub(crate) const PROPERTIES: [&str; 10] = [
+pub(crate) const PROPERTIES: [&str; 12] = [
     "machine",
     "state",
     "case",
@@ -105,6 +106,8 @@ pub(crate) const PROPERTIES: [&str; 10] = [
     "on-battery",
     "busy",
     "little-memory",
+    "tray-available",
+    "background-allowed",
     "narrow",
     "style",
 ];
@@ -147,6 +150,12 @@ mod imp {
         pub(super) busy: Cell<bool>,
         #[property(name = "little-memory", get, set)]
         pub(super) little_memory: Cell<bool>,
+        /// "Tray Available": off, the desktop shows no tray (GNOME without an extension).
+        #[property(name = "tray-available", get, set, default = true)]
+        pub(super) tray_available: Cell<bool>,
+        /// "Background Running Allowed": off, the user denied it.
+        #[property(name = "background-allowed", get, set, default = true)]
+        pub(super) background_allowed: Cell<bool>,
         #[property(get, set)]
         pub(super) narrow: Cell<bool>,
         /// `follow`, `light` or `dark`.
@@ -167,6 +176,8 @@ mod imp {
                 on_battery: Cell::default(),
                 busy: Cell::default(),
                 little_memory: Cell::default(),
+                tray_available: Cell::new(true),
+                background_allowed: Cell::new(true),
                 narrow: Cell::default(),
                 style: RefCell::new("follow".to_owned()),
                 switches: OnceCell::new(),
@@ -313,6 +324,13 @@ impl Demo {
                 Some(&format!("app.demo-{}", switch_property(switch))),
             );
         }
+        let desktop = gio::Menu::new();
+        desktop.append(Some("Close the Window"), Some("app.demo-close-window"));
+        desktop.append(Some("Tray Available"), Some("app.demo-tray-available"));
+        desktop.append(
+            Some("Background Running Allowed"),
+            Some("app.demo-background-allowed"),
+        );
         let styles = gio::Menu::new();
         for style in Style::ALL {
             styles.append_item(&radio(
@@ -334,6 +352,7 @@ impl Demo {
             &simulated(&Simulated::STOPS),
         );
         demo.append_submenu(Some("Before the Start"), &conditions);
+        demo.append_submenu(Some("Window and Desktop"), &desktop);
         demo.append(Some("Narrow Window"), Some("app.demo-narrow"));
         demo.append_submenu(Some("Style"), &styles);
         demo
@@ -380,6 +399,13 @@ mod tests {
         demo.clear_switches();
         assert!(Switch::ALL.iter().all(|switch| !switches.get(*switch)));
 
+        // The desktop's switches start on, and each action turns its own off.
+        assert!(demo.tray_available() && demo.background_allowed());
+        group.activate_action("demo-tray-available", None);
+        assert!(!demo.tray_available() && demo.background_allowed());
+        group.activate_action("demo-background-allowed", None);
+        assert!(!demo.background_allowed());
+
         group.activate_action("demo-speed", Some(&600_u32.to_variant()));
         assert_eq!(demo.speed(), 600);
         group.activate_action("demo-narrow", None);
@@ -395,9 +421,9 @@ mod tests {
     #[test]
     fn the_menu_has_an_item_for_every_control() {
         let menu = Demo::menu();
-        // Machine, Show, Simulation Speed, Inject, Safety Stops, Before the Start, Narrow Window,
-        // Style.
-        assert_eq!(menu.n_items(), 8);
+        // Machine, Show, Simulation Speed, Inject, Safety Stops, Before the Start, Window and
+        // Desktop, Narrow Window, Style.
+        assert_eq!(menu.n_items(), 9);
         let submenu = |index: i32| {
             menu.item_link(index, gio::MENU_LINK_SUBMENU)
                 .expect("a submenu")
@@ -408,6 +434,7 @@ mod tests {
         assert_eq!(submenu(3).n_items(), 7);
         assert_eq!(submenu(4).n_items(), 4);
         assert_eq!(submenu(5).n_items(), 4);
-        assert_eq!(submenu(7).n_items(), 3);
+        assert_eq!(submenu(6).n_items(), 3);
+        assert_eq!(submenu(8).n_items(), 3);
     }
 }

@@ -499,6 +499,15 @@ impl PreferencesDialog {
         }
     }
 
+    /// The subtitle of "Closing the Window During a Test" shown, for the demo's shots and checks.
+    pub(crate) fn close_subtitle(&self) -> String {
+        self.imp()
+            .close_during_test
+            .subtitle()
+            .map(String::from)
+            .unwrap_or_default()
+    }
+
     /// The subtitle of "Closing the Window During a Test", from the desktop (ui.md 4174 to 4178).
     fn show_desktop(&self) {
         let Some(app) = self.imp().app.upgrade() else {

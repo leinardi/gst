@@ -128,10 +128,15 @@ impl Application {
     }
 
     /// What is known of the background right before a close attempt asks: an unsandboxed GST is
-    /// never watched, so it needs no right; the demo asks nothing.
+    /// never watched, so it needs no right; the demo asks nothing, its switch "Background Running
+    /// Allowed" answers.
     fn known_background(&self) -> Background {
-        if self.demo_controls().is_some() {
-            Background::Allowed
+        if let Some(controls) = self.demo_controls() {
+            if controls.background_allowed() {
+                Background::Allowed
+            } else {
+                Background::Denied
+            }
         } else if self.imp().sandboxed.get() {
             Background::Unasked
         } else {
@@ -163,6 +168,11 @@ impl Application {
         if self.imp().tray_available.replace(available) != available {
             self.emit_by_name::<()>("desktop-changed", &[]);
         }
+    }
+
+    /// Tells that [`Self::desktop`] may have changed: the demo's switches.
+    pub(super) fn desktop_changed(&self) {
+        self.emit_by_name::<()>("desktop-changed", &[]);
     }
 
     /// Calls `changed` whenever [`Self::desktop`] may have changed.
@@ -264,6 +274,12 @@ impl Application {
                 }
             }
         }
+    }
+
+    /// Calls the close attempt off, its alert closed unanswered: the demo's states and shots.
+    pub(crate) fn call_off_close(&self) {
+        let effects = self.imp().closer.borrow_mut().cancel();
+        self.apply(effects);
     }
 
     /// Hides the window, its state saved; the run, if any, goes on.

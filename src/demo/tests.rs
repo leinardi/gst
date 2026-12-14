@@ -414,6 +414,35 @@ fn the_arguments_open_a_result_page_and_its_dialogs() {
 }
 
 #[test]
+fn the_alerts_of_a_running_test_open_over_one() {
+    for dialog in [Dialog::CloseRunning, Dialog::QuitRunning] {
+        assert_eq!(
+            arguments(&args(&["demo", "--dialog", dialog.id()]), true),
+            Some(Err(ArgsError::NoLiveRun(dialog, State::IDLE)))
+        );
+        assert_eq!(
+            arguments(
+                &args(&["demo", "--state", "17", "--dialog", dialog.id()]),
+                true
+            ),
+            Some(Err(ArgsError::NoLiveRun(dialog, State::NO_TRAY)))
+        );
+        for state in ["6", "7", "8"] {
+            assert!(
+                matches!(
+                    arguments(
+                        &args(&["demo", "--state", state, "--dialog", dialog.id()]),
+                        true
+                    ),
+                    Some(Ok(_))
+                ),
+                "{dialog:?} over state {state}"
+            );
+        }
+    }
+}
+
+#[test]
 fn every_past_run_has_its_id_and_its_seeded_record() {
     let now_ms = u64::try_from(FIXED_TIME.as_millisecond()).expect("after the epoch");
     for run in PastRun::ALL {

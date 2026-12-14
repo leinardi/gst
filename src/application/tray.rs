@@ -16,7 +16,8 @@
 //! The tray icon's side on the main thread (ui.md, "Tray icon and menu"; architecture.md, "Desktop
 //! integration"): starts the tray, publishes its model when it changes, and applies its clicks.
 //! Taken over from GX52's `application/background.rs`, with GST's model and actions; the tray
-//! runs for as long as the application does, outside the demo.
+//! runs for as long as the application does. The demo starts none: its tray is the model alone,
+//! published while its switch "Tray Available" is on, and its clicks are the checks'.
 
 use std::time::Duration;
 
@@ -129,7 +130,7 @@ fn run_shown<'run>(
 }
 
 impl Application {
-    /// Starts the tray and follows the run for it. Called once, in `startup`, outside the demo.
+    /// Starts the tray, outside the demo, and follows the run for it. Called once, in `startup`.
     pub(super) fn setup_tray(&self) {
         let (sender, receiver) = async_channel::unbounded();
         self.imp().tray_actions.set(sender).ok();
@@ -161,6 +162,9 @@ impl Application {
             self,
             move |_| app.update_tray()
         ));
+        if self.demo_controls().is_some() {
+            return;
+        }
         let generation = self.imp().tray.borrow_mut().enable();
         if let Some(generation) = generation {
             self.spawn_tray(generation);
@@ -247,6 +251,15 @@ impl Application {
         }
     }
 
+    /// The demo's switch "Tray Available" changed: the desktop shows its tray, with the model of
+    /// the moment, or none.
+    pub(super) fn demo_tray_changed(&self, available: bool) {
+        self.imp().tray_published.borrow_mut().forget();
+        self.follow_feed_for_tray(available);
+        self.set_tray_available(available);
+        self.update_tray();
+    }
+
     /// The tray host's availability changed, or may have: the close decisions, Preferences and
     /// the sensor feed's subscription follow it.
     fn tray_availability_changed(&self) {
@@ -324,8 +337,9 @@ impl Application {
     pub(crate) fn update_tray(&self) {
         let imp = self.imp();
         // Runs on every change of the run: nothing to build while there is no tray. A start
-        // publishes the model it starts with.
-        if imp.tray.borrow().is_off() {
+        // publishes the model it starts with; the demo's tray is there while its switch is on.
+        let demo_tray = self.demo_controls().is_some() && self.tray_available();
+        if imp.tray.borrow().is_off() && !demo_tray {
             return;
         }
         let model = self.tray_model();
@@ -385,29 +399,10 @@ impl Application {
             return;
         }
         match action {
-            TrayAction::ToggleWindow => match window {
-                // "Hide GST" does what closing the window does (rule 55), the dialogs closed
-                // first: with one open, closing the window would close only that dialog.
-                Some(window) if window_shown => {
-                    close_dialogs(&window);
-                    window.close();
-                }
-                Some(_) | None => {
-                    self.show_window_for_tray(activation_token.as_deref());
-                }
-            },
-            TrayAction::Stop => {
-                if let Some(window) = self.show_window_for_tray(activation_token.as_deref()) {
-                    window.ask_stop();
-                }
-            }
-            TrayAction::Start(choice) => {
-                if let Some(window) = self.show_window_for_tray(activation_token.as_deref()) {
-                    window.show_view(VIEWS[0]);
-                    window.test_view().start_from_tray(choice.start());
-                }
-            }
-            TrayAction::Quit => self.activate_action("quit", None),
+            TrayAction::ToggleWindow
+            | TrayAction::Stop
+            | TrayAction::Start(_)
+            | TrayAction::Quit => self.tray_clicked(action, activation_token.as_deref()),
             TrayAction::Registered => {
                 imp.tray.borrow_mut().registered(generation);
                 self.tray_availability_changed();
@@ -427,6 +422,57 @@ impl Application {
                     self.show_window(super::Withdraw::KeepsTesting);
                 }
             }
+        }
+    }
+
+    /// A click in the tray's menu, `activation_token` its launch's.
+    fn tray_clicked(&self, action: TrayAction, activation_token: Option<&str>) {
+        let window = self.main_window();
+        let window_shown = window
+            .as_ref()
+            .is_some_and(gtk::prelude::WidgetExt::is_visible);
+        match action {
+            TrayAction::ToggleWindow => match window {
+                // "Hide GST" does what closing the window does (rule 55), the dialogs closed
+                // first: with one open, closing the window would close only that dialog.
+                Some(window) if window_shown => {
+                    close_dialogs(&window);
+                    window.close();
+                }
+                Some(_) | None => {
+                    self.show_window_for_tray(activation_token);
+                }
+            },
+            TrayAction::Stop => {
+                if let Some(window) = self.show_window_for_tray(activation_token) {
+                    window.ask_stop();
+                }
+            }
+            TrayAction::Start(choice) => {
+                if let Some(window) = self.show_window_for_tray(activation_token) {
+                    window.show_view(VIEWS[0]);
+                    window.test_view().start_from_tray(choice.start());
+                }
+            }
+            TrayAction::Quit => self.activate_action("quit", None),
+            // The tray's own reports, which no menu item sends.
+            TrayAction::Registered | TrayAction::WatcherOnline | TrayAction::WatcherOffline => {}
+        }
+    }
+
+    /// The demo's tray as the desktop shows it: its model, or none while "Tray Available" is off.
+    #[cfg(test)]
+    pub(crate) fn demo_tray(&self) -> Option<TrayModel> {
+        (self.demo_controls().is_some() && self.tray_available())
+            .then(|| self.imp().tray_model.read())
+    }
+
+    /// A click on `action` in the demo's tray menu, as the checks make it: none while the desktop
+    /// shows no tray.
+    #[cfg(test)]
+    pub(crate) fn click_demo_tray(&self, action: TrayAction) {
+        if self.demo_tray().is_some() {
+            self.tray_clicked(action, None);
         }
     }
 }

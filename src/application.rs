@@ -232,10 +232,15 @@ mod imp {
                 }
                 crate::demo::capture::pin_look();
             }
-            // The demo runs on a private bus with no tray host: it shows no tray.
-            if app.demo_controls().is_none() {
-                app.setup_tray();
-            }
+            app.setup_tray();
+            // Every window, the checks' too, is followed by the tray's Show / Hide and the demo's
+            // "Close the Window".
+            app.connect_window_added(|app, window| {
+                if let Some(window) = window.downcast_ref::<Window>() {
+                    app.follow_window_for_tray(window);
+                    app.follow_window_for_demo(window);
+                }
+            });
         }
 
         fn shutdown(&self) {
@@ -264,7 +269,6 @@ mod imp {
             }
             let window = Window::new(&app);
             window.present();
-            app.follow_window_for_tray(&window);
             app.open_shown_run(&window);
             app.start_capture(window.upcast_ref());
         }
@@ -446,6 +450,7 @@ impl Application {
                 ),
             );
         }
+        self.setup_demo_desktop(controls);
         controls.connect_notify_local(
             Some("speed"),
             clone!(

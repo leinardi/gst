@@ -103,6 +103,17 @@ WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
 	demo::check::the_scripted_runs_play_take_injections_stop_and_switch
 echo "demo-check: the scripted runs play, take injections, stop, switch and freeze"
 
+# The demo's desktop: a close with each preference on each desktop, states 16 and 17, the tray's
+# clicks, "Stop Test" from the tray and from a notification, Quit while hidden, Preferences'
+# subtitle following the switches, "Stopping…" and a freeze while hidden.
+WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \
+	GSETTINGS_BACKEND=memory GSETTINGS_SCHEMA_DIR="$build/data" \
+	GST_TEST_RESOURCES="$build/data/resources/resources.gresource" \
+	GST_DEMO_DIR="$PWD/machine/tests/testdata" \
+	"$DEMO_CHECK_BINARY" --ignored --exact --test-threads=1 \
+	demo::check::desktop::the_window_the_tray_and_the_notifications_follow_the_desktop
+echo "demo-check: the window, the tray and the notifications follow the demo's desktop"
+
 # The CPU map on D: its switch, a cell's tooltip, and how long an update and a map of 512 CPUs take
 # until the frame is painted (printed; architecture.md records the measurements).
 WAYLAND_DISPLAY=$socket GDK_BACKEND=wayland GSK_RENDERER=cairo GTK_A11Y=none \

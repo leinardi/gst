@@ -85,7 +85,7 @@ impl ModelSlot {
     }
 
     /// The model last published.
-    fn read(&self) -> TrayModel {
+    pub(crate) fn read(&self) -> TrayModel {
         self.0
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

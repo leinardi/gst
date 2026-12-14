@@ -127,7 +127,11 @@ impl Window {
     /// "Quit and Stop the Test?": "Stop and Quit" stops the run as a quit and quits once it ended.
     pub(crate) fn ask_quit(&self) {
         let imp = self.imp();
-        if imp.quit_alert.borrow().is_some() {
+        // Open already; one closed without an answer (the demo's next shot) is asked again.
+        if self
+            .quit_alert()
+            .is_some_and(|open| self.visible_dialog().as_ref() == Some(open.upcast_ref()))
+        {
             return;
         }
         let alert = adw::AlertDialog::new(Some(&words::quit_heading()), Some(&words::quit_body()));
@@ -143,8 +147,10 @@ impl Window {
             #[weak(rename_to = window)]
             self,
             async move {
-                let response = alert.choose_future(Some(&window)).await;
-                window.imp().quit_alert.replace(None);
+                let response = alert.clone().choose_future(Some(&window)).await;
+                if window.quit_alert().as_ref() == Some(&alert) {
+                    window.imp().quit_alert.replace(None);
+                }
                 if response == STOP
                     && let Some(app) = window.application().and_downcast::<Application>()
                 {
@@ -154,8 +160,8 @@ impl Window {
         ));
     }
 
-    /// "A Test Is Running" while it is open: its body and its responses, for the checks.
-    #[cfg(test)]
+    /// "A Test Is Running" while it is open: its body and its responses, for the demo's shots and
+    /// the checks.
     pub(crate) fn close_alert(&self) -> Option<adw::AlertDialog> {
         self.imp()
             .close_alert
@@ -164,8 +170,7 @@ impl Window {
             .map(|(_, alert)| alert.clone())
     }
 
-    /// "Quit and Stop the Test?" while it is open, for the checks.
-    #[cfg(test)]
+    /// "Quit and Stop the Test?" while it is open.
     pub(crate) fn quit_alert(&self) -> Option<adw::AlertDialog> {
         self.imp().quit_alert.borrow().clone()
     }
