@@ -11,8 +11,10 @@ The finish-args, each needed by the code of this release:
 - `--filesystem=/run/udev:ro`: the udev database entry of the DMI device
   (`/run/udev/data/+dmi:id`), read-only, which names the memory modules in their slots for the
   Hardware and run views; nothing is written.
+- `--talk-name=org.kde.StatusNotifierWatcher`: the tray icon, which keeps a test reachable while
+  its window is closed; it registers under GST's unique bus name, so no name is owned.
 
-Nothing else: no network, no host filesystem beyond that read-only file, no session bus name. The
+Nothing else: no network, no host filesystem beyond that read-only file, no owned bus name. The
 test engines (Mlucas, OpenDCDiag and GST's own memory test) are bundled modules run as child
 processes inside the same sandbox, as the user.
 
