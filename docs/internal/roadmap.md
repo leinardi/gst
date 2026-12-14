@@ -1114,6 +1114,34 @@ follows the run's processor.
   `0.99.0`, whose code has no tray, so that Flathub's review sees only what is used).
 - Notifications with their actions.
 
+The specification is ui.md: "Closing the window and quitting", "Tray icon and menu",
+"Notifications" and "Notifications sent by a run", rules 33, 34 and 52 to 56, the alerts "A Test
+Is Running" and "Quit and Stop the Test?", Preferences' "Background" and "Notifications", and the
+demo's states 16 and 17 with the review panels "Window and Desktop"; and architecture.md:
+"Threads", the lifecycle and its hold, "Desktop integration" and "Sandbox".
+
+The tasks, the first four **(code)**:
+
+1. **Closing, quitting, holding and the Background portal.** A pure `background` module that
+   decides what a close and a quit do from the preference, the desktop (a tray, the background
+   permission) and the run; the window hides rather than being destroyed; the alerts "A Test Is
+   Running" and "Quit and Stop the Test?"; the settings `close-during-test` and `shown-run`, so
+   that a run stopped by closing or quitting opens on its result at the next start;
+   Preferences' "Background" group. The Background and Inhibit portals through one `zbus`, with
+   the request path known before the call, so a prompt can be withdrawn at a deadline and an
+   inhibitor granted late is released; suspend and idle inhibited from `Starting` to `Ended`.
+2. **The tray.** GX52's `ksni` tray with its lifecycle and launch workarounds, GST's menu
+   ("Hide GST" or "Show GST", the status and temperature lines, "Stop Test" or "Start", "Quit")
+   and its seven state icons, the talk-name in both manifests with its justification.
+3. **Notifications.** "GST Keeps Testing", the first error, the end of a run and a safety stop,
+   with their actions `app.show` and `app.stop-test` bound to the run that sent them;
+   Preferences' "Notifications" group; D-Bus activation, so "Show" starts GST after it has quit.
+4. **The demo and its shots.** The switches "Tray Available" and "Background Allowed", "Close the
+   Window", states 16 and 17, the dialogs `close-running` and `quit-running`, a recording tray
+   and notifier, the new shots, and the actions of `make demo-check`.
+5. **Documents and the result.** ui.md's open items settled, architecture.md made true, and the
+   result below, dated, after the checks by hand.
+
 **Done when** a test started in the Flatpak survives closing the window with a tray and is offered
 to be stopped without one, on GNOME.
 
