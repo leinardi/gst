@@ -37,7 +37,7 @@ use engine::{
     record::WriterDone,
     safety,
     session::{Environment, Planned, Request, Stop, StopRequest},
-    state::{RunState, Setup},
+    state::{ErrorEntry, RunState, Setup},
     supervisor::{Bounds, RunEvent},
 };
 use gtk::{
@@ -166,6 +166,11 @@ mod imp {
                     Signal::builder("changed").build(),
                     // The session returned: `end` tells how.
                     Signal::builder("ended").build(),
+                    // The run's first error, once a run, its lists brought up to it: a
+                    // `glib::BoxedAnyObject` of its `ErrorEntry`.
+                    Signal::builder("first-error")
+                        .param_types([glib::BoxedAnyObject::static_type()])
+                        .build(),
                 ]
             });
             SIGNALS.as_ref()
@@ -484,11 +489,51 @@ impl StressRun {
             }
             _ => {}
         }
-        if imp.errors.replace(errors) != errors {
+        let before = imp.errors.replace(errors);
+        if before != errors {
             self.notify_errors();
         }
         self.sync_lists();
+        if before == 0 && errors > 0 {
+            self.emit_first_error();
+        }
         self.emit_by_name::<()>("changed", &[]);
+    }
+
+    /// Whether the run can be stopped: it is preparing or running, not stopping or done.
+    pub(crate) fn stoppable(&self) -> bool {
+        matches!(self.lifecycle(), Lifecycle::Live | Lifecycle::Ending)
+            && self.with_state(|state| {
+                state.is_some_and(|state| {
+                    matches!(
+                        state.phase(),
+                        engine::state::Phase::Preparing | engine::state::Phase::Running
+                    )
+                })
+            })
+    }
+
+    /// Tells the run's first error. The count is notified before the lists follow it, so its
+    /// handlers would find the list still empty: this comes after them.
+    fn emit_first_error(&self) {
+        let first =
+            self.with_state(|state| state.and_then(|state| state.errors().0.first().cloned()));
+        if let Some(entry) = first {
+            self.emit_by_name::<()>("first-error", &[&glib::BoxedAnyObject::new(entry)]);
+        }
+    }
+
+    /// Calls `found` with the first error of each run.
+    pub(crate) fn connect_first_error(
+        &self,
+        found: impl Fn(&Self, &ErrorEntry) + 'static,
+    ) -> glib::SignalHandlerId {
+        self.connect_local("first-error", false, move |values| {
+            let run = values.first()?.get::<Self>().ok()?;
+            let entry = values.get(1)?.get::<glib::BoxedAnyObject>().ok()?;
+            found(&run, &entry.borrow::<ErrorEntry>());
+            None
+        })
     }
 
     /// Brings the lists up to the state: new errors appended, the log replaced when it moved.

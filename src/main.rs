@@ -37,6 +37,7 @@ mod inhibit;
 mod log;
 mod machine_reads;
 mod machine_source;
+mod notify;
 mod paths;
 mod portal;
 mod preferences_model;

@@ -87,6 +87,21 @@
       <summary>Closing the window during a test</summary>
       <description>What closing the window does while a run is live: keep testing in the background where the desktop allows it, ask, or stop the test.</description>
     </key>
+    <key name="notify-end" type="b">
+      <default>true</default>
+      <summary>Notify the end of a run</summary>
+      <description>Whether a notification tells the verdict of a run that ends, except a run a safety stop aborted.</description>
+    </key>
+    <key name="notify-first-error" type="b">
+      <default>true</default>
+      <summary>Notify the first error</summary>
+      <description>Whether a notification tells the first error a run finds.</description>
+    </key>
+    <key name="notify-safety-stop" type="b">
+      <default>true</default>
+      <summary>Notify a safety stop</summary>
+      <description>Whether a notification tells that a safety stop aborted a run that had found no error.</description>
+    </key>
     <key name="shown-run" type="s">
       <default>""</default>
       <summary>Run shown at the next start</summary>

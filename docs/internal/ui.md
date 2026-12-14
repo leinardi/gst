@@ -1016,6 +1016,11 @@ aborted when it is reached. (Main 2161-2163)
   setting. (Main 2286)
 - Rule 34: the first-error notification of an error reported by the kernel names no count: its body
   is "Kernel: machine check, corrected. The test continues." (Main 1177, 2284)
+- The first-error notification under "Stop the sequence" (settled in M7): the prototype ends the
+  run at the error yet still says that the test continues and offers "Stop Test". In the
+  application the failing step runs to its end (rule 17), so the notification says that the test
+  continues and offers "Stop Test"; only "Stop at the first error" gives "The test stops." without
+  "Stop Test". (Main 2284-2286)
 - Rule 55: "Hide GST" in the tray does what closing the window does: with the preference "Stop the
   test" it stops the run and quits GST, and where background running is not allowed it opens the
   alert "A Test Is Running". (Main 2439, 2319-2328)
@@ -1028,10 +1033,6 @@ aborted when it is reached. (Main 2161-2163)
 - The tray shape for Interrupted (a zigzag line) is unreachable: an interrupted run is never the run
   of the Test view ("Freeze the Machine" and the state "13 · Start after an interrupted run" show it
   only as the card "The Last Test Did Not Finish"). (Main 2135, 2308-2309, 2430)
-- When the sequence setting "Stop the sequence" ends a run at its first error, the first-error
-  notification still says "The test continues, to find every failing core." (or "The test goes on,
-  to count every error.") and offers "Stop Test", although the run has already ended. (Main
-  2284-2286)
 - Rule 3 names a short form of durations ("12 min"), but the prototype now has only one format
   (fmtDurShort is fmtDur), so the banner, the tray status line and the dashed box show seconds below
   an hour ("All Cores is running, 47 min 10 s: 2 errors found") and change every second. Where the

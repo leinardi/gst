@@ -21,6 +21,7 @@
 use std::{
     fmt,
     hash::{BuildHasher as _, Hasher as _, RandomState},
+    str::FromStr,
     sync::OnceLock,
 };
 
@@ -46,6 +47,17 @@ impl RunToken {
         Self { nonce: 0, number }
     }
 
+    /// The run `number` of the process whose nonce is `nonce`, for the tests.
+    #[cfg(test)]
+    pub(crate) const fn in_process(nonce: u64, number: u64) -> Self {
+        Self { nonce, number }
+    }
+
+    /// The nonce of this process.
+    pub(crate) fn this_process() -> u64 {
+        process_nonce()
+    }
+
     /// The process's nonce.
     pub(crate) const fn nonce(self) -> u64 {
         self.nonce
@@ -63,6 +75,31 @@ impl fmt::Display for RunToken {
     }
 }
 
+impl FromStr for RunToken {
+    type Err = ParseTokenError;
+
+    /// Reads the form [`fmt::Display`] writes: `<nonce in hexadecimal>:<number>`.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let (nonce, number) = text.split_once(':').ok_or(ParseTokenError)?;
+        Ok(Self {
+            nonce: u64::from_str_radix(nonce, 16).map_err(|_| ParseTokenError)?,
+            number: number.parse().map_err(|_| ParseTokenError)?,
+        })
+    }
+}
+
+/// A text that is not a run's token.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct ParseTokenError;
+
+impl fmt::Display for ParseTokenError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str("not a run's token")
+    }
+}
+
+impl std::error::Error for ParseTokenError {}
+
 /// The nonce of this process: random keys over the time and the process ID, drawn once.
 fn process_nonce() -> u64 {
     static NONCE: OnceLock<u64> = OnceLock::new();
@@ -77,6 +114,19 @@ fn process_nonce() -> u64 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_token_reads_back_what_it_writes() {
+        let token = RunToken::of(7);
+        assert_eq!(token.to_string().parse(), Ok(token));
+        assert_eq!(
+            "00000000000000ff:3".parse(),
+            Ok(RunToken::in_process(255, 3))
+        );
+        for text in ["", "ff", "ff:", ":3", "zz:3", "ff:-1", "ff:3:4"] {
+            assert_eq!(text.parse::<RunToken>(), Err(ParseTokenError), "{text:?}");
+        }
+    }
 
     #[test]
     fn a_token_is_its_process_and_its_number() {

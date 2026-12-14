@@ -353,7 +353,7 @@ impl Application {
         if let Some(token) = activation_token {
             window.set_startup_id(token);
         }
-        self.show_window();
+        self.show_window(super::Withdraw::KeepsTesting);
         if !window.is_visible()
             && let Some(token) = activation_token
         {
@@ -424,7 +424,7 @@ impl Application {
                 let shown = self.main_window().is_some_and(|window| window.is_visible());
                 if recovers_window(report, shown, quitting) {
                     tracing::info!("Tray host gone with the window hidden: showing the window");
-                    self.show_window();
+                    self.show_window(super::Withdraw::KeepsTesting);
                 }
             }
         }

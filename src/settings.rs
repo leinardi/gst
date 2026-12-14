@@ -36,6 +36,12 @@ pub(crate) const STOP_ON_BATTERY: &str = "stop-on-battery";
 pub(crate) const WHEN_ERROR_FOUND: &str = "when-error-found";
 /// `close-during-test`.
 pub(crate) const CLOSE_DURING_TEST: &str = "close-during-test";
+/// `notify-end`: "End of a Run".
+pub(crate) const NOTIFY_END: &str = "notify-end";
+/// `notify-first-error`: "First Error".
+pub(crate) const NOTIFY_FIRST_ERROR: &str = "notify-first-error";
+/// `notify-safety-stop`: "Safety Stop".
+pub(crate) const NOTIFY_SAFETY_STOP: &str = "notify-safety-stop";
 /// The keys Preferences sets, which apply at once wherever they are shown (rule 16).
 pub(crate) const PREFERENCES: [&str; 6] = [
     TEMPERATURE_UNIT,
@@ -410,6 +416,9 @@ pub(crate) mod tests {
         assert_eq!(shown_run(&settings), "");
         assert!(!settings.boolean(INCLUDE_SERIAL_NUMBERS));
         assert!(!settings.boolean(INCLUDE_HOST_NAME));
+        for key in [NOTIFY_END, NOTIFY_FIRST_ERROR, NOTIFY_SAFETY_STOP] {
+            assert!(settings.boolean(key), "{key} is on by default");
+        }
         assert_eq!(settings.int("window-width"), 1220);
         assert_eq!(settings.int("window-height"), 720);
         assert!(!settings.boolean("is-maximized"));

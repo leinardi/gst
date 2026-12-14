@@ -1540,8 +1540,18 @@ As GX52, with what a test adds:
   (`src/tray/lifecycle.rs`) and the end of a click's launch over `gtk_shell1`
   (`src/tray/launch.rs`). Whether a host shows the icon is what the close decisions read as "a
   tray"; a host lost while the window is hidden shows the window. The demo starts no tray.
-- **Notifications**: `gio::Notification` for the end of a run, the first error, a safety stop, and
-  once when the window hides and the test goes on, with buttons bound to application actions.
+- **Notifications** (`src/notify.rs`): `gio::Notification` for the end of a run, the first error, a
+  safety stop, and every time the window hides while the test goes on. Each kind has one stable
+  ID (`keeps-testing`, `first-error`, `end`, a safety stop's too), so a notification replaces the
+  one before it of its kind, an earlier process's included; a run going live withdraws them all.
+  The buttons are the application actions `app.show` and `app.stop-test`, whose string target
+  names the kind, the run (`RunToken`) and its record: the application records the run each kind
+  was last sent for, and an action withdraws or stops only for that run, so a late action of an
+  earlier run shows the window and nothing else. The desktop file is D-Bus activatable, with a
+  D-Bus service that starts GST for an action when it is not running; such a cold "Show" opens the
+  record's result. While the run stops, its notifications are sent again without "Stop Test". The
+  first error comes from the run's `first-error` signal, emitted after its lists follow the
+  count. The demo sends to a recording.
 - **Power saver**: the system bus is not reachable in the sandbox, so `power-profiles-daemon` cannot
   be asked, and nothing else names the mode: `/sys/firmware/acpi/platform_profile` is absent on
   the development machine and on the laptop checked. `GPowerProfileMonitor` goes through the
@@ -2114,3 +2124,8 @@ Left open on purpose, each settled by the first task that needs it:
   saved record is known and cleared by a run that goes live, so a start that is refused after
   "Stop and Quit" leaves the earlier result to show. The result opens as the page of a past run,
   replayed as M6b's result page is.
+- **The first error under "Stop the sequence"** (M7, decided by the maintainer on 2026-12-14,
+  amending M7's plan, which had it say "The test stops."). The failing step runs to its end (rule
+  17), so the first-error notification says that the test continues and offers "Stop Test"; only
+  "Stop at the first error" gives "The test stops." without "Stop Test" (ui.md, "Still differs from
+  the decisions").

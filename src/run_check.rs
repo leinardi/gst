@@ -41,6 +41,7 @@ use crate::{
     application::Application,
     background::ClosePreference,
     machine_source::MachineSource,
+    notify::{self, Kind},
     paths::Paths,
     run::{End, Lifecycle, StressRun},
     settings,
@@ -125,6 +126,7 @@ impl Check {
             Profile::Development,
         );
         let app = Application::new(paths.clone());
+        app.record_notifications();
         app.register(None::<&gio::Cancellable>)
             .expect("the application registers");
         let run = app.stress_run().clone();
@@ -218,7 +220,9 @@ fn a_real_session_starts_stops_and_ends_only_after_it_returned() {
     stopping_while_starting_and_a_refused_start(&check);
     quitting_while_hidden(&check);
     stopping_a_failed_run_to_close(&check);
+    a_failed_run_notifies(&check);
     names_that_are_not_runs(&check);
+    notifications_follow_their_run(&check);
 }
 
 /// "Keep testing in the background" with a tray hides at once (unsandboxed, nothing is asked) and
@@ -232,7 +236,7 @@ fn closing_hides_or_asks(check: &Check, window: &Window) {
     window.close();
     assert!(!window.is_visible(), "hidden, not asked");
     assert!(run.busy(), "the run goes on");
-    app.show_window();
+    app.show_window(crate::application::Withdraw::KeepsTesting);
     assert!(window.is_visible());
     run.stop(StopRequest::User);
     ended(run, "2");
@@ -246,7 +250,7 @@ fn closing_hides_or_asks(check: &Check, window: &Window) {
     answer(&alert, "background");
     assert!(!window.is_visible());
     assert!(run.busy());
-    app.show_window();
+    app.show_window(crate::application::Withdraw::KeepsTesting);
     run.stop(StopRequest::User);
     ended(run, "3");
 }
@@ -360,6 +364,9 @@ fn stopping_a_failed_run_to_close(check: &Check) {
 fn failing_libexec(libexec: &Path, root: &Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt as _;
     let failing = root.join("failing-libexec");
+    if failing.join("gst-engine-guard").exists() {
+        return failing;
+    }
     std::fs::create_dir_all(&failing).expect("a libexec");
     let guard = libexec.join("gst-engine-guard");
     std::os::unix::fs::symlink(
@@ -400,4 +407,201 @@ fn names_that_are_not_runs(check: &Check) {
         assert!(window.result_page().is_none(), "{name}");
         window.destroy();
     }
+}
+
+/// The target of the notification of `kind` shown now, as its actions carry it.
+fn target_of(app: &Application, kind: Kind) -> notify::Target {
+    app.recorded_notification(kind)
+        .unwrap_or_else(|| panic!("{kind:?} is shown"))
+        .target
+}
+
+/// Activates the notification action `action` with `target`, as the desktop would.
+fn activate(app: &Application, action: &str, target: &notify::Target) {
+    app.activate_action(action, Some(&target.to_string().to_variant()));
+}
+
+/// Each hide during a run notifies "GST Keeps Testing", which a show withdraws; the end of a run
+/// notifies with its record; run A's late actions leave run B's notification alone and do not stop
+/// B; B's own "Stop Test" asks; a notification of an earlier process opens its record's result.
+fn notifications_follow_their_run(check: &Check) {
+    let (app, run) = (&check.app, &check.run);
+    let window = &check.relaunch();
+    app.set_tray_available(true);
+    check.prefer(ClosePreference::KeepTesting);
+    check.start();
+    window.close();
+    assert!(!window.is_visible());
+    let first = target_of(app, Kind::KeepsTesting);
+    assert_eq!(Some(first.token), run.token());
+    app.show_window(crate::application::Withdraw::KeepsTesting);
+    assert!(
+        app.recorded_notification(Kind::KeepsTesting).is_none(),
+        "a show withdraws it"
+    );
+    window.close();
+    run.stop(StopRequest::User);
+    ended(run, "of run A");
+    let end = app
+        .recorded_notification(Kind::End)
+        .expect("the end of run A");
+    assert_eq!(end.notification.title, "Test Stopped");
+    assert_eq!(end.target.record.as_deref(), Some(saved_name(run).as_str()));
+    let record_a = saved_name(run);
+
+    // Run B goes live: run A's notifications go; B's hide notifies.
+    check.start();
+    assert!(
+        app.recorded_notification(Kind::End).is_none(),
+        "a new run withdraws them"
+    );
+    window.close();
+    let second = target_of(app, Kind::KeepsTesting);
+    assert_ne!(second.token, first.token);
+    // Run A's queued "Show": the window shows, B's notification stays.
+    activate(app, "show", &first);
+    assert!(window.is_visible());
+    assert_eq!(target_of(app, Kind::KeepsTesting), second, "B's stays");
+    window.close();
+    // Run A's queued "Stop Test": the window shows, nothing asks to stop B.
+    activate(app, "stop-test", &first);
+    assert!(window.is_visible());
+    assert!(
+        window.stop_alert().is_none(),
+        "B is not stopped by A's action"
+    );
+    assert_eq!(target_of(app, Kind::KeepsTesting), second);
+    // B's own "Stop Test" withdraws it and asks.
+    window.close();
+    activate(app, "stop-test", &second);
+    assert!(window.is_visible());
+    assert!(app.recorded_notification(Kind::KeepsTesting).is_none());
+    let alert = window.stop_alert().expect("Stop the Test?");
+    // Its future presents it: answered before, the answer would be lost.
+    until(Duration::from_secs(10), "Stop the Test? shown", || {
+        window.dialog_open()
+    });
+    answer(&alert, "stop");
+    ended(run, "of run B");
+    window.test_view().dismiss_run();
+
+    // An earlier process's notification, of a kind this one has not sent: its record opens.
+    let earlier = notify::Target {
+        kind: Kind::FirstError,
+        token: "00000000000000ff:1".parse().expect("a token"),
+        record: Some("not a run".to_owned()),
+    };
+    activate(app, "show", &earlier);
+    assert!(
+        window.result_page().is_none(),
+        "a name that is not a run's opens nothing"
+    );
+    let earlier = notify::Target {
+        record: Some(record_a),
+        ..earlier
+    };
+    activate(app, "show", &earlier);
+    until(Duration::from_secs(10), "the result of run A", || {
+        window.result_page().is_some()
+    });
+    window.show_main_page();
+}
+
+/// A failed run sends one first-error notification for all its errors, naming the first. "Show"
+/// withdraws its own kind only; "Stop Test" of another process only shows the window. Once the run
+/// stops (its engines ignore the stop for a while), its notifications lose "Stop Test", and its own
+/// "Stop Test" only shows the window. Its end names its record, which a "Show" of an earlier
+/// process opens.
+fn a_failed_run_notifies(check: &Check) {
+    let (app, run) = (&check.app, &check.run);
+    let window = check.relaunch();
+    app.set_tray_available(true);
+    check.prefer(ClosePreference::KeepTesting);
+    let failing = Paths {
+        libexec: failing_libexec(&check.paths.libexec, check.root.path()),
+        ..check.paths.clone()
+    };
+    let request =
+        StartInput::sequence(Sequence::quick_check(), SafetySettings::default()).request(0);
+    let sent_before = app.recorded_sends(Kind::FirstError);
+    assert!(run.start(request, Arc::new(MachineSource::live(&failing)), failing));
+    until(Duration::from_secs(30), "a second error", || {
+        run.errors() > 1
+    });
+    assert_eq!(
+        app.recorded_sends(Kind::FirstError) - sent_before,
+        1,
+        "one for every error"
+    );
+    let expected = run.with_state(|state| {
+        let state = state.expect("a state");
+        let entry = state.errors().0.first().expect("the first error");
+        notify::first_error(entry, state, false)
+    });
+    let first_error = target_of(app, Kind::FirstError);
+    assert_eq!(
+        app.recorded_notification(Kind::FirstError)
+            .map(|shown| shown.notification),
+        Some(expected),
+        "the first error's CPU and kind"
+    );
+    window.close();
+    let keeps = target_of(app, Kind::KeepsTesting);
+    // "Show" withdraws the notification it names, and no other.
+    activate(app, "show", &keeps);
+    assert!(window.is_visible());
+    assert!(app.recorded_notification(Kind::KeepsTesting).is_none());
+    assert_eq!(target_of(app, Kind::FirstError), first_error);
+    // Another process's "Stop Test" only shows the window.
+    window.close();
+    let keeps = target_of(app, Kind::KeepsTesting);
+    let foreign = notify::Target {
+        token: format!("{:016x}:{}", !keeps.token.nonce(), keeps.token.number())
+            .parse()
+            .expect("a token"),
+        ..keeps.clone()
+    };
+    activate(app, "stop-test", &foreign);
+    assert!(window.is_visible());
+    assert!(window.stop_alert().is_none());
+    assert_eq!(target_of(app, Kind::KeepsTesting), keeps);
+    // Stopping: "Stop Test" goes from both, and the run's own only shows the window.
+    window.close();
+    run.stop(StopRequest::User);
+    until(Duration::from_secs(30), "Stop Test gone", || {
+        [Kind::KeepsTesting, Kind::FirstError].iter().all(|kind| {
+            app.recorded_notification(*kind)
+                .is_some_and(|shown| !shown.notification.stop_test)
+        })
+    });
+    let keeps = target_of(app, Kind::KeepsTesting);
+    activate(app, "stop-test", &keeps);
+    assert!(window.is_visible());
+    assert!(window.stop_alert().is_none(), "the run already stops");
+    assert_eq!(target_of(app, Kind::KeepsTesting), keeps);
+    ended(run, "failed and stopped");
+    let end = app.recorded_notification(Kind::End).expect("the end");
+    assert_eq!(
+        end.notification.title,
+        format!("Test Failed: {} Errors", run.errors())
+    );
+    let record = saved_name(run);
+    assert_eq!(end.target.record.as_deref(), Some(record.as_str()));
+    activate(app, "show", &end.target);
+    assert!(app.recorded_notification(Kind::End).is_none());
+    window.test_view().dismiss_run();
+    // An earlier process's end notification opens its record.
+    let earlier = notify::Target {
+        token: "00000000000000ff:1".parse().expect("a token"),
+        ..end.target
+    };
+    activate(app, "show", &earlier);
+    until(Duration::from_secs(10), "the failed run's result", || {
+        window.result_page().is_some()
+    });
+    window.show_main_page();
+    check.lock_free();
+    // The next check starts from a quit, as after the one before.
+    app.quit_now();
+    assert!(app.windows().is_empty());
 }

@@ -87,6 +87,12 @@ mod imp {
         pub(super) include_serial_numbers: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub(super) include_host_name: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub(super) notify_end: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub(super) notify_first_error: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub(super) notify_safety_stop: TemplateChild<adw::SwitchRow>,
         pub(super) settings: OnceCell<gio::Settings>,
         pub(super) app: glib::WeakRef<Application>,
         pub(super) machine: RefCell<Option<Machine>>,
@@ -334,6 +340,13 @@ impl PreferencesDialog {
                     "active",
                 )
                 .build();
+            for (key, row) in [
+                (settings::NOTIFY_END, &*imp.notify_end),
+                (settings::NOTIFY_FIRST_ERROR, &*imp.notify_first_error),
+                (settings::NOTIFY_SAFETY_STOP, &*imp.notify_safety_stop),
+            ] {
+                settings.bind(key, row, "active").build();
+            }
         }
     }
 

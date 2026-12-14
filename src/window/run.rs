@@ -171,6 +171,12 @@ impl Window {
         ));
     }
 
+    /// "Stop the Test?" while it is open, for the checks.
+    #[cfg(test)]
+    pub(crate) fn stop_alert(&self) -> Option<adw::AlertDialog> {
+        self.imp().stop_alert.borrow().clone()
+    }
+
     /// Whether the banner is shown, for the checks.
     #[cfg(test)]
     pub(crate) fn banner(&self) -> Option<glib::GString> {

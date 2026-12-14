@@ -95,6 +95,23 @@ template $StressPreferencesDialog: Adw.PreferencesDialog {
         };
       }
     }
+
+    Adw.PreferencesGroup {
+      title: _("Notifications");
+
+      Adw.SwitchRow notify_end {
+        title: _("End of a Run");
+        subtitle: _("With its verdict");
+      }
+
+      Adw.SwitchRow notify_first_error {
+        title: _("First Error");
+      }
+
+      Adw.SwitchRow notify_safety_stop {
+        title: _("Safety Stop");
+      }
+    }
   }
 
   Adw.PreferencesPage {

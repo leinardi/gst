@@ -20,9 +20,11 @@
 
 mod background;
 mod demo_runs;
+mod notify;
 mod tray;
 
 pub(crate) use background::QuitIntent;
+pub(crate) use notify::Withdraw;
 
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{
@@ -155,6 +157,10 @@ mod imp {
         pub(super) tray_model: crate::tray::ModelSlot,
         /// The model last published to the tray, so an unchanged one is not sent again.
         pub(super) tray_published: RefCell<crate::tray_model::Published>,
+        /// The desktop notifications, from `startup`.
+        pub(super) notifications: OnceCell<crate::notify::Notifications>,
+        /// The demo's notifications, recorded.
+        pub(super) recording: OnceCell<std::rc::Rc<crate::notify::Recording>>,
         /// The conditions' handler that updates the tray on every sample, while a tray host shows
         /// it.
         pub(super) tray_feed: RefCell<Option<glib::SignalHandlerId>>,
@@ -198,6 +204,7 @@ mod imp {
             let app = self.obj();
             app.setup_actions();
             app.setup_background();
+            app.setup_notifications();
             app.setup_run();
             let source = Arc::new(app.first_machine());
             let conditions = Conditions::new(source);
@@ -251,7 +258,7 @@ mod imp {
             let app = self.obj();
             if let Some(window) = app.main_window() {
                 // A launch shows the window again, hidden or not.
-                app.show_window();
+                app.show_window(super::Withdraw::KeepsTesting);
                 app.start_capture(window.upcast_ref());
                 return;
             }
@@ -816,6 +823,8 @@ impl Application {
     /// The run's session returned (or the run was refused): the quit that waited for it, or what
     /// the window says (architecture.md, "A run").
     fn run_ended(&self, run: &StressRun) {
+        // Before the quit that may follow: "Stop and Quit" notifies too.
+        self.notify_end(run);
         if self.run_ended_for_background(run) {
             return;
         }

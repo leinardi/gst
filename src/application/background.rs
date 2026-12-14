@@ -28,7 +28,7 @@ use gtk::{
     glib::{self, clone},
 };
 
-use super::Application;
+use super::{Application, Withdraw};
 use crate::{
     background::{self, AttemptId, Background, Desktop, Effect, Response, Situation},
     config,
@@ -118,7 +118,10 @@ impl Application {
                     inhibition.run_starting(token, &words::inhibit_reason());
                 }
             }
-            Lifecycle::Live => self.forget_shown_run(None),
+            Lifecycle::Live => {
+                self.forget_shown_run(None);
+                self.withdraw_notifications();
+            }
             Lifecycle::Idle | Lifecycle::Ended => inhibition.run_over(),
             Lifecycle::Ending => {}
         }
@@ -232,7 +235,10 @@ impl Application {
                         ),
                     );
                 }
-                Effect::Hide => self.hide_window(),
+                Effect::Hide => {
+                    self.hide_window();
+                    self.notify_keeps_testing();
+                }
                 Effect::HideIdle => {
                     self.hide_window();
                     let imp = self.imp();
@@ -378,7 +384,7 @@ impl Application {
         match background::quit(run) {
             background::Quit::Now => self.quit_now(),
             background::Quit::AskStopAndQuit => {
-                self.show_window();
+                self.show_window(Withdraw::KeepsTesting);
                 if let Some(window) = self.main_window() {
                     window.ask_quit();
                 }
@@ -422,8 +428,9 @@ impl Application {
     }
 
     /// Shows the window again (the tray, a notification, a launch): the close attempt is called
-    /// off, and the window no longer needs the background hold.
-    pub(crate) fn show_window(&self) {
+    /// off, the window no longer needs the background hold, and "GST Keeps Testing" goes unless
+    /// `withdraw` says the show came from a stale notification.
+    pub(crate) fn show_window(&self, withdraw: Withdraw) {
         let imp = self.imp();
         let effects = imp.closer.borrow_mut().cancel();
         self.apply(effects);
@@ -434,6 +441,7 @@ impl Application {
         }
         if let Some(window) = self.main_window() {
             window.present();
+            self.withdraw_on_show(withdraw);
         }
     }
 

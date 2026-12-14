@@ -35,6 +35,20 @@ desktop_file = i18n.merge_file(
     install: true,
     install_dir: datadir / 'applications',
 )
+# The D-Bus service: the desktop file is D-Bus activatable, so that a notification's button can
+# start GST for its action (src/notify.rs).
+service_conf = configuration_data()
+service_conf.set('app-id', application_id)
+service_conf.set('bin', meson.project_name())
+service_conf.set('bindir', prefix / get_option('bindir'))
+configure_file(
+    input: '@0@.service.in'.format(base_id),
+    output: '@0@.service'.format(application_id),
+    configuration: service_conf,
+    install: true,
+    install_dir: datadir / 'dbus-1' / 'services',
+)
+
 test(
     'validate-metainfo',
     appstreamcli,

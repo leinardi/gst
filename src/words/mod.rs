@@ -30,6 +30,7 @@ pub(crate) mod hardware;
 pub(crate) mod history;
 pub(crate) mod interrupted;
 pub(crate) mod kinds;
+pub(crate) mod notify;
 pub(crate) mod preferences;
 pub(crate) mod report;
 pub(crate) mod run;
