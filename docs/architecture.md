@@ -1004,6 +1004,7 @@ in GX52.
 | `run` | during a run | The supervisor: processes, watchdog, safety stops |
 | `gst-record` | during a run | The run record's writer: the only thread that writes its files |
 | tray | while a tray host exists | `ksni`'s own executor |
+| `zbus` | once the portal is asked | `zbus`'s own executor: the portal's messages, read by tasks of the main loop |
 | blocking pool | on demand | `gio::spawn_blocking` for files: history, export, sequences |
 
 - Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
@@ -1075,11 +1076,17 @@ it returned; a refused start goes back to idle. The application holds itself fro
 ended, and a start is refused at once while the run is busy, not from the next lock poll (rule 20).
 How each end is told is in ui.md, "When a run cannot start, or its record is not saved".
 
-Until M7 brings its dialog: `app.quit` (Ctrl+Q, the menu) during a run stops it with
-`StopRequest::Quit`, hides the windows and quits once the session has returned; closing the window
-(Ctrl+W, the close button) stops it with `StopRequest::WindowClosed`, hides the window and closes it
-once the session has returned. So a quit is never logged as a closed window, and the process ends
-only after the record is saved (or its save failed, which is logged) and the lock released.
+A close or a quit that stops the run (ui.md, "Closing the window and quitting") stops it with
+`StopRequest::WindowClosed` or `StopRequest::Quit`, hides the window and quits once the session
+has returned, so a quit is never logged as a closed window, and the process ends only after the
+record is saved (or its save failed, which is logged) and the lock released. Nothing is written when
+the stop is chosen: the application keeps a quit intent, because the run may still be starting,
+with no recorder yet, or be refused and never get a record. When `ended` brings a saved record
+(`End::Finished` without `not_saved`), the key `shown-run` gets its directory's name, and the
+next start opens that result (rule 56); any other end leaves the key alone. The key is checked with
+`engine::record::is_run_name` before it is resolved under `runs/`, and a name that fails, or a
+record that cannot be read, is forgotten and logged once. A run that goes live forgets it, and so do
+"Done" and deleting or clearing that record.
 
 ## Interface
 
@@ -1483,11 +1490,45 @@ As GX52, with what a test adds:
 
 - **Single instance** through `GApplication`; a second start presents the window. `--hidden` starts
   without one.
-- **During a run** the application holds itself, inhibits suspend and idle, and asks the Background
-  portal (`ashpd`) for the right to run without a window.
-- **Closing the window during a run**: with a tray host and the right to run in the background the
-  window is destroyed and the run goes on; otherwise a dialog offers to keep the window or stop the
-  test. Preferences can make it always ask or always stop.
+- **During a run** the application holds itself and inhibits suspend and idle, from `Starting` to
+  `Ended`, also while the window is hidden (`src/inhibit.rs`). Not `gtk::Application::inhibit`:
+  GTK 4.22's portal backend calls `Inhibit` synchronously with no bound on the wait, and its
+  Wayland path can return a cookie when the call underneath failed. The Inhibit portal is asked
+  through `src/portal.rs`, and a grant that comes after the run ended is released at once; a
+  request not answered within 10 s is a diagnostic in the ring, and the run goes on. On a host
+  without the portal, `org.freedesktop.login1` (`sleep:idle`, `block`) and
+  `org.freedesktop.ScreenSaver` are asked by the same rules. If GST exits with a request
+  outstanding, its connection closes and the portal drops the requests of a sender that has gone.
+- **The portal's requests** (`src/portal.rs`): `RequestBackground` and `Inhibit` by the portal's
+  request protocol on one `zbus` connection. The request's path is computed before the call from
+  the sender's unique name and a fresh `handle_token`, and its `Response` is subscribed to first,
+  so `Request.Close` can withdraw a prompt at any time; a path the call returns that differs is
+  used instead. Each request is a task that always awaits its method reply. A cancellation is a
+  state: it stays pending, `Close` retried a second apart, until a `Close` succeeds or the request
+  is known to have ended (a background request by any response or an error, an inhibition only by
+  an error or a failed response: its success is what makes the `Close` necessary).
+- **Closing the window** (`src/background.rs`, pure, and `src/application/background.rs`): the
+  window hides rather than being destroyed, so "Show GST" returns to the same Test view, sensor
+  feed and open result; its state is saved at every hide. With no run it hides and a hold keeps GST
+  in the tray where there is a tray and the right to run in the background, and GST quits
+  otherwise. During a run the preference decides, as ui.md orders it: "Stop the test" stops; with
+  no tray, or "Ask", the alert "A Test Is Running" asks; "Keep testing in the background" hides on a
+  grant. The background right is one of `Unasked`, `Pending`, `Allowed`, `Denied`, `Failed`
+  and `Unsupported`. An unsandboxed GST is `Unsupported`, since the portal watches only
+  sandboxed apps, and hides without asking; so does a portal without the Background interface.
+  A sandboxed GST hides only on the `Allowed` of the close attempt itself: the permission can be
+  "ask", which prompts on every request, so a request is sent only when the window is about to
+  hide, once per close attempt, never at start-up or at a run's start, with `autostart` off. The
+  last reply feeds only Preferences' subtitle. Each close is an attempt bound to its run; a newer
+  close, "Keep Window Open", the alert closed, a quit, the run's end and the window shown again
+  cancel it, and its open request is withdrawn. A request waits for the one before it to be over,
+  so at most one prompt is ever open, and a prompt still open at GST's 120 s deadline is
+  withdrawn and counts as `Failed`. "Keep testing in the background" waits up to 2 s for the
+  reply with the window shown, then asks with the "still asking" body; a reply that comes while
+  the alert is open updates it in place, and never hides the window by itself. Every hide checks
+  the tray at that moment: gone, the window stays and the no-tray alert opens, or GST quits with
+  no run. A right revoked while the window is hidden is the portal's to act on: if it ends GST, the
+  run is found as interrupted at the next start, as any killed run.
 - **Tray**: `ksni`, a model behind a mutex, the menu rebuilt on request: show or hide first, the
   state of the run in one line, stop, recent tests, quit. The icon changes shape with the state.
   GX52's tray modules are taken over with their workarounds.
@@ -2047,3 +2088,21 @@ Left open on purpose, each settled by the first task that needs it:
   private value: it would refuse every report of a machine left at its default. A Recorder over a
   recording replayed (the demo's machines) keeps that recording as it is, already redacted.
   "Save Support Report…" is on the card of every aborted run, whatever the reason.
+- **One `zbus`, no `ashpd`** (M7). `ksni` sits on `zbus` 5, and GST depends on `zbus` 5 itself,
+  without default features and on `async-io`, so there is one `zbus` and no tokio. `ashpd` 0.13
+  returns a request only once both its method reply and its `Response` came, and keeps its path to
+  itself, so GST could never close a prompt still on screen; `src/portal.rs` makes the two calls
+  GST needs by the request protocol instead. Its tests run against a fake portal on a
+  peer-to-peer connection over a socket pair, with no session bus.
+- **What a close does** (M7). The decisions are pure (`background::close`, `background::quit`)
+  and the close attempts a state machine (`background::Attempts`) whose effects the application
+  applies, so every rule of ui.md and of the Background portal is tested without a display. A
+  sandboxed GST whose reply is pending or failed keeps its window: the alert says "GST is still
+  asking the desktop whether it may run in the background, …" or "GST could not find out whether
+  …", with "Keep Window Open" and "Stop Test and Close". A run is told apart across processes by a
+  `RunToken`, a nonce drawn once per process joined with its number, since `StressRun::number`
+  restarts in each process.
+- **The run shown after a stop to quit** (M7). Rule 56 is `shown-run`, written when the run's
+  saved record is known and cleared by a run that goes live, so a start that is refused after
+  "Stop and Quit" leaves the earlier result to show. The result opens as the page of a past run,
+  replayed as M6b's result page is.

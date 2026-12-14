@@ -28,6 +28,7 @@ mod replay;
 mod runner;
 #[cfg(test)]
 mod tests;
+mod token;
 
 use std::sync::Arc;
 
@@ -58,6 +59,7 @@ pub(crate) use reduce::Throttled;
 pub(crate) use reduce::{Band, BandLabel, Line, Series, Snapshot, Statistic};
 pub(crate) use replay::{Notes, Past, replay};
 pub(crate) use runner::{Play, Returned, Runner};
+pub(crate) use token::RunToken;
 
 use crate::{
     machine_source::MachineSource, paths::Paths, run_view_model::map::MapFrame, start,
@@ -212,6 +214,12 @@ impl StressRun {
     /// The current run's number; 0 before the first.
     pub(crate) fn number(&self) -> u64 {
         self.imp().number.get()
+    }
+
+    /// The current run's identity across processes; none before the first run.
+    pub(crate) fn token(&self) -> Option<RunToken> {
+        let number = self.number();
+        (number > 0).then(|| RunToken::of(number))
     }
 
     /// The errors, a list of `glib::BoxedAnyObject`s of `engine::state::ErrorEntry`.

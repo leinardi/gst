@@ -18,7 +18,10 @@
 
 //! `StressApplication`: the single-instance application object and its actions.
 
+mod background;
 mod demo_runs;
+
+pub(crate) use background::QuitIntent;
 
 use adw::{prelude::*, subclass::prelude::*};
 use gtk::{
@@ -48,8 +51,6 @@ use crate::{
     window::{self, Window},
     words::{about as about_words, run::verdict as verdict_words},
 };
-
-use engine::session::StopRequest;
 
 /// The version of a build the release workflow has not versioned yet.
 const UNRELEASED_VERSION: &str = "0.0.0";
@@ -133,8 +134,24 @@ mod imp {
         pub(super) run: crate::run::StressRun,
         /// Held from a run's start until its session returned.
         pub(super) run_hold: RefCell<Option<gio::ApplicationHoldGuard>>,
-        /// "Quit" was asked for during a run: the application quits once it has ended.
-        pub(super) quitting: std::cell::Cell<bool>,
+        /// Held while the window is hidden with no run, so GST stays in the tray.
+        pub(super) background_hold: RefCell<Option<gio::ApplicationHoldGuard>>,
+        /// Whether, and when, the application quits.
+        pub(super) quit_intent: std::cell::Cell<super::QuitIntent>,
+        /// The close attempts.
+        pub(super) closer: RefCell<crate::background::Attempts>,
+        /// The Background portal's request of the current close attempt.
+        pub(super) asking: RefCell<super::background::Asking>,
+        /// Whether GST runs in a Flatpak sandbox, read once at start.
+        pub(super) sandboxed: std::cell::Cell<bool>,
+        /// Whether a tray shows GST's icon.
+        pub(super) tray_available: std::cell::Cell<bool>,
+        /// The portal, connected once on first use.
+        pub(super) portal: crate::portal::Connector,
+        /// Suspend and idle inhibited while a run lives.
+        pub(super) inhibition: OnceCell<crate::inhibit::Inhibition>,
+        /// The application's settings.
+        pub(super) settings: OnceCell<gio::Settings>,
         /// The Preferences dialog while it is open, so the action shows it instead of a second.
         pub(super) preferences: glib::WeakRef<crate::widgets::PreferencesDialog>,
     }
@@ -150,7 +167,11 @@ mod imp {
         fn signals() -> &'static [glib::subclass::Signal] {
             static SIGNALS: std::sync::LazyLock<Vec<glib::subclass::Signal>> =
                 std::sync::LazyLock::new(|| {
-                    vec![glib::subclass::Signal::builder("sensor-settings-changed").build()]
+                    vec![
+                        glib::subclass::Signal::builder("sensor-settings-changed").build(),
+                        // The tray or the background right changed (Application::desktop).
+                        glib::subclass::Signal::builder("desktop-changed").build(),
+                    ]
                 });
             SIGNALS.as_ref()
         }
@@ -164,6 +185,7 @@ mod imp {
             gtk::Window::set_default_icon_name(config::APP_ID);
             let app = self.obj();
             app.setup_actions();
+            app.setup_background();
             app.setup_run();
             let source = Arc::new(app.first_machine());
             let conditions = Conditions::new(source);
@@ -210,11 +232,16 @@ mod imp {
         fn activate(&self) {
             self.parent_activate();
             let app = self.obj();
-            let window = app
-                .active_window()
-                .unwrap_or_else(|| Window::new(&app).upcast());
+            if let Some(window) = app.main_window() {
+                // A launch shows the window again, hidden or not.
+                app.show_window();
+                app.start_capture(window.upcast_ref());
+                return;
+            }
+            let window = Window::new(&app);
             window.present();
-            app.start_capture(&window);
+            app.open_shown_run(&window);
+            app.start_capture(window.upcast_ref());
         }
     }
 
@@ -755,6 +782,7 @@ impl Application {
                 } else {
                     imp.run_hold.take();
                 }
+                app.follow_run_for_background(run);
                 if let Some(conditions) = app.conditions() {
                     conditions.set_own_run(busy);
                 }
@@ -767,29 +795,13 @@ impl Application {
         ));
     }
 
-    /// The run's session returned (or the run was refused): what the window says, then the quit
-    /// or the close that waited for it (architecture.md, "A run"; M7 brings the dialog).
+    /// The run's session returned (or the run was refused): the quit that waited for it, or what
+    /// the window says (architecture.md, "A run").
     fn run_ended(&self, run: &StressRun) {
-        let windows: Vec<Window> = self
-            .windows()
-            .into_iter()
-            .filter_map(|window| window.downcast::<Window>().ok())
-            .collect();
-        // A quit that waited closes every window, so each saves its state (quit() would skip
-        // close-request); the application ends with the last one.
-        let quitting = self.imp().quitting.replace(false);
-        for window in &windows {
-            if quitting || window.closing() {
-                window.close();
-            }
-        }
-        if quitting {
+        if self.run_ended_for_background(run) {
             return;
         }
-        let Some(window) = windows
-            .into_iter()
-            .find(gtk::prelude::WidgetExt::is_visible)
-        else {
+        let Some(window) = self.main_window() else {
             return;
         };
         match run.end() {
@@ -806,28 +818,7 @@ impl Application {
 
     fn setup_actions(&self) {
         let quit = gio::ActionEntry::builder("quit")
-            .activate(|app: &Self, _, _| {
-                // Rule 7: no shortcut acts while a dialog is open.
-                if app.dialog_open() {
-                    return;
-                }
-                // Until M7's dialog: a quit during a run stops it, logged as a quit, hides the
-                // windows, and the application quits once the session has returned.
-                if app.stress_run().busy() {
-                    app.imp().quitting.set(true);
-                    app.stress_run().stop(StopRequest::Quit);
-                    for window in app.windows() {
-                        window.set_visible(false);
-                    }
-                    return;
-                }
-                // Close the windows instead of calling quit(): quit() skips close-request, so
-                // windows could not save their state. The application exits by itself once its
-                // last window is gone.
-                for window in app.windows() {
-                    window.close();
-                }
-            })
+            .activate(|app: &Self, _, _| app.quit_requested())
             .build();
         let preferences = gio::ActionEntry::builder("preferences")
             .activate(|app: &Self, _, _| {

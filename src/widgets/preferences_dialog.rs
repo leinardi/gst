@@ -32,7 +32,7 @@ use crate::{
     config,
     preferences_model::{self as model, DerivedButton},
     settings::{self, TemperatureStop},
-    words::{format::TemperatureUnit, preferences as words},
+    words::{background as background_words, format::TemperatureUnit, preferences as words},
 };
 
 /// The machine the dialog shows: its facts.
@@ -67,6 +67,8 @@ mod imp {
         pub(super) stop_on_battery: TemplateChild<adw::SwitchRow>,
         #[template_child]
         pub(super) when_error_found: TemplateChild<adw::ComboRow>,
+        #[template_child]
+        pub(super) close_during_test: TemplateChild<adw::ComboRow>,
         #[template_child]
         pub(super) derived_power: TemplateChild<adw::ActionRow>,
         #[template_child]
@@ -162,6 +164,14 @@ impl PreferencesDialog {
         imp.handlers
             .borrow_mut()
             .push((object.downgrade(), changed));
+        let desktop_changed = app.connect_desktop_changed(clone!(
+            #[weak]
+            dialog,
+            move || dialog.show_desktop()
+        ));
+        imp.handlers
+            .borrow_mut()
+            .push((object.downgrade(), desktop_changed));
         if let Some(conditions) = app.conditions() {
             let source_changed = conditions.connect_local(
                 "source-changed",
@@ -254,6 +264,18 @@ impl PreferencesDialog {
                     FirstError::GoOn
                 };
                 dialog.write(|settings| settings::set_first_error(settings, first_error));
+            }
+        ));
+        imp.close_during_test.connect_selected_notify(clone!(
+            #[weak(rename_to = dialog)]
+            self,
+            move |row| {
+                let choices = settings::close_choices();
+                let preference = usize::try_from(row.selected())
+                    .ok()
+                    .and_then(|index| choices.get(index).copied())
+                    .unwrap_or_default();
+                dialog.write(|settings| settings::set_close_preference(settings, preference));
             }
         ));
         imp.reset_sensors.connect_activated(clone!(
@@ -354,7 +376,15 @@ impl PreferencesDialog {
             .and_then(|index| u32::try_from(index).ok())
             .unwrap_or(0);
         imp.keep_runs.set_selected(index);
+        let preference = settings::close_preference(settings);
+        let index = settings::close_choices()
+            .iter()
+            .position(|choice| *choice == preference)
+            .and_then(|index| u32::try_from(index).ok())
+            .unwrap_or(0);
+        imp.close_during_test.set_selected(index);
         imp.updating.set(false);
+        self.show_desktop();
         self.show_machine();
     }
 
@@ -454,6 +484,15 @@ impl PreferencesDialog {
                 Some(DerivedButton::SetUp) | None => words::set_up(),
             });
         }
+    }
+
+    /// The subtitle of "Closing the Window During a Test", from the desktop (ui.md 4174 to 4178).
+    fn show_desktop(&self) {
+        let Some(app) = self.imp().app.upgrade() else {
+            return;
+        };
+        let subtitle = background_words::subtitle(crate::background::subtitle(app.desktop()));
+        self.imp().close_during_test.set_subtitle(&subtitle);
     }
 
     /// "Reset Names, Hidden Sensors and Pins": at once, with its toast.

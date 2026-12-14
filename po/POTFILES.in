@@ -36,6 +36,7 @@ src/widgets/test_view/actions.rs
 src/widgets/test_view/starting.rs
 src/window.rs
 src/words/about.rs
+src/words/background.rs
 src/words/cli.rs
 src/words/cpu_map.rs
 src/words/format.rs

@@ -445,6 +445,8 @@ impl TestView {
     pub(crate) fn dismiss_run(&self) {
         if let Some(app) = self.app() {
             self.imp().dismissed.set(app.stress_run().number());
+            // Nor does it come back at the next start (rule 56).
+            app.forget_shown_run(None);
         }
         self.update_run();
     }
@@ -461,6 +463,11 @@ impl TestView {
         let Some(app) = self.app() else {
             return;
         };
+        let names: Vec<&str> = directories
+            .iter()
+            .filter_map(|directory| directory.file_name().and_then(|name| name.to_str()))
+            .collect();
+        app.forget_shown_run(Some(&names));
         let shown = matches!(
             app.stress_run().end(),
             Some(End::Finished { directory: shown, .. }) if directories.contains(&shown)

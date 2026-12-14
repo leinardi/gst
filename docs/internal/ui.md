@@ -196,9 +196,10 @@ filled in late without a sign: nothing appears late without a sign that it is co
 31. **Memory pressure and swap** in the memory card are live values from the worker.
 32. **The memory safety stop** also applies while the memory is being taken: pressure during the
     filling paces it, as [spike 2](research/spikes/04-ram-engine.md) found; swap use stops it.
-33. **Event texts**: a stop always logs "Stop requested by you", then "Ended: stopped". Quitting
-    logs the same with "Stopped: GST was quit". Events of the same second keep the order in which
-    they happened, with "Ended: …" last.
+33. **Event texts**: a stop always logs "Stop requested by you", then "Ended: stopped". A stop by
+    closing the window or quitting logs "Stopped: the window was closed" or "Stopped: GST was quit"
+    in its place, then "Ended: stopped", without "Stop requested by you" (settled in M7). Events of
+    the same second keep the order in which they happened, with "Ended: …" last.
 34. **Error notifications** name the CPU for processor errors and the count for memory and kernel
     errors; "The test continues, to find every failing core." is said only for processor errors. A
     failed run that is then aborted notifies under "End of a Run".
@@ -387,7 +388,7 @@ do more. (Main 361-368, 2331-2345, 2467)
 | Delete a sequence | "Delete “<name>”?" | "The sequence is removed. Results of runs that used it stay in the history." | "Cancel"; "Delete" (destructive) | "Cancel" | "Cancel" |
 | Delete a result | "Delete This Result?" | "The run and its full result are removed from the history." | "Cancel"; "Delete" (destructive) | "Cancel" | "Cancel" |
 | Clear the history | "Clear the History?" | "Every result on this machine is deleted, with its errors, graphs and events." | "Cancel"; "Clear History" (destructive) | "Cancel" | "Cancel" |
-| Close during a run | "A Test Is Running" | one of three texts, see below | "Keep Window Open"; optionally "Keep Testing in the Background" (suggested); "Stop Test and Close" (destructive) | "Keep Window Open" | "Keep Window Open" |
+| Close during a run | "A Test Is Running" | one of five texts, see below | "Keep Window Open"; optionally "Keep Testing in the Background" (suggested); "Stop Test and Close" (destructive) | "Keep Window Open" | "Keep Window Open" |
 | Quit during a run | "Quit and Stop the Test?" | "The run ends as stopped, which is not a pass." | "Cancel"; "Stop and Quit" (destructive) | "Cancel" | "Cancel" |
 | Rename a sensor | "Rename Sensor" | one of two texts, see below, and an entry with the accessible label "Sensor name" | "Cancel"; "Rename" (suggested) | "Rename" | "Cancel" |
 
@@ -454,6 +455,17 @@ running is allowed, GST keeps running with its tray icon; otherwise GST quits. (
    the run goes on, and the notification "GST Keeps Testing" is sent. It is sent on this path and
    through the alert alike, whatever the notification preferences. (Main 2326-2327)
 
+In the application (settled in M7), a GST in the Flatpak sandbox asks the desktop whether it may
+run in the background when the window is about to hide, and hides only once the desktop says yes;
+"Keep Testing in the Background" in the alert asks the same way. While the desktop has not answered
+after two seconds, the alert opens with the body "GST is still asking the desktop whether it may run
+in the background, so the test can’t go on without its window."; when asking failed, "GST could not
+find out whether it may run in the background, so the test can’t go on without its window." Both
+have the two responses "Keep Window Open" and "Stop Test and Close". An answer that comes while the
+alert is open changes its body in place, and a yes adds "Keep Testing in the Background"; the
+window hides only when that is chosen. With no run, the window stays shown until the desktop
+answers, and GST quits on a no.
+
 Responses of the alert "A Test Is Running": "Keep Window Open" changes nothing. "Keep Testing in the
 Background" hides the window and sends the notification "GST Keeps Testing". "Stop Test and Close"
 ends the run as stopped with the event "Stopped: the window was closed", closes the window and quits
@@ -472,7 +484,9 @@ The end of a run by any of these paths sends the end-of-run notification, if it 
 
 After "Stop Test and Close", "Stop and Quit" or the preference "Stop the test", the ended run stays
 the run of the Test view: when GST is launched again ("Launch GST" in the dashed box, or "Show" in a
-notification), the window opens on the result of that run. (Main 2171-2172, 2329, 2443)
+notification), the window opens on the result of that run. (Main 2171-2172, 2329, 2443) In the
+application (settled in M7) the result opens as the page of a past run over the Test view, as long
+as no other run has gone live since and its record is still there; "Done" forgets it too.
 
 #### The preference that controls it
 
@@ -4324,10 +4338,6 @@ An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
 
 #### Open in the prototype
 
-- Rule 33 reads "Quitting logs the same with "Stopped: GST was quit"". After "Stop and Quit" the
-  prototype logs "Stopped: GST was quit" and "Ended: stopped" without "Stop requested by you"; the
-  stop on closing the window logs "Stopped: the window was closed" the same way (Main 2324, 2340,
-  2343). Whether "Stop requested by you" belongs before these is not settled.
 - The designer reported that the history sort menu always uses the descending icon, but the
   prototype switches to `view-sort-ascending` while the order is ascending (Main 2049). The text
   above follows the prototype.

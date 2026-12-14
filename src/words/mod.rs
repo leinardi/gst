@@ -22,6 +22,7 @@
 //! shows these words.
 
 pub(crate) mod about;
+pub(crate) mod background;
 pub(crate) mod cli;
 pub(crate) mod cpu_map;
 pub(crate) mod format;

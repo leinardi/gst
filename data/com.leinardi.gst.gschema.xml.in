@@ -77,6 +77,21 @@
       <summary>Dismissed interrupted run</summary>
       <description>The directory name of the interrupted run whose card the user dismissed; a later interrupted run shows its card again.</description>
     </key>
+    <key name="close-during-test" type="s">
+      <choices>
+        <choice value="background"/>
+        <choice value="ask"/>
+        <choice value="stop"/>
+      </choices>
+      <default>"background"</default>
+      <summary>Closing the window during a test</summary>
+      <description>What closing the window does while a run is live: keep testing in the background where the desktop allows it, ask, or stop the test.</description>
+    </key>
+    <key name="shown-run" type="s">
+      <default>""</default>
+      <summary>Run shown at the next start</summary>
+      <description>The directory name of the run that closing the window or quitting stopped, whose result the next start shows; empty for none.</description>
+    </key>
     <key name="pinned-sensors-range" type="s">
       <choices>
         <choice value="5-minutes"/>
