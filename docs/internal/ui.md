@@ -242,13 +242,19 @@ filled in late without a sign: nothing appears late without a sign that it is co
     numbers, then the host name.
 52. **The tray icon** has a shape per verdict: Stopped, Aborted and Interrupted are not drawn as
     errors.
-53. **"Stop Test"** in the tray and in notifications is disabled while the run is stopping.
+53. **"Stop Test"** in the tray and in notifications is disabled while the run is stopping. (Settled
+    in M7: the tray shows "Stopping…" in its place, and a notification already shown is sent again
+    without the button, since a shown notification cannot change.)
 54. **The notification "GST Keeps Testing"** is sent whenever the window hides during a run,
     whichever path hid it. It tells where the test went, so no preference turns it off.
 55. **Closing the window when no test runs** does what the prototype does: GST stays in the tray
     where there is one and running in the background is allowed, and quits otherwise. "Hide GST" in
-    the tray only hides the window and never stops a test.
-56. **After "Stop Test and Close"** the next start opens on the result of that run.
+    the tray does exactly what closing the window does (settled in M7, as "Tray icon and menu"
+    has it): during a test it follows the preference, so with "Stop the test" it stops the test,
+    and where the test cannot go on in the background it asks.
+56. **After "Stop Test and Close"** the next start opens on the result of that run. (Settled in M7:
+    also after "Stop and Quit", and across a restart of the machine, as the page of a past run, until
+    a run goes live or the record is deleted.)
 
 ## The window and the desktop
 
@@ -1021,9 +1027,6 @@ aborted when it is reached. (Main 2161-2163)
   application the failing step runs to its end (rule 17), so the notification says that the test
   continues and offers "Stop Test"; only "Stop at the first error" gives "The test stops." without
   "Stop Test". (Main 2284-2286)
-- Rule 55: "Hide GST" in the tray does what closing the window does: with the preference "Stop the
-  test" it stops the run and quits GST, and where background running is not allowed it opens the
-  alert "A Test Is Running". (Main 2439, 2319-2328)
 
 #### Open in the prototype
 

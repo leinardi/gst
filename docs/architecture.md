@@ -1488,8 +1488,9 @@ hidden = true                     # absent: shown; a hidden sensor is never pinn
 
 As GX52, with what a test adds:
 
-- **Single instance** through `GApplication`; a second start presents the window. `--hidden` starts
-  without one.
+- **Single instance** through `GApplication`; a second start presents the window, hidden or not.
+  Started by D-Bus activation for a notification's action (`--gapplication-service`), GST makes its
+  window only when the action shows it.
 - **During a run** the application holds itself and inhibits suspend and idle, from `Starting` to
   `Ended`, also while the window is hidden (`src/inhibit.rs`). Not `gtk::Application::inhibit`:
   GTK 4.22's portal backend calls `Inhibit` synchronously with no bound on the wait, and its
@@ -1539,7 +1540,9 @@ As GX52, with what a test adds:
   tray modules are taken over with their workarounds: the start's generations
   (`src/tray/lifecycle.rs`) and the end of a click's launch over `gtk_shell1`
   (`src/tray/launch.rs`). Whether a host shows the icon is what the close decisions read as "a
-  tray"; a host lost while the window is hidden shows the window. The demo starts no tray.
+  tray"; a host lost while the window is hidden shows the window. "Hide GST" closes the window's
+  dialogs, then closes it as its close button does (ui.md, rule 55). The demo starts no tray: its
+  tray is the model, published while its switch "Tray Available" is on.
 - **Notifications** (`src/notify.rs`): `gio::Notification` for the end of a run, the first error, a
   safety stop, and every time the window hides while the test goes on. Each kind has one stable
   ID (`keeps-testing`, `first-error`, `end`, a safety stop's too), so a notification replaces the
@@ -2156,3 +2159,16 @@ Left open on purpose, each settled by the first task that needs it:
   17), so the first-error notification says that the test continues and offers "Stop Test"; only
   "Stop at the first error" gives "The test stops." without "Stop Test" (ui.md, "Still differs from
   the decisions").
+- **"Hide GST" is a close** (M7). ui.md's rule 55 said that "Hide GST" never stops a test, while its
+  tray menu says that it does exactly what closing the window does; M7's plan took the menu's
+  reading, so one path decides every hide, and rule 55 now says so. With the preference "Stop the
+  test", "Hide GST" during a run stops it and quits.
+- **An alert closed unanswered is asked again** (M7). "Hide GST" closes every dialog without an
+  answer, and libadwaita does not end `choose` for an alert closed that way, so "Stop the Test?"
+  and "Quit and Stop the Test?" are asked again when the one stored is no longer on screen, and only
+  the alert that answered clears its slot.
+- **The demo's desktop** (M7). The demo runs in a private D-Bus session that activates nothing, so
+  it spawns no `ksni` and asks no portal: two switches of "Window and Desktop" stand for the tray
+  host and the background right, the tray is the published model and the notifications the
+  recording. States 16 and 17 close the window themselves once their run stands at its moment, so
+  "GST Keeps Testing" offers "Stop Test" as ui.md shows it.
