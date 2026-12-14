@@ -62,4 +62,5 @@ src/words/sequences.rs
 src/words/setup.rs
 src/words/share.rs
 src/words/test_view.rs
+src/words/tray.rs
 src/words/warnings.rs

@@ -106,6 +106,14 @@ tracing = "0.1"
 # sandbox (src/inhibit.rs): the zbus 5 that ksni resolves to, on async-io, so there is one zbus and no
 # tokio. Not ashpd: its requests return only once answered, so a prompt could never be closed.
 zbus = { version = "5", default-features = false, features = ["async-io"] }
+# The tray icon, a StatusNotifierItem (src/tray.rs), as GX52 serves it: on async-io, so no tokio.
+ksni = { version = "0.3.9", default-features = false, features = ["async-io"] }
+# Ends the launch a tray click starts when it shows no window, over gtk_shell1 (src/tray/launch.rs):
+# GTK sends it only without xdg-activation. The pure-Rust backend, no libwayland.
+wayland-client = "0.31.15"
+wayland-scanner = "0.31.11"
+# The errors of src/tray/launch.rs, taken over from GX52.
+thiserror = "2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # The support report's archive, a .tar.gz (src/report/archive.rs): pure Rust, flate2 on its
 # miniz_oxide backend.

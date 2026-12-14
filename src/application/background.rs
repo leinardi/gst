@@ -156,10 +156,6 @@ impl Application {
     }
 
     /// The tray became available, or not.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the tray's lifecycle sets it from M7's task 2 on")
-    )]
     pub(crate) fn set_tray_available(&self, available: bool) {
         if self.imp().tray_available.replace(available) != available {
             self.emit_by_name::<()>("desktop-changed", &[]);

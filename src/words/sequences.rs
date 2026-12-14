@@ -137,26 +137,7 @@ const NAMED_HOURS: [u64; 2] = [1, 8];
 /// What a step runs (ui.md 1444 to 1452): "1 round, 3 min per core", "4 rounds, 30.0 GiB".
 /// `planned_memory` is the amount the plan gives a memory step that sets none, in bytes.
 pub(crate) fn step_summary(test: &Test, planned_memory: Option<u64>) -> String {
-    let length = match (test.options(), test.length()) {
-        (Options::Cooling { maximum, .. }, _) => {
-            return gettext_f(
-                // Translators: the summary of a cooling step; {maximum} is a number of minutes.
-                "Until the temperatures settle, at most {maximum} min",
-                &[("maximum", &maximum.get().to_string())],
-            );
-        }
-        (_, Length::UntilStopped) => gettextrs::gettext("Until stopped"),
-        (_, Length::Rounds(rounds)) => {
-            let rounds = u64::from(rounds.get());
-            ngettext_f(
-                "{n} round",
-                "{n} rounds",
-                rounds,
-                &[("n", &rounds.to_string())],
-            )
-        }
-        (_, Length::Minutes(minutes)) => time(u64::from(minutes.get())),
-    };
+    let length = length(test);
     match test.options() {
         Options::CoreByCore { cores, .. } => gettext_f(
             // Translators: a Core by Core step, as in "1 round, 3 min per core".
@@ -177,6 +158,29 @@ pub(crate) fn step_summary(test: &Test, planned_memory: Option<u64>) -> String {
         | Options::ProcessorDiagnostic { .. }
         | Options::Cooling { .. }
         | Options::ProcessorAndMemory { .. } => length,
+    }
+}
+
+/// How long a test runs, the start of its step's summary: "1 hour", "4 rounds", "Until stopped",
+/// or a cooling step's whole summary.
+pub(crate) fn length(test: &Test) -> String {
+    match (test.options(), test.length()) {
+        (Options::Cooling { maximum, .. }, _) => gettext_f(
+            // Translators: the summary of a cooling step; {maximum} is a number of minutes.
+            "Until the temperatures settle, at most {maximum} min",
+            &[("maximum", &maximum.get().to_string())],
+        ),
+        (_, Length::UntilStopped) => gettextrs::gettext("Until stopped"),
+        (_, Length::Rounds(rounds)) => {
+            let rounds = u64::from(rounds.get());
+            ngettext_f(
+                "{n} round",
+                "{n} rounds",
+                rounds,
+                &[("n", &rounds.to_string())],
+            )
+        }
+        (_, Length::Minutes(minutes)) => time(u64::from(minutes.get())),
     }
 }
 

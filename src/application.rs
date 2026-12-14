@@ -20,6 +20,7 @@
 
 mod background;
 mod demo_runs;
+mod tray;
 
 pub(crate) use background::QuitIntent;
 
@@ -146,6 +147,17 @@ mod imp {
         pub(super) sandboxed: std::cell::Cell<bool>,
         /// Whether a tray shows GST's icon.
         pub(super) tray_available: std::cell::Cell<bool>,
+        /// The tray, from `startup` on, outside the demo.
+        pub(super) tray: RefCell<crate::tray::TrayLifecycle<crate::tray::TrayHandle>>,
+        /// Where every tray sends its clicks, from `startup`.
+        pub(super) tray_actions: OnceCell<async_channel::Sender<crate::tray::TrayMessage>>,
+        /// What the tray reads its menu from.
+        pub(super) tray_model: crate::tray::ModelSlot,
+        /// The model last published to the tray, so an unchanged one is not sent again.
+        pub(super) tray_published: RefCell<crate::tray_model::Published>,
+        /// The conditions' handler that updates the tray on every sample, while a tray host shows
+        /// it.
+        pub(super) tray_feed: RefCell<Option<glib::SignalHandlerId>>,
         /// The portal, connected once on first use.
         pub(super) portal: crate::portal::Connector,
         /// Suspend and idle inhibited while a run lives.
@@ -213,9 +225,14 @@ mod imp {
                 }
                 crate::demo::capture::pin_look();
             }
+            // The demo runs on a private bus with no tray host: it shows no tray.
+            if app.demo_controls().is_none() {
+                app.setup_tray();
+            }
         }
 
         fn shutdown(&self) {
+            self.obj().stop_tray();
             if let Some(conditions) = self.conditions.get() {
                 // The forwarding thread ends with the sampler; nothing waits for it.
                 drop(conditions.stop());
@@ -240,6 +257,7 @@ mod imp {
             }
             let window = Window::new(&app);
             window.present();
+            app.follow_window_for_tray(&window);
             app.open_shown_run(&window);
             app.start_capture(window.upcast_ref());
         }

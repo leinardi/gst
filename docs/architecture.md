@@ -1529,9 +1529,17 @@ As GX52, with what a test adds:
   the tray at that moment: gone, the window stays and the no-tray alert opens, or GST quits with
   no run. A right revoked while the window is hidden is the portal's to act on: if it ends GST, the
   run is found as interrupted at the next start, as any killed run.
-- **Tray**: `ksni`, a model behind a mutex, the menu rebuilt on request: show or hide first, the
-  state of the run in one line, stop, recent tests, quit. The icon changes shape with the state.
-  GX52's tray modules are taken over with their workarounds.
+- **Tray**: `ksni`, a model behind a mutex, the menu rebuilt on request (`src/tray.rs`): show or
+  hide first, then the state of the run and the package temperature, both disabled, then "Stop
+  Test", "Stopping…" or the submenu "Start" of the built-in starts, then Quit. The model is pure
+  (`src/tray_model.rs`), built from the run, the finished run the Test view shows and the latest
+  sample; the main thread publishes it only when it changed, on every change of the run, of the
+  window's visibility and, while a tray host shows the icon, of every sample. The icon is one of
+  seven symbolic shapes, installed under the application's ID so that Flatpak exports them. GX52's
+  tray modules are taken over with their workarounds: the start's generations
+  (`src/tray/lifecycle.rs`) and the end of a click's launch over `gtk_shell1`
+  (`src/tray/launch.rs`). Whether a host shows the icon is what the close decisions read as "a
+  tray"; a host lost while the window is hidden shows the window. The demo starts no tray.
 - **Notifications**: `gio::Notification` for the end of a run, the first error, a safety stop, and
   once when the window hides and the test goes on, with buttons bound to application actions.
 - **Power saver**: the system bus is not reachable in the sandbox, so `power-profiles-daemon` cannot
@@ -1627,9 +1635,9 @@ is `tar` and `flate2` with its pure Rust backend (`miniz_oxide`), deterministic 
 ## Sandbox, modules and architectures
 
 - **Permissions**: the display sockets, `--device=dri` so that GTK draws with the GPU and not with
-  the processor under test, `--filesystem=/run/udev:ro`. Nothing else. The tray's
-  `--talk-name=org.kde.StatusNotifierWatcher` is added by M7 with the tray: a release asks Flathub's
-  review only for what its code uses.
+  the processor under test, `--filesystem=/run/udev:ro`, and the tray's
+  `--talk-name=org.kde.StatusNotifierWatcher` (M7). Nothing else: a release asks Flathub's review
+  only for what its code uses.
 - **Licences**: the licence files of both engines are installed with the application.
 - **Modules**: `mlucas` (three builds on x86-64, one on aarch64) with the patch set, `opendcdiag`
   with its build dependencies (x86-64 only), then the application, all in `build-aux/`. The engines

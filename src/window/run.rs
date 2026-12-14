@@ -143,7 +143,7 @@ impl Window {
 
     /// The alert "Stop the Test?", while the run can be stopped; also over another dialog
     /// (rule 7). "Stop" asks the run to stop as the user's stop.
-    pub(super) fn ask_stop(&self) {
+    pub(crate) fn ask_stop(&self) {
         let Some(run) = self.stress_run() else {
             return;
         };

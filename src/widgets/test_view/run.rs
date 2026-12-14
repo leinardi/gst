@@ -149,7 +149,7 @@ impl TestView {
     }
 
     /// Whether the run is on display: live, or done with a verdict, and not dismissed.
-    fn run_on_display(&self, run: &StressRun) -> bool {
+    pub(crate) fn run_on_display(&self, run: &StressRun) -> bool {
         run.number() != self.imp().dismissed.get()
             && match run.lifecycle() {
                 Lifecycle::Live | Lifecycle::Ending => true,
@@ -449,6 +449,10 @@ impl TestView {
             app.forget_shown_run(None);
         }
         self.update_run();
+        // The tray tells the finished run no more.
+        if let Some(app) = self.app() {
+            app.update_tray();
+        }
     }
 
     /// The record in `directory` was deleted: the run it holds is no longer shown, and the history

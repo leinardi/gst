@@ -67,6 +67,9 @@ allow = [
     # unicode-ident (through proc-macro2), whose Unicode data tables carry it; a permissive,
     # GPL-compatible licence.
     "Unicode-3.0",
+    # ksni, the tray (src/tray.rs, as in GX52); a public-domain dedication with a fallback licence,
+    # which the FSF lists as GPL-compatible.
+    "Unlicense",
 ]
 confidence-threshold = 0.9
 

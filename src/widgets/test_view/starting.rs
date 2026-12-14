@@ -97,6 +97,15 @@ impl TestView {
         self.begin(Start::Sequence(sequence), true);
     }
 
+    /// A start of the tray's submenu "Start": a built-in sequence or a test with its default
+    /// options, through the same warnings as any start (ui.md 553 to 554).
+    pub(crate) fn start_from_tray(&self, start: crate::tray_model::Start) {
+        match start {
+            crate::tray_model::Start::Sequence(sequence) => self.start_sequence(sequence),
+            crate::tray_model::Start::Test(test) => self.begin(Start::Test(test), true),
+        }
+    }
+
     /// "Run Again" of the verdict card: `request`'s test or sequence again, through the same
     /// warnings as any start (ui.md 1745 to 1749).
     pub(crate) fn start_again(&self, request: &Request) {

@@ -62,6 +62,8 @@ mod start;
 mod start_check;
 mod test_view_model;
 mod time;
+mod tray;
+mod tray_model;
 mod widgets;
 mod window;
 #[cfg_attr(
