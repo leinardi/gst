@@ -47,7 +47,7 @@ tracing = "0.1.44"
 # FIFOs, locks and waits of starting and ending engines (docs/architecture.md, "Starting and ending
 # processes"), and the terminal whose keys a run from the command line reads (src/terminal.rs).
 nix = { version = "0.31.4", default-features = false, features = ["signal"] }
-rustix = { version = "1.1.6", features = ["event", "fs", "process", "termios"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "process", "termios", "time"] }
 signal-hook = { version = "0.3.18", default-features = false }
 
 [features]

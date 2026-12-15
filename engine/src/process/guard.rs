@@ -16,8 +16,8 @@
 //! `gst-engine-guard`: the process between the supervisor and one engine
 //! (docs/architecture.md, "Starting and ending processes").
 //!
-//! `gst-engine-guard --owner <pid> --lock <file> --control <fifo> --status <fifo> -- <program>
-//! [<argument>...]`
+//! `gst-engine-guard --owner <pid> --lock <file> --control <fifo> --status <fifo> [--load-idle
+//! <load ms> <idle ms> <epoch ns>] -- <program> [<argument>...]`
 //!
 //! In this order it asks for SIGHUP when its parent dies, catches SIGTERM and SIGHUP (a caught
 //! handler, unlike an ignored signal, is reset by `exec`) and unblocks both, becomes a child
@@ -26,6 +26,10 @@
 //! lease's descriptor inherited. It ends the engine when asked, when the owner goes away, or not
 //! at all; whatever ends it, the guard then kills and reaps every process left in its group and
 //! every one that was reparented to it, releases its lease, and writes the engine's outcome.
+//!
+//! With `--load-idle`, the engine runs under a load pattern (docs/architecture.md, "Load pattern"): the guard starts
+//! it only inside a load window of the schedule that begins at the epoch (on `CLOCK_MONOTONIC`),
+//! stops it in every idle window and lets it run again in every load window.
 
 use std::ffi::OsString;
 use std::fs::File;
@@ -45,7 +49,9 @@ use rustix::io::Errno;
 use rustix::process::{self, Pid, PidfdFlags, Signal, WaitId, WaitIdOptions};
 
 use super::protocol::{self, Cause, Control, Exit, Failure, Outcome, Status};
+use super::switcher::{self, Pattern, Switcher, Target};
 use super::tree::{self, Entry};
+use crate::schedule::Schedule;
 
 /// The exit code of a command line the guard does not understand.
 const USAGE: u8 = 2;
@@ -60,6 +66,7 @@ pub struct CommandLine {
     lock: PathBuf,
     control: PathBuf,
     status: PathBuf,
+    pattern: Option<Pattern>,
     program: PathBuf,
     arguments: Vec<OsString>,
     hooks: Hooks,
@@ -72,6 +79,8 @@ struct Hooks {
     pause_before_lease: Option<PathBuf>,
     /// Kill itself with SIGKILL once the engine runs, before `ready`.
     die_after_spawn: bool,
+    /// How its switching misbehaves under a load pattern.
+    switching: switcher::Hooks,
 }
 
 /// What is wrong with a command line.
@@ -98,6 +107,7 @@ impl CommandLine {
         let mut arguments = arguments.into_iter();
         let mut owner = None;
         let (mut lock, mut control, mut status) = (None, None, None);
+        let mut pattern = None;
         #[cfg_attr(
             not(feature = "test-util"),
             expect(unused_mut, reason = "only the test-only hooks are set after this")
@@ -124,6 +134,23 @@ impl CommandLine {
                 "--lock" => lock = Some(path(arguments.next(), "--lock")?),
                 "--control" => control = Some(path(arguments.next(), "--control")?),
                 "--status" => status = Some(path(arguments.next(), "--status")?),
+                "--load-idle" => {
+                    let mut number = || {
+                        arguments
+                            .next()
+                            .and_then(|value| value.into_string().ok())
+                            .and_then(|value| value.parse::<u64>().ok())
+                            .ok_or(CommandLineError::Value("--load-idle"))
+                    };
+                    let (load, idle, epoch) = (number()?, number()?, number()?);
+                    let schedule =
+                        Schedule::new(Duration::from_millis(load), Duration::from_millis(idle))
+                            .map_err(|_out_of_bounds| CommandLineError::Value("--load-idle"))?;
+                    pattern = Some(Pattern {
+                        schedule,
+                        epoch: Duration::from_nanos(epoch),
+                    });
+                }
                 #[cfg(feature = "test-util")]
                 "--test-pause-before-lease" => {
                     hooks.pause_before_lease =
@@ -131,6 +158,26 @@ impl CommandLine {
                 }
                 #[cfg(feature = "test-util")]
                 "--test-die-after-spawn" => hooks.die_after_spawn = true,
+                #[cfg(feature = "test-util")]
+                "--test-skip-resume" => {
+                    hooks.switching.skip_resume =
+                        Some(path(arguments.next(), "--test-skip-resume")?);
+                }
+                #[cfg(feature = "test-util")]
+                "--test-fail-stop" => hooks.switching.fail_stop = true,
+                #[cfg(feature = "test-util")]
+                "--test-delay" => {
+                    let millis = arguments
+                        .next()
+                        .and_then(|value| value.into_string().ok())
+                        .and_then(|value| value.parse::<u64>().ok())
+                        .ok_or(CommandLineError::Value("--test-delay"))?;
+                    hooks.switching.delay = Some(Duration::from_millis(millis));
+                }
+                #[cfg(feature = "test-util")]
+                "--test-late-stop" => hooks.switching.late_stop = true,
+                #[cfg(feature = "test-util")]
+                "--test-withhold-switch-lines" => hooks.switching.withhold_lines = true,
                 _ => return Err(CommandLineError::Unknown(option)),
             }
         }
@@ -140,6 +187,7 @@ impl CommandLine {
             lock: lock.ok_or(CommandLineError::Missing("--lock"))?,
             control: control.ok_or(CommandLineError::Missing("--control"))?,
             status: status.ok_or(CommandLineError::Missing("--status"))?,
+            pattern,
             program,
             arguments: arguments.collect(),
             hooks,
@@ -209,10 +257,20 @@ fn run(arguments: &CommandLine, clock: &dyn Clock) -> io::Result<()> {
         status.send(Status::Failed(Failure::OwnerGone));
         return Ok(());
     }
+    if let Some(pattern) = &arguments.pattern
+        && !wait_for_load(pattern, &mut control, &signals)?
+    {
+        status.send(Status::Failed(Failure::Stopped));
+        return Ok(());
+    }
     if stop_pending(&mut control, &signals)? {
         status.send(Status::Failed(Failure::Stopped));
         return Ok(());
     }
+    // The load window the engine starts in: every switch from there on must be made.
+    let launched = arguments
+        .pattern
+        .map(|pattern| pattern.schedule.at(pattern.since_epoch()).window);
     let started = clock.now();
     let child = match Command::new(&arguments.program)
         .args(&arguments.arguments)
@@ -237,7 +295,19 @@ fn run(arguments: &CommandLine, clock: &dyn Clock) -> io::Result<()> {
         process::kill_process(process::getpid(), Signal::KILL)?;
     }
     status.send(Status::Ready(engine.child.id()));
-    let supervised = supervise(&mut engine, &mut control, &signals, clock);
+    let mut switcher = arguments.pattern.zip(launched).map(|(pattern, launched)| {
+        Switcher::new(pattern, arguments.hooks.switching.clone(), launched)
+    });
+    let supervised = supervise(
+        &mut engine,
+        &mut Ends {
+            control: &mut control,
+            signals: &signals,
+            status: &mut status,
+        },
+        switcher.as_mut(),
+        clock,
+    );
     let ran = clock.now().saturating_sub(started);
     // Whatever went wrong, nothing the engine started outlives the guard.
     if supervised.is_err() {
@@ -250,8 +320,43 @@ fn run(arguments: &CommandLine, clock: &dyn Clock) -> io::Result<()> {
     drop(lease);
     let (exit, cause) = supervised?;
     swept?;
-    status.send(Status::Outcome(Outcome { exit, cause, ran }));
+    status.send(Status::Outcome(Outcome {
+        exit,
+        cause,
+        ran,
+        switch_failed: switcher.as_ref().is_some_and(Switcher::failed),
+        windows: switcher.as_ref().and_then(Switcher::windows),
+    }));
     Ok(())
+}
+
+/// Under a load pattern, waits until a load window with enough of it left to start the engine in,
+/// serving the stops as the start does: `false` when one arrived (nothing is started then).
+fn wait_for_load(pattern: &Pattern, control: &mut Channel, signals: &Signals) -> io::Result<bool> {
+    loop {
+        let wait = pattern.wait_before_launch();
+        if wait.is_zero() {
+            return Ok(true);
+        }
+        super::poll_in(
+            &[
+                control.fd(),
+                Some(signals.term.as_fd()),
+                Some(signals.hup.as_fd()),
+            ],
+            Some(wait),
+        )?;
+        if stop_pending(control, signals)? {
+            return Ok(false);
+        }
+    }
+}
+
+/// What can end the engine, and where the guard reports.
+struct Ends<'a> {
+    control: &'a mut Channel,
+    signals: &'a Signals,
+    status: &'a mut StatusWriter,
 }
 
 /// Whether a stop arrived while the guard was starting: a request or end of file on the control
@@ -276,37 +381,62 @@ fn take_lease(lock: &Path) -> io::Result<OwnedFd> {
     Ok(lease)
 }
 
-/// Waits for the engine to exit, ending it when asked or when the owner goes; its exit and who
-/// ended it.
+/// Waits for the engine to exit, ending it when asked or when the owner goes, and switching it
+/// under a load pattern (a failed switch ends it too); its exit and who ended it.
 fn supervise(
     engine: &mut Engine,
-    control: &mut Channel,
-    signals: &Signals,
+    ends: &mut Ends<'_>,
+    mut switcher: Option<&mut Switcher>,
     clock: &dyn Clock,
 ) -> io::Result<(Exit, Cause)> {
     let mut cause = None;
     let mut deadline: Option<Duration> = None;
+    if let Some(switcher) = switcher.as_deref_mut() {
+        switcher.after_spawn();
+    }
     loop {
         if let Some(exit) = engine.exit()? {
+            if let Some(switcher) = switcher.as_deref_mut() {
+                switcher.engine_exited();
+            }
             return Ok((exit, cause.unwrap_or(Cause::Engine)));
         }
-        let timeout = deadline.map(|deadline| deadline.saturating_sub(clock.now()));
+        let target = Target {
+            pid: engine.pid(),
+            pidfd: engine.pidfd.as_fd(),
+        };
+        if let Some(switcher) = switcher.as_deref_mut() {
+            switcher.reconcile(target, &mut |line| ends.status.send(line));
+            if switcher.failed() && cause.is_none() {
+                // A failed switch ends the engine at once; the outcome says why.
+                cause = Some(Cause::Kill);
+                kill_all();
+            }
+        }
+        let timeout = [
+            deadline.map(|deadline| deadline.saturating_sub(clock.now())),
+            switcher.as_deref().and_then(Switcher::wake_in),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         super::poll_in(
             &[
-                control.fd(),
+                ends.control.fd(),
                 Some(engine.pidfd.as_fd()),
-                Some(signals.term.as_fd()),
-                Some(signals.hup.as_fd()),
+                Some(ends.signals.term.as_fd()),
+                Some(ends.signals.hup.as_fd()),
             ],
             timeout,
         )?;
         let mut kill = false;
-        for request in control.read()? {
+        let mut term = false;
+        for request in ends.control.read()? {
             match request {
                 Request::Control(Control::Term(grace)) => {
                     if cause.is_none() {
                         cause = Some(Cause::Term);
-                        signal_group(Signal::TERM);
+                        term = true;
                         deadline = Some(clock.now().saturating_add(grace));
                     }
                 }
@@ -320,17 +450,37 @@ fn supervise(
                 }
             }
         }
-        if Signals::take(&signals.hup) {
+        if Signals::take(&ends.signals.hup) {
             cause.get_or_insert(Cause::Owner);
             kill = true;
         }
-        if Signals::take(&signals.term) {
+        if Signals::take(&ends.signals.term) {
             cause.get_or_insert(Cause::Kill);
             kill = true;
         }
         if deadline.is_some_and(|deadline| clock.now() >= deadline) {
             deadline = None;
             kill = true;
+        }
+        if (term || kill)
+            && let Some(switcher) = switcher.as_deref_mut()
+        {
+            // Every switch is settled before the engine is ended: the CONT of the teardown below
+            // confirms none.
+            switcher.resolve(
+                Target {
+                    pid: engine.pid(),
+                    pidfd: engine.pidfd.as_fd(),
+                },
+                &mut |line| ends.status.send(line),
+            );
+        }
+        if term {
+            signal_group(Signal::TERM);
+            if switcher.is_some() {
+                // A stopped engine acts on SIGTERM only once it runs again.
+                signal_group(Signal::CONT);
+            }
         }
         if kill {
             kill_all();
@@ -339,7 +489,7 @@ fn supervise(
 }
 
 /// Signals every other process of the guard's group.
-fn signal_group(signal: Signal) {
+pub(super) fn signal_group(signal: Signal) {
     let me = process::getpid().as_raw_nonzero().get();
     let group = process::getpgrp().as_raw_nonzero().get();
     for entry in tree::processes() {
@@ -400,6 +550,11 @@ impl Engine {
             Ok(pidfd) => Ok(Self { child, pidfd }),
             Err(error) => Err((child, error)),
         }
+    }
+
+    /// Its pid; it is not reaped before [`Engine::exit`] returns its exit, so the pid names it.
+    fn pid(&self) -> i32 {
+        i32::try_from(self.child.id()).unwrap_or(i32::MAX)
     }
 
     /// Its exit, once it has exited (and been reaped).
@@ -574,6 +729,33 @@ mod tests {
             [OsString::from("-a"), OsString::from("b")]
         );
         assert_eq!(arguments.hooks, Hooks::default());
+    }
+
+    #[test]
+    fn a_load_pattern_parses_and_one_out_of_bounds_is_refused() {
+        let line = |load: &str| {
+            parse(&[
+                "--owner",
+                "42",
+                "--lock",
+                "l",
+                "--control",
+                "c",
+                "--status",
+                "s",
+                "--load-idle",
+                load,
+                "1000",
+                "123456789",
+                "--",
+                "/bin/x",
+            ])
+        };
+        let pattern = line("10000").unwrap().pattern.unwrap();
+        assert_eq!(pattern.schedule, Schedule::LOAD_AND_IDLE);
+        assert_eq!(pattern.epoch, Duration::from_nanos(123_456_789));
+        assert_eq!(line("10"), Err(CommandLineError::Value("--load-idle")));
+        assert_eq!(line("x"), Err(CommandLineError::Value("--load-idle")));
     }
 
     #[test]

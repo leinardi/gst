@@ -27,7 +27,10 @@ use std::time::Duration;
 
 use engine::driver::mlucas;
 use engine::inventory::{CpuMask, Engine, Inventory};
-use engine::process::{Cause, Control, Ending, Exit, Failure, Flow, Hook, Launch, Report, Start};
+use engine::process::{
+    Cause, Control, Ending, Exit, Failure, Flow, Hook, Launch, Report, Start, Status,
+};
+use engine::schedule::{self, Phase, Schedule};
 use machine::features::MlucasBuild;
 use machine::time::{Clock, SystemClock};
 use rustix::fs::{FlockOperation, Mode, OFlags};
@@ -284,7 +287,11 @@ fn owner_helper() {
     let workdir = directory.join("engine");
     fs::create_dir(&workdir).unwrap();
     let pause = directory.join("resume");
-    let launch = if directory.join("pause").exists() {
+    let launch = if directory.join("idle").exists() {
+        // Inside a long idle window: the guard waits to start its engine.
+        launch(&lock, &workdir, "touch started; exec sleep 100022")
+            .load_idle(long_idle(), schedule::now().saturating_sub(ms(150)))
+    } else if directory.join("pause").exists() {
         launch(&lock, &workdir, "touch started; exec sleep 100021")
             .hook(Hook::PauseBeforeLease(pause))
     } else {
@@ -293,7 +300,7 @@ fn owner_helper() {
     let mut guarded = launch.spawn().unwrap();
     fs::write(directory.join("guard.tmp"), guarded.pid().to_string()).unwrap();
     fs::rename(directory.join("guard.tmp"), directory.join("guard")).unwrap();
-    if !directory.join("pause").exists() {
+    if !directory.join("pause").exists() && !directory.join("idle").exists() {
         assert!(matches!(
             guarded.wait_ready(&SystemClock::new(), BOUND).unwrap(),
             Start::Ready(_)
@@ -577,4 +584,376 @@ fn mlucas_reports_through_the_fifo() {
         .collect();
     assert!(events.iter().any(mlucas::Event::is_verified), "{events:?}");
     assert!(!events.iter().any(mlucas::Event::is_failure), "{events:?}");
+}
+
+// The load pattern (docs/architecture.md, "Load pattern").
+
+const fn ms(millis: u64) -> Duration {
+    Duration::from_millis(millis)
+}
+
+/// 100 ms of load, then the longest idle window: an engine started now is stopped for most of it.
+fn long_idle() -> Schedule {
+    Schedule::new(ms(100), schedule::MAX_IDLE).unwrap_or_else(|error| panic!("{error}"))
+}
+
+/// The state letter of `/proc/<pid>/stat`, `None` once the process is gone.
+fn state(pid: i32) -> Option<String> {
+    stat(pid).map(|fields| fields[0].clone())
+}
+
+fn engine_pid(guarded: &engine::process::Guarded) -> i32 {
+    guarded
+        .engine()
+        .and_then(|pid| i32::try_from(pid).ok())
+        .unwrap_or_else(|| panic!("no engine"))
+}
+
+/// Waits until `pid`'s state is `T` (`stopped`) or not.
+fn wait_state(pid: i32, stopped: bool) {
+    let clock = SystemClock::new();
+    while state(pid).is_some_and(|letter| (letter == "T") != stopped) {
+        assert!(clock.now() < BOUND, "{pid} never got stopped={stopped}");
+        thread::sleep(ms(1));
+    }
+}
+
+/// Reads the guard's lines until it ends: the lines, and how it ended.
+fn lines_to_end(guarded: &mut engine::process::Guarded) -> (Vec<Status>, Ending) {
+    let clock = SystemClock::new();
+    let mut lines = Vec::new();
+    loop {
+        lines.extend(
+            guarded
+                .read()
+                .unwrap_or_else(|error| panic!("read: {error}")),
+        );
+        if let Some(ending) = guarded
+            .try_end()
+            .unwrap_or_else(|error| panic!("end: {error}"))
+        {
+            lines.extend(guarded.read().unwrap_or_default());
+            return (lines, ending);
+        }
+        assert!(clock.now() < BOUND * 2, "the guard did not end");
+        thread::sleep(ms(5));
+    }
+}
+
+/// Samples the engine's state in the middle of each window from the epoch until `until`: each
+/// sample's phase and whether the engine read stopped.
+fn sample(pid: i32, schedule: Schedule, epoch: Duration, until: Duration) -> Vec<(Phase, bool)> {
+    let mut samples = Vec::new();
+    loop {
+        let since = schedule::now().saturating_sub(epoch);
+        if since >= until {
+            return samples;
+        }
+        let at = schedule.at(since);
+        let window = match at.phase {
+            Phase::Load => schedule.load(),
+            Phase::Idle => schedule.idle(),
+        };
+        let middle = at.next_switch.saturating_sub(window / 2);
+        if since < middle {
+            thread::sleep(middle.saturating_sub(since));
+            continue;
+        }
+        if let Some(letter) = state(pid) {
+            samples.push((at.phase, letter == "T"));
+        }
+        thread::sleep(at.next_switch.saturating_sub(since) + ms(1));
+    }
+}
+
+#[test]
+fn under_a_load_pattern_the_engine_stops_in_each_idle_window_and_runs_in_each_load_window() {
+    let bench = Bench::new();
+    let schedule = Schedule::new(ms(300), ms(200)).unwrap();
+    let epoch = schedule::now();
+    let mut guarded = ready(
+        &bench
+            .launch("pattern", "exec sleep 100030")
+            .load_idle(schedule, epoch),
+    );
+    let pid = engine_pid(&guarded);
+    let samples = sample(pid, schedule, epoch, ms(2_000));
+    assert!(samples.len() >= 6, "{samples:?}");
+    assert!(
+        samples
+            .iter()
+            .all(|(phase, stopped)| *stopped == (*phase == Phase::Idle)),
+        "{samples:?}"
+    );
+    guarded.send(Control::Term(BOUND)).unwrap();
+    let (lines, ending) = lines_to_end(&mut guarded);
+    let ended = outcome(ending);
+    assert_eq!((ended.exit, ended.cause), (Exit::Signal(15), Cause::Term));
+    assert!(!ended.switch_failed, "{ended:?}");
+    let (first, last) = ended.windows.unwrap();
+    assert_eq!(first, 0);
+    assert!(last >= 2, "{ended:?}");
+    let idle = lines
+        .iter()
+        .filter(|line| matches!(line, Status::Switched(Phase::Idle, _)))
+        .count();
+    let load = lines
+        .iter()
+        .filter(|line| matches!(line, Status::Switched(Phase::Load, _)))
+        .count();
+    assert!(idle >= 3 && load >= 2, "{lines:?}");
+    assert!(bench.lock_free());
+}
+
+#[test]
+fn a_launch_inside_an_idle_window_waits_for_the_next_load_window() {
+    let bench = Bench::new();
+    let schedule = Schedule::new(ms(400), ms(1_000)).unwrap();
+    // 250 ms into the first idle window, which ends 750 ms from now.
+    let epoch = schedule::now().saturating_sub(ms(650));
+    let mut guarded = ready(
+        &bench
+            .launch("waits", "exec sleep 100031")
+            .load_idle(schedule, epoch),
+    );
+    let started = schedule::now().saturating_sub(epoch);
+    let at = schedule.at(started);
+    assert_eq!((at.phase, at.window), (Phase::Load, 1), "{started:?}");
+    guarded.send(Control::Kill).unwrap();
+    let ended = outcome(guarded.wait_end(&SystemClock::new(), BOUND).unwrap());
+    assert_eq!(ended.cause, Cause::Kill);
+    assert!(!ended.switch_failed, "{ended:?}");
+}
+
+#[test]
+fn a_stop_or_the_owner_s_exit_during_the_wait_starts_nothing() {
+    let bench = Bench::new();
+    let clock = SystemClock::new();
+    let mut waiting = bench
+        .launch("stopped", "touch started; exec sleep 100032")
+        .load_idle(long_idle(), schedule::now().saturating_sub(ms(150)))
+        .spawn()
+        .unwrap();
+    let group = group_of(&waiting);
+    thread::sleep(ms(200));
+    waiting.send(Control::Term(BOUND)).unwrap();
+    let ending = waiting.wait_end(&clock, BOUND).unwrap();
+    assert_eq!(ending, Ending::NotStarted(Failure::Stopped));
+    assert_eq!(members(group), Vec::<i32>::new());
+    assert!(!bench.directory.path().join("stopped/started").exists());
+
+    // The owner goes while its guard waits.
+    let owned = Bench::new();
+    let directory = owned.directory.path();
+    File::create(directory.join("idle")).unwrap();
+    let mut helper = owner(directory, "guard");
+    let guard: i32 = fs::read_to_string(directory.join("guard"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    thread::sleep(ms(200));
+    helper.kill().unwrap();
+    helper.wait().unwrap();
+    assert_gone(&[guard]);
+    assert!(!directory.join("engine/started").exists());
+    assert!(owned.lock_free());
+}
+
+#[test]
+fn a_paused_engine_ends_on_term_within_the_grace_and_one_that_ignores_it_is_killed_after() {
+    let bench = Bench::new();
+    let clock = SystemClock::new();
+    let mut paused = ready(
+        &bench
+            .launch("paused", "exec sleep 100033")
+            .load_idle(long_idle(), schedule::now()),
+    );
+    wait_state(engine_pid(&paused), true);
+    let asked = clock.now();
+    paused.send(Control::Term(BOUND)).unwrap();
+    let ended = outcome(paused.wait_end(&clock, BOUND).unwrap());
+    assert_eq!((ended.exit, ended.cause), (Exit::Signal(15), Cause::Term));
+    assert!(clock.now().saturating_sub(asked) < ms(2_000));
+    assert!(!ended.switch_failed, "{ended:?}");
+    assert_eq!(ended.windows, Some((0, 0)));
+
+    let mut stubborn = ready(
+        &bench
+            .launch("stubborn", "trap '' TERM; exec sleep 100034")
+            .load_idle(long_idle(), schedule::now()),
+    );
+    wait_state(engine_pid(&stubborn), true);
+    stubborn.send(Control::Term(ms(300))).unwrap();
+    let ended = outcome(stubborn.wait_end(&clock, BOUND).unwrap());
+    assert_eq!((ended.exit, ended.cause), (Exit::Signal(9), Cause::Term));
+    assert!(!ended.switch_failed, "{ended:?}");
+}
+
+/// Sleeps until `since` after `epoch`.
+fn sleep_until(epoch: Duration, since: Duration) {
+    thread::sleep(epoch.saturating_add(since).saturating_sub(schedule::now()));
+}
+
+#[test]
+fn a_guard_left_out_by_the_scheduler_applies_the_phase_it_wakes_in() {
+    let bench = Bench::new();
+    let schedule = Schedule::new(ms(400), ms(400)).unwrap();
+    // 100 ms of the first load window are left. The guard sleeps 150 ms after the spawn, which
+    // takes it into the idle window, and 150 ms more before the switch it then makes.
+    let epoch = schedule::now().saturating_sub(ms(300));
+    let mut first = ready(
+        &bench
+            .launch("late", "exec sleep 100035")
+            .load_idle(schedule, epoch)
+            .hook(Hook::Delay(ms(150))),
+    );
+    let first_pid = engine_pid(&first);
+    sleep_until(epoch, ms(750));
+    let at = schedule.at(schedule::now().saturating_sub(epoch));
+    assert_eq!((at.phase, at.window), (Phase::Idle, 0));
+    assert_eq!(state(first_pid).as_deref(), Some("T"));
+    // A second worker of the turn starts in that idle window: it waits for the next load window,
+    // then follows the same schedule, as late as the first.
+    let mut second = ready(
+        &bench
+            .launch("later", "exec sleep 100036")
+            .load_idle(schedule, epoch)
+            .hook(Hook::Delay(ms(150))),
+    );
+    let started = schedule.at(schedule::now().saturating_sub(epoch));
+    assert_eq!((started.phase, started.window), (Phase::Load, 1));
+    let second_pid = engine_pid(&second);
+    // Both read 300 ms into each window of cycles 1 to 3, after the late switch.
+    let mut read = Vec::new();
+    loop {
+        let since = schedule::now().saturating_sub(epoch);
+        let at = schedule.at(since);
+        if at.window > 3 {
+            break;
+        }
+        let into = since.saturating_sub(at.next_switch.saturating_sub(ms(400)));
+        if into >= ms(300) && into < ms(380) {
+            for pid in [first_pid, second_pid] {
+                assert_eq!(
+                    state(pid).as_deref() == Some("T"),
+                    at.phase == Phase::Idle,
+                    "{pid} in {at:?}"
+                );
+            }
+            read.push((at.phase, at.window));
+            thread::sleep(ms(100));
+        } else {
+            thread::sleep(ms(5));
+        }
+    }
+    assert_eq!(
+        read,
+        [
+            (Phase::Load, 1),
+            (Phase::Idle, 1),
+            (Phase::Load, 2),
+            (Phase::Idle, 2),
+            (Phase::Load, 3),
+            (Phase::Idle, 3),
+        ]
+    );
+    for guarded in [&mut first, &mut second] {
+        guarded.send(Control::Kill).unwrap();
+        let ended = outcome(guarded.wait_end(&SystemClock::new(), BOUND).unwrap());
+        assert!(!ended.switch_failed, "{ended:?}");
+        assert!(ended.windows.is_some(), "{ended:?}");
+    }
+}
+
+#[test]
+fn a_stop_that_fails_ends_the_engine_as_a_failed_switch() {
+    let bench = Bench::new();
+    let schedule = Schedule::new(ms(200), ms(200)).unwrap();
+    let mut guarded = ready(
+        &bench
+            .launch("refused", "exec sleep 100037")
+            .load_idle(schedule, schedule::now())
+            .hook(Hook::FailStop),
+    );
+    let ended = outcome(guarded.wait_end(&SystemClock::new(), BOUND).unwrap());
+    assert_eq!((ended.exit, ended.cause), (Exit::Signal(9), Cause::Kill));
+    assert!(ended.switch_failed, "{ended:?}");
+    assert_eq!(ended.windows, None);
+    assert!(ended.ran < ms(1_000), "{ended:?}");
+}
+
+#[test]
+fn a_resume_still_unconfirmed_when_term_arrives_is_a_failed_switch() {
+    let bench = Bench::new();
+    let schedule = Schedule::new(ms(2_000), ms(200)).unwrap();
+    // The first load window ends 100 ms from now; the CONT that ends the idle after it is skipped.
+    let epoch = schedule::now().saturating_sub(ms(1_900));
+    let skipped = bench.directory.path().join("skipped");
+    let mut guarded = ready(
+        &bench
+            .launch("unresumed", "exec sleep 100038")
+            .load_idle(schedule, epoch)
+            .hook(Hook::SkipResume(skipped.clone())),
+    );
+    let clock = SystemClock::new();
+    while !skipped.exists() {
+        assert!(clock.now() < BOUND, "the CONT was never skipped");
+        thread::sleep(ms(1));
+    }
+    // A second into the load window: the engine is still stopped, its resume unconfirmed.
+    thread::sleep(ms(1_000));
+    let pid = engine_pid(&guarded);
+    assert_eq!(state(pid).as_deref(), Some("T"));
+    guarded.send(Control::Term(BOUND)).unwrap();
+    let ended = outcome(guarded.wait_end(&clock, BOUND).unwrap());
+    // The teardown resumed it, and it ended on SIGTERM as a running engine does.
+    assert_eq!((ended.exit, ended.cause), (Exit::Signal(15), Cause::Term));
+    assert!(ended.switch_failed, "{ended:?}");
+    assert_eq!(ended.windows, Some((0, 0)));
+}
+
+#[test]
+fn an_engine_that_ends_on_its_own_at_a_boundary_is_judged_by_its_exit_not_by_the_switch() {
+    let bench = Bench::new();
+    let schedule = Schedule::new(ms(300), ms(300)).unwrap();
+    for (name, script, exit) in [
+        ("exits", "sleep 0.3; exit 1", Exit::Code(1)),
+        ("crashes", "sleep 0.3; kill -SEGV $$", Exit::Signal(11)),
+    ] {
+        // The STOP due at 300 ms is sent only once the engine has exited.
+        let mut guarded = ready(
+            &bench
+                .launch(name, script)
+                .load_idle(schedule, schedule::now())
+                .hook(Hook::LateStop),
+        );
+        let ended = outcome(guarded.wait_end(&SystemClock::new(), BOUND).unwrap());
+        assert_eq!((ended.exit, ended.cause), (exit, Cause::Engine), "{name}");
+        assert!(!ended.switch_failed, "{name}: {ended:?}");
+    }
+}
+
+#[test]
+fn withheld_switch_lines_change_nothing_in_the_outcome() {
+    let bench = Bench::new();
+    let schedule = Schedule::new(ms(100), ms(100)).unwrap();
+    let mut guarded = ready(
+        &bench
+            .launch("quiet", "exec sleep 100039")
+            .load_idle(schedule, schedule::now())
+            .hook(Hook::WithholdSwitchLines),
+    );
+    thread::sleep(ms(650));
+    guarded.send(Control::Term(BOUND)).unwrap();
+    let (lines, ending) = lines_to_end(&mut guarded);
+    assert!(
+        !lines
+            .iter()
+            .any(|line| matches!(line, Status::Switched(..))),
+        "{lines:?}"
+    );
+    let ended = outcome(ending);
+    assert!(!ended.switch_failed, "{ended:?}");
+    let (first, last) = ended.windows.unwrap();
+    assert!(first == 0 && last >= 2, "{ended:?}");
 }

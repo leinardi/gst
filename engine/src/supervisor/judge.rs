@@ -234,11 +234,7 @@ mod tests {
     use super::*;
 
     fn ended(exit: Exit, cause: Cause) -> Ending {
-        Ending::Outcome(Outcome {
-            exit,
-            cause,
-            ran: Duration::ZERO,
-        })
+        Ending::Outcome(Outcome::steady(exit, cause, Duration::ZERO))
     }
 
     const TERM: Exit = Exit::Signal(15);

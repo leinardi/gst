@@ -153,6 +153,17 @@ impl Schedule {
     }
 }
 
+/// The monotonic clock an epoch is read on (`CLOCK_MONOTONIC`), which every process of the machine
+/// shares: the supervisor fixes the epoch, its guards read the time since.
+#[must_use]
+pub fn now() -> Duration {
+    let now = rustix::time::clock_gettime(rustix::time::ClockId::Monotonic);
+    Duration::new(
+        u64::try_from(now.tv_sec).unwrap_or(0),
+        u32::try_from(now.tv_nsec).unwrap_or(0),
+    )
+}
+
 /// Nanoseconds as a duration, saturating.
 fn nanos(value: u128) -> Duration {
     let secs = u64::try_from(value / 1_000_000_000).unwrap_or(u64::MAX);

@@ -434,6 +434,40 @@ enforced. The application and the harness share it.
   file, so a line written just before the exit is read. Standard output is drained into a small ring
   buffer, never parsed.
 
+### Load pattern
+
+Core by Core's "Load Pattern" (`test::LoadPattern`) stops the engine for a moment now and then, so
+that the core drops to idle and climbs back to its highest clock: "Load and Idle" runs it 10 s, then
+stops it 1 s; "Rapid Load and Idle" 500 ms each. The method is CoreCycler's; the transitions it
+adds are where some undervolted cores fail, which GST does not measure.
+
+- **One schedule** (`schedule::Schedule`): a load window and an idle window in turn, from an epoch
+  on `CLOCK_MONOTONIC`, which every process of the machine shares. Where a moment falls, its window
+  and the next switch are a pure function of the time since the epoch, so every party agrees on
+  each window without telling the others. A schedule takes a load window of at least 50 ms and an
+  idle window of at most 5 s.
+- **The guard switches.** With `--load-idle <load ms> <idle ms> <epoch ns>`
+  (`process::Launch::load_idle`), the guard starts its engine only inside a load window with at
+  least 20 ms of it left, and otherwise waits for the next one, serving its stops as it does while
+  starting (a `term`, a `kill` or the owner's exit during the wait ends it as `failed stopped`, with
+  nothing started). It then sends SIGSTOP to the engine and its group at the start of each idle
+  window and SIGCONT at the start of each load window. The boundaries are best effort: Linux can
+  deschedule the guard anywhere, so on every wake-up it reads the schedule again and applies the
+  phase it is in.
+- **Every switch is confirmed.** After each STOP or CONT the guard reads the engine's state in
+  `/proc/<pid>/stat` (`T` after a STOP, anything else after a CONT), and tries again on its next
+  wake-up. A signal the kernel refuses, a state still wrong when the window ends, or a window that
+  went by without its switch, is a failed switch: the guard kills the engine, and its outcome has
+  the cause `kill` and ends with `switch-failed`. A signal that finds the engine already exited is
+  not one: the engine's own exit is reported as without a pattern. Before a `term`, a `kill` or the
+  owner's exit ends the engine, a switch still waiting is read once more and fails if it is still
+  not confirmed; on a `term` the guard stops switching, sends SIGTERM, then SIGCONT, which confirms
+  nothing.
+- **What the guard reports.** A status line `idle <ms>` or `load <ms>` (the time since the epoch)
+  for each switch it confirms, written without blocking and only evidence, and in its outcome
+  `windows <first> <last>`: the range of idle windows, by their cycle from the epoch, in which it
+  read the engine stopped. The range has no gap, because a missed window is a failed switch.
+
 ### Verdicts and state
 
 `RunState` is a plain value, changed only by `RunState::apply(&RunEvent)`. It holds the phase, the
