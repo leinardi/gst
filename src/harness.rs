@@ -398,16 +398,12 @@ impl TrialArgs {
                 "--dwell" => dwell = Some(Duration::from_secs(number(arg, args.next())?)),
                 "--libexec" => libexec = Some(path(arg, args.next())?),
                 "--load-pattern" => {
-                    pattern = match args.next().map(String::as_str) {
-                        Some("steady") => LoadPattern::Steady,
-                        Some("load-and-idle") => LoadPattern::LoadAndIdle,
-                        Some("rapid") => LoadPattern::RapidLoadAndIdle,
-                        _ => {
-                            return Err(format!(
-                                "--load-pattern takes steady, load-and-idle or rapid\n{USAGE}"
-                            ));
-                        }
-                    };
+                    pattern = args
+                        .next()
+                        .and_then(|name| crate::cli::run_args::load_pattern(name))
+                        .ok_or_else(|| {
+                            format!("--load-pattern takes steady, load-and-idle or rapid\n{USAGE}")
+                        })?;
                 }
                 "--mislabel" => {
                     let name = args.next().map_or("", String::as_str);

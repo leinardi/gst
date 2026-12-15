@@ -36,8 +36,8 @@ use engine::{
     supervisor::FirstError,
     test::{
         ComputationSize, CoolingMaximum, CoreOrder, CoreRef, CoreThreads, CoreTime, CpuChoice,
-        InstructionSet, Kind, Length, MemorySize, Minutes, Options, Pattern, Patterns, Rounds,
-        SettleSensor, Test, Threads,
+        InstructionSet, Kind, Length, LoadPattern, MemorySize, Minutes, Options, Pattern, Patterns,
+        Rounds, SettleSensor, Test, Threads,
     },
 };
 use gtk::glib;
@@ -105,6 +105,7 @@ pub(crate) struct RunArgs {
     skip: Option<BTreeSet<CoreRef>>,
     order: Option<CoreOrder>,
     both_threads: bool,
+    load: Option<LoadPattern>,
     threads: Option<Threads>,
     patterns: Option<Patterns>,
     settle: Option<SettleSensor>,
@@ -178,6 +179,16 @@ fn named<T: serde::de::DeserializeOwned>(
             .ok()
         })
         .ok_or_else(|| Problem::Usage(words::takes_name(option)))
+}
+
+/// A load pattern by its name on the command line: `steady`, `load-and-idle` or `rapid`.
+pub(crate) fn load_pattern(name: &str) -> Option<LoadPattern> {
+    match name {
+        "steady" => Some(LoadPattern::Steady),
+        "load-and-idle" => Some(LoadPattern::LoadAndIdle),
+        "rapid" => Some(LoadPattern::RapidLoadAndIdle),
+        _ => None,
+    }
 }
 
 /// A temperature limit in degrees Celsius with at most one decimal, as Preferences stores it
@@ -385,6 +396,13 @@ impl RunArgs {
             "--skip-cores" => self.skip = Some(cores(option, args.next())?),
             "--order" => self.order = Some(named(option, args.next(), "_")?),
             "--both-threads" => self.both_threads = true,
+            "--load-pattern" => {
+                self.load = Some(
+                    args.next()
+                        .and_then(|name| load_pattern(name))
+                        .ok_or_else(|| Problem::Usage(words::takes_name(option)))?,
+                );
+            }
             "--threads" => {
                 self.threads = Some(
                     Threads::new(number(option, args.next())?)
@@ -635,18 +653,19 @@ impl RunArgs {
         Ok(())
     }
 
-    /// `--time-on-each-core`, `--skip-cores`, `--order` and `--both-threads`.
+    /// `--time-on-each-core`, `--skip-cores`, `--order`, `--both-threads` and `--load-pattern`.
     fn apply_core_by_core(&self, kind: Kind, options: &mut Options) -> Result<(), Problem> {
         let any = self.time_on_each_core.is_some()
             || self.skip.is_some()
             || self.order.is_some()
-            || self.both_threads;
+            || self.both_threads
+            || self.load.is_some();
         if !any {
             return Ok(());
         }
         let Options::CoreByCore { cores, .. } = options else {
             return Err(Problem::Usage(words::not_for(
-                "--time-on-each-core, --skip-cores, --order, --both-threads",
+                "--time-on-each-core, --skip-cores, --order, --both-threads, --load-pattern",
                 &kind.to_string(),
             )));
         };
@@ -661,6 +680,9 @@ impl RunArgs {
         }
         if self.both_threads {
             cores.threads = CoreThreads::Both;
+        }
+        if let Some(load) = self.load {
+            cores.load = load;
         }
         Ok(())
     }
@@ -848,6 +870,23 @@ mod tests {
     }
 
     #[test]
+    fn a_load_pattern_is_named_on_the_command_line() {
+        for (name, pattern) in [
+            ("steady", LoadPattern::Steady),
+            ("load-and-idle", LoadPattern::LoadAndIdle),
+            ("rapid", LoadPattern::RapidLoadAndIdle),
+        ] {
+            let request =
+                parsed(&["core-by-core", "--both-threads", "--load-pattern", name]).expect(name);
+            let Options::CoreByCore { cores, .. } = request.tests[0].options() else {
+                panic!("{:?}", request.tests[0].options());
+            };
+            assert_eq!(cores.load, pattern, "{name}");
+            assert_eq!(cores.threads, CoreThreads::Both, "{name}");
+        }
+    }
+
+    #[test]
     fn a_duration_is_the_test_view_s_time() {
         for (given, minutes) in [("45", 45), ("45m", 45), ("2h", 120), ("1h30m", 90)] {
             let request = parsed(&["all-cores", "--duration", given]).expect("a request");
@@ -891,6 +930,9 @@ mod tests {
             &["cooling", "--settle-sensor", "k10temp,pci-00c3"],
             &["all-cores", "--maximum-minutes", "10"],
             &["all-cores", "--both-threads"],
+            &["all-cores", "--load-pattern", "rapid"],
+            &["core-by-core", "--load-pattern", "fast"],
+            &["core-by-core", "--load-pattern"],
             &["--built-in", "nightly"],
             &["cooling", "--until-stopped"],
             &["cooling", "--minutes", "15"],

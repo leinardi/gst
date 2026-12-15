@@ -181,6 +181,10 @@ fn run_help(options: &str) -> String {
             ),
             ("--both-threads", gettext("Both threads of each core")),
             (
+                "--load-pattern steady|load-and-idle|rapid",
+                gettext("Pauses in the load of Core by Core"),
+            ),
+            (
                 "--memory-gib GIB",
                 gettext("The memory to test, in steps of 0.5 GiB"),
             ),
