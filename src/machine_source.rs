@@ -73,6 +73,9 @@ pub(crate) struct Facts {
     pub(crate) inventory: Inventory,
     /// The logical CPUs of the process's affinity; `None` when it could not be read.
     pub(crate) mask: Option<CpuMask>,
+    /// The machine's app-specific ID ([`MachineSource::machine_id`]), which a retest compares
+    /// with a record's; `None` when it could not be read.
+    pub(crate) machine: Option<String>,
 }
 
 /// What the Test view reads again at every refresh.
@@ -188,6 +191,7 @@ impl MachineSource {
                         tracing::warn!("The CPU affinity could not be read: {error}");
                     })
                     .ok(),
+                machine: self.machine_id(),
             },
             Self::Demo { .. } => {
                 let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
@@ -195,6 +199,7 @@ impl MachineSource {
                     snapshot,
                     inventory: Inventory::with(Path::new(config::LIBEXECDIR), Engine::ALL),
                     mask: Some(mask),
+                    machine: self.machine_id(),
                 }
             }
         }

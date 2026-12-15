@@ -254,6 +254,17 @@ impl TestView {
                 .then(crate::words::share::not_saved_yet)
                 .as_deref(),
         );
+        // "Retest Affected Cores…" reads the saved record too; it shows only when a core is
+        // affected.
+        let affected =
+            run.with_state(|state| state.is_some_and(|state| !state.affected_cores().is_empty()));
+        self.action_set_enabled("test.retest", shareable);
+        imp.run_view.set_retest(
+            affected,
+            (!shareable)
+                .then(crate::words::retest::not_saved_yet)
+                .as_deref(),
+        );
     }
 
     /// Shows the CPU map of `run`, on the machine it runs on; a run that no request made has none.
@@ -482,9 +493,16 @@ impl TestView {
         self.refresh();
     }
 
-    /// "Share…": the share dialog of the finished run shown, read back from its record.
-    pub(crate) fn share_run(&self) {
-        let directory = self.app().and_then(|app| match app.stress_run().end() {
+    /// "Retest Affected Cores…" of the finished run shown, read back from its record.
+    pub(crate) fn retest_run(&self) {
+        if let Some(directory) = self.saved_record() {
+            self.retest_record(directory);
+        }
+    }
+
+    /// The record of the finished run shown, once it is saved.
+    fn saved_record(&self) -> Option<std::path::PathBuf> {
+        self.app().and_then(|app| match app.stress_run().end() {
             Some(End::Finished {
                 directory,
                 not_saved: None,
@@ -498,7 +516,12 @@ impl TestView {
                 | End::Frozen { .. },
             )
             | None => None,
-        });
+        })
+    }
+
+    /// "Share…": the share dialog of the finished run shown, read back from its record.
+    pub(crate) fn share_run(&self) {
+        let directory = self.saved_record();
         if let (Some(directory), Some(window)) = (
             directory,
             self.root().and_downcast::<crate::window::Window>(),

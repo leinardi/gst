@@ -43,6 +43,14 @@ use crate::{
 enum Start {
     /// A setup page's "Start": the page shows its warnings itself, so nothing asks.
     Test(Test),
+    /// The "Start" of a retest's setup page: its test, every core of the machine as it is now but
+    /// `targets` skipped (`engine::retest::skip_for`).
+    Retest {
+        /// The test, its cores to skip as the page showed them.
+        test: Test,
+        /// The cores it tests.
+        targets: std::collections::BTreeSet<engine::test::CoreRef>,
+    },
     /// Any other start: the alert asks when a warning applies.
     Sequence(Sequence),
 }
@@ -90,6 +98,17 @@ impl TestView {
     /// "Start" of a setup page: at once, unless a run began meanwhile.
     pub(crate) fn start_test(&self, test: Test) {
         self.begin(Start::Test(test), false);
+    }
+
+    /// "Start" of a retest's setup page: `test` with every core but `targets` skipped, computed
+    /// now against the machine's topology and affinity, so a core that came online since the page
+    /// opened is skipped; a target that is gone refuses the start with a toast.
+    pub(crate) fn start_retest(
+        &self,
+        test: Test,
+        targets: std::collections::BTreeSet<engine::test::CoreRef>,
+    ) {
+        self.begin(Start::Retest { test, targets }, false);
     }
 
     /// Starts `sequence`: the quick-check card, Ctrl+Return, a sequence's menu and its page.
@@ -158,16 +177,28 @@ impl TestView {
                     let safety = preferences.resolve(&facts);
                     let input = match start {
                         Start::Test(test) => StartInput::test(test, safety),
+                        Start::Retest { test, targets } => {
+                            let test = crate::retest::skipping_all_but(&test, &targets, &facts)?;
+                            StartInput::test(test, safety)
+                        }
                         Start::Sequence(sequence) => StartInput::sequence(sequence, safety),
                     }
                     .with_sensors(sensors);
-                    start::prepare(&input, &facts, &conditions, started_unix_ms)
+                    Ok(start::prepare(&input, &facts, &conditions, started_unix_ms))
                 })
                 .await;
                 let Ok(prepared) = prepared else {
                     tracing::error!("Preparing a start panicked");
                     view.imp().starting.set(false);
                     return;
+                };
+                let prepared = match prepared {
+                    Ok(prepared) => prepared,
+                    Err(refusal) => {
+                        view.imp().starting.set(false);
+                        view.toast(&crate::words::retest::refusal(&refusal));
+                        return;
+                    }
                 };
                 if !view
                     .source()

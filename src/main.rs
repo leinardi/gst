@@ -42,6 +42,7 @@ mod paths;
 mod portal;
 mod preferences_model;
 mod report;
+mod retest;
 #[cfg_attr(
     not(test),
     expect(dead_code, reason = "the run view reads it from M4b's task 5 on")

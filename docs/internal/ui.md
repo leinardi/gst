@@ -1101,9 +1101,11 @@ is its title. (Main 35-48, 1830-1834, 2133-2137)
      record's snapshot names their sensors; the pinned sensors join it with pinning, in M6a, as a
      field that older records lack. A core is numbered as the kernel numbers it (`core_id`), so a
      laptop whose cores are numbered 0, 4, 8 … shows "Core 20" (settled in M4a).
-5. Two pill buttons: "Open Result" removes the card and opens the result page of that run (in
-   the application from M6b, with the result page); "Dismiss" (flat) removes the card. Starting
-   any run removes the card too (Main 2255), and so does "Clear History" (Main 2337).
+5. Pill buttons: "Open Result" removes the card and opens the result page of that run (in the
+   application from M6b, with the result page); "Retest Affected Cores…" when the run has affected
+   cores, at least the core whose turn the freeze cut (M7.5, "Retest Affected Cores"); "Dismiss"
+   (flat) removes the card. Starting any run removes the card too (Main 2255), and so does "Clear
+   History" (Main 2337).
 
 The durations in this card use the one duration format of the prototype, described under
 "Estimates and duration formats", for example "17 min 40 s into the run" or "30 min 30 s into the
@@ -1913,11 +1915,50 @@ Buttons:
   the dialog "Start “{title}”?" ("Start the Quick Check?" for Quick Check) with "Something may spoil
   the result:" and the list of warnings, responses "Cancel" and "Start Anyway". If a test is running
   it only shows the toast "A test is already running".
+- "Retest Affected Cores…" (a pill before "Share…"): only when the run has affected cores; see
+  "Retest Affected Cores" below.
 - "Share…": always; opens the share dialog for this run.
 - "Save Support Report…" (a pill after "Share…"; the row wraps in a narrow window): only when
   the run was aborted; opens the dialog of "Support report".
 
 (Main 2241-2261)
+
+#### Retest Affected Cores
+
+Added in M7.5 for people who tune a processor by hand: the cores a run found wanting, tested again
+alone, without setting the skipped cores by hand. The button "Retest Affected Cores…" is on the
+verdict card in the Test view, on the result page and on the card "The Last Test Did Not Finish".
+
+- **The affected cores**: each core with a processor error; the core whose Core by Core turn ran
+  when the machine froze or restarted, whatever the verdict (a run that failed on one core and then
+  froze on another counts both); the core whose turn ran when the run was aborted, stopped by a
+  safety stop, or when the kernel reported an error for no particular CPU. A stop by the user
+  affects no core. Without an affected core the button is hidden.
+- **Which machine**: the retest compares the run's record with this machine (architecture.md,
+  "Retesting the affected cores"). When it cannot be made here, the button is insensitive and its
+  tooltip says why: "This run was recorded on another machine, or GST cannot tell this machine
+  apart.", "This run was recorded on another processor.", "Core {n} is no longer what it was when
+  this run was recorded.", "The cores of this run cannot be told apart." or "This run’s record does
+  not tell which cores the machine had.". On the verdict card in the Test view it is insensitive
+  until the run's record is saved, with the tooltip "The affected cores can be retested once the
+  run’s record is saved.".
+- **What it opens**: the Test view's main page, then the setup page of Core by Core over it, filled
+  in; the page is the confirmation, and its "Start" goes through the warnings of any start (rule
+  20). It copies the step during which the first affected core was found: a Core by Core step whole;
+  for a step of another kind, the run's first Core by Core step, or Core by Core's defaults when it
+  had none, with the computation size and the instruction set of that step when it has them (All
+  Cores, Processor and Memory). "Time on Each Core" and "Load Both Threads of a Core" carry over;
+  "Order" becomes "In sequence" and "Run" one round. "Cores to Skip" lists every other core of the
+  machine.
+- **A record from before GST kept the machine's ID**: its cores are matched by their numbers, and
+  the group "Core by Core" has the description "Cores are matched by number: this run was recorded
+  before GST could tell machines apart."
+- **Until "Start"** the page keeps the cores it tests, not the cores it skips: "Start" skips every
+  core of the machine as it is then but those, so a core that came online after the page opened is
+  skipped, not tested. When one of them is gone, "Start" shows its reason as a toast instead. Editing
+  "Cores to Skip" makes the page an ordinary setup.
+- From the command line: `gst run core-by-core --retest <id>`, with the identifier `gst history`
+  lists (architecture.md, "The command line").
 
 #### When a run cannot start, or its record is not saved
 
@@ -3787,7 +3828,8 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   <date> · ran <duration>" (for example "Core by Core · 2 rounds, 3 min per core · Mon 30 Nov 19:49
   · ran 1 h 36 min"; the detail is "<n> steps" for a sequence), the verdict as a large title (for an
   aborted run "Aborted: <reason>", for example "Aborted: Temperature Limit"), the verdict sentence,
-  a dimmed note, and the pill buttons "Run Again" and "Share…".
+  a dimmed note, and the pill buttons "Run Again", "Retest Affected Cores…" (when the run has
+  affected cores, see "Retest Affected Cores") and "Share…".
 - "Run Again" clears a finished run from the Test view and starts a new run with the same
   definition, through the same warnings as every start: when something may spoil the result, an
   AdwAlertDialog with the heading "Start “<test or sequence name>”?" ("Start the Quick Check?" for

@@ -172,6 +172,10 @@ fn run_help(options: &str) -> String {
                 gettext("The cores Core by Core skips"),
             ),
             (
+                "--retest RUN",
+                gettext("Core by Core on the affected cores of a run gst history lists"),
+            ),
+            (
                 "--order in-sequence|alternating|random|preferred-first",
                 gettext("The order of the cores"),
             ),
@@ -328,6 +332,14 @@ pub(crate) fn takes_file(option: &str) -> String {
 pub(crate) fn takes_name(option: &str) -> String {
     gettext_f(
         "{option} takes one of the names its help lists",
+        &[("option", option)],
+    )
+}
+
+/// `--retest` without a run's identifier.
+pub(crate) fn takes_run(option: &str) -> String {
+    gettext_f(
+        "{option} takes the identifier of a run, as gst history lists it",
         &[("option", option)],
     )
 }

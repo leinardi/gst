@@ -195,6 +195,8 @@ pub(crate) enum Milestone {
     M6b,
     /// Background, tray, notifications.
     M7,
+    /// Undervolt testing: the setup page a failed run's "Retest Affected Cores…" opens.
+    M7_5,
 }
 
 impl State {

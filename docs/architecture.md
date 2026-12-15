@@ -541,12 +541,13 @@ so that the journal, which keeps no samples, replays to the same state.
   definition retests Core by Core's defaults.
 - **Whether the record is this machine's** (`retest::applies`). A record names cores as `(package,
   core)`, which another machine has too, so a record keeps the machine's app-specific ID in
-  `private.json`: HMAC-SHA256 keyed with `/etc/machine-id` (readable inside the Flatpak) over
-  GST's application ID, its first 16 bytes marked as a version 4 UUID, the scheme of systemd's
-  `sd_id128_get_machine_app_specific`. The raw machine ID is never stored. With both IDs known, a
-  retest needs them equal and every affected core to have the logical CPUs it had: a processor
-  swapped under the same installation is refused. A record from before M7.5 has no ID: it is
-  retested when the processor model (the model name on x86-64, the implementer, part and variant
+  `private.json`: HMAC-SHA256 keyed with `/etc/machine-id` (readable inside the Flatpak) over the
+  text of GST's application ID, its first 16 bytes marked as a version 4 UUID, after the scheme of
+  systemd's `sd_id128_get_machine_app_specific` (which takes a 128-bit application ID, so the values
+  differ). At most 64 bytes of the file are read. The raw machine ID is never stored. With both IDs
+  known, a retest needs them equal and every affected core to have the logical CPUs it had: a
+  processor swapped under the same installation is refused. A record from before M7.5 has no ID: it
+  is retested when the processor model (the model name on x86-64, the implementer, part and variant
   on aarch64) and the logical CPUs of every affected core match, and the setup page says the cores
   are matched by number. Everything else is refused: another ID, an ID that cannot be read here, a
   record whose cores cannot be told apart (a logical CPU without its package or core), or one whose
@@ -1763,6 +1764,14 @@ a stable build, `gst-devel/` for Devel.
   sandbox, where the foreground cannot be told and the run stops on SIGTTOU until brought to the
   foreground, as any program that sets the terminal does. It is refused while the window or
   another `gst run` holds the active-run lock, and when nothing of it can run here.
+  - `gst run core-by-core --retest <id>` (M7.5) retests the affected cores of the run `id` of
+    `gst history`, as "Retest Affected Cores…" does, through `engine::retest`
+    ("Retesting the affected cores"): the record's workload, every other core of the machine as
+    it is at the start skipped. The options given override what the retest copies (`--size`,
+    `--instruction-set`, `--time-on-each-core`, `--order`, `--both-threads`, a length);
+    `--skip-cores` is refused with it, and so is another test than Core by Core. A run that is
+    not ended, or that cannot be retested here, is an error with its reason. The harness does not
+    take it.
   - Output: a line per event that matters, the window's words for it (a step started, finished or
     skipped, an error, a stop, the end), and on a terminal a status line once a second with the
     banner's words; then the verdict and the record's identifier. With `--json`, JSON lines

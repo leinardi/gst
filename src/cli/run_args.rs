@@ -29,7 +29,7 @@ use std::{
 
 use engine::{
     plan::Span,
-    process,
+    process, record, retest,
     safety::TemperaturePreference,
     sequence::{BuiltIn, Sequence, file as sequence_file},
     session::{Request, SensorChoice},
@@ -46,7 +46,7 @@ use machine::{cpulist::CpuList, sensors::SensorId};
 use crate::{
     config, paths, sensor_settings, sequences,
     start::{SafetySettings, StartInput},
-    words::cli as words,
+    words::{cli as words, retest as retest_words},
 };
 
 /// The temperature stop a user may set, in °C (ui.md, "Safety and Errors": "Stop At").
@@ -115,6 +115,11 @@ pub(crate) struct RunArgs {
     temperature_stop: Option<bool>,
     user_limit: Option<i64>,
     stop_on_battery: Option<bool>,
+    /// `--retest`: the run whose affected cores Core by Core tests again.
+    retest: Option<String>,
+    /// The test a retest starts from ([`RunArgs::resolve_retest`]), the options of the command
+    /// line applied over it.
+    base: Option<Test>,
     /// The harness's: the engines' directory, the records' directory and the sensor settings,
     /// instead of the profile's.
     pub(crate) libexec: Option<PathBuf>,
@@ -325,6 +330,11 @@ impl RunArgs {
                     parsed.length = Some(Length::Rounds(rounds));
                 }
                 "--until-stopped" => parsed.length = Some(Length::UntilStopped),
+                // Only `gst run` resolves a retest against the records of the window.
+                "--retest" if caller == Caller::User => {
+                    let id = value(args.next(), || words::takes_run(option))?;
+                    parsed.retest = Some(id.to_owned());
+                }
                 "--cpus" => parsed.cpus = Some(number(option, args.next())?),
                 "--memory-gib" => parsed.memory = Some(memory_gib(option, args.next())?),
                 _ => {
@@ -344,6 +354,14 @@ impl RunArgs {
         }
         if parsed.what == What::Nothing {
             return Err(Problem::Usage(words::nothing_to_run()));
+        }
+        if parsed.retest.is_some() {
+            if parsed.what != What::Test(Kind::CoreByCore) {
+                return Err(Problem::Usage(retest_words::only_core_by_core()));
+            }
+            if parsed.skip.is_some() {
+                return Err(Problem::Usage(retest_words::skip_conflicts()));
+            }
         }
         Ok(parsed)
     }
@@ -463,9 +481,69 @@ impl RunArgs {
         }
     }
 
-    /// The test of `kind` with these options over its defaults.
+    /// For `--retest <id>`: the retest of the run `id` among the records in `runs`, on the machine
+    /// of `snapshot` whose ID is `machine`, with every core but the run's affected ones skipped,
+    /// as the window's "Retest Affected Cores…" makes it (`engine::retest`); the options of the
+    /// command line then apply over it.
+    ///
+    /// # Errors
+    ///
+    /// [`Problem::Failed`] when no ended run has the identifier, or it cannot be retested here.
+    pub(crate) fn resolve_retest(
+        &mut self,
+        runs: &Path,
+        snapshot: &machine::Snapshot,
+        machine: Option<&str>,
+        mask: &engine::inventory::CpuMask,
+    ) -> Result<(), Problem> {
+        let Some(id) = self.retest.clone() else {
+            return Ok(());
+        };
+        let Some(entry) = record::list(runs)
+            .into_iter()
+            .find(|entry| entry.name == id)
+        else {
+            return Err(Problem::Failed(words::no_run(&id)));
+        };
+        if record::is_live(&entry.directory) {
+            return Err(Problem::Failed(words::run_not_ended(&id)));
+        }
+        let loaded = record::load(&entry.directory).map_err(|error| {
+            Problem::Failed(words::file_problem(
+                &entry.directory.display().to_string(),
+                &error.to_string(),
+            ))
+        })?;
+        let private = record::private(&entry.directory);
+        let here = retest::Here { snapshot, machine };
+        let refused = |refusal| Problem::Failed(retest_words::refused(&id, &refusal));
+        let ready = retest::prepare(
+            &loaded.info,
+            &loaded.state,
+            private
+                .as_ref()
+                .and_then(|private| private.machine.as_deref()),
+            &here,
+        )
+        .map_err(refused)?;
+        let test = retest::with_skip(&ready.test, &ready.targets, &snapshot.topology, mask)
+            .map_err(refused)?;
+        self.base = Some(test);
+        Ok(())
+    }
+
+    /// Whether `--retest` was given.
+    pub(crate) const fn retests(&self) -> bool {
+        self.retest.is_some()
+    }
+
+    /// The test of `kind` with these options over its defaults, or over the retest's test.
     pub(crate) fn test(&self, kind: Kind) -> Result<Test, Problem> {
-        let default = Test::default_for(kind);
+        let default = self
+            .base
+            .clone()
+            .filter(|base| base.kind() == kind)
+            .unwrap_or_else(|| Test::default_for(kind));
         let mut options = default.options().clone();
         self.apply_processor(kind, &mut options)?;
         self.apply_memory(kind, &mut options)?;

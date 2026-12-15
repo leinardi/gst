@@ -43,6 +43,9 @@ pub(crate) struct InterruptedRun {
     pub(crate) name: String,
     /// The record, replayed.
     pub(crate) loaded: Box<Loaded>,
+    /// `private.json`, which a retest reads the machine's ID from; none when the record has
+    /// none.
+    pub(crate) private: Option<engine::record::RunPrivate>,
 }
 
 /// What the Test view shows of the history.
@@ -106,6 +109,7 @@ pub(crate) fn index(entries: &[Entry], dismissed: &str) -> HistoryIndex {
             Ok(loaded) => Some(InterruptedRun {
                 name: entry.name.clone(),
                 loaded: Box::new(loaded),
+                private: record::private(&entry.directory),
             }),
             Err(error) => {
                 tracing::warn!(

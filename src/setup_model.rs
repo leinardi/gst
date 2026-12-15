@@ -133,11 +133,23 @@ fn spin_range(range: &engine::test::Range, unit: u64, step: Option<f64>) -> Spin
     }
 }
 
+/// The cores of a retest ("Retest Affected Cores…"), kept until "Start", which skips every other
+/// core of the machine as it is then (`engine::retest::skip_for`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct Targets {
+    /// The cores it tests.
+    pub(crate) cores: std::collections::BTreeSet<CoreRef>,
+    /// The record was matched by the numbers of its cores: the page notes it.
+    pub(crate) by_number: bool,
+}
+
 /// The test of a setup page, on one machine.
 #[derive(Clone, Debug)]
 pub(crate) struct Setup {
     test: Test,
     mode: Mode,
+    /// A retest's cores, until the user edits "Cores to Skip": the page is then an ordinary one.
+    targets: Option<Targets>,
     /// "For a custom time" is chosen: the row "Minutes" shows, whatever the time.
     custom_time: bool,
     /// The pattern tests in the order shown, each with its check mark.
@@ -197,11 +209,37 @@ impl Setup {
         Self {
             test,
             mode,
+            targets: None,
             custom_time,
             patterns,
             mask,
             facts,
         }
+    }
+
+    /// The page of the retest `retest` on the machine of `facts`: its test with every core but
+    /// the targets skipped, as "Start" will compute it again.
+    pub(crate) fn retest(retest: &engine::retest::Retest, facts: std::sync::Arc<Facts>) -> Self {
+        let mut setup = Self::new(retest.test.clone(), Mode::Run, facts);
+        let topology = &setup.facts.snapshot.topology;
+        // A target the affinity leaves out still shows the others skipped; "Start" refuses it.
+        let every_cpu = CpuMask::new(topology.cpus.iter().map(|cpu| cpu.id).collect());
+        let shown = engine::retest::with_skip(&retest.test, &retest.targets, topology, &setup.mask)
+            .or_else(|_| {
+                engine::retest::with_skip(&retest.test, &retest.targets, topology, &every_cpu)
+            })
+            .unwrap_or_else(|_| retest.test.clone());
+        setup.test = shown;
+        setup.targets = Some(Targets {
+            cores: retest.targets.clone(),
+            by_number: retest.matched == engine::retest::Match::ByNumber,
+        });
+        setup
+    }
+
+    /// A retest's cores, while the page is one.
+    pub(crate) const fn targets(&self) -> Option<&Targets> {
+        self.targets.as_ref()
     }
 
     /// The values the spin row `spin` offers: the engine's range of its option, in the row's
@@ -608,16 +646,22 @@ impl Setup {
         let Options::CoreByCore {
             size,
             instruction_set,
-            ..
+            cores: before,
         } = self.test.options().clone()
         else {
             return Ok(());
         };
+        let skip_changed = before.skip != cores.skip;
         self.set_options(Options::CoreByCore {
             size,
             instruction_set,
             cores,
-        })
+        })?;
+        // "Cores to Skip" edited: the page becomes an ordinary setup.
+        if skip_changed {
+            self.targets = None;
+        }
+        Ok(())
     }
 
     /// Sets "Time on Each Core", in half minutes.

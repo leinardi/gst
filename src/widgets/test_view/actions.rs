@@ -46,6 +46,10 @@ pub(super) fn install(klass: &mut <super::imp::TestView as ObjectSubclass>::Clas
     klass.install_action("test.dismiss-run", None, |view, _, _| view.dismiss_run());
     klass.install_action("test.run-again", None, |view, _, _| view.run_again());
     klass.install_action("test.share", None, |view, _, _| view.share_run());
+    klass.install_action("test.retest", None, |view, _, _| view.retest_run());
+    klass.install_action("test.retest-interrupted", None, |view, _, _| {
+        view.retest_interrupted();
+    });
     klass.install_action("test.start-quick-check", None, |view, _, _| {
         view.start_sequence(Sequence::quick_check());
     });
@@ -163,6 +167,21 @@ impl TestView {
                 move || view.dismiss_interrupted()
             ),
         );
+    }
+
+    /// "Retest Affected Cores…" of the card for an interrupted run: the Core by Core setup page of
+    /// its affected cores, made again from its record.
+    fn retest_interrupted(&self) {
+        let name = self
+            .imp()
+            .shown
+            .borrow()
+            .as_ref()
+            .and_then(|(model, _)| model.interrupted.as_ref())
+            .map(|card| card.name.clone());
+        if let (Some(name), Some(app)) = (name, self.app()) {
+            self.retest_record(app.paths().runs.join(name));
+        }
     }
 
     /// "Dismiss": remembers the run, so its card does not come back (rule 46).

@@ -216,6 +216,16 @@ mod imp {
     impl BinImpl for TestView {}
 }
 
+/// Where a setup page may open from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Opening {
+    /// Only while the Test view's main page is shown: a test chosen there.
+    FromMain,
+    /// From any page, after returning to the Test view's main page: a retest asked for on a
+    /// result.
+    OverAnyPage,
+}
+
 glib::wrapper! {
     pub struct TestView(ObjectSubclass<imp::TestView>)
         @extends adw::Bin, gtk::Widget,
@@ -326,6 +336,67 @@ impl TestView {
     /// are read off the main thread. Only the page asked for last opens, and only while the
     /// Test view's main page is still shown and the machine has not changed meanwhile.
     pub(crate) fn open_test(&self, kind: engine::test::Kind) {
+        self.open_test_with(Opening::FromMain, move |facts| {
+            crate::setup_model::Setup::new(
+                engine::test::Test::default_for(kind),
+                crate::setup_model::Mode::Run,
+                facts,
+            )
+        });
+    }
+
+    /// "Retest Affected Cores…" of the run whose record is in `directory` (ui.md, "Result
+    /// page"): the record and this machine's facts read off the main thread, then the Core by
+    /// Core setup page with every other core skipped, over the Test view's main page; the toast
+    /// with the reason when the retest cannot be made here. The page is the confirmation: its
+    /// "Start" goes through the warnings of any start.
+    pub(crate) fn retest_record(&self, directory: std::path::PathBuf) {
+        let (Some(source), Some(reads)) = (self.source(), self.reads()) else {
+            return;
+        };
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = view)]
+            self,
+            async move {
+                let read = gio::spawn_blocking(move || {
+                    let facts = reads.facts(&source);
+                    let loaded = engine::record::load(&directory).ok()?;
+                    let private = engine::record::private(&directory);
+                    Some(crate::retest::Offer::of(
+                        &loaded.info,
+                        &loaded.state,
+                        private.as_ref(),
+                        &facts,
+                    ))
+                })
+                .await;
+                match read {
+                    Ok(Some(crate::retest::Offer::Ready(retest))) => {
+                        view.open_test_with(Opening::OverAnyPage, move |facts| {
+                            crate::setup_model::Setup::retest(&retest, facts)
+                        });
+                    }
+                    Ok(Some(crate::retest::Offer::Refused(refusal))) => {
+                        view.toast(&crate::words::retest::refusal(&refusal));
+                    }
+                    Ok(Some(crate::retest::Offer::Hidden)) => {
+                        tracing::warn!("Retest: the run has no affected core");
+                    }
+                    Ok(None) => view.toast(&crate::words::run::result::not_read()),
+                    Err(_) => tracing::error!("Reading a run for its retest panicked"),
+                }
+            }
+        ));
+    }
+
+    /// Opens the setup page `make` makes from the facts of the machine, read off the main thread,
+    /// under the rules of [`Self::open_test`]; `opening` says whether it may first return to the
+    /// Test view's main page from another page.
+    fn open_test_with(
+        &self,
+        opening: Opening,
+        make: impl FnOnce(Arc<crate::machine_source::Facts>) -> crate::setup_model::Setup + 'static,
+    ) {
         let Some(source) = self.source() else {
             return;
         };
@@ -352,15 +423,12 @@ impl TestView {
                 let Some(window) = view.root().and_downcast::<crate::window::Window>() else {
                     return;
                 };
-                if !window.shows_base() {
-                    return;
+                match opening {
+                    Opening::FromMain if !window.shows_base() => return,
+                    Opening::FromMain => {}
+                    Opening::OverAnyPage => window.show_base(),
                 }
-                let setup = crate::setup_model::Setup::new(
-                    engine::test::Test::default_for(kind),
-                    crate::setup_model::Mode::Run,
-                    facts,
-                );
-                let page = crate::widgets::SetupPage::new(setup);
+                let page = crate::widgets::SetupPage::new(make(facts));
                 if let Some(conditions) = view.app().as_ref().and_then(Application::conditions) {
                     page.follow(conditions);
                 }
@@ -645,6 +713,12 @@ impl TestView {
         match &model.interrupted {
             Some(card) => {
                 imp.interrupted_card.set_card(card.card.clone());
+                imp.interrupted_card
+                    .set_retest(card.retest.visible(), card.retest.tooltip().as_deref());
+                self.action_set_enabled(
+                    "test.retest-interrupted",
+                    matches!(card.retest, crate::retest::Offer::Ready(_)),
+                );
                 imp.interrupted_card.set_visible(true);
             }
             None => imp.interrupted_card.set_visible(false),

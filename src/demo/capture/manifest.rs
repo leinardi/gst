@@ -66,6 +66,10 @@ pub(crate) const PRIVATE: &str = "private";
 /// The scenario of the About dialog on its page "Troubleshooting".
 pub(crate) const TROUBLESHOOTING: &str = "troubleshooting";
 
+/// The scenario of the Core by Core setup page "Retest Affected Cores…" opens from A's failed Core
+/// by Core, every core but the failed one skipped (M7.5).
+pub(crate) const RETEST: &str = "retest";
+
 /// The scenario of Preferences on a desktop with no tray ("Tray Available" off).
 pub(crate) const NO_TRAY: &str = "no-tray";
 
@@ -114,7 +118,8 @@ pub(crate) struct Entry {
 /// Check; the alerts "Delete This Result?" and of "Clear History…", About's "Troubleshooting" and
 /// the dialog of the support report on A (`in_table`). M7 (task 4) adds state 17 on every machine,
 /// "Quit and Stop the Test?" over state 7 on A, and Preferences on A with no tray and with
-/// background running denied; state 16 hides the window, so it has no shot.
+/// background running denied; state 16 hides the window, so it has no shot. M7.5 (task 2) adds the
+/// Core by Core setup page that "Retest Affected Cores…" opens from A's failed Core by Core.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -620,6 +625,15 @@ pub(crate) const MANIFEST: &[Entry] = &[
         result: Some(PastRun::Interrupted),
         dialog: None,
     },
+    // "Retest Affected Cores…" of A's failed Core by Core: its setup page (M7.5).
+    Entry {
+        state: State::IDLE,
+        machines: &[Machine::Desktop],
+        scenario: Some(RETEST),
+        view: View::History,
+        result: Some(PastRun::CoreByCore),
+        dialog: None,
+    },
     // The share dialog of A's Core by Core, its switches off and on, and of E's Quick Check;
     // "Delete This Result?" and "Clear History…" on A.
     Entry {
@@ -868,6 +882,9 @@ impl Shot {
     /// the History view, a result page, a dialog of M6b and About's "Troubleshooting"; M6a for the
     /// other demo pages; else its state's.
     pub(crate) fn milestone(self) -> Milestone {
+        if self.scenario == Some(RETEST) {
+            return Milestone::M7_5;
+        }
         if self.dialog.map(Dialog::milestone) == Some(Milestone::M7) {
             return Milestone::M7;
         }
@@ -1137,9 +1154,9 @@ fn result_in_table(entry: &Entry, run: PastRun, machine: Machine) -> bool {
         (Some(Dialog::Share), None) => {
             core_by_core_on_a || (run == PastRun::QuickCheck && machine == Machine::Virtual)
         }
-        (Some(Dialog::Share), Some(PRIVATE)) | (Some(Dialog::DeleteResult), None) => {
-            core_by_core_on_a
-        }
+        (Some(Dialog::Share), Some(PRIVATE))
+        | (Some(Dialog::DeleteResult), None)
+        | (None, Some(RETEST)) => core_by_core_on_a,
         _ => false,
     }
 }

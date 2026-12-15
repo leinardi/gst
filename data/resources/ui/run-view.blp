@@ -244,6 +244,17 @@ template $StressRunView: Adw.Bin {
             ]
           }
 
+          // Only when the run has affected cores (ui.md, "Retest Affected Cores…").
+          Button retest_button {
+            label: _("Retest Affected Cores…");
+            action-name: "test.retest";
+            visible: false;
+
+            styles [
+              "pill",
+            ]
+          }
+
           Button share_button {
             label: _("Share…");
             action-name: "test.share";

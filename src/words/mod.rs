@@ -33,6 +33,7 @@ pub(crate) mod kinds;
 pub(crate) mod notify;
 pub(crate) mod preferences;
 pub(crate) mod report;
+pub(crate) mod retest;
 pub(crate) mod run;
 pub(crate) mod sensors;
 pub(crate) mod sequences;

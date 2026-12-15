@@ -30,6 +30,7 @@ use jiff::tz::TimeZone;
 use crate::{
     application::Application,
     config,
+    retest::Offer,
     run::{Notes, Past},
     run_view_model::{self, FinishedInput},
     settings, time,
@@ -85,6 +86,7 @@ mod imp {
             klass.install_action("result.run-again", None, |page, _, _| page.run_again());
             klass.install_action("result.delete", None, |page, _, _| page.delete());
             klass.install_action("result.share", None, |page, _, _| page.share());
+            klass.install_action("result.retest", None, |page, _, _| page.retest());
         }
 
         fn instance_init(obj: &glib::subclass::InitializingObject<Self>) {
@@ -116,8 +118,9 @@ glib::wrapper! {
 }
 
 impl ResultPage {
-    /// The page of `past`, dated in `zone`, its sensors named by the sensor settings of `app`.
-    pub(crate) fn new(past: Past, zone: TimeZone, app: &Application) -> Self {
+    /// The page of `past`, dated in `zone`, its sensors named by the sensor settings of `app`;
+    /// `retest` is what "Retest Affected Cores…" offers on this machine.
+    pub(crate) fn new(past: Past, zone: TimeZone, app: &Application, retest: &Offer) -> Self {
         let page: Self = glib::Object::builder()
             .property("title", &past.info.title)
             .build();
@@ -136,8 +139,12 @@ impl ResultPage {
             "result.run-again",
             (!rerun).then(words::no_rerun).as_deref(),
             "result.share",
+            "result.retest",
         );
         page.action_set_enabled("result.run-again", rerun);
+        imp.run_view
+            .set_retest(retest.visible(), retest.tooltip().as_deref());
+        page.action_set_enabled("result.retest", matches!(retest, Offer::Ready(_)));
         let settings = imp
             .settings
             .get_or_init(|| gio::Settings::new(config::APP_ID));
@@ -264,6 +271,14 @@ impl ResultPage {
             .and_then(|past| past.outline.request.clone());
         if let (Some(request), Some(window)) = (request, self.window()) {
             window.test_view().start_again(&request);
+        }
+    }
+
+    /// "Retest Affected Cores…": the Core by Core setup page of the run's affected cores, made
+    /// again from its record on the machine as it is now.
+    fn retest(&self) {
+        if let (Some(directory), Some(window)) = (self.directory(), self.window()) {
+            window.test_view().retest_record(directory);
         }
     }
 

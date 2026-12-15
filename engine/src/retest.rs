@@ -22,7 +22,7 @@
 //! `private.json`, and for a record from before it was kept by the processor model and the logical
 //! CPUs of every affected core.
 
-use std::{collections::BTreeSet, fs, path::Path};
+use std::{collections::BTreeSet, fs::File, io::Read as _, path::Path};
 
 use hmac::{Hmac, KeyInit, Mac as _};
 use machine::{
@@ -34,7 +34,8 @@ use sha2::Sha256;
 
 use crate::{
     inventory::CpuMask,
-    record::Definition,
+    record::{Definition, RunInfo},
+    state::RunState,
     test::{
         ComputationSize, CoreByCoreOptions, CoreOrder, CoreRef, InstructionSet, Kind, Options,
         Processor, Test,
@@ -47,6 +48,9 @@ pub const MACHINE_ID: &str = "/etc/machine-id";
 /// The key of the app-specific ID: GST's application ID, the same for every profile.
 const APP_ID: &[u8] = b"com.leinardi.gst";
 
+/// The most of `/etc/machine-id` that is read.
+const MAX_MACHINE_ID: u64 = 64;
+
 /// The digits of the ID's text.
 const HEX: &[u8; 16] = b"0123456789abcdef";
 
@@ -54,8 +58,14 @@ const HEX: &[u8; 16] = b"0123456789abcdef";
 /// when it cannot be read or is not 32 hexadecimal digits. Blocks on file I/O.
 #[must_use]
 pub fn machine_id(path: &Path) -> Option<String> {
-    let text = fs::read_to_string(path).ok()?;
-    let text = text.trim();
+    // The file holds 32 digits and a newline; more is not a machine ID.
+    let mut bytes = Vec::new();
+    File::open(path)
+        .ok()?
+        .take(MAX_MACHINE_ID)
+        .read_to_end(&mut bytes)
+        .ok()?;
+    let text = std::str::from_utf8(&bytes).ok()?.trim();
     if text.len() != 32 || !text.bytes().all(|byte| byte.is_ascii_hexdigit()) {
         return None;
     }
@@ -66,10 +76,11 @@ pub fn machine_id(path: &Path) -> Option<String> {
     Some(app_specific(&raw))
 }
 
-/// The app-specific ID of the machine whose ID is `raw`, by the scheme of systemd's
+/// The app-specific ID of the machine whose ID is `raw`, after the scheme of systemd's
 /// `sd_id128_get_machine_app_specific`: the first 16 bytes of HMAC-SHA256 keyed with the machine
-/// ID over the application's ID, marked as a version 4 UUID, in 32 hexadecimal digits. The machine
-/// ID itself cannot be read back from it, and another application gets another ID.
+/// ID over the text of the application's ID (systemd takes a 128-bit one, so the values differ),
+/// marked as a version 4 UUID, in 32 hexadecimal digits. The machine ID itself cannot be read
+/// back from it, and another application gets another ID.
 #[must_use]
 pub fn app_specific(raw: &[u8; 16]) -> String {
     // A key shorter than SHA-256's block is padded with zeros to it (RFC 2104).
@@ -193,6 +204,78 @@ pub fn applies(record: &Recorded<'_>, here: &Here<'_>) -> Result<Match, Refusal>
         }
     }
     Ok(found)
+}
+
+/// A retest made ready: the test before its cores to skip, the cores it tests, and how the
+/// record was found to be this machine's.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Retest {
+    /// The Core by Core test ([`workload`]), its cores to skip still empty.
+    pub test: Test,
+    /// The affected cores, which the retest tests.
+    pub targets: BTreeSet<CoreRef>,
+    /// How the record was matched.
+    pub matched: Match,
+}
+
+/// The retest of the run whose `run.json` is `info`, replayed to `state`, whose `private.json`
+/// keeps the ID `machine`, on the machine `here`: what the window's button and
+/// `gst run core-by-core --retest` both start from.
+///
+/// # Errors
+///
+/// The [`Refusal`] of [`applies`].
+pub fn prepare(
+    info: &RunInfo,
+    state: &RunState,
+    machine: Option<&str>,
+    here: &Here<'_>,
+) -> Result<Retest, Refusal> {
+    let affected = state.affected_cores();
+    let matched = applies(
+        &Recorded {
+            snapshot: &info.snapshot,
+            machine,
+            affected,
+        },
+        here,
+    )?;
+    Ok(Retest {
+        test: workload(info.definition.as_ref(), state.affected_step()),
+        targets: affected.clone(),
+        matched,
+    })
+}
+
+/// The test of a retest with its cores to skip, computed at the start ([`skip_for`]).
+///
+/// # Errors
+///
+/// As [`skip_for`].
+pub fn with_skip(
+    test: &Test,
+    targets: &BTreeSet<CoreRef>,
+    topology: &Topology,
+    mask: &CpuMask,
+) -> Result<Test, Refusal> {
+    let skip = skip_for(targets, topology, mask)?;
+    let Options::CoreByCore {
+        size,
+        instruction_set,
+        cores,
+    } = test.options()
+    else {
+        return Ok(test.clone());
+    };
+    let options = Options::CoreByCore {
+        size: *size,
+        instruction_set: *instruction_set,
+        cores: CoreByCoreOptions {
+            skip,
+            ..cores.clone()
+        },
+    };
+    Ok(test.with_options(options).unwrap_or_else(|_| test.clone()))
 }
 
 /// What names a processor model: the model name on x86-64, the implementer, part and variant on
