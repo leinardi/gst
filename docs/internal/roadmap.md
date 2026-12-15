@@ -1175,6 +1175,86 @@ Not done:
   development machine.
 - **KDE Plasma:** left out by the maintainer for this milestone.
 
+## M7.5: undervolt testing
+
+Comparable tools (CoreCycler, linux-corecycler, Thread Stepper) do three things for people who tune
+a curve by hand that GST does not; the maintainer decided on 2026-12-14 to add them before
+`1.0.0`:
+
+- Retesting the affected cores from a result, to iterate faster while tuning.
+- A load pattern in Core by Core: the pinned worker is paused and resumed during its turn, so the
+  core keeps switching between idle and boost. The choices are "Steady" (the default), "Load and
+  Idle" (10 s of load, 1 s idle, CoreCycler's default) and "Rapid Load and Idle" (500 ms each).
+- The built-in "Undervolt Check" sequence, which packages them: Core by Core with one thread, one
+  round and Load and Idle, then All Cores, then Processor and Memory.
+
+The pattern ships by argument, not by measurement: spike 1b
+([02](research/spikes/02-cpu-engines-unstable.md)) found no failing core on the development
+machine even at -30, and the maintainer declined to remove margin in the BIOS. The documents call
+it CoreCycler's method, not a proven gain. What was measured: Mlucas passes every radix set under
+SIGSTOP and SIGCONT from 10 s/1 s down to 50/50 ms with no loss of throughput, a user-space timer
+is accurate to under 0.5 ms, the CCD cools by about 20 °C within a second of a pause, and boost is
+back within 20 ms of a resume.
+
+The specification is ui.md: the result page, the verdict card and "Card for an interrupted run"
+(the button "Retest Affected Cores…"), "Group \"Core by Core\"" (the row "Load Pattern"), rules 10,
+13 and 20, and "Group \"Sequences\"" with its table of built-ins; and architecture.md: "The
+supervisor" (the bounds, counted on active time), "Starting and ending processes" (the guard's
+protocol), "The run record", "The sequence file" and "The command line".
+
+The tasks, all **(code)**:
+
+1. **The demo's sequence renamed.** The demo's sample user sequence "Undervolt Check" becomes
+   "Curve Tuning", with the same steps, repetition and failure policy, so the built-in can take
+   the name; its fixture `tests/prepared/undervolt-check.toml` becomes `curve-tuning.toml`.
+   DW, plus `make demo-check` and `make demo-capture` byte-identical on two runs.
+2. **Retest affected cores.** The affected cores of a run (the failed ones, the core of an
+   interruption, the core of the open turn at a cut and at a machine-wide error) gathered by the
+   run's state as events arrive, the same live and replayed; one rule in `engine` for the
+   workload the retest copies and for whether a record belongs to this machine (an app-specific
+   machine ID in the record's private file, never exported, with the processor model and the
+   topology as the fallback for older records); the button on the result page, the verdict card
+   and the interrupted card, which opens the Core by Core setup with the other cores skipped; and
+   `gst run core-by-core --retest <run-id>`. DW, plus the GUI and the command line build the same
+   `Test` from one record, the machine ID is absent from `gst history --json`, the share and the
+   report, and a `make demo-check` step clicks "Retest Affected Cores…" and finds the setup page
+   with its skip subtitle.
+3. **The load pattern in the engine.** `LoadPattern` in Core by Core's options, one schedule per
+   turn shared by every guard of the turn, the guard pausing and resuming its engine and
+   confirming each switch (a failed switch ends the worker as `GuardFailed`, after what the engine
+   itself reported), the supervisor's watchdogs on an active clock, the confirmed pauses of each
+   core in the record, the evidence, the trial and the sequence file. DW, plus
+   `make harness-check`, `make campaign-prove` and `make campaign`.
+4. **The load pattern in the app and the command line.** The row "Load Pattern" on the setup page,
+   the pattern among a result's parameters, in the report and in a step's summary, and
+   `--load-pattern`. DW, plus the demo's shots of the row and of a result with the pattern.
+5. **The built-in "Undervolt Check", then the documents and the result.** The third built-in in
+   the chooser, the sequence list, the tray and `gst run`; ui.md and architecture.md made true;
+   the result below, dated, after the checks by hand. DW, plus the built-in in the tests of the
+   Test view's model, the tray, the sequence model and the engine's plan, and the demo's shots of
+   the chooser, the sequence list and the tray menu.
+
+Every task also runs `make demo-check`, and `make demo-capture` twice with byte-identical shots.
+
+**Done when**, in the installed Devel Flatpak on the development machine:
+
+- a Core by Core run with "Load and Idle" passes every core, and its result lists the pattern and
+  the confirmed pauses of each core, while the CCD temperature saw-tooths in the Sensors view;
+- "Rapid Load and Idle" on one core passes too, and Stop during a pause ends the run within the
+  grace;
+- "Undervolt Check" runs its three steps end to end;
+- after `flatpak kill` during its Core by Core step, the interrupted card offers "Retest Affected
+  Cores…", which opens Core by Core with every other core skipped, and
+  `gst run core-by-core --retest <id>` starts the same selection;
+- `gst history --json <id>` of that run does not contain the machine ID.
+
+**By hand**:
+
+- One Load and Idle turn watched while `scaling_cur_freq` and Tccd are sampled, to confirm that
+  the pattern in the product matches the spike's.
+- The slip of the real guard at the phase boundaries, measured with
+  `spikes/cpu-engine-validation`, its distribution written into the result.
+
 ## M8: `1.0.0`
 
 - The documentation site and the pages for users, the command line included.
