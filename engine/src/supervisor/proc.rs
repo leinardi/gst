@@ -30,6 +30,7 @@ use crate::driver::ramtest;
 use crate::driver::stream::{Reader, Tail};
 use crate::plan::{FftLength, Memory, Span};
 use crate::process::{Control, Ending, Flow, Guarded, Launch, Report, Status};
+use crate::schedule::Schedule;
 use crate::test::Pattern;
 
 use super::Bounds;
@@ -74,6 +75,30 @@ pub enum Role {
     },
 }
 
+/// The load pattern of a Core by Core turn: its schedule, and its epoch on both clocks, the
+/// machine's monotonic one the guards read and the run's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TurnPattern {
+    /// The schedule.
+    pub schedule: Schedule,
+    /// The epoch on `CLOCK_MONOTONIC` ([`crate::schedule::now`]).
+    pub monotonic: Duration,
+    /// The epoch on the run's clock.
+    pub clock: Duration,
+}
+
+impl TurnPattern {
+    /// The active clock of a process spawned at `spawned` (both on the run's clock): `now` less
+    /// the scheduled idle since its spawn, each idle window counted once. Silence, the
+    /// nothing-verified bound and the slice are differences on it, so a pause adds nothing to the
+    /// time a worker is allowed.
+    #[must_use]
+    pub fn active(&self, spawned: Duration, now: Duration) -> Duration {
+        let since = |time: Duration| time.saturating_sub(self.clock);
+        now.saturating_sub(self.schedule.idle_between(since(spawned), since(now)))
+    }
+}
+
 /// What the driver reads.
 enum Parse {
     Mlucas(Reader<mlucas::Parser>),
@@ -114,6 +139,8 @@ pub struct Proc {
     tests: Vec<Pattern>,
     /// Where its raw evidence goes, in the trial mode.
     evidence: Option<Sender<Evidence>>,
+    /// The load pattern it runs under.
+    pattern: Option<TurnPattern>,
 }
 
 /// Raises this process's limit of open files to its hard limit: a run of hundreds of engines
@@ -178,16 +205,33 @@ impl Proc {
             rounds: Rounds::default(),
             tests: Vec::new(),
             evidence: None,
+            pattern: None,
         })
     }
 
-    /// Mlucas on its CPU at its length, reporting on a FIFO in its directory.
+    /// The time on its active clock ([`TurnPattern::active`]); the run's clock without a pattern.
+    fn active(&self, now: Duration) -> Duration {
+        self.pattern
+            .map_or(now, |pattern| pattern.active(self.spawned, now))
+    }
+
+    /// The idle windows its guard read the engine stopped in, once it has ended.
+    pub fn windows(&self) -> Option<(u64, u64)> {
+        match self.ending {
+            Some(Ending::Outcome(outcome)) => outcome.windows,
+            Some(Ending::NotStarted(_) | Ending::GuardFailed) | None => None,
+        }
+    }
+
+    /// Mlucas on its CPU at its length, reporting on a FIFO in its directory, under the turn's
+    /// load pattern if it has one.
     pub fn mlucas(
         guard: &Path,
         lock: &Path,
         directory: &Path,
         program: &Path,
         role: Role,
+        pattern: Option<TurnPattern>,
         now: Duration,
     ) -> io::Result<Self> {
         let Role::Mlucas { cpu, length, .. } = role else {
@@ -208,16 +252,20 @@ impl Proc {
             "-report".into(),
             report.path().as_os_str().to_owned(),
         ];
-        let guarded = Launch::new(guard, lock, directory, program)
-            .args(arguments)
-            .spawn()?;
-        Self::new(
+        let mut launch = Launch::new(guard, lock, directory, program).args(arguments);
+        if let Some(pattern) = pattern {
+            launch = launch.load_idle(pattern.schedule, pattern.monotonic);
+        }
+        let guarded = launch.spawn()?;
+        let mut proc = Self::new(
             role,
             guarded,
             Some(report),
             Parse::Mlucas(Reader::new(mlucas::Parser)),
             now,
-        )
+        )?;
+        proc.pattern = pattern;
+        Ok(proc)
     }
 
     /// OpenDCDiag on `cpus` for `time`, its YAML log on standard output.
@@ -391,8 +439,8 @@ impl Proc {
         for status in self.guarded.read()? {
             if let Status::Ready(pid) = status {
                 self.ready = true;
-                self.last_valid = now;
-                self.last_verified = now;
+                self.last_valid = self.active(now);
+                self.last_verified = self.active(now);
                 let fft_kilo = match self.role {
                     Role::Mlucas { length, .. } => Some(length.kilo),
                     Role::Diagnostic { .. } | Role::Memory { .. } => None,
@@ -507,7 +555,7 @@ impl Proc {
 
     /// One valid event of the driver: it feeds the watchdog, and may be verified work or an error.
     fn take(&mut self, event: Parsed, now: Duration, events: &mut Vec<EventKind>) {
-        self.last_valid = now;
+        self.last_valid = self.active(now);
         let unit = self.unit();
         let error = |kind, detail| {
             EventKind::Error(RunError {
@@ -523,7 +571,7 @@ impl Proc {
             Parsed::Mlucas(event) => {
                 if event.is_verified() {
                     self.verified += 1;
-                    self.last_verified = now;
+                    self.last_verified = self.active(now);
                     events.push(EventKind::Verified { unit });
                 }
                 if let mlucas::Event::RadixSet {
@@ -704,28 +752,36 @@ impl Proc {
     }
 
     /// The clock: the startup bound, the watchdog and deadlines, the rotation, the scheduled end,
-    /// the worker's stop bound.
+    /// the worker's stop bound. Under a load pattern the silence, the nothing-verified bound and
+    /// the slice are on the active clock, and the startup bound grows by one idle window (the
+    /// guard waits for a load window to start its engine). Once a stop was asked the watchdog no
+    /// longer makes it a hang: the stop's own bound ends it.
     pub fn watch(&mut self, now: Duration, scheduled_end: bool, bounds: &Bounds) {
         if self.ending.is_some() {
             return;
         }
-        if !self.ready && now.saturating_sub(self.spawned) >= bounds.startup {
+        let startup = self.pattern.map_or(bounds.startup, |pattern| {
+            bounds.startup.saturating_add(pattern.schedule.idle())
+        });
+        if !self.ready && now.saturating_sub(self.spawned) >= startup {
             match self.guarded.abort() {
                 Ok(ending) => self.ended(ending, now),
                 Err(error) => tracing::warn!(%error, "a guard could not be ended"),
             }
             return;
         }
-        let silent = now.saturating_sub(self.last_valid);
+        let active = self.active(now);
+        let silent = active.saturating_sub(self.last_valid);
+        let stopping = matches!(self.asked, Some((Asked::Stop, _)));
         match self.role {
             Role::Mlucas {
                 slice, watchdog, ..
             } => {
-                if self.ready && silent > watchdog {
+                if self.ready && !stopping && silent > watchdog {
                     self.watchdog(now);
                 } else if self.ready
                     && self.asked.is_none()
-                    && now.saturating_sub(self.last_verified) > watchdog
+                    && active.saturating_sub(self.last_verified) > watchdog
                 {
                     // It answers but verifies nothing: ended, never left to run on unbounded.
                     self.asked = Some((Asked::Unverified, now));
@@ -733,12 +789,12 @@ impl Proc {
                     self.kill();
                 } else if self.verified > 0 && scheduled_end {
                     self.ask(Asked::Scheduled, now, bounds);
-                } else if self.verified > 0 && now.saturating_sub(self.spawned) >= slice {
+                } else if self.verified > 0 && active.saturating_sub(self.spawned) >= slice {
                     self.ask(Asked::Rotation, now, bounds);
                 }
             }
             Role::Diagnostic { deadline, per_test } => {
-                if self.ready && (now >= deadline || silent > per_test) {
+                if self.ready && !stopping && (now >= deadline || silent > per_test) {
                     self.watchdog(now);
                 }
             }
@@ -747,7 +803,7 @@ impl Proc {
                     && now.saturating_sub(at) > bounds.worker_stop
                 {
                     self.kill();
-                } else if self.ready && silent > silence {
+                } else if self.ready && !stopping && silent > silence {
                     self.watchdog(now);
                 }
             }
@@ -815,5 +871,37 @@ const fn pattern_name(pattern: Pattern) -> &'static str {
         Pattern::MovingInversions => "moving-inversions",
         Pattern::WalkingBits => "walking-bits",
         Pattern::Hold => "hold",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const fn ms(millis: u64) -> Duration {
+        Duration::from_millis(millis)
+    }
+
+    #[test]
+    fn each_pause_counts_once_on_the_active_clock() {
+        // Load from 1 s to 1.6 s on the run's clock, idle to 2 s, load to 2.6 s...
+        let pattern = TurnPattern {
+            schedule: Schedule::new(ms(600), ms(400)).expect("a schedule"),
+            monotonic: Duration::ZERO,
+            clock: ms(1_000),
+        };
+        let spawned = ms(1_000);
+        let active = |now| pattern.active(spawned, ms(now));
+        assert_eq!(active(1_500), ms(1_500));
+        assert_eq!(active(1_800), ms(1_600));
+        assert_eq!(active(2_000), ms(1_600));
+        // A report 550 ms before, across the pause: 150 ms of silence.
+        assert_eq!(active(2_100).saturating_sub(active(1_550)), ms(150));
+        // A report 100 ms after the pause adds nothing to the silence allowed after it: 150 ms
+        // later is 150 ms of silence, as without a pattern.
+        assert_eq!(active(2_250).saturating_sub(active(2_100)), ms(150));
+        // A process spawned later counts only the pauses since its spawn.
+        let later = pattern.active(ms(2_100), ms(3_100));
+        assert_eq!(later, ms(2_700));
     }
 }

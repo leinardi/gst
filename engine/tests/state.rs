@@ -386,6 +386,7 @@ fn turn(round: u64, core: u32, started: bool, completed: bool) -> EventKind {
             core: core_ref,
             cpus: vec![core],
             completed,
+            load: None,
         }
     }
 }

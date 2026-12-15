@@ -24,7 +24,18 @@ use machine::sampler::Sample;
 
 use crate::cooling::Settled;
 use crate::driver::ramtest::MemoryError;
-use crate::test::{CoreRef, Pattern};
+use crate::test::{CoreRef, LoadPattern, Pattern};
+
+/// What a turn under a load pattern did: the pattern, and how many idle windows of the schedule
+/// every thread of the core was confirmed paused in (docs/architecture.md, "Load pattern"). It
+/// counts windows, never a time: inside a window the timing is best effort.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct LoadIdle {
+    /// The pattern.
+    pub pattern: LoadPattern,
+    /// The idle windows in which every thread of the core was confirmed paused.
+    pub pauses: u64,
+}
 
 /// One thing that happened in a run.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -80,6 +91,10 @@ pub enum EventKind {
         /// Whether it ran its whole time (or to the run's scheduled end), not cut by a stop or
         /// an abort.
         completed: bool,
+        /// Under a load pattern, the pattern and the pauses of the core: none under "Steady" (and
+        /// in a record from before the pattern).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        load: Option<LoadIdle>,
     },
     /// The memory worker is taking its memory.
     MemoryPreparing {

@@ -427,6 +427,7 @@ fn turn_ended(core: u32) -> EventKind {
         core: CoreRef { package: 0, core },
         cpus: vec![core],
         completed: true,
+        load: None,
     }
 }
 

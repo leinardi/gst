@@ -584,6 +584,7 @@ fn turns(
                     core: turn.core,
                     cpus: turn.cpus.clone(),
                     completed: true,
+                    load: None,
                 },
             );
             for cpu in &turn.cpus {

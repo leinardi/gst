@@ -1011,6 +1011,7 @@ fn an_interrupted_record_replays_to_the_cores_its_live_run_had() {
                 core: core(0),
                 cpus: vec![0],
                 completed: true,
+                load: None,
             },
         ),
         event(
@@ -1078,6 +1079,7 @@ fn a_cut_or_an_error_of_the_machine_replays_to_the_cores_its_live_run_had() {
         core: core(core_number),
         cpus: vec![core_number],
         completed: false,
+        load: None,
     };
     let kernel = EventKind::Error(RunError {
         kind: ErrorKind::ReportedByKernel,
@@ -1139,4 +1141,53 @@ fn a_cut_or_an_error_of_the_machine_replays_to_the_cores_its_live_run_had() {
             "{cut:?}"
         );
     }
+}
+
+#[test]
+fn a_record_replays_the_pauses_its_live_run_had() {
+    let runs = tempfile::tempdir().must();
+    let info = core_by_core_info();
+    let mut recorder = Recorder::create(runs.path(), &info, &private()).must();
+    let mut live = engine::state::RunState::new(info.setup.clone());
+    let core = |core| engine::test::CoreRef { package: 0, core };
+    let mut events = vec![event(0, EventKind::Started)];
+    for (second, number, pauses) in [(1, 0, 4), (3, 1, 0)] {
+        events.push(event(
+            second,
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(number),
+                cpus: vec![number],
+            },
+        ));
+        events.push(event(
+            second + 1,
+            EventKind::TurnEnded {
+                round: 0,
+                core: core(number),
+                cpus: vec![number],
+                completed: true,
+                load: Some(engine::supervisor::LoadIdle {
+                    pattern: engine::test::LoadPattern::RapidLoadAndIdle,
+                    pauses,
+                }),
+            },
+        ));
+    }
+    events.push(event(5, EventKind::Finished));
+    for recorded in &events {
+        recorder.record(recorded);
+        live.apply(recorded);
+    }
+    let directory = recorder.directory().to_path_buf();
+    recorder.finish(record::SAVE_BOUND).saved.must();
+    settle(&directory);
+    let loaded = record::load(&directory).must();
+    let (pattern, pauses) = loaded.state.pauses().must();
+    assert_eq!(pattern, engine::test::LoadPattern::RapidLoadAndIdle);
+    assert_eq!(
+        pauses,
+        &std::collections::BTreeMap::from([(core(0), 4), (core(1), 0)])
+    );
+    assert_eq!(live.pauses(), loaded.state.pauses());
 }

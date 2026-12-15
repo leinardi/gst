@@ -799,6 +799,13 @@ const fn core(core: u32) -> engine::test::CoreRef {
 
 #[test]
 fn the_reducer_keeps_a_band_for_each_turn_and_round_and_the_throttling() {
+    let turn_ended = |number| EventKind::TurnEnded {
+        round: 0,
+        core: core(number),
+        cpus: vec![number],
+        completed: true,
+        load: None,
+    };
     // Core by Core: a band for each turn, the last open while it runs; throttling from its start.
     let mut reducer = reduce::Reducer::new(setup(), None);
     for event in [
@@ -811,15 +818,7 @@ fn the_reducer_keeps_a_band_for_each_turn_and_round_and_the_throttling() {
                 cpus: vec![0],
             },
         ),
-        event(
-            secs(5),
-            EventKind::TurnEnded {
-                round: 0,
-                core: core(0),
-                cpus: vec![0],
-                completed: true,
-            },
-        ),
+        event(secs(5), turn_ended(0)),
         event(
             secs(5),
             EventKind::TurnStarted {

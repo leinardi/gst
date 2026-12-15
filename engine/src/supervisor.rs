@@ -26,7 +26,7 @@ mod proc;
 mod rounds;
 mod throttle;
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io;
 use std::os::fd::BorrowedFd;
 use std::path::PathBuf;
@@ -45,14 +45,15 @@ use crate::lock::ActiveRun;
 use crate::plan::{Memory, Mlucas, Plan, Span, Turn, Work};
 use crate::process::Control;
 use crate::safety::{Action, Safety, Watch};
+use crate::test::LoadPattern;
 
 pub use event::{
-    Abort, CpuSelfTests, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop,
-    StopReason, Unit, UnitResult,
+    Abort, CpuSelfTests, ErrorDetail, ErrorKind, EventKind, LoadIdle, RunError, RunEvent,
+    SafetyStop, StopReason, Unit, UnitResult,
 };
 use evidence::Evidence;
 use judge::{Asked, End};
-use proc::{Proc, Role};
+use proc::{Proc, Role, TurnPattern};
 
 /// How long one wait lasts at most before the clock and the commands are read again.
 const SLICE: Duration = Duration::from_millis(50);
@@ -265,6 +266,12 @@ struct Turns {
     /// The end of the running turn.
     turn_end: Option<Duration>,
     time_on_each_core: Duration,
+    /// "Load Pattern".
+    load: LoadPattern,
+    /// The running turn's schedule and epoch, under a load pattern.
+    pattern: Option<TurnPattern>,
+    /// The running turn's idle windows in which each CPU's engines were confirmed stopped.
+    paused: BTreeMap<u32, BTreeSet<u64>>,
 }
 
 /// The run's thread.
@@ -393,6 +400,7 @@ impl Runner {
             Work::CoreByCore {
                 turns,
                 time_on_each_core,
+                load,
                 ..
             } => {
                 let rounds = match self.settings.plan.span {
@@ -406,6 +414,9 @@ impl Runner {
                     next: 0,
                     turn_end: None,
                     time_on_each_core,
+                    load,
+                    pattern: None,
+                    paused: BTreeMap::new(),
                 });
                 drop(turns);
                 self.next_turn();
@@ -448,6 +459,13 @@ impl Runner {
         };
         turns.next += 1;
         turns.turn_end = Some(now.saturating_add(turns.time_on_each_core));
+        // One epoch for the turn: every engine of it, restarts included, follows one schedule.
+        turns.pattern = turns.load.schedule().map(|schedule| TurnPattern {
+            schedule,
+            monotonic: crate::schedule::now(),
+            clock: now,
+        });
+        turns.paused.clear();
         let round = turns.round;
         self.emit(EventKind::TurnStarted {
             round,
@@ -472,11 +490,18 @@ impl Runner {
             Phase::Ending => true,
             Phase::Stopping => false,
         };
+        let load = self.turns.as_ref().and_then(|turns| {
+            turns.pattern.map(|_| LoadIdle {
+                pattern: turns.load,
+                pauses: pauses(&turns.paused, &turn.cpus),
+            })
+        });
         self.emit(EventKind::TurnEnded {
             round,
             core: turn.core,
             cpus: turn.cpus,
             completed,
+            load,
         });
     }
 
@@ -522,6 +547,7 @@ impl Runner {
             slice: mlucas.slice,
             watchdog,
         };
+        let pattern = self.turns.as_ref().and_then(|turns| turns.pattern);
         let started = self
             .workdir(&format!("mlucas-{cpu}"))
             .and_then(|directory| {
@@ -531,6 +557,7 @@ impl Runner {
                     &directory,
                     &mlucas.program,
                     role,
+                    pattern,
                     self.clock.now(),
                 )
             });
@@ -787,6 +814,11 @@ impl Runner {
     /// Judges an ended engine, reports it, and starts what follows it.
     fn finish(&mut self, proc: &Proc) {
         let unit = proc.unit();
+        if let (Role::Mlucas { cpu, .. }, Some((first, last)), Some(turns)) =
+            (proc.role(), proc.windows(), self.turns.as_mut())
+        {
+            turns.paused.entry(cpu).or_default().extend(first..=last);
+        }
         let (judgement, output) = proc.judge();
         if let Some((kind, detail)) = judgement.error.clone() {
             self.emit(EventKind::Error(RunError {
@@ -912,9 +944,57 @@ impl Runner {
     }
 }
 
+/// The pauses of a core: the idle windows every one of its CPUs was confirmed stopped in, so two
+/// threads that paused in different windows share no pause.
+fn pauses(paused: &BTreeMap<u32, BTreeSet<u64>>, cpus: &[u32]) -> u64 {
+    let Some((first, rest)) = cpus.split_first() else {
+        return 0;
+    };
+    let Some(windows) = paused.get(first) else {
+        return 0;
+    };
+    let shared = windows
+        .iter()
+        .filter(|window| {
+            rest.iter()
+                .all(|cpu| paused.get(cpu).is_some_and(|other| other.contains(window)))
+        })
+        .count();
+    u64::try_from(shared).unwrap_or(u64::MAX)
+}
+
 /// Ends a guard: a request on its control channel.
 fn control(guarded: &mut crate::process::Guarded, control: Control) {
     if let Err(error) = guarded.send(control) {
         tracing::warn!(%error, "a guard did not take a request");
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_core_pauses_only_in_the_windows_every_thread_paused_in() {
+        let paused = |entries: &[(u32, &[u64])]| -> BTreeMap<u32, BTreeSet<u64>> {
+            entries
+                .iter()
+                .map(|(cpu, windows)| (*cpu, windows.iter().copied().collect()))
+                .collect()
+        };
+        // Thread A confirmed only in window 1, thread B only in window 2: no pause of the core.
+        assert_eq!(pauses(&paused(&[(0, &[1]), (16, &[2])]), &[0, 16]), 0);
+        // A thread with no confirmed window leaves the core with none.
+        assert_eq!(pauses(&paused(&[(0, &[1, 2])]), &[0, 16]), 0);
+        // Shared windows count once each.
+        assert_eq!(
+            pauses(&paused(&[(0, &[0, 1, 2, 3]), (16, &[1, 2, 5])]), &[0, 16]),
+            2
+        );
+        // One thread: every window it paused in, a restart's included (the union of the ranges).
+        let mut restarted = paused(&[(3, &[0, 1, 2])]);
+        restarted.entry(3).or_default().extend(4..=6);
+        assert_eq!(pauses(&restarted, &[3]), 6);
+        assert_eq!(pauses(&BTreeMap::new(), &[]), 0);
     }
 }

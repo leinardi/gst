@@ -133,3 +133,29 @@ fn options_from_before_the_load_pattern_read_as_steady_and_steady_is_not_written
         patterned
     );
 }
+
+#[test]
+fn a_turn_s_pauses_round_trip_and_a_turn_from_before_has_none() {
+    use engine::supervisor::{EventKind, LoadIdle};
+    let turn = EventKind::TurnEnded {
+        round: 0,
+        core: engine::test::CoreRef {
+            package: 0,
+            core: 3,
+        },
+        cpus: vec![3],
+        completed: true,
+        load: Some(LoadIdle {
+            pattern: LoadPattern::LoadAndIdle,
+            pauses: 17,
+        }),
+    };
+    let text = serde_json::to_string(&turn).unwrap();
+    assert_eq!(serde_json::from_str::<EventKind>(&text).unwrap(), turn);
+    let old =
+        r#"{"turn_ended":{"round":0,"core":{"package":0,"core":3},"cpus":[3],"completed":true}}"#;
+    let EventKind::TurnEnded { load, .. } = serde_json::from_str(old).unwrap() else {
+        panic!("{old}");
+    };
+    assert_eq!(load, None);
+}

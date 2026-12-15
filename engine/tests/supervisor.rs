@@ -129,12 +129,32 @@ impl Bench {
         clock: Arc<dyn Clock>,
         during: impl FnOnce(&Handle),
     ) -> Vec<RunEvent> {
+        self.run_with(self.settings(plan, first_error), clock, during)
+    }
+
+    /// Runs with `settings` to the end, `during` acting on the run meanwhile; every event.
+    fn run_with(
+        &self,
+        settings: Settings,
+        clock: Arc<dyn Clock>,
+        during: impl FnOnce(&Handle),
+    ) -> Vec<RunEvent> {
         let lock =
             ActiveRun::acquire(&self.runtime()).unwrap_or_else(|error| panic!("lock: {error}"));
-        let handle = supervisor::start(self.settings(plan, first_error), lock, clock, None)
+        let handle = supervisor::start(settings, lock, clock, None)
             .unwrap_or_else(|error| panic!("start: {error}"));
         during(&handle);
         collect(handle)
+    }
+
+    /// A guard that misbehaves as the test-only `flags` say: a script that adds them.
+    fn guard_with(&self, name: &str, flags: &str) -> PathBuf {
+        let path = self.directory.path().join("bin").join(name);
+        fs::write(&path, format!("#!/bin/sh\nexec '{GUARD}' {flags} \"$@\"\n"))
+            .unwrap_or_else(|error| panic!("guard: {error}"));
+        fs::set_permissions(&path, fs::Permissions::from_mode(0o755))
+            .unwrap_or_else(|error| panic!("guard: {error}"));
+        path
     }
 }
 
@@ -1832,4 +1852,213 @@ fn a_switch_to_battery_stops_the_run_or_is_an_event() {
             assert_eq!(verdict, Some(Verdict::Stopped));
         }
     }
+}
+
+// The load pattern (docs/architecture.md, "Load pattern").
+
+/// One Core by Core turn on CPU 0 under `load`, `dwell` long, with `script`.
+fn one_turn(bench: &Bench, script: &str, load: LoadPattern, dwell: Duration) -> Plan {
+    Plan {
+        kind: Kind::CoreByCore,
+        span: Span::Rounds(1),
+        work: Work::CoreByCore {
+            mlucas: mlucas(bench.fake("mlucas", script)),
+            turns: vec![Turn {
+                core: CoreRef {
+                    package: 0,
+                    core: 0,
+                },
+                cpus: vec![0],
+            }],
+            order: CoreOrder::InSequence,
+            ranks: None,
+            time_on_each_core: dwell,
+            load,
+        },
+    }
+}
+
+/// A watchdog of `watchdog` for every Mlucas size.
+fn watched(watchdog: Duration) -> supervisor::Bounds {
+    supervisor::Bounds {
+        mlucas: [watchdog; 3],
+        ..BOUNDS
+    }
+}
+
+fn turn_load(events: &[RunEvent]) -> Vec<Option<engine::supervisor::LoadIdle>> {
+    events
+        .iter()
+        .filter_map(|event| match &event.kind {
+            EventKind::TurnEnded { load, .. } => Some(*load),
+            _ => None,
+        })
+        .collect()
+}
+
+fn aborts(events: &[RunEvent]) -> Vec<engine::supervisor::Abort> {
+    events
+        .iter()
+        .filter_map(|event| match event.kind {
+            EventKind::Aborted(abort) => Some(abort),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_healthy_pause_longer_than_the_watchdog_is_no_hang_and_counts_as_pauses() {
+    let bench = Bench::new();
+    // 500 ms idle windows against a 300 ms watchdog: only the active clock keeps them apart.
+    let plan = one_turn(
+        &bench,
+        "run",
+        LoadPattern::RapidLoadAndIdle,
+        Duration::from_millis(2_300),
+    );
+    let layout = Layout::of(&plan, BTreeSet::new());
+    let settings = supervisor::Settings {
+        bounds: watched(Duration::from_millis(300)),
+        ..bench.settings(plan, FirstError::GoOn)
+    };
+    let events = bench.run_with(settings, clock(), |_| {});
+    assert!(errors(&events).is_empty(), "{events:#?}");
+    assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Passed));
+    let load = turn_load(&events);
+    let Some(Some(load)) = load.first().copied() else {
+        panic!("{load:?}");
+    };
+    assert_eq!(load.pattern, LoadPattern::RapidLoadAndIdle);
+    assert!(load.pauses >= 2, "{load:?}");
+    // What the window shows, live and replayed alike, is what the turn reported.
+    let mut state = RunState::new(Setup {
+        steps: vec![StepSetup {
+            kind: Kind::CoreByCore,
+            layout: Some(layout),
+        }],
+        on_failure: OnFailure::Stop,
+        cpus: vec![0],
+        cores: BTreeMap::new(),
+    });
+    for event in &events {
+        state.apply(event);
+    }
+    let core = CoreRef {
+        package: 0,
+        core: 0,
+    };
+    let (pattern, pauses) = state.pauses().unwrap();
+    assert_eq!(pattern, LoadPattern::RapidLoadAndIdle);
+    assert_eq!(pauses.get(&core), Some(&load.pauses));
+}
+
+#[test]
+fn switch_lines_withheld_change_no_verdict_and_no_pause() {
+    let bench = Bench::new();
+    let plan = one_turn(
+        &bench,
+        "run",
+        LoadPattern::RapidLoadAndIdle,
+        Duration::from_millis(2_300),
+    );
+    let settings = supervisor::Settings {
+        guard: bench.guard_with("quiet-guard", "--test-withhold-switch-lines"),
+        bounds: watched(Duration::from_millis(300)),
+        ..bench.settings(plan, FirstError::GoOn)
+    };
+    let events = bench.run_with(settings, clock(), |_| {});
+    assert!(errors(&events).is_empty(), "{events:#?}");
+    assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Passed));
+    let load = turn_load(&events);
+    assert!(
+        matches!(load.as_slice(), [Some(load)] if load.pauses >= 2),
+        "{load:?}"
+    );
+}
+
+#[test]
+fn a_resume_missed_before_the_scheduled_end_aborts_the_turn_and_never_passes() {
+    let bench = Bench::new();
+    let marker = bench.directory.path().join("skipped");
+    // Load from 0 to 500 ms, idle to 1 s, load to 1.5 s: the CONT at 1 s is skipped, and the turn
+    // ends at 1.25 s, in the middle of the load window, with that resume still unconfirmed. The
+    // watchdog of 60 s cannot fire first.
+    let plan = one_turn(
+        &bench,
+        "run",
+        LoadPattern::RapidLoadAndIdle,
+        Duration::from_millis(1_250),
+    );
+    let settings = supervisor::Settings {
+        guard: bench.guard_with(
+            "unresuming-guard",
+            &format!("--test-skip-resume '{}'", marker.display()),
+        ),
+        bounds: watched(Duration::from_secs(60)),
+        ..bench.settings(plan, FirstError::GoOn)
+    };
+    let events = bench.run_with(settings, clock(), |_| {});
+    assert!(marker.exists(), "the resume was never skipped");
+    assert_eq!(
+        aborts(&events),
+        [engine::supervisor::Abort::GuardFailed],
+        "{events:#?}"
+    );
+    assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Aborted));
+    assert!(
+        !events.iter().any(|event| matches!(
+            event.kind,
+            EventKind::Ended {
+                result: UnitResult::Passed,
+                ..
+            }
+        )),
+        "{events:#?}"
+    );
+}
+
+#[test]
+fn a_stop_is_never_made_a_hang_but_a_scheduled_end_still_is() {
+    // The engine verifies for 300 ms, then goes silent and ignores SIGTERM; the watchdog is
+    // 600 ms, the grace 1 s.
+    let bounds = supervisor::Bounds {
+        grace: Duration::from_secs(1),
+        ..watched(Duration::from_millis(600))
+    };
+    // A stop at 500 ms: the watchdog would fire at 900 ms, during the stop's grace.
+    let bench = Bench::new();
+    let plan = all_cores(
+        bench.fake("mlucas", "verify-then-hang"),
+        vec![0],
+        Span::UntilStopped,
+    );
+    let settings = supervisor::Settings {
+        bounds,
+        ..bench.settings(plan, FirstError::GoOn)
+    };
+    let events = bench.run_with(settings, clock(), |handle| {
+        thread::sleep(Duration::from_millis(500));
+        assert!(handle.send(Command::Stop(StopReason::User)));
+    });
+    assert!(errors(&events).is_empty(), "{events:#?}");
+    assert_eq!(
+        result(&events, Unit::Cpu(0)),
+        Some(UnitResult::NoErrorsBeforeStop)
+    );
+    // The same engine at the scheduled end of 500 ms: the watchdog still finds it hung.
+    let bench = Bench::new();
+    let plan = all_cores(
+        bench.fake("mlucas", "verify-then-hang"),
+        vec![0],
+        Span::Time(Duration::from_millis(500)),
+    );
+    let settings = supervisor::Settings {
+        bounds,
+        ..bench.settings(plan, FirstError::GoOn)
+    };
+    let events = bench.run_with(settings, clock(), |_| {});
+    assert_eq!(
+        errors(&events).first(),
+        Some(&(ErrorKind::Hang, ErrorDetail::None))
+    );
 }

@@ -505,6 +505,7 @@ impl Out<'_> {
                     core: turn.core,
                     cpus: turn.cpus.clone(),
                     completed: false,
+                    load: None,
                 },
             );
             for cpu in turn.cpus {

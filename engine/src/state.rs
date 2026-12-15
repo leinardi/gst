@@ -29,10 +29,10 @@ use crate::{
     plan::{Plan, Span, Turn, Work},
     sequence::OnFailure,
     supervisor::{
-        Abort, CpuSelfTests, ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop,
-        StopReason, Unit, UnitResult,
+        Abort, CpuSelfTests, ErrorDetail, ErrorKind, EventKind, LoadIdle, RunError, RunEvent,
+        SafetyStop, StopReason, Unit, UnitResult,
     },
-    test::{CoreRef, Kind, Pattern},
+    test::{CoreRef, Kind, LoadPattern, Pattern},
 };
 
 /// How many errors are kept with their details; past it they are only counted.
@@ -445,6 +445,8 @@ struct Track {
     self_tests: BTreeMap<u32, SelfTests>,
     /// When it started, into the run.
     started: Option<Duration>,
+    /// Under a load pattern, the pattern and the pauses of each core, summed over its turns.
+    pauses: Option<(LoadPattern, BTreeMap<CoreRef, u64>)>,
 }
 
 impl Track {
@@ -464,6 +466,7 @@ impl Track {
             rounds_finished: 0,
             self_tests: BTreeMap::new(),
             started: None,
+            pauses: None,
         }
     }
 }
@@ -712,6 +715,17 @@ impl RunState {
             .unwrap_or_default()
     }
 
+    /// Under a load pattern, in the step that runs or last ran, the pattern and the pauses of each
+    /// core that ended a turn: the idle windows in which every thread of the core was confirmed
+    /// paused, summed over its turns. `None` under "Steady".
+    #[must_use]
+    pub fn pauses(&self) -> Option<(LoadPattern, &BTreeMap<CoreRef, u64>)> {
+        self.track()?
+            .pauses
+            .as_ref()
+            .map(|(pattern, pauses)| (*pattern, pauses))
+    }
+
     /// The Core by Core turn that runs, and how far into it.
     #[must_use]
     pub fn turn(&self) -> Option<TurnPlace> {
@@ -871,7 +885,8 @@ impl RunState {
                 core,
                 cpus,
                 completed,
-            } => self.on_turn_ended(*round, *core, cpus, *completed, at),
+                load,
+            } => self.on_turn_ended(*round, *core, cpus, (*completed, *load), at),
             EventKind::MemoryPreparing {
                 bytes,
                 target_bytes,
@@ -1095,12 +1110,19 @@ impl RunState {
         round: u64,
         core: CoreRef,
         cpus: &[u32],
-        completed: bool,
+        (completed, load): (bool, Option<LoadIdle>),
         at: Duration,
     ) {
         let Some(track) = self.track_mut() else {
             return;
         };
+        if let Some(load) = load {
+            let (_, cores) = track
+                .pauses
+                .get_or_insert_with(|| (load.pattern, BTreeMap::new()));
+            let count = cores.entry(core).or_default();
+            *count = count.saturating_add(load.pauses);
+        }
         let failed = track.open_turn.take().is_some_and(|turn| turn.failed)
             || cpus.iter().any(|cpu| track.failed.contains(cpu));
         if completed && !failed {

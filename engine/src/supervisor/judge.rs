@@ -91,10 +91,15 @@ fn outcome(ending: Ending) -> Result<Outcome, Judgement> {
     }
 }
 
-/// A process the supervisor ended: by the watchdog a hang, otherwise what the reason allows.
+/// A process that did not end by itself: under a load pattern a failed switch, whatever its work
+/// or the reason it was ended; by the watchdog a hang; otherwise what the reason allows. `None` for
+/// a process that ended by itself, whose own exit is its evidence, a failed switch or not.
 fn asked(asked: Option<Asked>, outcome: Outcome, verified: bool) -> Option<Judgement> {
     if matches!(outcome.cause, Cause::Engine) {
         return None;
+    }
+    if outcome.switch_failed {
+        return Some(Judgement::end(End::Aborted(Abort::GuardFailed)));
     }
     Some(match (asked, outcome.cause) {
         (Some(Asked::Watchdog), _) => Judgement::error(ErrorKind::Hang, ErrorDetail::None),
@@ -238,6 +243,64 @@ mod tests {
     }
 
     const TERM: Exit = Exit::Signal(15);
+
+    fn switch_failed(exit: Exit, cause: Cause) -> Ending {
+        Ending::Outcome(Outcome {
+            switch_failed: true,
+            ..Outcome::steady(exit, cause, Duration::ZERO)
+        })
+    }
+
+    #[test]
+    fn a_failed_switch_is_judged_after_the_engine_s_own_end_and_before_any_asked_end() {
+        // The engine ended by itself: its exit is the evidence, the failed switch changes nothing.
+        assert_eq!(
+            mlucas(
+                switch_failed(Exit::Code(1), Cause::Engine),
+                None,
+                true,
+                false
+            ),
+            Judgement::error(ErrorKind::WrongResult, ErrorDetail::None)
+        );
+        assert_eq!(
+            mlucas(
+                switch_failed(Exit::Signal(11), Cause::Engine),
+                None,
+                true,
+                false
+            ),
+            Judgement::error(ErrorKind::Crash, ErrorDetail::Signal(11))
+        );
+        // A wrong result it reported comes first too.
+        assert_eq!(
+            mlucas(
+                switch_failed(TERM, Cause::Term),
+                Some(Asked::Scheduled),
+                true,
+                true
+            )
+            .end,
+            End::Failed
+        );
+        // Otherwise the guard's failure, whatever the work and the reason: never a pass.
+        for asked in [
+            None,
+            Some(Asked::Scheduled),
+            Some(Asked::Rotation),
+            Some(Asked::Stop),
+            Some(Asked::Watchdog),
+            Some(Asked::Unverified),
+        ] {
+            for (exit, cause) in [(TERM, Cause::Term), (Exit::Signal(9), Cause::Kill)] {
+                assert_eq!(
+                    mlucas(switch_failed(exit, cause), asked, true, false),
+                    Judgement::end(End::Aborted(Abort::GuardFailed)),
+                    "{asked:?} {cause:?}"
+                );
+            }
+        }
+    }
 
     #[test]
     fn the_mlucas_rows() {

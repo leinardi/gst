@@ -197,6 +197,7 @@ mod tests {
                 core: failed,
                 cpus: vec![cpu],
                 completed: false,
+                load: None,
             },
             EventKind::Ended {
                 unit: Unit::Cpu(cpu),

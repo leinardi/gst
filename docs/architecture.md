@@ -357,11 +357,15 @@ classifier alike, by the guard's outcome (who ended the process, how) and why th
 | own exit 1, or a `failed` line | wrong result | Failed |
 | own death by a signal | crash | Failed |
 | own exit with any other status, 0 included (`-loop 0` never ends by itself) | unexpected exit, "worker crashed" | Failed |
+| any end but its own, with `switch-failed` (a [load pattern](#load-pattern) switch the guard could not confirm), whatever the reason and the work before | the guard failed | Aborted |
 
 OpenDCDiag and the worker follow the same split: a scheduled end with the driver's positive
 evidence passes, a stop is "no errors before the stop", anything the engine did by itself outside
 its documented completion is an error of its kind (OpenDCDiag's own exit 1 with `exit: fail` is a
-diagnostic failure; a worker's valid `done` followed by a signal or another status, Aborted).
+diagnostic failure; a worker's valid `done` followed by a signal or another status, Aborted). Once a
+stop was asked, the watchdog no longer makes a silent process a hang: the stop's own bound (the
+grace, or the worker's) ends it, and a kill after a stop stays a stop. A scheduled end or a rotation
+keeps the watchdog.
 
 ### One run at a time
 
@@ -467,6 +471,26 @@ adds are where some undervolted cores fail, which GST does not measure.
   for each switch it confirms, written without blocking and only evidence, and in its outcome
   `windows <first> <last>`: the range of idle windows, by their cycle from the epoch, in which it
   read the engine stopped. The range has no gap, because a missed window is a failed switch.
+- **One epoch per turn.** The supervisor fixes the epoch when a Core by Core turn starts, on both
+  clocks (the machine's monotonic one for the guards, the run's for itself), and gives it to every
+  engine of the turn, both threads of a core and every restart.
+- **The active clock.** A patterned engine's silence, its time without verified work and its slice
+  are measured on an active clock: the run's clock less the scheduled idle since the engine's spawn,
+  each idle window counted once. The schedule decides it, not the guard's status lines, so a line
+  dropped or late changes nothing; a resume that never comes is a failed switch, and the watchdog
+  still catches a dwell long enough. The startup bound grows by one idle window, the time a guard
+  may wait to start its engine. The turn's end, the scheduled end, the stop bound and the grace stay
+  on the run's clock, and so does the estimate.
+- **The judgement** (the termination table): an engine that ended by itself is judged by its own
+  exit, a failed switch or not, so a wrong result or a crash is never hidden; otherwise a failed
+  switch ends the engine Aborted, "The engine's supervisor process failed", whatever it verified or
+  why it was ended, so it is never a pass.
+- **Pauses.** A pause of a core is an idle window of the schedule in which every thread of the core
+  was confirmed stopped: per CPU, the union of the windows the guards of its engines reported (a
+  restart's included); per core, the windows all its CPUs share. `TurnEnded` carries them as
+  `load` (`supervisor::LoadIdle`: the pattern and the count), computed when the turn ends and
+  stored, so a replayed record shows what the live run showed. Windows are counted, never time: no
+  paused or active time is claimed.
 
 ### Verdicts and state
 

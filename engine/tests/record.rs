@@ -500,6 +500,7 @@ fn cut_record(bench: &Bench) -> (PathBuf, Vec<u8>, usize) {
                 core: core_ref,
                 cpus: vec![core],
                 completed: true,
+                load: None,
             }
         }
     };
