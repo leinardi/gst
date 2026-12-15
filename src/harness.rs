@@ -755,9 +755,9 @@ mod tests {
     #[test]
     fn the_window_and_the_dry_run_prepare_the_same_start() {
         let dir = tempfile::TempDir::new().expect("a temporary directory");
-        let sequence_file = dir.path().join("undervolt-check.toml");
-        let undervolt = demo::seed::undervolt_check().expect("a valid sequence");
-        sequence_file::save(&sequence_file, &undervolt).expect("saved");
+        let sequence_file = dir.path().join("curve-tuning.toml");
+        let tuning = demo::seed::curve_tuning().expect("a valid sequence");
+        sequence_file::save(&sequence_file, &tuning).expect("saved");
         let preferences = [
             start::Preferences {
                 stop: crate::settings::TemperatureStop::Machine,
@@ -804,7 +804,7 @@ mod tests {
                 strings(&["--built-in", "overnight"]),
             ));
             cases.push((
-                start::Startable::Sequence(undervolt.clone()),
+                start::Startable::Sequence(tuning.clone()),
                 vec!["--sequence".to_owned(), sequence_file.display().to_string()],
             ));
             for switches in &conditions {
@@ -861,11 +861,11 @@ mod tests {
             first_error: FirstError::GoOn,
         };
         if std::env::var_os("GST_BLESS").is_some() {
-            let undervolt = demo::seed::undervolt_check().expect("a valid sequence");
-            sequence_file::save(&dir.join("undervolt-check.toml"), &undervolt).expect("saved");
+            let tuning = demo::seed::curve_tuning().expect("a valid sequence");
+            sequence_file::save(&dir.join("curve-tuning.toml"), &tuning).expect("saved");
         }
-        let undervolt =
-            sequence_file::load(&dir.join("undervolt-check.toml")).expect("the sequence loads");
+        let tuning =
+            sequence_file::load(&dir.join("curve-tuning.toml")).expect("the sequence loads");
         let cases = [
             (
                 "core-by-core-a.json",
@@ -883,7 +883,7 @@ mod tests {
                 "sequence-e.json",
                 Machine::Virtual,
                 vec![Switch::PowerSaver],
-                Some(undervolt),
+                Some(tuning),
             ),
         ];
         for (name, machine, switches, sequence) in cases {
@@ -964,7 +964,7 @@ mod tests {
                 [
                     Sequence::quick_check(),
                     Sequence::overnight(),
-                    demo::seed::undervolt_check().expect("a valid sequence"),
+                    demo::seed::curve_tuning().expect("a valid sequence"),
                 ]
                 .map(|sequence| StartInput::sequence(sequence, SafetySettings::default())),
             );

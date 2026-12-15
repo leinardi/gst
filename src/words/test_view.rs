@@ -218,7 +218,7 @@ pub(crate) fn duplicated(name: &str) -> String {
     )
 }
 
-/// The heading of the alert "Delete a sequence": "Delete “Undervolt Check”?".
+/// The heading of the alert "Delete a sequence": "Delete “Curve Tuning”?".
 pub(crate) fn delete_heading(name: &str) -> String {
     gettext_f(
         // Translators: the heading of the alert that deletes a sequence.
@@ -380,10 +380,7 @@ mod tests {
             duplicated("Overnight (Copy)"),
             "Duplicated as “Overnight (Copy)”"
         );
-        assert_eq!(
-            delete_heading("Undervolt Check"),
-            "Delete “Undervolt Check”?"
-        );
+        assert_eq!(delete_heading("Curve Tuning"), "Delete “Curve Tuning”?");
         assert_eq!(
             delete_body(),
             "The sequence is removed. Results of runs that used it stay in the history."

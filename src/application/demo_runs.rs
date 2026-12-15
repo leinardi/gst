@@ -505,7 +505,7 @@ impl Application {
     }
 
     /// Opens the page a demo state shows over the main page on `machine`: a setup page, or the
-    /// page of the user's "Undervolt Check"; and, after the first state, the view, the result page
+    /// page of the user's "Curve Tuning"; and, after the first state, the view, the result page
     /// and the dialog of `--view`, `--result` and `--dialog`.
     fn open_state_page(&self, state: State, machine: Machine) {
         if let Some(demo) = self.imp().demo.get()
@@ -516,7 +516,7 @@ impl Application {
         }
         let sequence = state.shows_sequence().then(|| {
             crate::test_view_model::SequenceId::File(
-                self.paths().sequences.join(seed::UNDERVOLT_CHECK_FILE),
+                self.paths().sequences.join(seed::CURVE_TUNING_FILE),
             )
             .to_target()
         });

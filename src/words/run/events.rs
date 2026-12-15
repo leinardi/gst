@@ -222,7 +222,7 @@ mod tests {
             ]
         });
         Context {
-            title: "Undervolt Check",
+            title: "Curve Tuning",
             steps: &STEPS,
             rounds,
             error: "CPU 19 (core 3): wrong result",
@@ -242,7 +242,7 @@ mod tests {
             round,
             failed,
         };
-        assert_eq!(text(&LogKind::Started, &one), "Started Undervolt Check");
+        assert_eq!(text(&LogKind::Started, &one), "Started Curve Tuning");
         assert_eq!(
             text(&turn(0, false), &one),
             "Core 8 finished its turn: no errors"

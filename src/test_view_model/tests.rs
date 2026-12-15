@@ -200,7 +200,7 @@ fn a_history_ends_the_first_start_and_captions_the_last_quick_check() {
 fn a_user_s_sequence_follows_the_built_ins_with_its_own_icon() {
     let stored = Stored {
         file: PathBuf::from("/sequences/a.toml"),
-        sequence: crate::demo::seed::undervolt_check().expect("the sample sequence"),
+        sequence: crate::demo::seed::curve_tuning().expect("the sample sequence"),
     };
     let model = build(
         &facts(Machine::Virtual),
@@ -211,7 +211,7 @@ fn a_user_s_sequence_follows_the_built_ins_with_its_own_icon() {
         &SensorSettings::default(),
     );
     let row = model.sequences.last().expect("the user's row");
-    assert_eq!(row.name, "Undervolt Check");
+    assert_eq!(row.name, "Curve Tuning");
     assert_eq!(row.icon, "view-list-ordered-symbolic");
     assert!(!row.built_in());
     assert!(

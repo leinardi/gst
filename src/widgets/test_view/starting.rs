@@ -315,7 +315,7 @@ mod tests {
     fn again(tests: Vec<Test>, origin: Origin, inventory: &Inventory) -> Option<Start> {
         let snapshot = Machine::Desktop.snapshot();
         let request = Request {
-            title: "Undervolt Check".to_owned(),
+            title: "Curve Tuning".to_owned(),
             tests,
             on_failure: OnFailure::GoOn,
             first_error: FirstError::GoOn,

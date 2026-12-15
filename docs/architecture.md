@@ -1403,7 +1403,7 @@ holds its test and only the options that differ from that test's defaults.
 
 ```toml
 format = 1
-name = "Undervolt Check"
+name = "Curve Tuning"
 repeat = 2                        # 1 to 50; absent: 1
 when_a_step_fails = "stop"        # or "go_on", the default
 
@@ -1894,7 +1894,7 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   is untouched.
 - **The seeded data** is written through `Recorder` from scripted events, never as JSON by hand:
   the history of each machine (ui.md, "Seeded runs in the prototype"), the interrupted run of state
-  13, and the user's sequence "Undervolt Check". Each run of the history is played through the
+  13, and the user's sequence "Curve Tuning". Each run of the history is played through the
   demo's player at once, as a live run of its kind on its machine (`Scenario::of_seeded`): its
   samples, the memory worker's lines, the clocks and temperatures of its errors, its Cooling result;
   a run the machine froze in stops writing at its moment, without a result.

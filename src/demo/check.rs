@@ -1370,19 +1370,19 @@ fn step_titles(page: &crate::widgets::SequencePage) -> Vec<String> {
         .collect()
 }
 
-/// The sequence page (ui.md 1436 to 1520): state 4 shows "Undervolt Check" with its skipped step
+/// The sequence page (ui.md 1436 to 1520): state 4 shows "Curve Tuning" with its skipped step
 /// on E; on A a new sequence is edited through "Add Step", the step menu, a drop, a step's options
 /// and its name, which is settled when the page is left; a built-in sequence is read-only; and
 /// "Delete Sequence" returns to the main page.
 fn the_sequence_page_follows_its_edits(app: &Application, window: &Window) {
     app.activate_action("demo-machine", Some(&"e".to_variant()));
     app.activate_action("demo-state", Some(&4_u32.to_variant()));
-    until(Duration::from_secs(30), "Undervolt Check on E", || {
+    until(Duration::from_secs(30), "Curve Tuning on E", || {
         app.conditions()
             .is_some_and(|conditions| conditions.demo_machine() == Some(Machine::Virtual))
             && window
                 .sequence_page()
-                .is_some_and(|page| page.title() == "Undervolt Check")
+                .is_some_and(|page| page.title() == "Curve Tuning")
     });
     let page = window.sequence_page().expect("the sequence page");
     assert!(page.editable());

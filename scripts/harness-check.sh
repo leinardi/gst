@@ -206,11 +206,11 @@ fi
 # `the_window_gives_the_dry_runs_of_the_harness_check` checks against the window): the same request
 # and warnings from the installed binary, the start time and the versions aside.
 prepared=$(dirname "$0")/../tests/prepared
-cp "$prepared/undervolt-check.toml" "$data/undervolt-check.toml"
+cp "$prepared/curve-tuning.toml" "$data/curve-tuning.toml"
 dry_runs=(
 	"core-by-core-a.json|core-by-core --time-on-each-core 150 --skip-cores 0:1 --order alternating --both-threads --demo a --condition busy"
 	"quick-check-b.json|--built-in quick-check --demo b --condition on-battery --condition little-memory"
-	"sequence-e.json|--sequence $data/undervolt-check.toml --demo e --condition power-saver"
+	"sequence-e.json|--sequence $data/curve-tuning.toml --demo e --condition power-saver"
 )
 for dry_run in "${dry_runs[@]}"; do
 	fixture=${dry_run%%|*}

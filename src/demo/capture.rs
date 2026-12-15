@@ -364,10 +364,9 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) 
         None if shot.state.shows_sequence() => {
             let page = window.sequence_page();
             check(
-                page.as_ref().is_some_and(|page| {
-                    page.title() == "Undervolt Check" && !page.total().is_empty()
-                }),
-                "the page of Undervolt Check is shown",
+                page.as_ref()
+                    .is_some_and(|page| page.title() == "Curve Tuning" && !page.total().is_empty()),
+                "the page of Curve Tuning is shown",
             )?;
             // A page pushed takes the focus into its name, but not every time by the shot's
             // frames: the shot shows it with the focus, the same every time.

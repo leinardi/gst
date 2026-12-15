@@ -317,7 +317,7 @@ mod tests {
     }
 
     /// The prototype's sample sequence (ui.md 1113).
-    fn undervolt_check() -> Sequence {
+    fn curve_tuning() -> Sequence {
         let all_cores = Test::new(
             Length::Minutes(Minutes::new(15).expect("valid minutes")),
             Options::AllCores(Processor {
@@ -327,7 +327,7 @@ mod tests {
         )
         .expect("a valid test");
         Sequence::new(
-            "Undervolt Check",
+            "Curve Tuning",
             vec![
                 core_by_core(1, 120, CoreOrder::PreferredFirst),
                 all_cores,
@@ -357,7 +357,7 @@ mod tests {
     fn built_in_names_are_translated_and_the_users_kept() {
         assert_eq!(name(&Sequence::quick_check()), "Quick Check");
         assert_eq!(name(&Sequence::overnight()), "Overnight");
-        assert_eq!(name(&undervolt_check()), "Undervolt Check");
+        assert_eq!(name(&curve_tuning()), "Curve Tuning");
     }
 
     #[test]
@@ -378,15 +378,12 @@ mod tests {
             "Built in · All Cores, Core by Core, Memory, Processor and Memory · about 3 h 44 min"
         );
         assert_eq!(
-            subtitle(
-                &undervolt_check(),
-                &estimate(Some(secs(2 * 3600 + 4 * 60)), 0)
-            ),
+            subtitle(&curve_tuning(), &estimate(Some(secs(2 * 3600 + 4 * 60)), 0)),
             "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min"
         );
         // On E the unavailable step keeps its title and is left out of the estimate.
         assert_eq!(
-            subtitle(&undervolt_check(), &estimate(Some(secs(38 * 60)), 1)),
+            subtitle(&curve_tuning(), &estimate(Some(secs(38 * 60)), 1)),
             "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 38 min"
         );
         let endless = Sequence::new(
@@ -430,12 +427,12 @@ mod tests {
                 "1 hour"
             ]
         );
-        let undervolt = undervolt_check();
+        let tuning = curve_tuning();
         assert_eq!(
-            step_summary(&undervolt.steps()[0], None),
+            step_summary(&tuning.steps()[0], None),
             "1 round, 2 min per core"
         );
-        assert_eq!(step_summary(&undervolt.steps()[1], None), "15 minutes");
+        assert_eq!(step_summary(&tuning.steps()[1], None), "15 minutes");
         assert_eq!(
             step_summary(&core_by_core(1, 150, CoreOrder::InSequence), None),
             "1 round, 2 min 30 s per core"
@@ -505,17 +502,17 @@ mod tests {
     #[test]
     fn total_lines() {
         // ui.md 1429 to 1435.
-        let undervolt = undervolt_check();
+        let tuning = curve_tuning();
         assert_eq!(
-            total(&undervolt, &estimate(Some(secs(2 * 3600 + 4 * 60)), 0)),
+            total(&tuning, &estimate(Some(secs(2 * 3600 + 4 * 60)), 0)),
             "About 2 h 04 min in all, 2 times through."
         );
         assert_eq!(
-            total(&undervolt, &estimate(Some(secs(38 * 60)), 1)),
+            total(&tuning, &estimate(Some(secs(38 * 60)), 1)),
             "About 38 min in all, 2 times through. One step is skipped on this machine."
         );
         assert_eq!(
-            total(&undervolt, &estimate(Some(secs(38 * 60)), 2)),
+            total(&tuning, &estimate(Some(secs(38 * 60)), 2)),
             "About 38 min in all, 2 times through. 2 steps are skipped on this machine."
         );
         assert_eq!(

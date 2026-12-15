@@ -741,7 +741,7 @@ fn the_definition_round_trips_and_an_old_or_invalid_one_reads_as_none() {
         tests: vec![test, Test::default_for(Kind::CoreByCore)],
         on_failure: OnFailure::Stop,
     };
-    let mut written = info("Undervolt Check", Some(Origin::Sequence), 1_000);
+    let mut written = info("Curve Tuning", Some(Origin::Sequence), 1_000);
     written.definition = Some(definition.clone());
     let directory = ended(runs.path(), &written);
     let loaded = record::load(&directory).must();

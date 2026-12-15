@@ -936,16 +936,16 @@ mod tests {
     #[test]
     fn a_sequence_is_found_by_its_name() {
         let directory = tempfile::TempDir::new().expect("a temporary directory");
-        let undervolt = crate::demo::seed::undervolt_check().expect("a valid sequence");
+        let tuning = crate::demo::seed::curve_tuning().expect("a valid sequence");
         let file = directory.path().join("a.toml");
-        sequence_file::save(&file, &undervolt).expect("saved");
+        sequence_file::save(&file, &tuning).expect("saved");
         let resolved = |name: &str| {
             let mut args =
                 RunArgs::parse(&strings(&["--sequence", name]), Caller::User).expect("parsed");
             args.resolve_sequence(directory.path()).map(|()| args.what)
         };
         assert_eq!(
-            resolved(&undervolt.name().to_uppercase()),
+            resolved(&tuning.name().to_uppercase()),
             Ok(What::Sequence(file.clone()))
         );
         assert_eq!(
@@ -958,10 +958,7 @@ mod tests {
             Ok(What::Sequence(file.clone()))
         );
         assert!(matches!(resolved("nothing"), Err(Problem::Failed(_))));
-        sequence_file::save(&directory.path().join("b.toml"), &undervolt).expect("saved");
-        assert!(matches!(
-            resolved(undervolt.name()),
-            Err(Problem::Failed(_))
-        ));
+        sequence_file::save(&directory.path().join("b.toml"), &tuning).expect("saved");
+        assert!(matches!(resolved(tuning.name()), Err(Problem::Failed(_))));
     }
 }

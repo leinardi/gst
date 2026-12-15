@@ -31,7 +31,7 @@ gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
   per machine are examples of the rule stated with them; the application computes them from the real
   machine.
 - **Sample data** in the prototype (the other programs that load the processor, the battery level,
-  seeded history, the user's sequence "Undervolt Check", the list of instruction-set features) shows
+  seeded history, the user's sequence "Curve Tuning", the list of instruction-set features) shows
   the format, not content to ship.
 - **The prototype's own tools**, the review controls on the right, the drawn top bar with its tray
   menu and notification bubbles, and the dashed box that stands for a closed window, are not part of
@@ -138,7 +138,7 @@ filled in late without a sign: nothing appears late without a sign that it is co
 
 ### Tests and sequences
 
-10. **Built-in sequences** are Quick Check and Overnight. "Undervolt Check" is sample data and is
+10. **Built-in sequences** are Quick Check and Overnight. "Curve Tuning" is sample data and is
     not shipped.
 11. **Memory threads**: the default is one thread per physical core, as [spike
     2](research/spikes/04-ram-engine.md) concluded. The prototype's cap at 16 is dropped. (Confirmed
@@ -367,7 +367,7 @@ picker if it is open. (Main 2190)
   was opened from a step of a sequence, the header bar has no button: each change is stored in the
   step as it is made, and the back button returns to the sequence page with the changes kept. When
   the test is unavailable on the machine there is no button. (Main 1841-1843, 2195-2208, 2461)
-- **Sequence page**: the title is the name of the sequence (for example "Undervolt Check"). At the
+- **Sequence page**: the title is the name of the sequence (for example "Curve Tuning"). At the
   end of the header bar is a suggested button "Start", disabled while a run is live or when no step
   of the sequence can run on this machine (it has no steps, or only steps whose test is
   unavailable). It starts the sequence, through the alert of warnings when a warning applies (see
@@ -835,7 +835,7 @@ machines D and E.
    on the others). Tray icon idle.
 3. **"3 · Configuring a test"**: the setup page of Core by Core with its default options, pushed on
    the main page.
-4. **"3 · Editing a sequence"**: the sequence page of the user's sequence "Undervolt Check", which
+4. **"3 · Editing a sequence"**: the sequence page of the user's sequence "Curve Tuning", which
    has three steps: Core by Core, All Cores for 15 minutes, and Processor Diagnostic for 15 minutes.
    On machine E the last step is unavailable, and the line with the total time of the page ends with
    "One step is skipped on this machine."
@@ -1284,13 +1284,13 @@ sequence page.
 
 The prototype starts with three sequences (Main 942-949). The application ships only the two
 built-in
-ones; "Undervolt Check" is sample data of the prototype.
+ones; "Curve Tuning" is sample data of the prototype.
 
 | Name | Kind | Steps | Repetition | At a failed step |
 | --- | --- | --- | --- | --- |
 | "Quick Check" | built in | All Cores for 10 minutes; Memory for 1 round | 1 | go on |
 | "Overnight" | built in | All Cores for 1 hour; Core by Core for 2 rounds with 3 minutes on each core; Memory for 4 rounds; Processor and Memory for 1 hour | 1 | go on |
-| "Undervolt Check" | the user's own | Core by Core for 1 round with 2 minutes on each core, order "Preferred cores first"; All Cores for 15 minutes with the computation size "Small"; Processor Diagnostic for 15 minutes (unavailable on E) | 2 | stop the sequence |
+| "Curve Tuning" | the user's own | Core by Core for 1 round with 2 minutes on each core, order "Preferred cores first"; All Cores for 15 minutes with the computation size "Small"; Processor Diagnostic for 15 minutes (unavailable on E) | 2 | stop the sequence |
 
 Options a step does not set take the test's defaults.
 
@@ -1636,7 +1636,7 @@ Content, in order:
    steps that are unavailable on this machine. When the last step has no end it is "Runs until
    stopped: the last step has no end." When steps are unavailable, the caption continues with " One
    step is skipped on this machine." or " {n} steps are skipped on this machine.", counting the
-   steps of the list once. Example for Undervolt Check on A: "About 2 h 04 min in all, 2 times
+   steps of the list once. Example for Curve Tuning on A: "About 2 h 04 min in all, 2 times
    through."; on E: "About 38 min in all, 2 times through. One step is skipped on this machine."
    When no step is available on this machine, the caption is "No step of this sequence can run on
    this machine." (settled in M4a).
@@ -1681,7 +1681,7 @@ application returns to the main page and shows the toast "Sequence deleted". (Ma
 
 How a sequence runs (Main 994-1017, 2284-2286): a run goes through the steps in order and repeats
 the whole list as often as "Repeat" says; in the run every repetition counts as steps of its own, so
-Undervolt Check runs as 6 steps. A step whose test is unavailable on this machine is skipped: it
+Curve Tuning runs as 6 steps. A step whose test is unavailable on this machine is skipped: it
 takes no time, and the run logs "Step {n} skipped: {title} is not available on this machine" (Main
 1213). With "Stop the sequence", the run ends at once as failed when an error is found, but only in
 a run of more than one step, repetitions and skipped steps counted; its sentence then says that the
@@ -1693,7 +1693,7 @@ sequence says.
 
 The review controls offer these states; they are not part of the application: "1 · First start,
 nothing has run" (first-start wording, no history), "2 · Idle, with a history", "3 · Configuring a
-test" (the setup page of Core by Core), "3 · Editing a sequence" (the page of Undervolt Check), "4 ·
+test" (the setup page of Core by Core), "3 · Editing a sequence" (the page of Curve Tuning), "4 ·
 Warnings before the start", "13 · Start after an interrupted run" and "14 · A test unavailable here"
 (machine E, the setup page of Processor Diagnostic). The state "Cooling test result" opens, on E,
 the setup page of Cooling in its unavailable form. (Main 2058-2064, 2100-2145)
@@ -1896,7 +1896,7 @@ events name those stops).
 In the pass sentence "over {n} step(s)" appears for a run of more than one step and counts only the
 steps that ran; the skipped part, "1 step was skipped: not available on this machine." or "{k} steps
 were skipped: not available on this machine.", follows when a step of a sequence was skipped because
-its test is not available on the machine, for example, for "Undervolt Check" on E, "No errors in 38
+its test is not available on the machine, for example, for "Curve Tuning" on E, "No errors in 38
 min over 4 steps. 2 steps were skipped: not available on this machine." (Main 1236-1238)
 
 The "where" of an interrupted run is "{test title}[ (step {i} of {n})]" followed by ", Core {N} (CPU
@@ -1944,8 +1944,8 @@ pills (accessible label "Steps of the sequence"), one per step: a state glyph an
 tooltip "2 rounds, 3 min per core". State, first match wins:
 
 - the step was skipped, because its test is not available on this machine: dash; the label becomes
-  "{i} · {test title} · Skipped", for example "3 · Processor Diagnostic · Skipped" in "Undervolt
-  Check" on E, in dimmed text of normal weight, with the tooltip "Skipped: not available on this
+  "{i} · {test title} · Skipped", for example "3 · Processor Diagnostic · Skipped" in "Curve
+  Tuning" on E, in dimmed text of normal weight, with the tooltip "Skipped: not available on this
   machine";
 - an error happened during the step (for the step in which the run ended, also an error at its very
   end): cross on the error colour;

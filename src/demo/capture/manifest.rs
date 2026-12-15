@@ -95,7 +95,7 @@ pub(crate) struct Entry {
 /// view (task 7) shows the first start, the idle view with a history, and the start after an
 /// interrupted run, on each machine; the setup page (task 9) shows Core by Core on each machine
 /// and, on E only, the Processor Diagnostic it cannot run; the sequence page (task 10) shows
-/// "Undervolt Check" on each machine; the warnings (task 11) show All Cores on each machine with
+/// "Curve Tuning" on each machine; the warnings (task 11) show All Cores on each machine with
 /// Power Saver on and the laptops on battery or the others loaded. The run view (M4b, task 5)
 /// shows the run states, 5 to 12, on each machine; its cards (task 7) add the data cases "value
 /// missing" on E and "limit unknown" on A and D, as named scenarios of state 7 (`State::RUNNING`); the
