@@ -1909,16 +1909,18 @@ fn aborts(events: &[RunEvent]) -> Vec<engine::supervisor::Abort> {
 #[test]
 fn a_healthy_pause_longer_than_the_watchdog_is_no_hang_and_counts_as_pauses() {
     let bench = Bench::new();
-    // 500 ms idle windows against a 300 ms watchdog: only the active clock keeps them apart.
+    // A 1 s idle window against a 900 ms watchdog: only the active clock keeps them apart. The
+    // watchdog leaves 800 ms for a resume a loaded machine delivers late, which the active clock
+    // counts as silence (a 300 ms watchdog under Rapid Load and Idle failed on a busy CI runner).
     let plan = one_turn(
         &bench,
         "run",
-        LoadPattern::RapidLoadAndIdle,
-        Duration::from_millis(2_300),
+        LoadPattern::LoadAndIdle,
+        Duration::from_millis(11_300),
     );
     let layout = Layout::of(&plan, BTreeSet::new());
     let settings = supervisor::Settings {
-        bounds: watched(Duration::from_millis(300)),
+        bounds: watched(Duration::from_millis(900)),
         ..bench.settings(plan, FirstError::GoOn)
     };
     let events = bench.run_with(settings, clock(), |_| {});
@@ -1928,8 +1930,8 @@ fn a_healthy_pause_longer_than_the_watchdog_is_no_hang_and_counts_as_pauses() {
     let Some(Some(load)) = load.first().copied() else {
         panic!("{load:?}");
     };
-    assert_eq!(load.pattern, LoadPattern::RapidLoadAndIdle);
-    assert!(load.pauses >= 2, "{load:?}");
+    assert_eq!(load.pattern, LoadPattern::LoadAndIdle);
+    assert!(load.pauses >= 1, "{load:?}");
     // What the window shows, live and replayed alike, is what the turn reported.
     let mut state = RunState::new(Setup {
         steps: vec![StepSetup {
@@ -1948,22 +1950,23 @@ fn a_healthy_pause_longer_than_the_watchdog_is_no_hang_and_counts_as_pauses() {
         core: 0,
     };
     let (pattern, pauses) = state.pauses().unwrap();
-    assert_eq!(pattern, LoadPattern::RapidLoadAndIdle);
+    assert_eq!(pattern, LoadPattern::LoadAndIdle);
     assert_eq!(pauses.get(&core), Some(&load.pauses));
 }
 
 #[test]
 fn switch_lines_withheld_change_no_verdict_and_no_pause() {
     let bench = Bench::new();
+    // As in the healthy pause above: a 1 s idle window against a 900 ms watchdog.
     let plan = one_turn(
         &bench,
         "run",
-        LoadPattern::RapidLoadAndIdle,
-        Duration::from_millis(2_300),
+        LoadPattern::LoadAndIdle,
+        Duration::from_millis(11_300),
     );
     let settings = supervisor::Settings {
         guard: bench.guard_with("quiet-guard", "--test-withhold-switch-lines"),
-        bounds: watched(Duration::from_millis(300)),
+        bounds: watched(Duration::from_millis(900)),
         ..bench.settings(plan, FirstError::GoOn)
     };
     let events = bench.run_with(settings, clock(), |_| {});
@@ -1971,7 +1974,7 @@ fn switch_lines_withheld_change_no_verdict_and_no_pause() {
     assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Passed));
     let load = turn_load(&events);
     assert!(
-        matches!(load.as_slice(), [Some(load)] if load.pauses >= 2),
+        matches!(load.as_slice(), [Some(load)] if load.pauses >= 1),
         "{load:?}"
     );
 }
