@@ -27,6 +27,7 @@ pub mod process;
 pub mod record;
 pub mod retest;
 pub mod safety;
+pub mod schedule;
 pub mod sequence;
 pub mod session;
 pub mod state;

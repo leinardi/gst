@@ -28,7 +28,7 @@ use engine::{
     sequence::OnFailure,
     test::{
         ComputationSize, CoreByCoreOptions, CoreOrder, CoreRef, CoreThreads, CoreTime, CpuChoice,
-        InstructionSet, Kind, Length, Minutes, Options, Processor, Rounds, Test,
+        InstructionSet, Kind, Length, LoadPattern, Minutes, Options, Processor, Rounds, Test,
     },
 };
 use machine::{Reading, Reason, Snapshot, recording::Recording};
@@ -219,6 +219,7 @@ fn tuned() -> CoreByCoreOptions {
         order: CoreOrder::Random,
         threads: CoreThreads::Both,
         skip: BTreeSet::from([core(7)]),
+        load: LoadPattern::LoadAndIdle,
     }
 }
 

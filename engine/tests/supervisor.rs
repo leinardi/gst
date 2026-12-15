@@ -43,7 +43,7 @@ use engine::supervisor::{
     self, Bounds, Command, ErrorDetail, ErrorKind, EventKind, FirstError, Handle, RunEvent,
     SafetyStop, Settings, StopReason, Unit, UnitResult,
 };
-use engine::test::{CoreOrder, CoreRef, Kind, Pattern, Patterns, SettleSensor};
+use engine::test::{CoreOrder, CoreRef, Kind, LoadPattern, Pattern, Patterns, SettleSensor};
 use machine::counters::{Counters, Interrupts, Throttle};
 use machine::features::MlucasBuild;
 use machine::power::{Power, PowerSupply};
@@ -950,6 +950,7 @@ fn core_by_core_runs_its_turns_in_order() {
             order: CoreOrder::InSequence,
             ranks: None,
             time_on_each_core: Duration::from_millis(700),
+            load: LoadPattern::Steady,
         },
     };
     let layout = Layout::of(&plan, BTreeSet::from([2, 18]));

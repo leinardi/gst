@@ -28,7 +28,7 @@ use engine::{
     sequence::Sequence,
     test::{
         CoreByCoreOptions, CoreOrder, CoreRef, CoreThreads, CpuChoice, InstructionSet, Kind,
-        Length, MemoryOptions, Minutes, Options, Processor, Rounds, Test, Threads,
+        Length, LoadPattern, MemoryOptions, Minutes, Options, Processor, Rounds, Test, Threads,
     },
 };
 use machine::{Root, Snapshot, cpulist::CpuList, features::MlucasBuild, recording::Recording};
@@ -516,4 +516,19 @@ fn estimates_add_up() {
         .with_length(Length::UntilStopped)
         .unwrap();
     assert_eq!(estimate(&plan(&until, &desktop).unwrap()), None);
+}
+
+#[test]
+fn the_plan_carries_the_load_pattern() {
+    let desktop = capture("desktop-5950x");
+    for load in LoadPattern::ALL {
+        let test = core_by_core(CoreByCoreOptions {
+            load,
+            ..CoreByCoreOptions::default()
+        });
+        let Work::CoreByCore { load: planned, .. } = plan(&test, &desktop).unwrap().work else {
+            panic!("{load:?}");
+        };
+        assert_eq!(planned, load);
+    }
 }

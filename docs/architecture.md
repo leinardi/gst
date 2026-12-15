@@ -1468,8 +1468,9 @@ With `until_stopped = true`, a step may also hold the `rounds` (Core by Core, Me
 `minutes` (the others) it keeps for when it can no longer run until stopped. The other keys:
 `instruction_set` (`automatic`, `sse2`, `avx2`, `avx512`) for All Cores, Core by
 Core and Processor and Memory; `cpus`, a CPU list as the kernel writes it, for All Cores, the
-Processor Diagnostic and Processor and Memory; `threads_per_core` (`one`, `both`) and
-`skip_cores` (`[{ package = 0, core = 3 }]`) for Core by Core; `memory_mib`, a multiple of 512,
+Processor Diagnostic and Processor and Memory; `threads_per_core` (`one`, `both`),
+`skip_cores` (`[{ package = 0, core = 3 }]`) and `load_pattern` (`steady`, `load_and_idle`,
+`rapid_load_and_idle`) for Core by Core; `memory_mib`, a multiple of 512,
 for Memory and Processor and Memory; `memory_threads` and `patterns` (the worker's test names, in
 order) for Memory; `maximum_minutes` (10 to 180, in steps of 5) and `settle_sensor` (`{ driver,
 device, channel }`) for Cooling.
