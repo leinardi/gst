@@ -37,9 +37,15 @@ fn facts(machine: Machine) -> Arc<Facts> {
 }
 
 fn others() -> Vec<String> {
-    ["Quick Check", "Overnight", "Soak", "Soak (2)"]
-        .map(str::to_owned)
-        .to_vec()
+    [
+        "Quick Check",
+        "Overnight",
+        "Undervolt Check",
+        "Soak",
+        "Soak (2)",
+    ]
+    .map(str::to_owned)
+    .to_vec()
 }
 
 /// "Curve Tuning" of the demo, the user's own, on `machine`.
@@ -331,6 +337,13 @@ fn a_page_opens_among_the_other_sequences() {
         "Overnight (2)",
         "a built-in name is taken"
     );
+    mine.set_name("Undervolt Check");
+    mine.settle_name();
+    assert_eq!(
+        mine.sequence().name(),
+        "Undervolt Check (2)",
+        "M7.5's built-in name is taken too"
+    );
     mine.set_name("Soak");
     mine.settle_name();
     assert_eq!(mine.sequence().name(), "Soak (2)");
@@ -345,6 +358,14 @@ fn a_page_opens_among_the_other_sequences() {
     .expect("a built-in sequence");
     assert!(!built_in.editable());
     assert_eq!(built_in.sequence(), &Sequence::overnight());
+    let undervolt = Editor::open(
+        &SequenceId::BuiltIn(engine::sequence::BuiltIn::UndervoltCheck),
+        &stored,
+        facts(Machine::Desktop),
+    )
+    .expect("a built-in sequence");
+    assert!(!undervolt.editable());
+    assert_eq!(undervolt.sequence(), &Sequence::undervolt_check());
     assert!(
         Editor::open(
             &SequenceId::File("gone.toml".into()),

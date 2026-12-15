@@ -504,6 +504,20 @@ fn estimates_add_up() {
         overnight.total,
         Some(Duration::from_hours(2) + cores + memory(4))
     );
+    // Undervolt Check: a round of 3 min on each of the 16 cores, the idle windows of "Load and
+    // Idle" inside each turn, then two steps of an hour.
+    let undervolt = Sequence::undervolt_check().estimate(planner);
+    assert_eq!(
+        undervolt.total,
+        Some(Duration::from_hours(2) + Duration::from_mins(16 * 3))
+    );
+    let Work::CoreByCore { load, .. } = plan(&Sequence::undervolt_check().steps()[0], &desktop)
+        .unwrap()
+        .work
+    else {
+        panic!("a Core by Core plan");
+    };
+    assert_eq!(load, engine::test::LoadPattern::LoadAndIdle);
     // On the arm machine every step of both runs; the memory step is about a minute and more.
     let arm = capture("ci-aarch64");
     let quick = Sequence::quick_check().estimate(|test| plan(test, &arm));

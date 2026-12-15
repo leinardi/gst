@@ -33,6 +33,7 @@ pub(crate) fn name(sequence: &Sequence) -> String {
     match sequence.built_in() {
         Some(BuiltIn::QuickCheck) => gettextrs::gettext("Quick Check"),
         Some(BuiltIn::Overnight) => gettextrs::gettext("Overnight"),
+        Some(BuiltIn::UndervoltCheck) => gettextrs::gettext("Undervolt Check"),
         None => sequence.name().to_owned(),
     }
 }

@@ -96,7 +96,10 @@ pub(crate) fn index(entries: &[Entry], dismissed: &str) -> HistoryIndex {
             },
             // A record written before the origin was kept says nothing of where it came from,
             // and none is inferred.
-            Some(Origin::BuiltIn(BuiltIn::Overnight) | Origin::Sequence) | None => {}
+            Some(
+                Origin::BuiltIn(BuiltIn::Overnight | BuiltIn::UndervoltCheck) | Origin::Sequence,
+            )
+            | None => {}
         }
     }
     // The list is newest first: only the newest run can bring the card.

@@ -58,7 +58,7 @@ pub const ARGUMENT: &str = "harness";
 
 const USAGE: &str = "usage: gst harness machine
        gst harness run <kind> [options]
-       gst harness run --sequence <file> | --built-in <quick-check|overnight> [options]
+       gst harness run --sequence <file> | --built-in <quick-check|overnight|undervolt-check> [options]
        gst harness replay <record directory>
        gst harness trial --build <sse2|avx2|avx512|asimd> --cpu <n> --fft <K> --dwell <seconds>
                          [--load-pattern <steady|load-and-idle|rapid>] [--libexec <dir>]

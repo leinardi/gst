@@ -23,7 +23,7 @@ use std::{fmt, time::Duration};
 use crate::{
     estimate,
     plan::{Plan, Unavailable},
-    test::{Kind, Length, Minutes, Rounds, Test},
+    test::{CoreByCoreOptions, Kind, Length, LoadPattern, Minutes, Options, Rounds, Test},
 };
 
 /// The most steps a sequence may have: far beyond what a person builds by hand, and a bound on what
@@ -109,6 +109,23 @@ pub enum BuiltIn {
     QuickCheck,
     /// "Overnight".
     Overnight,
+    /// "Undervolt Check".
+    UndervoltCheck,
+}
+
+impl BuiltIn {
+    /// Every built-in sequence, in the order of the Test view.
+    pub const ALL: [Self; 3] = [Self::QuickCheck, Self::Overnight, Self::UndervoltCheck];
+
+    /// Its sequence.
+    #[must_use]
+    pub fn sequence(self) -> Sequence {
+        match self {
+            Self::QuickCheck => Sequence::quick_check(),
+            Self::Overnight => Sequence::overnight(),
+            Self::UndervoltCheck => Sequence::undervolt_check(),
+        }
+    }
 }
 
 /// A sequence: a name, its steps, a repeat count and what to do when a step fails.
@@ -181,6 +198,47 @@ impl Sequence {
                 with_length(Kind::AllCores, Length::Minutes(Minutes::HOUR)),
                 with_length(Kind::CoreByCore, Length::Rounds(Rounds::TWO)),
                 with_length(Kind::Memory, Length::Rounds(Rounds::FOUR)),
+                with_length(Kind::ProcessorAndMemory, Length::Minutes(Minutes::HOUR)),
+            ],
+            repeat: Repeat::ONCE,
+            on_failure: OnFailure::GoOn,
+        }
+    }
+
+    /// "Undervolt Check": Core by Core for 1 round, 3 minutes on each core, one thread per core,
+    /// under the load pattern "Load and Idle"; All Cores for 1 hour; Processor and Memory for 1
+    /// hour. The transitions of the pattern and the long loads after it are where an undervolt
+    /// that passes a steady load can still fail.
+    #[must_use]
+    pub fn undervolt_check() -> Self {
+        let core_by_core = Test::default_for(Kind::CoreByCore);
+        let core_by_core = match core_by_core.options() {
+            Options::CoreByCore {
+                size,
+                instruction_set,
+                cores,
+            } => core_by_core
+                .with_options(Options::CoreByCore {
+                    size: *size,
+                    instruction_set: *instruction_set,
+                    cores: CoreByCoreOptions {
+                        load: LoadPattern::LoadAndIdle,
+                        ..cores.clone()
+                    },
+                })
+                .unwrap_or_else(|_| core_by_core.clone()),
+            Options::AllCores(_)
+            | Options::ProcessorDiagnostic { .. }
+            | Options::Memory(_)
+            | Options::Cooling { .. }
+            | Options::ProcessorAndMemory { .. } => core_by_core.clone(),
+        };
+        Self {
+            name: "Undervolt Check".to_owned(),
+            built_in: Some(BuiltIn::UndervoltCheck),
+            steps: vec![
+                core_by_core,
+                with_length(Kind::AllCores, Length::Minutes(Minutes::HOUR)),
                 with_length(Kind::ProcessorAndMemory, Length::Minutes(Minutes::HOUR)),
             ],
             repeat: Repeat::ONCE,
@@ -348,6 +406,7 @@ impl fmt::Display for BuiltIn {
         formatter.write_str(match self {
             Self::QuickCheck => "Quick Check",
             Self::Overnight => "Overnight",
+            Self::UndervoltCheck => "Undervolt Check",
         })
     }
 }
@@ -477,5 +536,35 @@ mod tests {
         assert_eq!(sequence.runs().count(), 6);
         assert_eq!(sequence.built_in(), None);
         assert_eq!(Sequence::overnight().built_in(), Some(BuiltIn::Overnight));
+        let undervolt = Sequence::undervolt_check();
+        assert_eq!(undervolt.built_in(), Some(BuiltIn::UndervoltCheck));
+        assert_eq!(undervolt.name(), "Undervolt Check");
+        assert_eq!(
+            undervolt.steps().iter().map(Test::kind).collect::<Vec<_>>(),
+            [Kind::CoreByCore, Kind::AllCores, Kind::ProcessorAndMemory]
+        );
+        let Options::CoreByCore { cores, .. } = undervolt.steps()[0].options() else {
+            panic!("{:?}", undervolt.steps()[0].options());
+        };
+        assert_eq!(cores.load, LoadPattern::LoadAndIdle);
+        assert_eq!(
+            cores,
+            &CoreByCoreOptions {
+                load: LoadPattern::LoadAndIdle,
+                ..CoreByCoreOptions::default()
+            }
+        );
+        assert_eq!(undervolt.steps()[0].length(), Length::Rounds(Rounds::ONE));
+        assert_eq!(
+            undervolt.steps()[2].length(),
+            Length::Minutes(Minutes::HOUR)
+        );
+        assert_eq!(
+            (undervolt.repeat(), undervolt.on_failure()),
+            (Repeat::ONCE, OnFailure::GoOn)
+        );
+        for built_in in BuiltIn::ALL {
+            assert_eq!(built_in.sequence().built_in(), Some(built_in));
+        }
     }
 }

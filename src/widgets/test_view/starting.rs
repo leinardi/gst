@@ -61,8 +61,7 @@ impl Start {
     fn again(request: &Request) -> Option<Self> {
         match request.origin {
             Origin::Test(_) => request.tests.first().cloned().map(Self::Test),
-            Origin::BuiltIn(BuiltIn::QuickCheck) => Some(Self::Sequence(Sequence::quick_check())),
-            Origin::BuiltIn(BuiltIn::Overnight) => Some(Self::Sequence(Sequence::overnight())),
+            Origin::BuiltIn(built_in) => Some(Self::Sequence(built_in.sequence())),
             Origin::Sequence => {
                 let (steps, repeat) = folded(&request.tests);
                 Sequence::new(
@@ -230,12 +229,7 @@ impl TestView {
         let quick_check =
             prepared.request.origin == engine::record::Origin::BuiltIn(BuiltIn::QuickCheck);
         let name = match prepared.request.origin {
-            engine::record::Origin::BuiltIn(BuiltIn::QuickCheck) => {
-                sequence_words::name(&Sequence::quick_check())
-            }
-            engine::record::Origin::BuiltIn(BuiltIn::Overnight) => {
-                sequence_words::name(&Sequence::overnight())
-            }
+            engine::record::Origin::BuiltIn(built_in) => sequence_words::name(&built_in.sequence()),
             engine::record::Origin::Sequence | engine::record::Origin::Test(_) => {
                 prepared.request.title.clone()
             }

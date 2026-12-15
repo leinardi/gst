@@ -1521,6 +1521,17 @@ fn a_built_in_sequence_is_read_only_and_a_page_deletes(window: &Window, file: &s
     assert_eq!(built_in.step_texts().len(), 4);
     shoot(window, "sequence-built-in");
     window.show_base();
+    // The third built-in, M7.5's: three steps, the first under "Load and Idle".
+    until(Duration::from_secs(5), "the main page", || {
+        window.shows_base()
+    });
+    view.open_sequence("built-in:undervolt-check");
+    let undervolt = sequence_page(window, "Undervolt Check");
+    assert!(!undervolt.editable());
+    let steps = undervolt.step_texts();
+    assert_eq!(steps.len(), 3);
+    assert!(steps[0].1.contains("per core, load and idle"), "{steps:?}");
+    window.show_base();
 
     // "Delete Sequence" from the page.
     let target = crate::test_view_model::SequenceId::File(file.to_path_buf()).to_target();

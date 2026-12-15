@@ -143,7 +143,7 @@ fn the_desktop_shows_every_test_and_the_first_start_wording() {
         .iter()
         .map(|row| row.name.as_str())
         .collect();
-    assert_eq!(names, ["Quick Check", "Overnight"]);
+    assert_eq!(names, ["Quick Check", "Overnight", "Undervolt Check"]);
     assert!(model.sequences.iter().all(SequenceRow::built_in));
     assert_eq!(
         model.sequences.first().map(|row| (
@@ -458,6 +458,11 @@ fn while_the_machine_is_read_every_row_waits_and_the_quick_check_cannot_start() 
             (
                 "Overnight",
                 "Built in · All Cores, Core by Core, Memory, Processor and Memory",
+                true
+            ),
+            (
+                "Undervolt Check",
+                "Built in · Core by Core, All Cores, Processor and Memory",
                 true
             ),
         ]

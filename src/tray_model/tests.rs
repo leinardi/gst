@@ -151,7 +151,8 @@ fn the_starts_are_the_built_in_ones_with_their_default_lengths() {
             "All Cores, 1 hour",
             "Core by Core, 1 round",
             "Memory, 4 rounds",
-            "Overnight"
+            "Overnight",
+            "Undervolt Check"
         ]
     );
     assert_eq!(

@@ -30,7 +30,7 @@ use std::{
     time::Duration,
 };
 
-use engine::sequence::{Sequence, file};
+use engine::sequence::{BuiltIn, Sequence, file};
 use machine::time::{Clock, SystemClock};
 
 /// How long the queue waits after an edit before it writes, so quick edits are written once.
@@ -46,8 +46,8 @@ pub(crate) struct Stored {
 }
 
 /// The built-in sequences, in the order of the Test view.
-pub(crate) fn built_ins() -> [Sequence; 2] {
-    [Sequence::quick_check(), Sequence::overnight()]
+pub(crate) fn built_ins() -> [Sequence; 3] {
+    BuiltIn::ALL.map(BuiltIn::sequence)
 }
 
 /// The user's sequences in `directory`, sorted by name. A file that does not load is kept as it
@@ -469,6 +469,6 @@ mod tests {
             .iter()
             .map(|sequence| sequence.name().to_owned())
             .collect();
-        assert_eq!(names, ["Quick Check", "Overnight"]);
+        assert_eq!(names, ["Quick Check", "Overnight", "Undervolt Check"]);
     }
 }

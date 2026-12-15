@@ -138,8 +138,8 @@ filled in late without a sign: nothing appears late without a sign that it is co
 
 ### Tests and sequences
 
-10. **Built-in sequences** are Quick Check and Overnight. "Curve Tuning" is sample data and is
-    not shipped.
+10. **Built-in sequences** are Quick Check, Overnight and, from M7.5, Undervolt Check. "Curve
+    Tuning" is sample data and is not shipped.
 11. **Memory threads**: the default is one thread per physical core, as [spike
     2](research/spikes/04-ram-engine.md) concluded. The prototype's cap at 16 is dropped. (Confirmed
     with the maintainer on 2026-12-05.)
@@ -557,8 +557,8 @@ After the user dismisses a finished run with "Done", the icon is the idle one ag
 3. While a run is preparing or running: "Stop Test". It shows the window and opens the alert "Stop
    the Test?". While the run is stopping the item reads "Stopping…" and is disabled. Otherwise: a
    submenu "Start" with "Quick Check", "All Cores, 1 hour", "Core by Core, 1 round", "Memory, 4
-   rounds" and "Overnight". Each shows the window and starts that sequence or that test with its
-   default options, through the alert of warnings when a warning applies.
+   rounds", "Overnight" and "Undervolt Check". Each shows the window and starts that sequence or
+   that test with its default options, through the alert of warnings when a warning applies.
 4. "Quit".
 
 The labels and the icon follow the data, which changes once a second, whether the menu is open or
@@ -1268,7 +1268,8 @@ it pushes the sequence page.
   until stopped" when the last step has no end. The titles include steps that are unavailable on
   this machine; the estimate leaves them out. Examples on A: "Built in · All Cores, Memory · about
   12 min 11 s"; "Built in · All Cores, Core by Core, Memory, Processor and Memory · about 3 h 44
-  min"; "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min". On E
+  min"; "Built in · Core by Core, All Cores, Processor and Memory · about 2 h 48 min"; "Core by
+  Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min". On E
   the last one reads "… repeated 2 times · about 38 min". When no step is available on this
   machine, the subtitle ends in " · not available on this machine" instead of an estimate (settled
   in M4a).
@@ -1285,14 +1286,14 @@ sequence as the user's own under the name "{name} (Copy)", opens the copy's page
 "Duplicated as “{name} (Copy)”" (Main 2228). "Delete" opens the confirmation described under the
 sequence page.
 
-The prototype starts with three sequences (Main 942-949). The application ships only the two
-built-in
-ones; "Curve Tuning" is sample data of the prototype.
+The prototype starts with three sequences (Main 942-949). The application ships its two built-in
+ones and, from M7.5, "Undervolt Check"; "Curve Tuning" is sample data of the prototype.
 
 | Name | Kind | Steps | Repetition | At a failed step |
 | --- | --- | --- | --- | --- |
 | "Quick Check" | built in | All Cores for 10 minutes; Memory for 1 round | 1 | go on |
 | "Overnight" | built in | All Cores for 1 hour; Core by Core for 2 rounds with 3 minutes on each core; Memory for 4 rounds; Processor and Memory for 1 hour | 1 | go on |
+| "Undervolt Check" | built in | Core by Core for 1 round with 3 minutes on each core, one thread per core and the load pattern "Load and Idle"; All Cores for 1 hour; Processor and Memory for 1 hour | 1 | go on |
 | "Curve Tuning" | the user's own | Core by Core for 1 round with 2 minutes on each core, order "Preferred cores first"; All Cores for 15 minutes with the computation size "Small"; Processor Diagnostic for 15 minutes (unavailable on E) | 2 | stop the sequence |
 
 Options a step does not set take the test's defaults.

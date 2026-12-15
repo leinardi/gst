@@ -122,6 +122,7 @@ impl SequenceId {
         match self {
             Self::BuiltIn(BuiltIn::QuickCheck) => "built-in:quick-check".to_owned(),
             Self::BuiltIn(BuiltIn::Overnight) => "built-in:overnight".to_owned(),
+            Self::BuiltIn(BuiltIn::UndervoltCheck) => "built-in:undervolt-check".to_owned(),
             Self::File(file) => format!("file:{}", file.display()),
         }
     }
@@ -131,6 +132,7 @@ impl SequenceId {
         match target {
             "built-in:quick-check" => Some(Self::BuiltIn(BuiltIn::QuickCheck)),
             "built-in:overnight" => Some(Self::BuiltIn(BuiltIn::Overnight)),
+            "built-in:undervolt-check" => Some(Self::BuiltIn(BuiltIn::UndervoltCheck)),
             _ => target
                 .strip_prefix("file:")
                 .filter(|path| !path.is_empty())

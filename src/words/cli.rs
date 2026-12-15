@@ -148,7 +148,9 @@ fn run_help(options: &str) -> String {
             ("", "cooling, processor-and-memory".to_owned()),
             (
                 "--sequence NAME",
-                gettext("A sequence of yours, Quick Check or Overnight, or a sequence file"),
+                gettext(
+                    "A sequence of yours, Quick Check, Overnight or Undervolt Check, or a sequence file",
+                ),
             ),
             ("--duration TIME", gettext("How long, as 45m, 2h or 1h30m")),
             ("--minutes N", gettext("How long, in minutes")),

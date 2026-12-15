@@ -166,7 +166,8 @@ since the last reset, and the last five minutes for a sparkline. It exists with 
 
 A `Test` is one of six kinds with its options: All Cores, Core by Core, Processor Diagnostic,
 Memory, Cooling, Processor and Memory. A `Sequence` is an ordered list of tests with durations, a
-repeat count and what to do when a step fails; Quick Check and Overnight are built in.
+repeat count and what to do when a step fails; Quick Check, Overnight and Undervolt Check are built
+in (`sequence::BuiltIn`, whose `sequence()` gives each one's steps).
 
 A test and the `machine` snapshot give a `Plan`: which engine processes run on which logical CPUs,
 in which order and for how long. Planning is a pure function, so "core by core, one thread per core,
@@ -757,10 +758,10 @@ JSON as not recorded); a snapshot that does not read back leaves a result withou
 and never stops the record from loading.
 
 `run.json` (`RunInfo`) carries the run's `origin` when its caller gave one: `{"test": "<kind>"}`
-for a test started on its own, `{"built_in": "quick_check"}` or `"overnight"` for a built-in
-sequence, `"sequence"` for one of the user's. The field is optional and format 1 is unchanged: a
-record written before it loads with no origin, and none is inferred from its title or steps, so it
-gives the Test view no "Last run" caption but can still be its interrupted card.
+for a test started on its own, `{"built_in": "quick_check"}`, `"overnight"` or `"undervolt_check"`
+for a built-in sequence, `"sequence"` for one of the user's. The field is optional and format 1 is
+unchanged: a record written before it loads with no origin, and none is inferred from its title or
+steps, so it gives the Test view no "Last run" caption but can still be its interrupted card.
 
 `run.json` also carries the run's `sensors` (`RunSensors`), decided once when the run is planned
 (`RunSensors::decide`, from the request's `SensorChoice`: the user's pins and derived pair): the
@@ -1805,9 +1806,11 @@ a stable build, `gst-devel/` for Devel.
   the window does: the Test view's options, parsed by `src/cli/run_args.rs`, the one parser of
   `gst run` and `gst harness run`; `--duration` takes the setup page's time in whole minutes
   (`45m`, `2h`, `1h30m`). `--sequence` names one of the user's sequences, or a built-in one, by
-  its name, or a sequence file. The safety settings are the window's Preferences (the GSettings
-  schema, its defaults where it is not installed), resolved on the live sensors as a start from
-  the window resolves them (`start::Preferences::resolve_on`); `--stop-at-first-error`,
+  its name, or a sequence file. A built-in name comes first: a sequence of the user's saved under
+  a name that became a built-in's (such as "Undervolt Check" in M7.5) is reached by its file. The
+  safety settings are the window's Preferences (the GSettings schema, its defaults where it is not
+  installed), resolved on the live sensors as a start from the window resolves them
+  (`start::Preferences::resolve_on`); `--stop-at-first-error`,
   `--continue-at-first-error`, `--temperature-limit` (which also turns the stop on),
   `--no-temperature-stop`, `--stop-on-battery` and `--no-stop-on-battery` override one each, for
   that run. The options of the harness's checks (`--built-in`, `--seconds`, `--libexec`,
@@ -1907,9 +1910,9 @@ included.
   `--patterns <name>,...` in their order,
   `--settle-sensor <driver>,<device>,<channel>` and `--maximum-minutes`; `--memory-gib` takes a
   whole or half GiB (`8`, `8.5`). An option that does not apply to the kind is refused.
-  `--built-in quick-check|overnight` runs a built-in sequence with its built-in origin, and
-  `--sequence <file>` a user's sequence with that origin. A test this machine cannot run prints
-  `{"refused": "<reason>"}`. The run starts with the pins and the derived pair of the Devel
+  `--built-in quick-check|overnight|undervolt-check` runs a built-in sequence with its built-in
+  origin, and `--sequence <file>` a user's sequence with that origin. A test this machine cannot
+  run prints `{"refused": "<reason>"}`. The run starts with the pins and the derived pair of the Devel
   profile's `sensors.toml`, as a start from the window does (none without the file, or with one GST
   does not read); `--sensors <file>` names another file, which must read.
   With `--dry-run` nothing starts: after sampling the machine for 10 s, as the window has, it

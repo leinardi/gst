@@ -31,7 +31,7 @@ use engine::{
     plan::Span,
     process, record, retest,
     safety::TemperaturePreference,
-    sequence::{BuiltIn, Sequence, file as sequence_file},
+    sequence::{BuiltIn, file as sequence_file},
     session::{Request, SensorChoice},
     supervisor::FirstError,
     test::{
@@ -736,12 +736,7 @@ impl RunArgs {
                 })?;
                 StartInput::sequence(sequence, safety)
             }
-            What::BuiltIn(BuiltIn::QuickCheck) => {
-                StartInput::sequence(Sequence::quick_check(), safety)
-            }
-            What::BuiltIn(BuiltIn::Overnight) => {
-                StartInput::sequence(Sequence::overnight(), safety)
-            }
+            What::BuiltIn(built_in) => StartInput::sequence(built_in.sequence(), safety),
             What::Nothing => return Err(Problem::Usage(words::nothing_to_run())),
         };
         Ok(input
@@ -1073,6 +1068,14 @@ mod tests {
             Ok(What::BuiltIn(BuiltIn::QuickCheck))
         );
         assert_eq!(resolved("overnight"), Ok(What::BuiltIn(BuiltIn::Overnight)));
+        assert_eq!(
+            resolved("Undervolt Check"),
+            Ok(What::BuiltIn(BuiltIn::UndervoltCheck))
+        );
+        assert_eq!(
+            resolved("undervolt-check"),
+            Ok(What::BuiltIn(BuiltIn::UndervoltCheck))
+        );
         assert_eq!(
             resolved(&file.display().to_string()),
             Ok(What::Sequence(file.clone()))
