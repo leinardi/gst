@@ -70,6 +70,10 @@ pub(crate) const TROUBLESHOOTING: &str = "troubleshooting";
 /// by Core, every core but the failed one skipped (M7.5).
 pub(crate) const RETEST: &str = "retest";
 
+/// The scenario of state 10 on A as a Core by Core run under the load pattern "Load and Idle"
+/// (`Case::LoadAndIdle`), at its end, where its parameters name the pattern (M7.5).
+pub(crate) const LOAD_AND_IDLE: &str = Case::LoadAndIdle.id();
+
 /// The scenario of Preferences on a desktop with no tray ("Tray Available" off).
 pub(crate) const NO_TRAY: &str = "no-tray";
 
@@ -119,7 +123,8 @@ pub(crate) struct Entry {
 /// the dialog of the support report on A (`in_table`). M7 (task 4) adds state 17 on every machine,
 /// "Quit and Stop the Test?" over state 7 on A, and Preferences on A with no tray and with
 /// background running denied; state 16 hides the window, so it has no shot. M7.5 (task 2) adds the
-/// Core by Core setup page that "Retest Affected Cores…" opens from A's failed Core by Core.
+/// Core by Core setup page that "Retest Affected Cores…" opens from A's failed Core by Core; task 4
+/// adds state 10 on A as a Core by Core run under "Load and Idle", at its end.
 pub(crate) const MANIFEST: &[Entry] = &[
     Entry {
         state: State::FIRST_START,
@@ -285,6 +290,15 @@ pub(crate) const MANIFEST: &[Entry] = &[
         state: State::FAILED,
         machines: &Machine::ALL,
         scenario: Some(ERRORS),
+        view: View::Test,
+        dialog: None,
+        result: None,
+    },
+    // State 10 on A as a Core by Core run under "Load and Idle", at its end (M7.5).
+    Entry {
+        state: State::PASSED,
+        machines: &[Machine::Desktop],
+        scenario: Some(LOAD_AND_IDLE),
         view: View::Test,
         dialog: None,
         result: None,
@@ -882,7 +896,7 @@ impl Shot {
     /// the History view, a result page, a dialog of M6b and About's "Troubleshooting"; M6a for the
     /// other demo pages; else its state's.
     pub(crate) fn milestone(self) -> Milestone {
-        if self.scenario == Some(RETEST) {
+        if matches!(self.scenario, Some(RETEST | LOAD_AND_IDLE)) {
             return Milestone::M7_5;
         }
         if self.dialog.map(Dialog::milestone) == Some(Milestone::M7) {

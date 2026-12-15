@@ -152,7 +152,8 @@ filled in late without a sign: nothing appears late without a sign that it is co
     memory worker"](../architecture.md#the-memory-worker)).
 13. **Core by Core** has no "Logical CPUs" row. It chooses cores through "Cores to Skip" and "Load
     Both Threads of a Core". Cores to skip are listed by number. In the skip dialog the cores that
-    will be tested read "Tested", not "Selected".
+    will be tested read "Tested", not "Selected". Its "Load Pattern" (M7.5) pauses the load now and
+    then; no other test has one.
 14. **"Random" order** is shuffled anew for every round.
 15. **Processor Diagnostic** shows no "Computation Size" and no "Instruction Set", which belong to
     Mlucas; its group "Processor" holds only "Logical CPUs". Processor and Memory defaults to
@@ -1465,6 +1466,14 @@ Title "Core by Core", no description. (Main 269-278, 1863-1868)
 - An AdwSwitchRow "Load Both Threads of a Core" with the subtitle "Off: one thread per core, so the
   core reaches its highest clock"; default off. It is shown only when at least one core has more
   than one thread (all machines but E).
+- An AdwComboRow "Load Pattern" (M7.5). Choices: "Steady" (default), "Load and Idle" and "Rapid Load
+  and Idle". The subtitle says what the selected pattern does: "The load runs without a break";
+  "Pauses the load for 1 s after every 10 s, so the core keeps leaving and reaching its boost";
+  "Alternates 0.5 s of load and 0.5 s idle, so the clock and the voltage change twice a second".
+  The patterns follow CoreCycler's method, by its argument: the moves between idle and load are
+  where some undervolted cores fail. GST did not measure how many more failures they find than
+  "Steady". "Time on Each Core" counts the pauses too, so a core is under load for less of it
+  ([architecture.md, "Load pattern"](../architecture.md#load-pattern)).
 - An AdwActionRow "Cores to Skip" with a button "Choose…" as suffix, which opens the picker dialog.
   Its subtitle is "None", or the numbers of the skipped cores in ascending order: "Core {N}" for
   one, otherwise "Cores " followed by the numbers joined by ", " with " and " before the last, for
@@ -1657,7 +1666,8 @@ The summary of a step (Main 957-964):
   time, written "10 minutes", "15 minutes", "1 hour", "8 hours", and for any other time in the
   duration format of the estimates, such as "2 h".
 - Core by Core adds ", {time} per core", for example "1 round, 3 min per core" or "1 round, 2 min 30
-  s per core".
+  s per core"; under a load pattern it then adds ", load and idle" or ", rapid load and idle"
+  (M7.5), for example "1 round, 2 min per core, load and idle".
 - Memory adds ", {amount}", for example "4 rounds, 30.0 GiB".
 
 Examples of whole captions on A: "10 minutes · about 10 min"; "1 round, 30.0 GiB · about 2 min 11
@@ -1947,9 +1957,9 @@ verdict card in the Test view, on the result page and on the card "The Last Test
   20). It copies the step during which the first affected core was found: a Core by Core step whole;
   for a step of another kind, the run's first Core by Core step, or Core by Core's defaults when it
   had none, with the computation size and the instruction set of that step when it has them (All
-  Cores, Processor and Memory). "Time on Each Core" and "Load Both Threads of a Core" carry over;
-  "Order" becomes "In sequence" and "Run" one round. "Cores to Skip" lists every other core of the
-  machine.
+  Cores, Processor and Memory). "Time on Each Core", "Load Both Threads of a Core" and "Load
+  Pattern" carry over; "Order" becomes "In sequence" and "Run" one round. "Cores to Skip" lists
+  every other core of the machine.
 - **A record from before GST kept the machine's ID**: its cores are matched by their numbers, and
   the group "Core by Core" has the description "Cores are matched by number: this run was recorded
   before GST could tell machines apart."
@@ -2060,11 +2070,20 @@ it marks the best core and "●" dimmed the second best; cores of equal rank sha
 group with fewer than two different ranks has none (on B the efficiency clusters, all 41). The
 shapes carry the meaning, not a gold or silver colour. Its tooltip is "Core {n}[, performance
 core|, efficiency core][, {temperature}][, preference {rank}[, the best of its cache group|, the
-second best of its cache group]]", for example "Core 0, performance core, 45.2 °C, preference 70,
-the best of its cache group". The tooltip names the rank and the temperature only when the header
-shows them. When the map draws a mark, the note under the map is "★ the best core of its cache
-group, ● the second best. The numbers are the preference rank, as the system reports it: higher is
-preferred." (settled after M6b, with the prototype's revision of the marks).
+second best of its cache group]][, {load pattern} · {n} pause(s)]", for example "Core 0, performance
+core, 45.2 °C, preference 70, the best of its cache group". The tooltip names the rank and the
+temperature only when the header shows them. When the map draws a mark, the note under the map is
+"★ the best core of its cache group, ● the second best. The numbers are the preference rank, as the
+system reports it: higher is preferred." (settled after M6b, with the prototype's revision of the
+marks).
+
+Under a load pattern (M7.5) the tooltip of a core that ended a turn counts its pauses: the idle
+windows in which every thread of the core was confirmed paused, summed over its turns, for example
+"Core 3, Load and Idle · 16 pauses". The core whose turn runs has no count yet. The note under the
+map then ends with "A pause is an idle window in which every thread of the core was confirmed
+paused; each core’s tooltip counts its pauses.", on a line of its own after any other note. The
+live view shows nothing else of the pattern. The demo's scenario `load-and-idle` (a case of state
+10, on A) is its Core by Core run under "Load and Idle", 16 pauses on each core, at its end.
 
 A cell shows the state glyph, the CPU number (dimmed) and the value at the end. It is not
 interactive here. Its tooltip, also its accessible label, is "CPU {n} · Core {N}[, first thread|,
@@ -4080,8 +4099,8 @@ The variable parts:
 - **Parameters** (`paramText`, Main 957-964, 1669-1680), a comma-separated list:
   - the summary: for Cooling "Until the temperatures settle, at most <n> min"; otherwise "Until
     stopped", "<n> round" / "<n> rounds" or the duration in words; Core by Core adds "<short
-    duration> per core"; Memory adds the amount, for example "30.0 GiB" (one decimal below 100 GiB,
-    none from 100);
+    duration> per core", and under a load pattern "load and idle" or "rapid load and idle" (M7.5);
+    Memory adds the amount, for example "30.0 GiB" (one decimal below 100 GiB, none from 100);
   - for All Cores, Core by Core, and Processor and Memory: "all sizes", "small sizes", "medium
     sizes" or "large sizes"; for these and Processor Diagnostic, which has no size, the instruction
     set, as "AVX2 (automatic)" or "SSE2 (automatic)" when chosen automatically, else its name;

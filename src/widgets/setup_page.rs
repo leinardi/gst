@@ -24,7 +24,7 @@ use std::sync::LazyLock;
 use adw::{prelude::*, subclass::prelude::*};
 use engine::{
     safety::Warning,
-    test::{ComputationSize, CoreThreads, InstructionSet, Kind, SettleSensor, Test},
+    test::{ComputationSize, CoreThreads, InstructionSet, Kind, LoadPattern, SettleSensor, Test},
 };
 use gtk::{
     gio,
@@ -122,6 +122,8 @@ mod imp {
         pub order: TemplateChild<adw::ComboRow>,
         #[template_child]
         pub both_threads: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub load_pattern: TemplateChild<adw::ComboRow>,
         #[template_child]
         pub skip: TemplateChild<adw::ActionRow>,
         #[template_child]
@@ -522,6 +524,12 @@ impl SetupPage {
         imp.order.set_model(Some(&strings(
             setup.orders().into_iter().map(words::order).collect(),
         )));
+        imp.load_pattern.set_model(Some(&strings(
+            LoadPattern::ALL
+                .into_iter()
+                .map(words::load_pattern)
+                .collect(),
+        )));
         let ranks = setup.ranks();
         imp.order
             .set_subtitle(&words::order_subtitle(ranks.as_ref(), |core| {
@@ -678,6 +686,15 @@ impl SetupPage {
             .set_visible(setup.shows_row(Row::LoadBothThreads));
         imp.both_threads
             .set_active(cores.threads == CoreThreads::Both);
+        if let Some(index) = LoadPattern::ALL
+            .iter()
+            .position(|pattern| *pattern == cores.load)
+        {
+            imp.load_pattern
+                .set_selected(u32::try_from(index).unwrap_or_default());
+        }
+        imp.load_pattern
+            .set_subtitle(&words::load_pattern_subtitle(cores.load));
         imp.skip
             .set_subtitle(&words::skip_subtitle(&cores.skip, setup.packages()));
         // A retest of a record from before GST kept the machine's ID says how its cores were found.
@@ -984,6 +1001,19 @@ impl SetupPage {
                 page.edit(|setup| {
                     let cores = setup.cores();
                     setup.set_cores(engine::test::CoreByCoreOptions { threads, ..cores })
+                });
+            }
+        ));
+        imp.load_pattern.connect_selected_notify(clone!(
+            #[weak(rename_to = page)]
+            self,
+            move |row| {
+                let Some(load) = LoadPattern::ALL.get(row.selected() as usize).copied() else {
+                    return;
+                };
+                page.edit(|setup| {
+                    let cores = setup.cores();
+                    setup.set_cores(engine::test::CoreByCoreOptions { load, ..cores })
                 });
             }
         ));

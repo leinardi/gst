@@ -824,11 +824,28 @@ fn a_page_outside_m6b_s_table_is_refused() {
 }
 
 #[test]
+fn the_run_of_m7_5_is_a_s_core_by_core_under_load_and_idle() {
+    let taken = shots(MANIFEST).expect("the manifest is valid");
+    let runs: Vec<&Shot> = taken
+        .iter()
+        .filter(|shot| shot.milestone() == Milestone::M7_5 && !shot.page())
+        .collect();
+    assert_eq!(runs.len(), 4);
+    assert!(runs.iter().all(|shot| {
+        shot.state == State::PASSED
+            && shot.machine == Machine::Desktop
+            && shot.scenario == Some(LOAD_AND_IDLE)
+            && shot.case() == Case::LoadAndIdle
+    }));
+    assert!(names_of(&taken).contains(&"10-load-and-idle-a-wide-light".to_owned()));
+}
+
+#[test]
 fn the_page_of_m7_5_is_the_retest_of_a_s_failed_run() {
     let taken = shots(MANIFEST).expect("the manifest is valid");
     let retests: Vec<&Shot> = taken
         .iter()
-        .filter(|shot| shot.milestone() == Milestone::M7_5)
+        .filter(|shot| shot.milestone() == Milestone::M7_5 && shot.page())
         .collect();
     assert_eq!(retests.len(), 4);
     assert!(retests.iter().all(|shot| {

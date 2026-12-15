@@ -1146,16 +1146,20 @@ pub(crate) enum Case {
     /// The state, then an installed engine that fails to launch: the alert "Could Not Start the
     /// Test" with its response "Save Support Report…" (ui.md, "Support report").
     StartFailed,
+    /// State 10, "Passed", on A as a Core by Core run under the load pattern "Load and Idle": the
+    /// pattern among its parameters and the pauses of its cores.
+    LoadAndIdle,
 }
 
 impl Case {
     /// Every case.
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Plain,
         Self::MemoryErrors,
         Self::DerivedPower,
         Self::HiddenFan,
         Self::StartFailed,
+        Self::LoadAndIdle,
     ];
 
     /// Its value in the action's target and the shot's scenario.
@@ -1166,6 +1170,7 @@ impl Case {
             Self::DerivedPower => "derived",
             Self::HiddenFan => "hidden",
             Self::StartFailed => "start-failed",
+            Self::LoadAndIdle => "load-and-idle",
         }
     }
 

@@ -283,7 +283,7 @@ fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
             }
         }
         // The sections at the end of a finished run: the hardware whole, the statistics above it.
-        Some(manifest::RESULT) => ScrollTo::End,
+        Some(manifest::RESULT | manifest::LOAD_AND_IDLE) => ScrollTo::End,
         Some(_) | None => ScrollTo::Top,
     }
 }
@@ -348,11 +348,10 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) 
         "the window has the shot's style",
     )?;
     match shot.milestone() {
-        Milestone::M6a | Milestone::M6b | Milestone::M7_5 => {
-            return page_ready(shot, app, window, requested);
-        }
+        Milestone::M6a | Milestone::M6b => return page_ready(shot, app, window, requested),
+        Milestone::M7_5 if shot.page() => return page_ready(shot, app, window, requested),
         Milestone::M7 => return desktop_ready(shot, app, window, requested),
-        Milestone::M4a | Milestone::M4b => {}
+        Milestone::M4a | Milestone::M4b | Milestone::M7_5 => {}
     }
     if shot.case() == Case::StartFailed {
         return start_failed_ready(app, window, requested);
@@ -697,7 +696,10 @@ fn run_view_ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         window.test_view().shows_run_completely(),
         "the run view shows the run's header while it lives, its verdict once it is done",
     )?;
-    if shot.scenario == Some(manifest::RESULT) {
+    if matches!(
+        shot.scenario,
+        Some(manifest::RESULT | manifest::LOAD_AND_IDLE)
+    ) {
         check(
             window.test_view().run_view().result_sections().is_visible(),
             "the finished run shows its sections",

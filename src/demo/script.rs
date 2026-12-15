@@ -31,11 +31,12 @@ use engine::{
     session::{Planned, Request, SensorChoice},
     state::{CpuState, Phase, RunState},
     supervisor::{
-        ErrorDetail, ErrorKind, EventKind, RunError, RunEvent, SafetyStop, StopReason, Unit,
+        ErrorDetail, ErrorKind, EventKind, LoadIdle, RunError, RunEvent, SafetyStop, StopReason,
+        Unit,
     },
     test::{
-        CoolingMaximum, CoreByCoreOptions, CoreTime, Kind, Length, Minutes, Options, Pattern,
-        Rounds, SettleSensor, Test,
+        CoolingMaximum, CoreByCoreOptions, CoreTime, Kind, Length, LoadPattern, Minutes, Options,
+        Pattern, Rounds, SettleSensor, Test,
     },
 };
 use machine::{
@@ -300,7 +301,12 @@ impl Scenario {
     ) -> Option<Self> {
         let (test, script) = match case {
             Case::MemoryErrors if state == State::FAILING => memory_errors(snapshot)?,
+            Case::LoadAndIdle if state == State::PASSED => (
+                core_by_core(Rounds::ONE, LoadPattern::LoadAndIdle),
+                Script::default(),
+            ),
             Case::MemoryErrors
+            | Case::LoadAndIdle
             | Case::Plain
             | Case::DerivedPower
             | Case::HiddenFan
@@ -501,10 +507,17 @@ fn step(
         Work::CoreByCore {
             mlucas,
             time_on_each_core,
+            load,
             ..
         } => {
             let kilo = mlucas.lengths.first().map(|length| length.kilo);
-            turns(&mut push, plan, *time_on_each_core, start, end, kilo);
+            turns(
+                &mut push,
+                plan,
+                (*time_on_each_core, *load),
+                (start, end),
+                kilo,
+            );
             Vec::new()
         }
         Work::Diagnostic { .. } => {
@@ -551,13 +564,13 @@ fn step(
 }
 
 /// Core by Core's turns of `plan` from `start` to `end`, `time_on_each_core` each, round after
-/// round: each turn's workers, and its CPUs passed at its end (played as failed with an error).
+/// round, under the load pattern `load`: each turn's workers, and its CPUs passed at its end
+/// (played as failed with an error), with a pause in each idle window the turn holds whole.
 fn turns(
     push: &mut impl FnMut(Duration, EventKind),
     plan: &Plan,
-    time_on_each_core: Duration,
-    start: Duration,
-    end: Duration,
+    (time_on_each_core, load): (Duration, LoadPattern),
+    (start, end): (Duration, Duration),
     kilo: Option<u32>,
 ) {
     let mut turn_start = start;
@@ -584,7 +597,14 @@ fn turns(
                     core: turn.core,
                     cpus: turn.cpus.clone(),
                     completed: true,
-                    load: None,
+                    load: load.schedule().map(|schedule| LoadIdle {
+                        pattern: load,
+                        pauses: u64::try_from(
+                            turn_end.saturating_sub(turn_start).as_millis()
+                                / (schedule.load() + schedule.idle()).as_millis(),
+                        )
+                        .unwrap_or(u64::MAX),
+                    }),
                 },
             );
             for cpu in &turn.cpus {
@@ -787,8 +807,8 @@ fn test_of(kind: Kind, length: Length) -> Test {
         .unwrap_or_else(|_| Test::default_for(kind))
 }
 
-/// Core by Core with 180 s on each core, for `rounds` rounds.
-fn core_by_core(rounds: Rounds) -> Test {
+/// Core by Core with 180 s on each core, for `rounds` rounds, under the load pattern `load`.
+fn core_by_core(rounds: Rounds, load: LoadPattern) -> Test {
     let options = CoreTime::from_secs(3 * MINUTE)
         .ok()
         .map(
@@ -802,6 +822,7 @@ fn core_by_core(rounds: Rounds) -> Test {
                     instruction_set,
                     cores: CoreByCoreOptions {
                         time_on_each_core,
+                        load,
                         ..cores
                     },
                 },
@@ -988,10 +1009,16 @@ fn state_script(state: State, machine: Machine, snapshot: &Snapshot) -> Option<(
         )),
         // 6 · Running, no errors.
         7 => Some(match machine {
-            Machine::Desktop => (core_by_core(Rounds::ONE), script(Some(at(28, 15)))),
-            Machine::HybridLaptop => (core_by_core(Rounds::ONE), script(Some(at(22, 2)))),
+            Machine::Desktop => (
+                core_by_core(Rounds::ONE, LoadPattern::Steady),
+                script(Some(at(28, 15))),
+            ),
+            Machine::HybridLaptop => (
+                core_by_core(Rounds::ONE, LoadPattern::Steady),
+                script(Some(at(22, 2))),
+            ),
             Machine::OlderLaptop => (
-                core_by_core(Rounds::new(3).unwrap_or(Rounds::ONE)),
+                core_by_core(Rounds::new(3).unwrap_or(Rounds::ONE), LoadPattern::Steady),
                 script(Some(at(6, 40))),
             ),
             Machine::Workstation => (all_cores(), script(Some(at(25, 0)))),
@@ -1023,7 +1050,7 @@ fn state_script(state: State, machine: Machine, snapshot: &Snapshot) -> Option<(
         )),
         // 9 · Passed.
         10 => Some(if laptop_core_by_core {
-            (core_by_core(Rounds::ONE), script(None))
+            (core_by_core(Rounds::ONE, LoadPattern::Steady), script(None))
         } else {
             (all_cores(), script(None))
         }),

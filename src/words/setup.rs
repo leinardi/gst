@@ -23,7 +23,7 @@ use std::{
     time::Duration,
 };
 
-use engine::test::{ComputationSize, CoreOrder, CoreRef, InstructionSet, Pattern};
+use engine::test::{ComputationSize, CoreOrder, CoreRef, InstructionSet, LoadPattern, Pattern};
 
 use crate::{
     i18n::{gettext_f, ngettext_f},
@@ -142,6 +142,28 @@ pub(crate) fn order(order: CoreOrder) -> String {
         CoreOrder::Alternating => gettextrs::gettext("Alternating, distant cores"),
         CoreOrder::Random => gettextrs::gettext("Random"),
         CoreOrder::PreferredFirst => gettextrs::gettext("Preferred cores first"),
+    }
+}
+
+/// The words of a choice of "Load Pattern".
+pub(crate) fn load_pattern(pattern: LoadPattern) -> String {
+    match pattern {
+        LoadPattern::Steady => gettextrs::gettext("Steady"),
+        LoadPattern::LoadAndIdle => gettextrs::gettext("Load and Idle"),
+        LoadPattern::RapidLoadAndIdle => gettextrs::gettext("Rapid Load and Idle"),
+    }
+}
+
+/// The subtitle of "Load Pattern": what the selected pattern does.
+pub(crate) fn load_pattern_subtitle(pattern: LoadPattern) -> String {
+    match pattern {
+        LoadPattern::Steady => gettextrs::gettext("The load runs without a break"),
+        LoadPattern::LoadAndIdle => gettextrs::gettext(
+            "Pauses the load for 1 s after every 10 s, so the core keeps leaving and reaching its boost",
+        ),
+        LoadPattern::RapidLoadAndIdle => gettextrs::gettext(
+            "Alternates 0.5 s of load and 0.5 s idle, so the clock and the voltage change twice a second",
+        ),
     }
 }
 
@@ -412,6 +434,29 @@ pub(crate) fn sensor_choice(name: &str, device: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_load_pattern_subtitles_tell_the_patterns_windows() {
+        // The subtitles name the windows of engine::schedule; they change together.
+        let load_and_idle = LoadPattern::LoadAndIdle.schedule().expect("a schedule");
+        assert_eq!(
+            (load_and_idle.load(), load_and_idle.idle()),
+            (Duration::from_secs(10), Duration::from_secs(1))
+        );
+        assert!(load_pattern_subtitle(LoadPattern::LoadAndIdle).contains("1 s after every 10 s"));
+        let rapid = LoadPattern::RapidLoadAndIdle
+            .schedule()
+            .expect("a schedule");
+        assert_eq!(
+            (rapid.load(), rapid.idle()),
+            (Duration::from_millis(500), Duration::from_millis(500))
+        );
+        assert!(
+            load_pattern_subtitle(LoadPattern::RapidLoadAndIdle)
+                .contains("0.5 s of load and 0.5 s idle")
+        );
+        assert_eq!(load_pattern(LoadPattern::Steady), "Steady");
+    }
 
     #[test]
     fn the_run_row_says_its_estimate() {

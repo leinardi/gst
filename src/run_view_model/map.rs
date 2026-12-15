@@ -323,14 +323,29 @@ pub(crate) fn map_view(frame: &MapFrame, input: &MapInput<'_>) -> MapView {
             .into_iter()
             .filter(|state| present.contains(state))
             .collect(),
-        note: threads
-            .filter(|_| memory)
-            .map(words::memory_note)
-            .or_else(|| marked.then(words::rank_note)),
+        note: notes(
+            threads
+                .filter(|_| memory)
+                .map(words::memory_note)
+                .or_else(|| marked.then(words::rank_note)),
+            input.state.pauses().is_some(),
+        ),
     }
 }
 
-/// The core boxes' headers: each core's temperature, when shown, and its rank with its mark.
+/// The note under the map, with what the pauses are after it when the run has a load pattern.
+fn notes(note: Option<String>, paused: bool) -> Option<String> {
+    if !paused {
+        return note;
+    }
+    Some(match note {
+        Some(note) => format!("{note}\n{}", words::pauses_note()),
+        None => words::pauses_note(),
+    })
+}
+
+/// The core boxes' headers: each core's temperature, when shown, and its rank with its mark, and
+/// under a load pattern the core's pauses in its tooltip.
 fn core_views(
     layout: &cpu_map::Layout,
     input: &MapInput<'_>,
@@ -340,6 +355,7 @@ fn core_views(
         .ranks
         .map(|ranks| layout.rank_marks(ranks))
         .unwrap_or_default();
+    let pauses = input.state.pauses();
     layout
         .cores()
         .map(|core_box| {
@@ -349,17 +365,24 @@ fn core_views(
                 .and_then(|ranks| ranks.get(&core_box.core).copied());
             let mark = marks.get(&core_box.core).copied();
             let long = reading.map(|millidegrees| temperature(*millidegrees, input.unit));
+            let tooltip = words::core_tooltip(
+                core_box.core.core,
+                core_box.kind.filter(|_| has_kinds(layout)),
+                long.as_deref(),
+                rank.map(|rank| (rank, mark)),
+            );
+            let tooltip = match pauses
+                .and_then(|(pattern, cores)| Some((pattern, *cores.get(&core_box.core)?)))
+            {
+                Some((pattern, count)) => words::with_pauses(&tooltip, pattern, count),
+                None => tooltip,
+            };
             let view = CoreView {
                 temperature: reading
                     .map(|millidegrees| temperature_short(*millidegrees, input.unit)),
                 rank: rank.map(|rank| rank.to_string()),
                 mark,
-                tooltip: words::core_tooltip(
-                    core_box.core.core,
-                    core_box.kind.filter(|_| has_kinds(layout)),
-                    long.as_deref(),
-                    rank.map(|rank| (rank, mark)),
-                ),
+                tooltip,
             };
             (core_box.core, view)
         })

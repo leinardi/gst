@@ -312,7 +312,7 @@ impl Application {
                 Case::HiddenFan => {
                     self.edit_sensor_settings(|settings| settings.hide(&cases.hidden));
                 }
-                Case::Plain | Case::MemoryErrors | Case::StartFailed => {}
+                Case::Plain | Case::MemoryErrors | Case::StartFailed | Case::LoadAndIdle => {}
             }
         }
         if current == Case::HiddenFan || wanted == Case::HiddenFan {

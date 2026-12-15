@@ -440,6 +440,57 @@ fn turn(core: u32) -> EventKind {
 }
 
 #[test]
+fn a_core_s_tooltip_counts_its_pauses_under_a_load_pattern() {
+    let frame = frame(Machine::Desktop);
+    let paused = |core, pauses| EventKind::TurnEnded {
+        round: 0,
+        core: CoreRef { package: 0, core },
+        cpus: vec![core],
+        completed: true,
+        load: Some(engine::supervisor::LoadIdle {
+            pattern: engine::test::LoadPattern::LoadAndIdle,
+            pauses,
+        }),
+    };
+    let live = run_at(
+        core_by_core(&frame),
+        &[
+            (0, EventKind::Started),
+            (0, turn(0)),
+            (180, paused(0, 16)),
+            (180, turn(1)),
+            (360, paused(1, 1)),
+            (360, turn(2)),
+        ],
+    );
+    let map = view(&frame, &live, &Snapshot::default(), Value::Clock);
+    let core = |core| &map.cores[&CoreRef { package: 0, core }].tooltip;
+    assert_eq!(core(0), "Core 0, Load and Idle · 16 pauses");
+    assert_eq!(core(1), "Core 1, Load and Idle · 1 pause");
+    // The core whose turn runs has no count yet.
+    assert_eq!(core(2), "Core 2");
+    assert_eq!(
+        map.note.as_deref(),
+        Some(crate::words::run::map::pauses_note().as_str())
+    );
+    // Steady: no count and no note.
+    let steady = run_at(
+        core_by_core(&frame),
+        &[(0, EventKind::Started), (0, turn(0)), (180, turn_ended(0))],
+    );
+    let map = view(&frame, &steady, &Snapshot::default(), Value::Clock);
+    assert_eq!(
+        map.cores[&CoreRef {
+            package: 0,
+            core: 0
+        }]
+            .tooltip,
+        "Core 0"
+    );
+    assert_eq!(map.note, None);
+}
+
+#[test]
 fn core_by_core_shows_each_core_by_its_turns() {
     let frame = frame(Machine::Desktop);
     let live = run_at(

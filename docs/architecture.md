@@ -490,7 +490,11 @@ adds are where some undervolted cores fail, which GST does not measure.
   restart's included); per core, the windows all its CPUs share. `TurnEnded` carries them as
   `load` (`supervisor::LoadIdle`: the pattern and the count), computed when the turn ends and
   stored, so a replayed record shows what the live run showed. Windows are counted, never time: no
-  paused or active time is claimed.
+  paused or active time is claimed. `RunState::pauses` sums them per core over its turns, and the
+  CPU map gives each core's count in its tooltip (ui.md, "CPU map card").
+- **Where it is chosen.** The setup page's row "Load Pattern", the sequence file's `load_pattern`
+  and `gst run --load-pattern`; it shows in the step's summary ("1 round, 2 min per core, load and
+  idle"), so in the sequence page, the history and the result's parameters.
 
 ### Verdicts and state
 
@@ -1827,7 +1831,8 @@ a stable build, `gst-devel/` for Devel.
     `gst history`, as "Retest Affected Cores…" does, through `engine::retest`
     ("Retesting the affected cores"): the record's workload, every other core of the machine as
     it is at the start skipped. The options given override what the retest copies (`--size`,
-    `--instruction-set`, `--time-on-each-core`, `--order`, `--both-threads`, a length);
+    `--instruction-set`, `--time-on-each-core`, `--order`, `--both-threads`, `--load-pattern`, a
+    length);
     `--skip-cores` is refused with it, and so is another test than Core by Core. A run that is
     not ended, or that cannot be retested here, is an error with its reason. The harness does not
     take it.
@@ -1898,7 +1903,8 @@ included.
   size, "stop at the first error", the temperature stop and the stop on battery, and the options
   of the setup page: `--size` and `--instruction-set` by their names in the sequence file,
   `--time-on-each-core <seconds>` (a multiple of 30), `--skip-cores <package>:<core>,...`,
-  `--order`, `--both-threads`, `--threads`, `--patterns <name>,...` in their order,
+  `--order`, `--both-threads`, `--load-pattern steady|load-and-idle|rapid`, `--threads`,
+  `--patterns <name>,...` in their order,
   `--settle-sensor <driver>,<device>,<channel>` and `--maximum-minutes`; `--memory-gib` takes a
   whole or half GiB (`8`, `8.5`). An option that does not apply to the kind is refused.
   `--built-in quick-check|overnight` runs a built-in sequence with its built-in origin, and

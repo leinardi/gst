@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use engine::{
     sequence::{BuiltIn, MAX_NAME_CHARS, Sequence, SequenceEstimate},
-    test::{Length, MemorySize, Options, Test},
+    test::{Length, LoadPattern, MemorySize, Options, Test},
 };
 
 use crate::{
@@ -139,17 +139,33 @@ const NAMED_HOURS: [u64; 2] = [1, 8];
 pub(crate) fn step_summary(test: &Test, planned_memory: Option<u64>) -> String {
     let length = length(test);
     match test.options() {
-        Options::CoreByCore { cores, .. } => gettext_f(
-            // Translators: a Core by Core step, as in "1 round, 3 min per core".
-            "{length}, {time} per core",
-            &[
-                ("length", &length),
-                (
-                    "time",
-                    &format::duration(cores.time_on_each_core.duration()),
+        Options::CoreByCore { cores, .. } => {
+            let summary = gettext_f(
+                // Translators: a Core by Core step, as in "1 round, 3 min per core".
+                "{length}, {time} per core",
+                &[
+                    ("length", &length),
+                    (
+                        "time",
+                        &format::duration(cores.time_on_each_core.duration()),
+                    ),
+                ],
+            );
+            match cores.load {
+                LoadPattern::Steady => summary,
+                LoadPattern::LoadAndIdle => gettext_f(
+                    // Translators: a Core by Core step under a load pattern, as in "1 round, 2 min
+                    // per core, load and idle".
+                    "{summary}, load and idle",
+                    &[("summary", &summary)],
                 ),
-            ],
-        ),
+                LoadPattern::RapidLoadAndIdle => gettext_f(
+                    // Translators: as in "1 round, 2 min per core, rapid load and idle".
+                    "{summary}, rapid load and idle",
+                    &[("summary", &summary)],
+                ),
+            }
+        }
         Options::Memory(memory) => memory_summary(
             &length,
             memory.size.map(MemorySize::bytes).or(planned_memory),
@@ -437,6 +453,37 @@ mod tests {
             step_summary(&core_by_core(1, 150, CoreOrder::InSequence), None),
             "1 round, 2 min 30 s per core"
         );
+        let mut patterned = core_by_core(1, 120, CoreOrder::InSequence);
+        for (pattern, words) in [
+            (
+                LoadPattern::LoadAndIdle,
+                "1 round, 2 min per core, load and idle",
+            ),
+            (
+                LoadPattern::RapidLoadAndIdle,
+                "1 round, 2 min per core, rapid load and idle",
+            ),
+        ] {
+            let Options::CoreByCore {
+                size,
+                instruction_set,
+                cores,
+            } = patterned.options().clone()
+            else {
+                panic!("a Core by Core test");
+            };
+            patterned = patterned
+                .with_options(Options::CoreByCore {
+                    size,
+                    instruction_set,
+                    cores: CoreByCoreOptions {
+                        load: pattern,
+                        ..cores
+                    },
+                })
+                .expect("valid options");
+            assert_eq!(step_summary(&patterned, None), words);
+        }
         assert_eq!(step_summary(&minutes(Kind::AllCores, 480), None), "8 hours");
         assert_eq!(step_summary(&minutes(Kind::AllCores, 120), None), "2 h");
         assert_eq!(
