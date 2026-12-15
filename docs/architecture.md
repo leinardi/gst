@@ -518,6 +518,47 @@ so that the journal, which keeps no samples, replays to the same state.
   ended passed, so a CPU one of whose processes verified nothing does not pass the run. Decided with
   the user on 2026-12-04; its short reason and sentence are in ui.md ("Safety stops"), as are those
   of the supervisor's other aborts.
+- **Affected cores** (M7.5): `RunState::affected_cores` gathers, as the events arrive, the cores
+  "Retest Affected Cores…" tests again: each core with a processor error, the core whose Core by
+  Core turn ran when the machine froze or restarted (whatever the verdict, so a run Failed "then
+  interrupted" counts both), and the core whose turn ran when an abort, a safety stop or an error
+  without CPUs (the kernel's count, a machine check) arrived; the error itself stays the
+  machine's. A stop by the user affects no core. They are taken when the event arrives, before the
+  cap on error details, because the supervisor sends `TurnEnded` (which closes the open turn), then
+  `Ended`, then `Finished`: at the end the turn is gone. `affected_step` keeps the step of the
+  first. A replayed record gives the same cores as its live run.
+
+### Retesting the affected cores
+
+`engine::retest` holds the one rule the window and `gst run core-by-core --retest` share (M7.5):
+
+- **The workload** (`retest::workload`): the step during which the first affected core was found,
+  from the record's `definition`. A Core by Core step is copied whole; for another kind, the first
+  Core by Core step of the run is, or Core by Core's defaults when there is none, with the
+  computation size and the instruction set of the step where the core was found when it has them
+  (All Cores, Processor and Memory). Of the group "Core by Core" the time on each core and the
+  threads carry over; the order becomes "In sequence" and the length one round. A record without a
+  definition retests Core by Core's defaults.
+- **Whether the record is this machine's** (`retest::applies`). A record names cores as `(package,
+  core)`, which another machine has too, so a record keeps the machine's app-specific ID in
+  `private.json`: HMAC-SHA256 keyed with `/etc/machine-id` (readable inside the Flatpak) over
+  GST's application ID, its first 16 bytes marked as a version 4 UUID, the scheme of systemd's
+  `sd_id128_get_machine_app_specific`. The raw machine ID is never stored. With both IDs known, a
+  retest needs them equal and every affected core to have the logical CPUs it had: a processor
+  swapped under the same installation is refused. A record from before M7.5 has no ID: it is
+  retested when the processor model (the model name on x86-64, the implementer, part and variant
+  on aarch64) and the logical CPUs of every affected core match, and the setup page says the cores
+  are matched by number. Everything else is refused: another ID, an ID that cannot be read here, a
+  record whose cores cannot be told apart (a logical CPU without its package or core), or one whose
+  snapshot holds no topology.
+- **The cores to skip** (`retest::skip_for`): the setup keeps the target cores, and at the start
+  every core of the machine as it is then but the targets is skipped, so a core that came online
+  since the page opened is skipped, not tested; a target that is gone, or has no CPU in the
+  affinity, refuses the start.
+- **The ID never leaves the machine.** The session writes it into `private.json` from its
+  `Environment` (the window's machine source reads it, a demo machine has its own); the export,
+  the shared text and the support report never carry it, whatever the privacy switches, and the
+  report counts it among the private values it scans for.
 
 ### Safety stops and warnings
 
@@ -624,7 +665,7 @@ and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/g
 | `journal.jsonl` | `RunEvent`s, one per line: phases, steps of a sequence, turns of cores, errors, throttling, safety stops, and a progress checkpoint every few seconds | Appended; flushed to disk at every error and at every checkpoint |
 | `samples.csv` | One line per second, columns declared in the first line | Appended; flushed every few seconds |
 | `result.json` | Verdict, per step for a sequence, and the summary shown in the history list | Once, at the end |
-| `private.json` | The host name and each memory module's slot and serial number (`RunPrivate`), mode 0600 | Once, at the start |
+| `private.json` | The host name, each memory module's slot and serial number, and the machine's app-specific ID (`RunPrivate`), mode 0600 | Once, at the start |
 | `live.lock`, `writer.lock` | Held by the live run, and by the writer until its last write | Created at the start |
 
 A directory without `result.json` that no live run owns is an interrupted run: its journal says what
@@ -638,7 +679,9 @@ beside the files.
 `run.json` holds no private value. `private.json` keeps the values a shared result may name, as
 they were when the run started: the host name (`/proc/sys/kernel/hostname`, read into the
 snapshot as a `Private` that is never serialised) and each module's slot and serial number, so
-that a result shared after a failing module was swapped names the module that was tested.
+that a result shared after a failing module was swapped names the module that was tested. It also
+keeps the machine's app-specific ID for a retest ("Retesting the affected cores"), which nothing
+shares.
 `RunPrivate::of` is the one function of `engine` that reads a `Private` value (the
 `private_values` meta-test). A record without it (one written before M6b) has no serial numbers
 and no host name to share. `run.json` also keeps the run's `definition` (`Definition`: every
@@ -827,7 +870,8 @@ chooser portal (`gtk::FileDialog`, then `gio::File::replace_contents`):
   Results" (`include-serial-numbers`, `include-host-name`, both off by default): `host_name`, and
   `modules` with each module's `slot` and `serial`, from `private.json`. With both off it is
   `{}`, and since `run.json` holds no private value (its machine description is redacted when it
-  is written), the file names neither the machine nor its modules.
+  is written), the file names neither the machine nor its modules. The machine's ID in
+  `private.json` is never exported, whatever the switches.
 - The shared text (`words::share::text`) follows the same switches. It is made by
   `run_view_model::share` from what the result page shows (`run_view_model::finished`), the run
   read back by `run::replay` with its `private.json`, so the page and the text cannot disagree; the

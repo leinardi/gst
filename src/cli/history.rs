@@ -299,14 +299,36 @@ mod tests {
             for (run, entry) in json["runs"].as_array().expect("runs").iter().zip(&listed) {
                 assert_eq!(run["id"], entry.name.as_str());
             }
+            let machine_id = crate::demo::private::machine_id(machine);
             for entry in &listed {
                 for privacy in [
                     Privacy::default(),
                     Privacy {
                         serial_numbers: true,
+                        host_name: false,
+                    },
+                    Privacy {
+                        serial_numbers: false,
+                        host_name: true,
+                    },
+                    Privacy {
+                        serial_numbers: true,
                         host_name: true,
                     },
                 ] {
+                    // `gst history --json <id>` and the shared text never hold the machine's ID,
+                    // which the record keeps for a retest.
+                    assert_eq!(
+                        record::private(&entry.directory).and_then(|kept| kept.machine),
+                        Some(machine_id.clone()),
+                        "the record keeps the ID"
+                    );
+                    let exported = record::export(&entry.directory, privacy).expect("exports");
+                    assert!(
+                        !String::from_utf8_lossy(&exported).contains(&machine_id),
+                        "{machine:?} {} {privacy:?}",
+                        entry.name
+                    );
                     let past = run::replay(&entry.directory, &inventory).expect("reads back");
                     let expected = share::text(
                         &shared(
@@ -318,6 +340,7 @@ mod tests {
                         privacy,
                         config::VERSION,
                     );
+                    assert!(!expected.contains(&machine_id), "{machine:?} {privacy:?}");
                     assert_eq!(
                         shared_text(
                             &entry.directory,

@@ -986,3 +986,177 @@ proptest! {
         }
     }
 }
+
+fn core(core: u32) -> CoreRef {
+    CoreRef { package: 0, core }
+}
+
+fn kernel_error() -> EventKind {
+    EventKind::Error(RunError {
+        kind: ErrorKind::ReportedByKernel,
+        unit: Unit::Machine,
+        detail: ErrorDetail::Kernel {
+            counter: "machine check".to_owned(),
+            by: 1,
+        },
+        output: None,
+        temperature: None,
+        clock_khz: None,
+    })
+}
+
+/// The end of a turn cut short, in the supervisor's order: the turn, the unit, then the step.
+fn cut_turn(feed: &mut Feed, core: u32, result: UnitResult) {
+    feed.at(turn(0, core, false, false))
+        .at(ended(core, result))
+        .at(EventKind::Finished);
+}
+
+#[test]
+fn a_run_that_passed_has_no_affected_core() {
+    let mut feed = Feed::new(core_by_core(Some(1)));
+    feed.at(EventKind::Started);
+    for cpu in 0..2 {
+        feed.then(turn(0, cpu, true, false))
+            .then(turn(0, cpu, false, true));
+    }
+    feed.at(ended(0, UnitResult::Passed))
+        .at(ended(1, UnitResult::Passed))
+        .at(EventKind::Finished);
+    assert_eq!(outcome(&feed.state).0, Verdict::Passed);
+    assert!(feed.state.affected_cores().is_empty());
+    assert_eq!(feed.state.affected_step(), None);
+}
+
+#[test]
+fn the_cores_with_a_processor_error_are_affected() {
+    let mut feed = Feed::new(all_cores());
+    feed.at(EventKind::Started)
+        .then(error(1))
+        .then(ended(1, UnitResult::Failed))
+        .at(ended(0, UnitResult::Passed))
+        .at(EventKind::Finished);
+    assert_eq!(outcome(&feed.state).0, Verdict::Failed);
+    assert_eq!(feed.state.affected_cores(), &BTreeSet::from([core(1)]));
+    assert_eq!(feed.state.affected_step(), Some(0));
+}
+
+#[test]
+fn the_core_whose_turn_ran_when_the_machine_froze_is_affected() {
+    let mut feed = Feed::new(core_by_core(Some(1)));
+    feed.at(EventKind::Started)
+        .then(turn(0, 0, true, false))
+        .then(turn(0, 0, false, true))
+        .then(turn(0, 1, true, false))
+        .then(EventKind::Interrupted);
+    assert!(matches!(outcome(&feed.state).0, Verdict::Interrupted(_)));
+    assert_eq!(feed.state.affected_cores(), &BTreeSet::from([core(1)]));
+}
+
+#[test]
+fn a_failed_core_and_a_freeze_on_another_are_both_affected() {
+    let mut feed = Feed::new(core_by_core(Some(1)));
+    feed.at(EventKind::Started)
+        .then(turn(0, 0, true, false))
+        .then(error(0))
+        .then(turn(0, 0, false, false))
+        .at(ended(0, UnitResult::Failed))
+        .then(turn(0, 1, true, false))
+        .then(EventKind::Interrupted);
+    let (verdict, then) = outcome(&feed.state);
+    assert_eq!(verdict, Verdict::Failed);
+    assert!(matches!(then, Some(Then::Interrupted(_))), "{then:?}");
+    assert_eq!(
+        feed.state.affected_cores(),
+        &BTreeSet::from([core(0), core(1)])
+    );
+}
+
+#[test]
+fn the_core_whose_turn_an_abort_or_a_safety_stop_cut_is_affected() {
+    for cut in [
+        EventKind::Aborted(Abort::GuardFailed),
+        EventKind::Stopping(StopReason::Safety(HOT)),
+    ] {
+        let mut feed = Feed::new(core_by_core(Some(1)));
+        feed.at(EventKind::Started)
+            .then(turn(0, 0, true, false))
+            .then(turn(0, 0, false, true))
+            .then(turn(0, 1, true, false))
+            .then(cut.clone());
+        // The turn closes after the cut: the core was taken when the cut arrived.
+        cut_turn(&mut feed, 1, UnitResult::Aborted);
+        assert!(
+            matches!(outcome(&feed.state).0, Verdict::Aborted(_)),
+            "{cut:?}"
+        );
+        assert_eq!(
+            feed.state.affected_cores(),
+            &BTreeSet::from([core(1)]),
+            "{cut:?}"
+        );
+    }
+}
+
+#[test]
+fn a_stop_by_the_user_affects_no_core() {
+    let mut feed = Feed::new(core_by_core(Some(1)));
+    feed.at(EventKind::Started)
+        .then(turn(0, 0, true, false))
+        .then(EventKind::Stopping(StopReason::User));
+    cut_turn(&mut feed, 0, UnitResult::NoErrorsBeforeStop);
+    assert_eq!(outcome(&feed.state).0, Verdict::Stopped);
+    assert!(feed.state.affected_cores().is_empty());
+}
+
+#[test]
+fn an_error_of_the_machine_affects_the_core_whose_turn_ran() {
+    let mut feed = Feed::new(core_by_core(Some(1)));
+    feed.at(EventKind::Started)
+        .then(turn(0, 0, true, false))
+        .then(kernel_error())
+        .then(turn(0, 0, false, false))
+        .at(ended(0, UnitResult::Passed))
+        .then(turn(0, 1, true, false))
+        .then(turn(0, 1, false, true))
+        .at(ended(1, UnitResult::Passed))
+        .at(EventKind::Finished);
+    assert_eq!(outcome(&feed.state).0, Verdict::Failed);
+    assert_eq!(feed.state.affected_cores(), &BTreeSet::from([core(0)]));
+    // The error itself stays the machine's.
+    assert!(feed.state.failed_cores().is_empty());
+}
+
+#[test]
+fn past_the_cap_on_error_details_the_cores_are_still_gathered() {
+    let mut feed = Feed::new(all_cores());
+    feed.at(EventKind::Started);
+    for _ in 0..engine::state::ERROR_CAP {
+        feed.at(error(0));
+    }
+    feed.then(error(1));
+    assert_eq!(feed.state.errors().1, 1);
+    assert_eq!(
+        feed.state.affected_cores(),
+        &BTreeSet::from([core(0), core(1)])
+    );
+}
+
+#[test]
+fn the_step_of_the_first_affected_core_is_kept() {
+    let mut feed = Feed::new(setup(
+        vec![
+            selected(Kind::AllCores, &[0, 1]),
+            selected(Kind::AllCores, &[0, 1]),
+        ],
+        OnFailure::GoOn,
+    ));
+    feed.at(EventKind::Started)
+        .then(ended(0, UnitResult::Passed))
+        .at(ended(1, UnitResult::Passed))
+        .at(EventKind::Finished)
+        .then(EventKind::Started)
+        .then(error(0))
+        .then(error(1));
+    assert_eq!(feed.state.affected_step(), Some(1));
+}

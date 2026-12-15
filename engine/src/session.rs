@@ -264,6 +264,9 @@ pub struct Environment {
     /// The sampler's sources, made anew for each step. `Send`, so that an environment built on
     /// one thread can be moved to the thread that runs the session.
     pub sources: Box<dyn Fn() -> Vec<Source> + Send>,
+    /// The machine's app-specific ID ([`crate::retest::machine_id`]), kept in `private.json` so
+    /// that a retest can tell its records; none when it could not be read.
+    pub machine: Option<String>,
 }
 
 /// How a run ended.
@@ -412,8 +415,12 @@ pub fn run(
         return Err(StartError::Refused(reason.clone()));
     }
     let lock = ActiveRun::acquire(&environment.runtime).map_err(StartError::Lock)?;
-    let mut recorder = Recorder::create(&environment.runs, &planned.info, &planned.private)
-        .map_err(StartError::Record)?;
+    let private = RunPrivate {
+        machine: environment.machine.clone(),
+        ..planned.private.clone()
+    };
+    let mut recorder =
+        Recorder::create(&environment.runs, &planned.info, &private).map_err(StartError::Record)?;
     if let Some(cooling) = LastStepCooling::of(planned, planned.reported_limit) {
         recorder.analyse_cooling(cooling);
     }

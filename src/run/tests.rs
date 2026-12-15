@@ -542,6 +542,7 @@ fn an_unwritable_lock_directory_is_an_alert_not_the_busy_toast() {
                 bounds: engine::supervisor::Bounds::DEFAULT,
                 clock: std::sync::Arc::new(machine::time::SystemClock::new()),
                 sources: Box::new(Vec::new),
+                machine: None,
             },
             temperature_limit: None,
             outline: Box::default(),

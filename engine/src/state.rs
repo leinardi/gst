@@ -493,6 +493,10 @@ pub struct RunState {
     dropped_log: u64,
     cut: Option<Cut>,
     outcome: Option<Outcome>,
+    /// The cores a retest would test again, gathered as the events arrive.
+    affected: BTreeSet<CoreRef>,
+    /// The step during which the first of them was found.
+    affected_step: Option<usize>,
 }
 
 impl RunState {
@@ -524,6 +528,8 @@ impl RunState {
             dropped_log: 0,
             cut: None,
             outcome: None,
+            affected: BTreeSet::new(),
+            affected_step: None,
         }
     }
 
@@ -595,6 +601,22 @@ impl RunState {
             cores.entry(self.core_of(*cpu)).or_insert(*kind);
         }
         cores
+    }
+
+    /// The cores a retest tests again ("Retest Affected Cores…"): each core with a processor error,
+    /// the core whose turn ran when the machine froze or restarted, and the core whose turn ran when
+    /// an abort, a safety stop or an error the kernel reported for no CPU arrived. They are gathered
+    /// as the events arrive, never rebuilt at the end, when the turn that ran is already closed; a
+    /// record replayed gives the same cores as the live run did.
+    #[must_use]
+    pub const fn affected_cores(&self) -> &BTreeSet<CoreRef> {
+        &self.affected
+    }
+
+    /// The step, from 0, during which the first affected core was found.
+    #[must_use]
+    pub const fn affected_step(&self) -> Option<usize> {
+        self.affected_step
     }
 
     /// The event log, oldest first: the newest [`LOG_CAP`] lines; and how many older ones were
@@ -893,9 +915,7 @@ impl RunState {
                 }
             }
             EventKind::Stopping(reason) => self.on_stopping(*reason, at),
-            EventKind::Aborted(abort) => {
-                self.cut_by(Cut::Abort(AbortReason::Engine(*abort)), at);
-            }
+            EventKind::Aborted(abort) => self.on_aborted(*abort, at),
             EventKind::SwitchedToBattery => self.push_log(at, LogKind::SwitchedToBattery),
             EventKind::Finished => self.on_finished(at),
             EventKind::Interrupted => self.on_interrupted(at),
@@ -920,6 +940,24 @@ impl RunState {
             package: 0,
             core: cpu,
         })
+    }
+
+    /// Counts `core` among the affected cores.
+    fn affect(&mut self, core: CoreRef) {
+        if self.affected.insert(core) && self.affected_step.is_none() {
+            self.affected_step = self.step;
+        }
+    }
+
+    /// Counts the core of the Core by Core turn that runs, if one does, among the affected cores.
+    fn affect_open_turn(&mut self) {
+        if let Some(core) = self
+            .track()
+            .and_then(|track| track.open_turn.as_ref())
+            .map(|turn| turn.core)
+        {
+            self.affect(core);
+        }
     }
 
     fn push_log(&mut self, at: Duration, kind: LogKind) {
@@ -1096,6 +1134,7 @@ impl RunState {
                 self.counts.processor += 1;
                 for cpu in &cpus {
                     self.first_kind.entry(*cpu).or_insert(error.kind);
+                    self.affect(self.core_of(*cpu));
                 }
             }
             ErrorKind::Memory => self.memory_lines += 1,
@@ -1111,6 +1150,11 @@ impl RunState {
                 };
                 self.counts.kernel += by.max(1);
             }
+        }
+        // An error of the machine, not of a CPU (the kernel's count, a machine check): the core
+        // whose turn ran then, the error itself staying the machine's.
+        if cpus.is_empty() && error.kind != ErrorKind::Memory {
+            self.affect_open_turn();
         }
         let step = self.step.unwrap_or(0);
         self.failed_cpus.extend(cpus.iter().copied());
@@ -1148,6 +1192,12 @@ impl RunState {
         self.push_log(at, LogKind::Error(Box::new(entry)));
     }
 
+    /// The supervisor could not go on: the core whose turn ran is affected.
+    fn on_aborted(&mut self, abort: Abort, at: Duration) {
+        self.affect_open_turn();
+        self.cut_by(Cut::Abort(AbortReason::Engine(abort)), at);
+    }
+
     fn on_stopping(&mut self, reason: StopReason, at: Duration) {
         match reason {
             StopReason::User | StopReason::WindowClosed | StopReason::Quit => {
@@ -1155,6 +1205,7 @@ impl RunState {
                 self.cut_by(Cut::Stop { by: reason, at }, at);
             }
             StopReason::Safety(safety) => {
+                self.affect_open_turn();
                 self.push_log(at, LogKind::Stop(reason));
                 self.cut_by(Cut::Abort(AbortReason::Safety(safety)), at);
             }
@@ -1229,6 +1280,9 @@ impl RunState {
             step: self.step.filter(|_| self.tracks.len() > 1),
             turn: self.turn(),
         };
+        if let Some(turn) = &place.turn {
+            self.affect(turn.core);
+        }
         let interruption = Interruption {
             after: self.time_into_run(at),
             place,

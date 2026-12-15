@@ -670,6 +670,7 @@ fn session_runner(
             bounds: Bounds::DEFAULT,
             clock: Arc::new(SystemClock::new()),
             sources: Box::new(move || sources.sampler_sources()),
+            machine: source.machine_id(),
         },
         temperature_limit,
         outline,

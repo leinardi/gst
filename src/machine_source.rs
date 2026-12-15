@@ -124,6 +124,18 @@ impl MachineSource {
         }
     }
 
+    /// The machine's app-specific ID, kept in a run's `private.json` for a retest: this machine's
+    /// from `/etc/machine-id`, a demo machine's made up. It reads a file, so it runs off the main
+    /// thread.
+    pub(crate) fn machine_id(&self) -> Option<String> {
+        match self {
+            Self::Live { .. } => {
+                engine::retest::machine_id(std::path::Path::new(engine::retest::MACHINE_ID))
+            }
+            Self::Demo { machine, .. } => Some(crate::demo::private::machine_id(*machine)),
+        }
+    }
+
     /// This machine, with the engines and the lock of `paths`.
     pub(crate) fn live(paths: &Paths) -> Self {
         Self::Live {

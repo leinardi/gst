@@ -300,6 +300,7 @@ fn run_test(harness_args: &HarnessRun) -> Result<u8, String> {
         bounds: Bounds::DEFAULT,
         clock: Arc::new(SystemClock::new()),
         sources: Box::new(|| Source::of(&Root::live("/"))),
+        machine: engine::retest::machine_id(std::path::Path::new(engine::retest::MACHINE_ID)),
     };
     let stop = session::stop_on_signals().map_err(|error| format!("the signals: {error}"))?;
     let limit = safety::reported_limit(&snapshot.sensors, &planned.info.safety.temperatures);

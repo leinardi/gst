@@ -767,6 +767,7 @@ fn the_private_values_are_kept_beside_the_record_for_the_user_alone() {
             slot: Some("DIMM_A1".to_owned()),
             serial: Some("1A2B3C4D".to_owned()),
         }],
+        machine: Some("5f3c0e2a9b7d4c41a2e86f0b1d3c5e7a".to_owned()),
     };
     let mut recorder =
         Recorder::create(runs.path(), &info("All Cores", None, 1_000), &values).must();
@@ -780,10 +781,14 @@ fn the_private_values_are_kept_beside_the_record_for_the_user_alone() {
         .mode();
     assert_eq!(mode & 0o777, 0o600);
     let run = fs::read_to_string(directory.join(record::RUN)).must();
-    assert!(!run.contains("nas-01") && !run.contains("1A2B3C4D"));
+    assert!(!run.contains("nas-01") && !run.contains("1A2B3C4D") && !run.contains("5f3c0e2a"));
     assert!(
         !format!("{values:?}").contains("1A2B3C4D"),
         "Debug shows no serial"
+    );
+    assert!(
+        !format!("{values:?}").contains("5f3c0e2a"),
+        "Debug shows no machine ID"
     );
     fs::remove_file(directory.join(record::PRIVATE)).must();
     assert_eq!(record::private(&directory), None);
@@ -963,4 +968,75 @@ fn events_of_a_journal_cut_at_every_byte_are_its_whole_lines() {
             "cut at {cut}"
         );
     }
+}
+
+#[test]
+fn an_interrupted_record_replays_to_the_cores_its_live_run_had() {
+    let runs = tempfile::tempdir().must();
+    let turns: Vec<engine::plan::Turn> = (0..2)
+        .map(|core| engine::plan::Turn {
+            core: engine::test::CoreRef { package: 0, core },
+            cpus: vec![core],
+        })
+        .collect();
+    let info = info_of(
+        "Core by Core",
+        None,
+        1_000,
+        vec![StepSetup {
+            kind: Kind::CoreByCore,
+            layout: Some(Layout::CoreByCore {
+                turns,
+                skipped: std::collections::BTreeSet::new(),
+                rounds: Some(1),
+            }),
+        }],
+    );
+    let core = |core| engine::test::CoreRef { package: 0, core };
+    let events = [
+        event(0, EventKind::Started),
+        event(
+            1,
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(0),
+                cpus: vec![0],
+            },
+        ),
+        event(
+            2,
+            EventKind::TurnEnded {
+                round: 0,
+                core: core(0),
+                cpus: vec![0],
+                completed: true,
+            },
+        ),
+        event(
+            3,
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(1),
+                cpus: vec![1],
+            },
+        ),
+    ];
+    let mut recorder = Recorder::create(runs.path(), &info, &private()).must();
+    let mut live = engine::state::RunState::new(info.setup.clone());
+    for recorded in &events {
+        recorder.record(recorded);
+        live.apply(recorded);
+    }
+    let directory = recorder.directory().to_path_buf();
+    recorder.abandon().wait();
+    // The machine froze in core 1's turn: the live state is cut where the journal ends.
+    live.apply(&event(3, EventKind::Interrupted));
+    let loaded = record::load(&directory).must();
+    assert_eq!(loaded.status, record::Status::WithoutResult);
+    assert_eq!(
+        loaded.state.affected_cores(),
+        &std::collections::BTreeSet::from([core(1)])
+    );
+    assert_eq!(loaded.state.affected_cores(), live.affected_cores());
+    assert_eq!(loaded.state.affected_step(), live.affected_step());
 }

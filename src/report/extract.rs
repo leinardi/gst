@@ -560,13 +560,16 @@ fn samples(rows: &[record::SampleRow], remap: &mut Remap) -> String {
     csv
 }
 
-/// The private values a run's `private.json` holds: its host name and its modules' serial
-/// numbers.
+/// The private values a run's `private.json` holds: its host name, its modules' serial numbers
+/// and the machine's ID.
 fn private_of(kept: Option<&record::RunPrivate>) -> PrivateValues {
     let mut private = PrivateValues::default();
     if let Some(kept) = kept {
         if let Some(host) = &kept.host_name {
             private.add_text(host.clone());
+        }
+        if let Some(machine) = &kept.machine {
+            private.add_text(machine.clone());
         }
         for module in &kept.modules {
             if let Some(serial) = &module.serial {
