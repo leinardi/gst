@@ -31,8 +31,8 @@ use crate::{
     inventory::{CpuMask, Engine, Inventory},
     test::{
         ComputationSize, CoreByCoreOptions, CoreOrder, CoreRef, CoreThreads, CpuChoice,
-        InstructionSet, Kind, Length, MemoryOptions, MemorySize, Options, Patterns, SettleSensor,
-        Test,
+        InstructionSet, Kind, Length, LoadPattern, MemoryOptions, MemorySize, Options, Patterns,
+        SettleSensor, Test,
     },
 };
 
@@ -213,6 +213,8 @@ pub enum Work {
         ranks: Option<Vec<u32>>,
         /// "Time on Each Core".
         time_on_each_core: Duration,
+        /// "Load Pattern".
+        load: LoadPattern,
     },
     /// OpenDCDiag on these CPUs.
     Diagnostic {
@@ -573,6 +575,7 @@ fn core_by_core(
         order: options.order,
         ranks: topology.preference.is_some().then_some(ranks),
         time_on_each_core: options.time_on_each_core.duration(),
+        load: options.load,
     })
 }
 

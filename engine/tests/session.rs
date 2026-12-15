@@ -31,7 +31,7 @@ use engine::record::{self, FORMAT, RunInfo, Status};
 use engine::safety::Safety;
 use engine::sequence::OnFailure;
 use engine::session::{self, Environment, LastStepCooling, Planned, StartError, Stop, StopRequest};
-use engine::state::{Layout, Setup, StepSetup, StepState, Verdict};
+use engine::state::{Layout, RunState, Setup, StepSetup, StepState, Verdict};
 use engine::supervisor::{Bounds, EventKind, FirstError, RunEvent, StopReason, Unit};
 use engine::test::{Kind, SettleSensor};
 use machine::features::MlucasBuild;
@@ -59,6 +59,8 @@ impl<T> Must<T> for Option<T> {
 
 const FAKE: &str = env!("CARGO_BIN_EXE_fake-engine");
 const GUARD: &str = env!("CARGO_BIN_EXE_gst-engine-guard");
+/// The machine ID the environment of these runs gives: kept in each record's `private.json`.
+const MACHINE: &str = "0123456789abcdef0123456789abcdef";
 
 const BOUNDS: Bounds = Bounds {
     startup: Duration::from_secs(10),
@@ -128,6 +130,7 @@ impl Bench {
                     devices: Reading::NoValue(Reason::NotSampled),
                 })]
             }),
+            machine: Some(MACHINE.to_owned()),
         }
     }
 }
@@ -206,6 +209,26 @@ fn a_sequence_runs_its_steps_into_one_record_that_replays_to_its_verdict() {
             StepState::Skipped,
             StepState::Ended(Verdict::Failed),
         ]
+    );
+    // The supervisor's own order of events: the live state and the replayed record agree on the
+    // cores a retest tests, found in the crashed step.
+    let mut live = RunState::new(planned.info.setup.clone());
+    for event in &events {
+        live.apply(event);
+    }
+    assert!(!live.affected_cores().is_empty());
+    assert_eq!(live.affected_cores(), loaded.state.affected_cores());
+    assert_eq!(live.affected_step(), Some(2));
+    assert_eq!(loaded.state.affected_step(), Some(2));
+    // The machine's ID is kept for a retest, in private.json only.
+    assert_eq!(
+        record::private(&ended.directory).and_then(|kept| kept.machine),
+        Some(MACHINE.to_owned())
+    );
+    assert!(
+        !fs::read_to_string(ended.directory.join(record::RUN))
+            .must()
+            .contains(MACHINE)
     );
     // The steps' directories are gone; the locks stay for the next run.
     let left: Vec<_> = fs::read_dir(bench.path("runtime").join("gst"))

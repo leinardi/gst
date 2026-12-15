@@ -20,6 +20,8 @@ use std::{collections::BTreeSet, fmt, time::Duration};
 
 use machine::{cpulist::CpuList, sensors::SensorId};
 
+use crate::schedule::Schedule;
+
 /// An option outside the range ui.md gives it, or an option the kind of test does not take.
 #[derive(Clone, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum OptionError {
@@ -418,6 +420,44 @@ pub enum CoreThreads {
     Both,
 }
 
+/// "Load Pattern" of Core by Core: whether the engine runs without a break, or stops for a moment
+/// now and then so that the core drops to idle and comes back to its highest clock. The method is
+/// `CoreCycler`'s; the transitions it adds are where some undervolted cores fail.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum LoadPattern {
+    /// "Steady": the engine runs without a break.
+    #[default]
+    Steady,
+    /// "Load and Idle": 10 s of load, then 1 s idle ([`Schedule::LOAD_AND_IDLE`]).
+    LoadAndIdle,
+    /// "Rapid Load and Idle": 500 ms of load, then 500 ms idle ([`Schedule::RAPID`]).
+    RapidLoadAndIdle,
+}
+
+impl LoadPattern {
+    /// Every pattern, in the order the setup page lists them.
+    pub const ALL: [Self; 3] = [Self::Steady, Self::LoadAndIdle, Self::RapidLoadAndIdle];
+
+    /// Whether the engine runs without a break.
+    #[must_use]
+    pub const fn is_steady(&self) -> bool {
+        matches!(self, Self::Steady)
+    }
+
+    /// Its load and idle windows; `None` for "Steady".
+    #[must_use]
+    pub const fn schedule(self) -> Option<Schedule> {
+        match self {
+            Self::Steady => None,
+            Self::LoadAndIdle => Some(Schedule::LOAD_AND_IDLE),
+            Self::RapidLoadAndIdle => Some(Schedule::RAPID),
+        }
+    }
+}
+
 /// A core, by its package and its core number within the package (`core_id`), which "Core {N}"
 /// names.
 #[derive(
@@ -442,6 +482,10 @@ pub struct CoreByCoreOptions {
     pub threads: CoreThreads,
     /// "Cores to Skip".
     pub skip: BTreeSet<CoreRef>,
+    /// "Load Pattern": a test, a record or a file from before it reads as "Steady", and "Steady"
+    /// is not written, so theirs stay as they were.
+    #[serde(default, skip_serializing_if = "LoadPattern::is_steady")]
+    pub load: LoadPattern,
 }
 
 /// "Memory to Test": at least 1 GiB, in steps of 0.5 GiB, kept in half GiB. The upper end is the

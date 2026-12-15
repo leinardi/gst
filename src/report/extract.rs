@@ -37,7 +37,7 @@ use engine::{
     supervisor::{ErrorDetail, ErrorKind, EventKind, FirstError, Unit},
     test::{
         ComputationSize, CoreOrder, CoreRef, CoreThreads, CpuChoice, InstructionSet, Kind, Length,
-        MemorySize, Options, Pattern, SettleSensor, Test, Threads,
+        LoadPattern, MemorySize, Options, Pattern, SettleSensor, Test, Threads,
     },
 };
 use machine::{Snapshot, redact::PrivateValues, sensors::SensorId, validate};
@@ -134,6 +134,8 @@ enum OptionsExtract {
         order: CoreOrder,
         threads: CoreThreads,
         skip: Vec<CoreRef>,
+        #[serde(skip_serializing_if = "LoadPattern::is_steady")]
+        load: LoadPattern,
     },
     ProcessorDiagnostic {
         cpus: Option<Vec<u32>>,
@@ -174,6 +176,7 @@ impl OptionsExtract {
                 order: cores.order,
                 threads: cores.threads,
                 skip: cores.skip.iter().copied().collect(),
+                load: cores.load,
             },
             Options::ProcessorDiagnostic { cpus } => Self::ProcessorDiagnostic {
                 cpus: cpus_of(cpus),
@@ -560,13 +563,16 @@ fn samples(rows: &[record::SampleRow], remap: &mut Remap) -> String {
     csv
 }
 
-/// The private values a run's `private.json` holds: its host name and its modules' serial
-/// numbers.
+/// The private values a run's `private.json` holds: its host name, its modules' serial numbers
+/// and the machine's ID.
 fn private_of(kept: Option<&record::RunPrivate>) -> PrivateValues {
     let mut private = PrivateValues::default();
     if let Some(kept) = kept {
         if let Some(host) = &kept.host_name {
             private.add_text(host.clone());
+        }
+        if let Some(machine) = &kept.machine {
+            private.add_text(machine.clone());
         }
         for module in &kept.modules {
             if let Some(serial) = &module.serial {

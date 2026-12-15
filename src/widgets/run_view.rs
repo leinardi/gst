@@ -93,6 +93,8 @@ mod imp {
         #[template_child]
         pub share_button: TemplateChild<gtk::Button>,
         #[template_child]
+        pub retest_button: TemplateChild<gtk::Button>,
+        #[template_child]
         pub steps: TemplateChild<adw::WrapBox>,
         #[template_child]
         pub cooling_card: TemplateChild<crate::widgets::CoolingCard>,
@@ -285,12 +287,33 @@ impl RunView {
     /// Makes the verdict card a past run's (ui.md, "Result page"): no "Done", "Run Again" through
     /// `run_again`, with `tooltip` (for a run that cannot be run again), and "Share…" through
     /// `share`.
-    pub(crate) fn set_result_actions(&self, run_again: &str, tooltip: Option<&str>, share: &str) {
+    pub(crate) fn set_result_actions(
+        &self,
+        run_again: &str,
+        tooltip: Option<&str>,
+        share: &str,
+        retest: &str,
+    ) {
         let imp = self.imp();
         imp.done_button.set_visible(false);
         imp.run_again_button.set_action_name(Some(run_again));
         imp.run_again_button.set_tooltip_text(tooltip);
         imp.share_button.set_action_name(Some(share));
+        imp.retest_button.set_action_name(Some(retest));
+    }
+
+    /// "Retest Affected Cores…": shown only when the run has affected cores, with the tooltip
+    /// that says why it cannot be used, if it cannot (its action's owner disables it).
+    pub(crate) fn set_retest(&self, visible: bool, tooltip: Option<&str>) {
+        let button = &self.imp().retest_button;
+        button.set_visible(visible);
+        button.set_tooltip_text(tooltip);
+    }
+
+    /// "Retest Affected Cores…" of the verdict card (tests and the demo's check).
+    #[cfg(test)]
+    pub(crate) fn retest_button(&self) -> gtk::Button {
+        self.imp().retest_button.get()
     }
 
     /// The tooltip of "Share…": why it cannot be used yet, or none.

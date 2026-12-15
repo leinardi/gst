@@ -23,7 +23,7 @@
       <li>Processor and Memory: large computations next to the memory test, for a machine that fails
         only when everything is hot</li>
     </ul>
-    <p>Sequences run tests one after another, such as the built-in Quick Check and Overnight.</p>
+    <p>Sequences run tests one after another, such as the built-in Quick Check, Overnight and Undervolt Check.</p>
     <p>A run passes when its test checked every result and found no error; an error is named by
       where it happened, a core or the memory. No test can prove that a machine is stable: a pass
       says that this test found no error in the time it ran.</p>

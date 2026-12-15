@@ -148,7 +148,9 @@ fn run_help(options: &str) -> String {
             ("", "cooling, processor-and-memory".to_owned()),
             (
                 "--sequence NAME",
-                gettext("A sequence of yours, Quick Check or Overnight, or a sequence file"),
+                gettext(
+                    "A sequence of yours, Quick Check, Overnight or Undervolt Check, or a sequence file",
+                ),
             ),
             ("--duration TIME", gettext("How long, as 45m, 2h or 1h30m")),
             ("--minutes N", gettext("How long, in minutes")),
@@ -172,10 +174,18 @@ fn run_help(options: &str) -> String {
                 gettext("The cores Core by Core skips"),
             ),
             (
+                "--retest RUN",
+                gettext("Core by Core on the affected cores of a run gst history lists"),
+            ),
+            (
                 "--order in-sequence|alternating|random|preferred-first",
                 gettext("The order of the cores"),
             ),
             ("--both-threads", gettext("Both threads of each core")),
+            (
+                "--load-pattern steady|load-and-idle|rapid",
+                gettext("Pauses in the load of Core by Core"),
+            ),
             (
                 "--memory-gib GIB",
                 gettext("The memory to test, in steps of 0.5 GiB"),
@@ -328,6 +338,14 @@ pub(crate) fn takes_file(option: &str) -> String {
 pub(crate) fn takes_name(option: &str) -> String {
     gettext_f(
         "{option} takes one of the names its help lists",
+        &[("option", option)],
+    )
+}
+
+/// `--retest` without a run's identifier.
+pub(crate) fn takes_run(option: &str) -> String {
+    gettext_f(
+        "{option} takes the identifier of a run, as gst history lists it",
         &[("option", option)],
     )
 }

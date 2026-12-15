@@ -39,7 +39,8 @@ use engine::safety::Safety;
 use engine::sequence::{BuiltIn, OnFailure};
 use engine::state::{Layout, Setup, StepSetup, Verdict};
 use engine::supervisor::{
-    ErrorDetail, ErrorKind, EventKind, FirstError, RunError, RunEvent, StopReason, Unit, UnitResult,
+    Abort, ErrorDetail, ErrorKind, EventKind, FirstError, RunError, RunEvent, SafetyStop,
+    StopReason, Unit, UnitResult,
 };
 use engine::test::{Kind, Length, Rounds, Test};
 
@@ -741,7 +742,7 @@ fn the_definition_round_trips_and_an_old_or_invalid_one_reads_as_none() {
         tests: vec![test, Test::default_for(Kind::CoreByCore)],
         on_failure: OnFailure::Stop,
     };
-    let mut written = info("Undervolt Check", Some(Origin::Sequence), 1_000);
+    let mut written = info("Curve Tuning", Some(Origin::Sequence), 1_000);
     written.definition = Some(definition.clone());
     let directory = ended(runs.path(), &written);
     let loaded = record::load(&directory).must();
@@ -767,6 +768,7 @@ fn the_private_values_are_kept_beside_the_record_for_the_user_alone() {
             slot: Some("DIMM_A1".to_owned()),
             serial: Some("1A2B3C4D".to_owned()),
         }],
+        machine: Some("5f3c0e2a9b7d4c41a2e86f0b1d3c5e7a".to_owned()),
     };
     let mut recorder =
         Recorder::create(runs.path(), &info("All Cores", None, 1_000), &values).must();
@@ -780,10 +782,14 @@ fn the_private_values_are_kept_beside_the_record_for_the_user_alone() {
         .mode();
     assert_eq!(mode & 0o777, 0o600);
     let run = fs::read_to_string(directory.join(record::RUN)).must();
-    assert!(!run.contains("nas-01") && !run.contains("1A2B3C4D"));
+    assert!(!run.contains("nas-01") && !run.contains("1A2B3C4D") && !run.contains("5f3c0e2a"));
     assert!(
         !format!("{values:?}").contains("1A2B3C4D"),
         "Debug shows no serial"
+    );
+    assert!(
+        !format!("{values:?}").contains("5f3c0e2a"),
+        "Debug shows no machine ID"
     );
     fs::remove_file(directory.join(record::PRIVATE)).must();
     assert_eq!(record::private(&directory), None);
@@ -963,4 +969,225 @@ fn events_of_a_journal_cut_at_every_byte_are_its_whole_lines() {
             "cut at {cut}"
         );
     }
+}
+
+#[test]
+fn an_interrupted_record_replays_to_the_cores_its_live_run_had() {
+    let runs = tempfile::tempdir().must();
+    let turns: Vec<engine::plan::Turn> = (0..2)
+        .map(|core| engine::plan::Turn {
+            core: engine::test::CoreRef { package: 0, core },
+            cpus: vec![core],
+        })
+        .collect();
+    let info = info_of(
+        "Core by Core",
+        None,
+        1_000,
+        vec![StepSetup {
+            kind: Kind::CoreByCore,
+            layout: Some(Layout::CoreByCore {
+                turns,
+                skipped: std::collections::BTreeSet::new(),
+                rounds: Some(1),
+            }),
+        }],
+    );
+    let core = |core| engine::test::CoreRef { package: 0, core };
+    let events = [
+        event(0, EventKind::Started),
+        event(
+            1,
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(0),
+                cpus: vec![0],
+            },
+        ),
+        event(
+            2,
+            EventKind::TurnEnded {
+                round: 0,
+                core: core(0),
+                cpus: vec![0],
+                completed: true,
+                load: None,
+            },
+        ),
+        event(
+            3,
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(1),
+                cpus: vec![1],
+            },
+        ),
+    ];
+    let mut recorder = Recorder::create(runs.path(), &info, &private()).must();
+    let mut live = engine::state::RunState::new(info.setup.clone());
+    for recorded in &events {
+        recorder.record(recorded);
+        live.apply(recorded);
+    }
+    let directory = recorder.directory().to_path_buf();
+    recorder.abandon().wait();
+    // The machine froze in core 1's turn: the live state is cut where the journal ends.
+    live.apply(&event(3, EventKind::Interrupted));
+    let loaded = record::load(&directory).must();
+    assert_eq!(loaded.status, record::Status::WithoutResult);
+    assert_eq!(
+        loaded.state.affected_cores(),
+        &std::collections::BTreeSet::from([core(1)])
+    );
+    assert_eq!(loaded.state.affected_cores(), live.affected_cores());
+    assert_eq!(loaded.state.affected_step(), live.affected_step());
+}
+
+/// A Core by Core record of two turns on cores 0 and 1, as the supervisor writes one.
+fn core_by_core_info() -> RunInfo {
+    let turns: Vec<engine::plan::Turn> = (0..2)
+        .map(|core| engine::plan::Turn {
+            core: engine::test::CoreRef { package: 0, core },
+            cpus: vec![core],
+        })
+        .collect();
+    info_of(
+        "Core by Core",
+        None,
+        1_000,
+        vec![StepSetup {
+            kind: Kind::CoreByCore,
+            layout: Some(Layout::CoreByCore {
+                turns,
+                skipped: std::collections::BTreeSet::new(),
+                rounds: Some(1),
+            }),
+        }],
+    )
+}
+
+#[test]
+fn a_cut_or_an_error_of_the_machine_replays_to_the_cores_its_live_run_had() {
+    let core = |core| engine::test::CoreRef { package: 0, core };
+    let started = |core_number| EventKind::TurnStarted {
+        round: 0,
+        core: core(core_number),
+        cpus: vec![core_number],
+    };
+    let ended_turn = |core_number| EventKind::TurnEnded {
+        round: 0,
+        core: core(core_number),
+        cpus: vec![core_number],
+        completed: false,
+        load: None,
+    };
+    let kernel = EventKind::Error(RunError {
+        kind: ErrorKind::ReportedByKernel,
+        unit: Unit::Machine,
+        detail: ErrorDetail::Kernel {
+            counter: "machine check".to_owned(),
+            by: 1,
+        },
+        output: None,
+        temperature: None,
+        clock_khz: None,
+    });
+    for cut in [
+        EventKind::Aborted(Abort::GuardFailed),
+        EventKind::Stopping(StopReason::Safety(SafetyStop::Battery)),
+        kernel,
+    ] {
+        let runs = tempfile::tempdir().must();
+        let info = core_by_core_info();
+        let mut recorder = Recorder::create(runs.path(), &info, &private()).must();
+        let mut live = engine::state::RunState::new(info.setup.clone());
+        // The supervisor's order: the cut, then the turn, the unit and the step end.
+        for (second, kind) in [
+            (0, EventKind::Started),
+            (1, started(1)),
+            (2, cut.clone()),
+            (3, ended_turn(1)),
+            (
+                3,
+                EventKind::Ended {
+                    unit: Unit::Cpu(1),
+                    result: UnitResult::Aborted,
+                },
+            ),
+            (3, EventKind::Finished),
+        ] {
+            let next_event = event(second, kind);
+            recorder.record(&next_event);
+            live.apply(&next_event);
+        }
+        let directory = recorder.directory().to_path_buf();
+        recorder.finish(record::SAVE_BOUND).saved.must();
+        settle(&directory);
+        let loaded = record::load(&directory).must();
+        assert!(matches!(loaded.status, record::Status::Ended(_)), "{cut:?}");
+        assert_eq!(
+            loaded.state.affected_cores(),
+            &std::collections::BTreeSet::from([core(1)]),
+            "{cut:?}"
+        );
+        assert_eq!(
+            loaded.state.affected_cores(),
+            live.affected_cores(),
+            "{cut:?}"
+        );
+        assert_eq!(
+            loaded.state.affected_step(),
+            live.affected_step(),
+            "{cut:?}"
+        );
+    }
+}
+
+#[test]
+fn a_record_replays_the_pauses_its_live_run_had() {
+    let runs = tempfile::tempdir().must();
+    let info = core_by_core_info();
+    let mut recorder = Recorder::create(runs.path(), &info, &private()).must();
+    let mut live = engine::state::RunState::new(info.setup.clone());
+    let core = |core| engine::test::CoreRef { package: 0, core };
+    let mut events = vec![event(0, EventKind::Started)];
+    for (second, number, pauses) in [(1, 0, 4), (3, 1, 0)] {
+        events.push(event(
+            second,
+            EventKind::TurnStarted {
+                round: 0,
+                core: core(number),
+                cpus: vec![number],
+            },
+        ));
+        events.push(event(
+            second + 1,
+            EventKind::TurnEnded {
+                round: 0,
+                core: core(number),
+                cpus: vec![number],
+                completed: true,
+                load: Some(engine::supervisor::LoadIdle {
+                    pattern: engine::test::LoadPattern::RapidLoadAndIdle,
+                    pauses,
+                }),
+            },
+        ));
+    }
+    events.push(event(5, EventKind::Finished));
+    for recorded in &events {
+        recorder.record(recorded);
+        live.apply(recorded);
+    }
+    let directory = recorder.directory().to_path_buf();
+    recorder.finish(record::SAVE_BOUND).saved.must();
+    settle(&directory);
+    let loaded = record::load(&directory).must();
+    let (pattern, pauses) = loaded.state.pauses().must();
+    assert_eq!(pattern, engine::test::LoadPattern::RapidLoadAndIdle);
+    assert_eq!(
+        pauses,
+        &std::collections::BTreeMap::from([(core(0), 4), (core(1), 0)])
+    );
+    assert_eq!(live.pauses(), loaded.state.pauses());
 }

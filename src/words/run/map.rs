@@ -20,7 +20,7 @@
 
 use std::time::Duration;
 
-use engine::state::CpuState;
+use engine::{state::CpuState, test::LoadPattern};
 
 use super::ghz;
 use crate::{
@@ -212,6 +212,30 @@ pub(crate) fn core_tooltip(
         };
     }
     tooltip
+}
+
+/// A core box's tooltip with the core's pauses under a load pattern: "Core 3, 45.2 °C, Load and
+/// Idle · 9 pauses".
+pub(crate) fn with_pauses(tooltip: &str, pattern: LoadPattern, pauses: u64) -> String {
+    ngettext_f(
+        // Translators: {core} is a core box's tooltip, {pattern} a load pattern, as in "Core 3, Load
+        // and Idle · 9 pauses".
+        "{core}, {pattern} · {n} pause",
+        "{core}, {pattern} · {n} pauses",
+        pauses,
+        &[
+            ("core", tooltip),
+            ("pattern", &crate::words::setup::load_pattern(pattern)),
+            ("n", &pauses.to_string()),
+        ],
+    )
+}
+
+/// The note under the map of a run under a load pattern: what its pauses are.
+pub(crate) fn pauses_note() -> String {
+    gettextrs::gettext(
+        "A pause is an idle window in which every thread of the core was confirmed paused; each core’s tooltip counts its pauses.",
+    )
 }
 
 /// What a cell's tooltip tells (ui.md 1827 to 1834).

@@ -348,6 +348,10 @@ impl Window {
             return;
         };
         let libexec = app.paths().libexec.clone();
+        // The machine shown, which "Retest Affected Cores…" compares with the run's.
+        let machine = app
+            .conditions()
+            .and_then(|conditions| Some((conditions.reads(), conditions.source()?)));
         glib::spawn_future_local(clone!(
             #[weak(rename_to = window)]
             self,
@@ -356,20 +360,27 @@ impl Window {
             async move {
                 let read = gio::spawn_blocking(move || {
                     let inventory = engine::inventory::Inventory::probe(&libexec);
-                    (
-                        crate::run::replay(&directory, &inventory),
-                        crate::time::local_zone(),
-                    )
+                    let past = crate::run::replay(&directory, &inventory);
+                    let retest = match (&past, machine) {
+                        (Ok(past), Some((reads, source))) => crate::retest::Offer::of(
+                            &past.info,
+                            &past.state,
+                            past.private.as_ref(),
+                            &reads.facts(&source),
+                        ),
+                        _ => crate::retest::Offer::Hidden,
+                    };
+                    (past, crate::time::local_zone(), retest)
                 })
                 .await;
                 match read {
-                    Ok((Ok(past), zone)) => {
-                        let page = crate::widgets::ResultPage::new(past, zone, &app);
+                    Ok((Ok(past), zone, retest)) => {
+                        let page = crate::widgets::ResultPage::new(past, zone, &app, &retest);
                         page.follow_narrow(&window.test_view());
                         window.push_page(&page);
                         opened();
                     }
-                    Ok((Err(error), _)) => {
+                    Ok((Err(error), _, _)) => {
                         tracing::warn!(%error, "A past run could not be read");
                         failed(&window);
                     }

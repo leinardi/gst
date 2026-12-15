@@ -1255,6 +1255,19 @@ Every task also runs `make demo-check`, and `make demo-capture` twice with byte-
 - The slip of the real guard at the phase boundaries, measured with
   `spikes/cpu-engine-validation`, its distribution written into the result.
 
+**Result** on 2026-12-15: the five tasks are on `m7.5/undervolt`. The retest of the affected cores
+works from the result page, the verdict card, the interrupted card and `gst run --retest`; the
+load pattern runs in the guard, with every switch confirmed and each core's pauses counted in the
+record; the setup page, the step summaries, the CPU map and `gst run --load-pattern` show it; and
+"Undervolt Check" is the third built-in. `make verify`, `make demo-check` and
+`make harness-check` pass, `make demo-capture` gives the same 748 shots on two runs, and
+`make campaign-prove` and `make campaign` agree on every case, the patterned ones included (a
+missed resume, a failed stop, an engine that exits at a switch).
+
+Not done: the checks by hand in the installed Devel Flatpak, "Done when" and "By hand" above, left
+out by the maintainer for this milestone. The pattern's behaviour on real hardware rests on spike
+1b's measurements and on the trial mode's fake engines, not on a run of the product.
+
 ## M8: `1.0.0`
 
 - The documentation site and the pages for users, the command line included.

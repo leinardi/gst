@@ -297,6 +297,36 @@ fn the_memory_errors_case_of_state_8_is_a_failing_memory_run() {
 }
 
 #[test]
+fn the_load_and_idle_case_of_state_10_counts_each_core_s_pauses() {
+    let scenario = Scenario::of_state(
+        State::PASSED,
+        Machine::Desktop,
+        Case::LoadAndIdle,
+        &Machine::Desktop.snapshot(),
+        safety(Machine::Desktop),
+        pins(Machine::Desktop),
+        STARTED,
+    )
+    .unwrap();
+    let moment = scenario.moment;
+    let passed = play_at(scenario, Machine::Desktop, moment).state();
+    assert_eq!(ended(&passed), (Verdict::Passed, None, ms(48, 0)));
+    let (pattern, pauses) = passed.pauses().expect("the pauses of a patterned run");
+    assert_eq!(pattern, engine::test::LoadPattern::LoadAndIdle);
+    // 3 min on each of the 16 cores, an idle window after every 10 s of load: 16 whole windows.
+    assert_eq!(pauses.len(), 16);
+    assert!(pauses.values().all(|count| *count == 16), "{pauses:?}");
+    // The plain state keeps "Steady".
+    assert!(
+        play_state(10, Machine::Desktop)
+            .unwrap()
+            .state()
+            .pauses()
+            .is_none()
+    );
+}
+
+#[test]
 fn stopping_and_passed() {
     // 8 · Stopping, and 9 · Passed.
     for machine in Machine::ALL {

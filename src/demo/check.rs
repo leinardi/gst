@@ -141,6 +141,7 @@ fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
 
     the_test_view_dismisses_duplicates_and_deletes(&app, &window);
     a_result_opens_runs_again_and_is_deleted(&app, &window);
+    a_failed_result_retests_its_cores(&app, &window);
     the_cpu_chooser_follows_its_clicks_on_d(&app, &window);
     the_setup_page_follows_its_rows(&app, &window);
     the_sequence_page_follows_its_edits(&app, &window);
@@ -1370,19 +1371,19 @@ fn step_titles(page: &crate::widgets::SequencePage) -> Vec<String> {
         .collect()
 }
 
-/// The sequence page (ui.md 1436 to 1520): state 4 shows "Undervolt Check" with its skipped step
+/// The sequence page (ui.md 1436 to 1520): state 4 shows "Curve Tuning" with its skipped step
 /// on E; on A a new sequence is edited through "Add Step", the step menu, a drop, a step's options
 /// and its name, which is settled when the page is left; a built-in sequence is read-only; and
 /// "Delete Sequence" returns to the main page.
 fn the_sequence_page_follows_its_edits(app: &Application, window: &Window) {
     app.activate_action("demo-machine", Some(&"e".to_variant()));
     app.activate_action("demo-state", Some(&4_u32.to_variant()));
-    until(Duration::from_secs(30), "Undervolt Check on E", || {
+    until(Duration::from_secs(30), "Curve Tuning on E", || {
         app.conditions()
             .is_some_and(|conditions| conditions.demo_machine() == Some(Machine::Virtual))
             && window
                 .sequence_page()
-                .is_some_and(|page| page.title() == "Undervolt Check")
+                .is_some_and(|page| page.title() == "Curve Tuning")
     });
     let page = window.sequence_page().expect("the sequence page");
     assert!(page.editable());
@@ -1519,6 +1520,17 @@ fn a_built_in_sequence_is_read_only_and_a_page_deletes(window: &Window, file: &s
     assert!(built_in.step_menu(0).is_none());
     assert_eq!(built_in.step_texts().len(), 4);
     shoot(window, "sequence-built-in");
+    window.show_base();
+    // The third built-in, M7.5's: three steps, the first under "Load and Idle".
+    until(Duration::from_secs(5), "the main page", || {
+        window.shows_base()
+    });
+    view.open_sequence("built-in:undervolt-check");
+    let undervolt = sequence_page(window, "Undervolt Check");
+    assert!(!undervolt.editable());
+    let steps = undervolt.step_texts();
+    assert_eq!(steps.len(), 3);
+    assert!(steps[0].1.contains("per core, load and idle"), "{steps:?}");
     window.show_base();
 
     // "Delete Sequence" from the page.
@@ -2770,6 +2782,60 @@ fn a_freeze_shows_the_card_of_the_run(app: &Application, window: &Window) {
     let verdict = page.run_view().verdict().expect("the verdict");
     assert_eq!(verdict.title, "Interrupted");
     assert!(!window.test_view().shows_interrupted());
+    window.show_main_page();
+}
+
+/// A failed past run's page offers "Retest Affected Cores…", which opens the Core by Core setup
+/// page with every other core skipped, a retest's page (M7.5).
+fn a_failed_result_retests_its_cores(app: &Application, window: &Window) {
+    app.activate_action("demo-state", Some(&State::IDLE.number().to_variant()));
+    until(Duration::from_secs(10), "state 2", || {
+        app.demo_applied()
+            .is_some_and(|(_, state)| state == State::IDLE)
+    });
+    let (directory, loaded) = records(app)
+        .into_iter()
+        .find(|(_, loaded)| {
+            matches!(loaded.status, engine::record::Status::Ended(_))
+                && !loaded.state.affected_cores().is_empty()
+        })
+        .expect("a seeded result with an affected core");
+    let affected = loaded.state.affected_cores().clone();
+    window.open_result(directory, || ());
+    until(Duration::from_secs(10), "the result page", || {
+        window.result_page().is_some()
+    });
+    let page = window.result_page().expect("the page");
+    let button = page.run_view().retest_button();
+    assert!(button.is_visible(), "the run has affected cores");
+    assert!(button.is_sensitive(), "the run is this machine's");
+    WidgetExt::activate_action(&page, "result.retest", None).expect("Retest Affected Cores…");
+    until(Duration::from_secs(10), "the retest's setup page", || {
+        window.setup_page().is_some_and(|page| page.retests())
+    });
+    let setup = window.setup_page().expect("the setup page");
+    assert_eq!(setup.kind(), Some(engine::test::Kind::CoreByCore));
+    assert!(
+        window.shows_test_view(),
+        "the page opens over the Test view"
+    );
+    let machine: machine::Snapshot =
+        serde_json::from_value(loaded.info.snapshot.clone()).expect("the record's machine");
+    let cores = machine.topology.cores();
+    let skipped: std::collections::BTreeSet<engine::test::CoreRef> = cores
+        .iter()
+        .map(|core| engine::test::CoreRef {
+            package: core.package,
+            core: core.id,
+        })
+        .filter(|core| !affected.contains(core))
+        .collect();
+    let packages: std::collections::BTreeSet<u32> = cores.iter().map(|core| core.package).collect();
+    assert!(!skipped.is_empty());
+    assert_eq!(
+        setup.skip_subtitle(),
+        crate::words::setup::skip_subtitle(&skipped, packages.len())
+    );
     window.show_main_page();
 }
 

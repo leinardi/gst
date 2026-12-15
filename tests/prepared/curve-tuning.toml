@@ -1,5 +1,5 @@
 format = 1
-name = "Undervolt Check"
+name = "Curve Tuning"
 repeat = 2
 when_a_step_fails = "stop"
 

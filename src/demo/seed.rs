@@ -15,7 +15,7 @@
 
 //! The seeded data of the demo (ui.md, "Seeded runs in the prototype" and state 13): records
 //! written through `engine::record::Recorder` from scripted events, so they follow the format, and
-//! the user's sequence "Undervolt Check". Every function here blocks on file I/O.
+//! the user's sequence "Curve Tuning". Every function here blocks on file I/O.
 
 use std::{
     collections::BTreeMap,
@@ -221,10 +221,10 @@ pub(crate) fn interrupted(machine: Machine, now_ms: u64) -> Seeded {
     )
 }
 
-/// The user's sequence "Undervolt Check" (ui.md 1124): Core by Core for 1 round with 2 minutes on
+/// The user's sequence "Curve Tuning" (ui.md 1124): Core by Core for 1 round with 2 minutes on
 /// each core, preferred cores first; All Cores for 15 minutes, small; Processor Diagnostic for 15
 /// minutes; twice, stopping at a failed step.
-pub(crate) fn undervolt_check() -> Option<Sequence> {
+pub(crate) fn curve_tuning() -> Option<Sequence> {
     let core_by_core = Test::new(
         Length::Rounds(Rounds::ONE),
         Options::CoreByCore {
@@ -248,7 +248,7 @@ pub(crate) fn undervolt_check() -> Option<Sequence> {
     .ok()?;
     let diagnostic = Test::default_for(Kind::ProcessorDiagnostic);
     Sequence::new(
-        "Undervolt Check",
+        "Curve Tuning",
         vec![core_by_core, all_cores, diagnostic],
         Repeat::new(2).ok()?,
         OnFailure::Stop,
@@ -256,20 +256,20 @@ pub(crate) fn undervolt_check() -> Option<Sequence> {
     .ok()
 }
 
-/// The file of "Undervolt Check" in the directory of the sequences.
-pub(crate) const UNDERVOLT_CHECK_FILE: &str = "undervolt-check.toml";
+/// The file of "Curve Tuning" in the directory of the sequences.
+pub(crate) const CURVE_TUNING_FILE: &str = "curve-tuning.toml";
 
-/// Writes "Undervolt Check" into `sequences` unless a file of it is there.
+/// Writes "Curve Tuning" into `sequences` unless a file of it is there.
 ///
 /// # Errors
 ///
 /// When the directory or the file cannot be written.
 pub(crate) fn write_sequences(sequences: &Path) -> io::Result<PathBuf> {
     fs::create_dir_all(sequences)?;
-    let file = sequences.join(UNDERVOLT_CHECK_FILE);
+    let file = sequences.join(CURVE_TUNING_FILE);
     if !file.exists() {
-        let sequence = undervolt_check()
-            .ok_or_else(|| io::Error::other("the sequence Undervolt Check is not valid"))?;
+        let sequence = curve_tuning()
+            .ok_or_else(|| io::Error::other("the sequence Curve Tuning is not valid"))?;
         sequence_file::save(&file, &sequence)?;
     }
     Ok(file)

@@ -20,6 +20,8 @@
 use std::fmt;
 use std::time::Duration;
 
+use crate::schedule::Phase;
+
 /// The longest line either side writes or accepts, newline included.
 pub const MAX_LINE: usize = 128;
 
@@ -64,6 +66,10 @@ pub enum Status {
     Failed(Failure),
     /// The engine and everything it started are gone; the guard's last line.
     Outcome(Outcome),
+    /// Under a load pattern, the guard read the engine stopped (`idle <ms>`) or running again
+    /// (`load <ms>`) after a switch, this long after the schedule's epoch. Only evidence: such a
+    /// line may be dropped or late, and the verdict never reads it.
+    Switched(Phase, Duration),
 }
 
 /// Why a guard started no engine.
@@ -80,7 +86,8 @@ pub enum Failure {
     Stopped,
 }
 
-/// How an engine ended: `outcome <exit|signal> <number> <cause> <ms>`.
+/// How an engine ended: `outcome <exit|signal> <number> <cause> <ms> [switch-failed] [windows
+/// <first> <last>]`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Outcome {
     /// Its exit code or the signal that ended it.
@@ -89,6 +96,27 @@ pub struct Outcome {
     pub cause: Cause,
     /// How long it ran, from its start to its exit, as the guard measured it.
     pub ran: Duration,
+    /// Under a load pattern, a switch the guard could not confirm: a STOP or a CONT that failed,
+    /// or left the engine in the wrong state to the end of its window, or a window the guard
+    /// missed (`switch-failed`).
+    pub switch_failed: bool,
+    /// Under a load pattern, the first and the last idle window of the schedule in which the
+    /// guard read the engine stopped; `None` when there was none (`windows <first> <last>`).
+    pub windows: Option<(u64, u64)>,
+}
+
+impl Outcome {
+    /// An outcome with no load pattern: no switch, no window.
+    #[must_use]
+    pub const fn steady(exit: Exit, cause: Cause, ran: Duration) -> Self {
+        Self {
+            exit,
+            cause,
+            ran,
+            switch_failed: false,
+            windows: None,
+        }
+    }
 }
 
 /// An engine's exit.
@@ -107,7 +135,8 @@ pub enum Cause {
     Engine,
     /// A `term` request.
     Term,
-    /// A `kill` request, or SIGTERM to the guard.
+    /// A `kill` request, SIGTERM to the guard, or a failed switch under a load pattern (the
+    /// outcome's `switch-failed` tells it apart).
     Kill,
     /// The owner went away: end of file on the control channel, or SIGHUP to the guard.
     Owner,
@@ -130,7 +159,30 @@ impl Status {
                 .parse()
                 .ok()
                 .map(|errno| Self::Failed(Failure::Spawn(errno))),
-            ["outcome", kind, number, cause, ran] => {
+            ["idle", millis] => Some(Self::Switched(
+                Phase::Idle,
+                Duration::from_millis(millis.parse().ok()?),
+            )),
+            ["load", millis] => Some(Self::Switched(
+                Phase::Load,
+                Duration::from_millis(millis.parse().ok()?),
+            )),
+            ["outcome", kind, number, cause, ran, rest @ ..] => {
+                let (switch_failed, rest) = match rest {
+                    ["switch-failed", rest @ ..] => (true, rest),
+                    rest => (false, rest),
+                };
+                let windows = match rest {
+                    [] => None,
+                    ["windows", first, last] => {
+                        let (first, last): (u64, u64) = (first.parse().ok()?, last.parse().ok()?);
+                        if first > last {
+                            return None;
+                        }
+                        Some((first, last))
+                    }
+                    _ => return None,
+                };
                 let number = number.parse().ok()?;
                 let exit = match *kind {
                     "exit" => Exit::Code(number),
@@ -145,7 +197,13 @@ impl Status {
                     _ => return None,
                 };
                 let ran = Duration::from_millis(ran.parse().ok()?);
-                Some(Self::Outcome(Outcome { exit, cause, ran }))
+                Some(Self::Outcome(Outcome {
+                    exit,
+                    cause,
+                    ran,
+                    switch_failed,
+                    windows,
+                }))
             }
             _ => None,
         }
@@ -160,7 +218,15 @@ impl fmt::Display for Status {
             Self::Failed(Failure::Stopped) => formatter.write_str("failed stopped"),
             Self::Failed(Failure::Lease(errno)) => write!(formatter, "failed lease {errno}"),
             Self::Failed(Failure::Spawn(errno)) => write!(formatter, "failed spawn {errno}"),
-            Self::Outcome(Outcome { exit, cause, ran }) => {
+            Self::Switched(Phase::Idle, at) => write!(formatter, "idle {}", millis(*at)),
+            Self::Switched(Phase::Load, at) => write!(formatter, "load {}", millis(*at)),
+            Self::Outcome(Outcome {
+                exit,
+                cause,
+                ran,
+                switch_failed,
+                windows,
+            }) => {
                 let (kind, number) = match exit {
                     Exit::Code(code) => ("exit", code),
                     Exit::Signal(signal) => ("signal", signal),
@@ -175,7 +241,14 @@ impl fmt::Display for Status {
                     formatter,
                     "outcome {kind} {number} {cause} {}",
                     millis(*ran)
-                )
+                )?;
+                if *switch_failed {
+                    formatter.write_str(" switch-failed")?;
+                }
+                if let Some((first, last)) = windows {
+                    write!(formatter, " windows {first} {last}")?;
+                }
+                Ok(())
             }
         }
     }
@@ -217,22 +290,39 @@ mod tests {
             Status::Failed(Failure::Stopped),
             Status::Failed(Failure::Lease(11)),
             Status::Failed(Failure::Spawn(2)),
+            Status::Outcome(Outcome::steady(
+                Exit::Code(1),
+                Cause::Engine,
+                Duration::from_millis(1500),
+            )),
+            Status::Outcome(Outcome::steady(
+                Exit::Signal(15),
+                Cause::Term,
+                Duration::ZERO,
+            )),
+            Status::Outcome(Outcome::steady(
+                Exit::Signal(9),
+                Cause::Owner,
+                Duration::from_secs(9),
+            )),
             Status::Outcome(Outcome {
-                exit: Exit::Code(1),
-                cause: Cause::Engine,
-                ran: Duration::from_millis(1500),
+                switch_failed: true,
+                ..Outcome::steady(Exit::Signal(9), Cause::Kill, Duration::from_secs(3))
             }),
             Status::Outcome(Outcome {
-                exit: Exit::Signal(15),
-                cause: Cause::Term,
-                ran: Duration::ZERO,
+                windows: Some((2, 7)),
+                ..Outcome::steady(Exit::Signal(15), Cause::Term, Duration::from_secs(80))
             }),
-            Status::Outcome(Outcome {
-                exit: Exit::Signal(9),
-                cause: Cause::Owner,
-                ran: Duration::from_secs(9),
-            }),
+            Status::Switched(Phase::Idle, Duration::from_millis(10_500)),
+            Status::Switched(Phase::Load, Duration::ZERO),
         ];
+        // The longest outcome fits in a line.
+        let longest = Status::Outcome(Outcome {
+            switch_failed: true,
+            windows: Some((u64::MAX, u64::MAX)),
+            ..Outcome::steady(Exit::Signal(i32::MIN), Cause::Owner, Duration::MAX)
+        });
+        assert!(longest.to_string().len() < MAX_LINE, "{longest}");
         for status in lines {
             assert_eq!(Status::parse(&status.to_string()), Some(status));
         }
@@ -251,6 +341,12 @@ mod tests {
             "outcome exit 1 nobody 0",
             "outcome core 1 engine 0",
             "failed spawn",
+            "outcome exit 1 engine 0 windows 3",
+            "outcome exit 1 engine 0 windows 5 4",
+            "outcome exit 1 engine 0 windows 1 2 switch-failed",
+            "outcome exit 1 engine 0 bogus",
+            "idle",
+            "load x",
         ] {
             assert_eq!(Status::parse(line), None, "{line:?}");
         }

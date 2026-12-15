@@ -14,8 +14,9 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! `private.json`: the values of a run that identify the machine, kept beside `run.json` so that
-//! a result shared later names the modules that were tested, not those in the machine today
-//! (docs/architecture.md, "The run record"). `run.json` holds none of them.
+//! a result shared later names the modules that were tested, not those in the machine today, and a
+//! retest can tell whether the record is this machine's (docs/architecture.md, "The run record").
+//! `run.json` holds none of them.
 
 use std::{
     fmt,
@@ -29,8 +30,8 @@ use machine::Snapshot;
 
 use super::{FORMAT, MAX_FILE, PRIVATE};
 
-/// `private.json`: the host name and each module's slot and serial number, taken at the start.
-/// Its `Debug` shows none of them.
+/// `private.json`: the host name, each module's slot and serial number, and the machine's
+/// app-specific ID, taken at the start. Its `Debug` shows none of them.
 #[derive(Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct RunPrivate {
     /// [`FORMAT`].
@@ -41,6 +42,11 @@ pub struct RunPrivate {
     /// The memory modules, in the order of their slots.
     #[serde(default)]
     pub modules: Vec<ModuleSerial>,
+    /// The machine's app-specific ID ([`crate::retest::machine_id`]), when it could be read; none
+    /// in a record written before it was kept. It is never exported, shared or reported, whatever
+    /// the privacy settings.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub machine: Option<String>,
 }
 
 /// A memory module of a run: its slot and its serial number.
@@ -61,6 +67,7 @@ impl fmt::Debug for RunPrivate {
             .field("format", &self.format)
             .field("host_name", &self.host_name.as_ref().map(|_| ".."))
             .field("modules", &self.modules.len())
+            .field("machine", &self.machine.as_ref().map(|_| ".."))
             .finish()
     }
 }
@@ -102,13 +109,14 @@ impl RunPrivate {
                     })
                 })
                 .collect(),
+            machine: None,
         }
     }
 
     /// Whether it holds nothing.
     #[must_use]
     pub fn is_empty(&self) -> bool {
-        self.host_name.is_none() && self.modules.is_empty()
+        self.host_name.is_none() && self.modules.is_empty() && self.machine.is_none()
     }
 }
 

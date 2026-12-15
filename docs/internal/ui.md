@@ -31,7 +31,7 @@ gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
   per machine are examples of the rule stated with them; the application computes them from the real
   machine.
 - **Sample data** in the prototype (the other programs that load the processor, the battery level,
-  seeded history, the user's sequence "Undervolt Check", the list of instruction-set features) shows
+  seeded history, the user's sequence "Curve Tuning", the list of instruction-set features) shows
   the format, not content to ship.
 - **The prototype's own tools**, the review controls on the right, the drawn top bar with its tray
   menu and notification bubbles, and the dashed box that stands for a closed window, are not part of
@@ -138,8 +138,8 @@ filled in late without a sign: nothing appears late without a sign that it is co
 
 ### Tests and sequences
 
-10. **Built-in sequences** are Quick Check and Overnight. "Undervolt Check" is sample data and is
-    not shipped.
+10. **Built-in sequences** are Quick Check, Overnight and, from M7.5, Undervolt Check. "Curve
+    Tuning" is sample data and is not shipped.
 11. **Memory threads**: the default is one thread per physical core, as [spike
     2](research/spikes/04-ram-engine.md) concluded. The prototype's cap at 16 is dropped. (Confirmed
     with the maintainer on 2026-12-05.)
@@ -152,7 +152,8 @@ filled in late without a sign: nothing appears late without a sign that it is co
     memory worker"](../architecture.md#the-memory-worker)).
 13. **Core by Core** has no "Logical CPUs" row. It chooses cores through "Cores to Skip" and "Load
     Both Threads of a Core". Cores to skip are listed by number. In the skip dialog the cores that
-    will be tested read "Tested", not "Selected".
+    will be tested read "Tested", not "Selected". Its "Load Pattern" (M7.5) pauses the load now and
+    then; no other test has one.
 14. **"Random" order** is shuffled anew for every round.
 15. **Processor Diagnostic** shows no "Computation Size" and no "Instruction Set", which belong to
     Mlucas; its group "Processor" holds only "Logical CPUs". Processor and Memory defaults to
@@ -367,7 +368,7 @@ picker if it is open. (Main 2190)
   was opened from a step of a sequence, the header bar has no button: each change is stored in the
   step as it is made, and the back button returns to the sequence page with the changes kept. When
   the test is unavailable on the machine there is no button. (Main 1841-1843, 2195-2208, 2461)
-- **Sequence page**: the title is the name of the sequence (for example "Undervolt Check"). At the
+- **Sequence page**: the title is the name of the sequence (for example "Curve Tuning"). At the
   end of the header bar is a suggested button "Start", disabled while a run is live or when no step
   of the sequence can run on this machine (it has no steps, or only steps whose test is
   unavailable). It starts the sequence, through the alert of warnings when a warning applies (see
@@ -556,8 +557,8 @@ After the user dismisses a finished run with "Done", the icon is the idle one ag
 3. While a run is preparing or running: "Stop Test". It shows the window and opens the alert "Stop
    the Test?". While the run is stopping the item reads "Stopping…" and is disabled. Otherwise: a
    submenu "Start" with "Quick Check", "All Cores, 1 hour", "Core by Core, 1 round", "Memory, 4
-   rounds" and "Overnight". Each shows the window and starts that sequence or that test with its
-   default options, through the alert of warnings when a warning applies.
+   rounds", "Overnight" and "Undervolt Check". Each shows the window and starts that sequence or
+   that test with its default options, through the alert of warnings when a warning applies.
 4. "Quit".
 
 The labels and the icon follow the data, which changes once a second, whether the menu is open or
@@ -835,7 +836,7 @@ machines D and E.
    on the others). Tray icon idle.
 3. **"3 · Configuring a test"**: the setup page of Core by Core with its default options, pushed on
    the main page.
-4. **"3 · Editing a sequence"**: the sequence page of the user's sequence "Undervolt Check", which
+4. **"3 · Editing a sequence"**: the sequence page of the user's sequence "Curve Tuning", which
    has three steps: Core by Core, All Cores for 15 minutes, and Processor Diagnostic for 15 minutes.
    On machine E the last step is unavailable, and the line with the total time of the page ends with
    "One step is skipped on this machine."
@@ -1101,9 +1102,11 @@ is its title. (Main 35-48, 1830-1834, 2133-2137)
      record's snapshot names their sensors; the pinned sensors join it with pinning, in M6a, as a
      field that older records lack. A core is numbered as the kernel numbers it (`core_id`), so a
      laptop whose cores are numbered 0, 4, 8 … shows "Core 20" (settled in M4a).
-5. Two pill buttons: "Open Result" removes the card and opens the result page of that run (in
-   the application from M6b, with the result page); "Dismiss" (flat) removes the card. Starting
-   any run removes the card too (Main 2255), and so does "Clear History" (Main 2337).
+5. Pill buttons: "Open Result" removes the card and opens the result page of that run (in the
+   application from M6b, with the result page); "Retest Affected Cores…" when the run has affected
+   cores, at least the core whose turn the freeze cut (M7.5, "Retest Affected Cores"); "Dismiss"
+   (flat) removes the card. Starting any run removes the card too (Main 2255), and so does "Clear
+   History" (Main 2337).
 
 The durations in this card use the one duration format of the prototype, described under
 "Estimates and duration formats", for example "17 min 40 s into the run" or "30 min 30 s into the
@@ -1265,7 +1268,8 @@ it pushes the sequence page.
   until stopped" when the last step has no end. The titles include steps that are unavailable on
   this machine; the estimate leaves them out. Examples on A: "Built in · All Cores, Memory · about
   12 min 11 s"; "Built in · All Cores, Core by Core, Memory, Processor and Memory · about 3 h 44
-  min"; "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min". On E
+  min"; "Built in · Core by Core, All Cores, Processor and Memory · about 2 h 48 min"; "Core by
+  Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min". On E
   the last one reads "… repeated 2 times · about 38 min". When no step is available on this
   machine, the subtitle ends in " · not available on this machine" instead of an estimate (settled
   in M4a).
@@ -1282,15 +1286,15 @@ sequence as the user's own under the name "{name} (Copy)", opens the copy's page
 "Duplicated as “{name} (Copy)”" (Main 2228). "Delete" opens the confirmation described under the
 sequence page.
 
-The prototype starts with three sequences (Main 942-949). The application ships only the two
-built-in
-ones; "Undervolt Check" is sample data of the prototype.
+The prototype starts with three sequences (Main 942-949). The application ships its two built-in
+ones and, from M7.5, "Undervolt Check"; "Curve Tuning" is sample data of the prototype.
 
 | Name | Kind | Steps | Repetition | At a failed step |
 | --- | --- | --- | --- | --- |
 | "Quick Check" | built in | All Cores for 10 minutes; Memory for 1 round | 1 | go on |
 | "Overnight" | built in | All Cores for 1 hour; Core by Core for 2 rounds with 3 minutes on each core; Memory for 4 rounds; Processor and Memory for 1 hour | 1 | go on |
-| "Undervolt Check" | the user's own | Core by Core for 1 round with 2 minutes on each core, order "Preferred cores first"; All Cores for 15 minutes with the computation size "Small"; Processor Diagnostic for 15 minutes (unavailable on E) | 2 | stop the sequence |
+| "Undervolt Check" | built in | Core by Core for 1 round with 3 minutes on each core, one thread per core and the load pattern "Load and Idle"; All Cores for 1 hour; Processor and Memory for 1 hour | 1 | go on |
+| "Curve Tuning" | the user's own | Core by Core for 1 round with 2 minutes on each core, order "Preferred cores first"; All Cores for 15 minutes with the computation size "Small"; Processor Diagnostic for 15 minutes (unavailable on E) | 2 | stop the sequence |
 
 Options a step does not set take the test's defaults.
 
@@ -1463,6 +1467,14 @@ Title "Core by Core", no description. (Main 269-278, 1863-1868)
 - An AdwSwitchRow "Load Both Threads of a Core" with the subtitle "Off: one thread per core, so the
   core reaches its highest clock"; default off. It is shown only when at least one core has more
   than one thread (all machines but E).
+- An AdwComboRow "Load Pattern" (M7.5). Choices: "Steady" (default), "Load and Idle" and "Rapid Load
+  and Idle". The subtitle says what the selected pattern does: "The load runs without a break";
+  "Pauses the load for 1 s after every 10 s, so the core keeps leaving and reaching its boost";
+  "Alternates 0.5 s of load and 0.5 s idle, so the clock and the voltage change twice a second".
+  The patterns follow CoreCycler's method, by its argument: the moves between idle and load are
+  where some undervolted cores fail. GST did not measure how many more failures they find than
+  "Steady". "Time on Each Core" counts the pauses too, so a core is under load for less of it
+  ([architecture.md, "Load pattern"](../architecture.md#load-pattern)).
 - An AdwActionRow "Cores to Skip" with a button "Choose…" as suffix, which opens the picker dialog.
   Its subtitle is "None", or the numbers of the skipped cores in ascending order: "Core {N}" for
   one, otherwise "Cores " followed by the numbers joined by ", " with " and " before the last, for
@@ -1636,7 +1648,7 @@ Content, in order:
    steps that are unavailable on this machine. When the last step has no end it is "Runs until
    stopped: the last step has no end." When steps are unavailable, the caption continues with " One
    step is skipped on this machine." or " {n} steps are skipped on this machine.", counting the
-   steps of the list once. Example for Undervolt Check on A: "About 2 h 04 min in all, 2 times
+   steps of the list once. Example for Curve Tuning on A: "About 2 h 04 min in all, 2 times
    through."; on E: "About 38 min in all, 2 times through. One step is skipped on this machine."
    When no step is available on this machine, the caption is "No step of this sequence can run on
    this machine." (settled in M4a).
@@ -1655,7 +1667,8 @@ The summary of a step (Main 957-964):
   time, written "10 minutes", "15 minutes", "1 hour", "8 hours", and for any other time in the
   duration format of the estimates, such as "2 h".
 - Core by Core adds ", {time} per core", for example "1 round, 3 min per core" or "1 round, 2 min 30
-  s per core".
+  s per core"; under a load pattern it then adds ", load and idle" or ", rapid load and idle"
+  (M7.5), for example "1 round, 2 min per core, load and idle".
 - Memory adds ", {amount}", for example "4 rounds, 30.0 GiB".
 
 Examples of whole captions on A: "10 minutes · about 10 min"; "1 round, 30.0 GiB · about 2 min 11
@@ -1681,7 +1694,7 @@ application returns to the main page and shows the toast "Sequence deleted". (Ma
 
 How a sequence runs (Main 994-1017, 2284-2286): a run goes through the steps in order and repeats
 the whole list as often as "Repeat" says; in the run every repetition counts as steps of its own, so
-Undervolt Check runs as 6 steps. A step whose test is unavailable on this machine is skipped: it
+Curve Tuning runs as 6 steps. A step whose test is unavailable on this machine is skipped: it
 takes no time, and the run logs "Step {n} skipped: {title} is not available on this machine" (Main
 1213). With "Stop the sequence", the run ends at once as failed when an error is found, but only in
 a run of more than one step, repetitions and skipped steps counted; its sentence then says that the
@@ -1693,7 +1706,7 @@ sequence says.
 
 The review controls offer these states; they are not part of the application: "1 · First start,
 nothing has run" (first-start wording, no history), "2 · Idle, with a history", "3 · Configuring a
-test" (the setup page of Core by Core), "3 · Editing a sequence" (the page of Undervolt Check), "4 ·
+test" (the setup page of Core by Core), "3 · Editing a sequence" (the page of Curve Tuning), "4 ·
 Warnings before the start", "13 · Start after an interrupted run" and "14 · A test unavailable here"
 (machine E, the setup page of Processor Diagnostic). The state "Cooling test result" opens, on E,
 the setup page of Cooling in its unavailable form. (Main 2058-2064, 2100-2145)
@@ -1896,7 +1909,7 @@ events name those stops).
 In the pass sentence "over {n} step(s)" appears for a run of more than one step and counts only the
 steps that ran; the skipped part, "1 step was skipped: not available on this machine." or "{k} steps
 were skipped: not available on this machine.", follows when a step of a sequence was skipped because
-its test is not available on the machine, for example, for "Undervolt Check" on E, "No errors in 38
+its test is not available on the machine, for example, for "Curve Tuning" on E, "No errors in 38
 min over 4 steps. 2 steps were skipped: not available on this machine." (Main 1236-1238)
 
 The "where" of an interrupted run is "{test title}[ (step {i} of {n})]" followed by ", Core {N} (CPU
@@ -1913,11 +1926,50 @@ Buttons:
   the dialog "Start “{title}”?" ("Start the Quick Check?" for Quick Check) with "Something may spoil
   the result:" and the list of warnings, responses "Cancel" and "Start Anyway". If a test is running
   it only shows the toast "A test is already running".
+- "Retest Affected Cores…" (a pill before "Share…"): only when the run has affected cores; see
+  "Retest Affected Cores" below.
 - "Share…": always; opens the share dialog for this run.
 - "Save Support Report…" (a pill after "Share…"; the row wraps in a narrow window): only when
   the run was aborted; opens the dialog of "Support report".
 
 (Main 2241-2261)
+
+#### Retest Affected Cores
+
+Added in M7.5 for people who tune a processor by hand: the cores a run found wanting, tested again
+alone, without setting the skipped cores by hand. The button "Retest Affected Cores…" is on the
+verdict card in the Test view, on the result page and on the card "The Last Test Did Not Finish".
+
+- **The affected cores**: each core with a processor error; the core whose Core by Core turn ran
+  when the machine froze or restarted, whatever the verdict (a run that failed on one core and then
+  froze on another counts both); the core whose turn ran when the run was aborted, stopped by a
+  safety stop, or when the kernel reported an error for no particular CPU. A stop by the user
+  affects no core. Without an affected core the button is hidden.
+- **Which machine**: the retest compares the run's record with this machine (architecture.md,
+  "Retesting the affected cores"). When it cannot be made here, the button is insensitive and its
+  tooltip says why: "This run was recorded on another machine, or GST cannot tell this machine
+  apart.", "This run was recorded on another processor.", "Core {n} is no longer what it was when
+  this run was recorded.", "The cores of this run cannot be told apart." or "This run’s record does
+  not tell which cores the machine had.". On the verdict card in the Test view it is insensitive
+  until the run's record is saved, with the tooltip "The affected cores can be retested once the
+  run’s record is saved.".
+- **What it opens**: the Test view's main page, then the setup page of Core by Core over it, filled
+  in; the page is the confirmation, and its "Start" goes through the warnings of any start (rule
+  20). It copies the step during which the first affected core was found: a Core by Core step whole;
+  for a step of another kind, the run's first Core by Core step, or Core by Core's defaults when it
+  had none, with the computation size and the instruction set of that step when it has them (All
+  Cores, Processor and Memory). "Time on Each Core", "Load Both Threads of a Core" and "Load
+  Pattern" carry over; "Order" becomes "In sequence" and "Run" one round. "Cores to Skip" lists
+  every other core of the machine.
+- **A record from before GST kept the machine's ID**: its cores are matched by their numbers, and
+  the group "Core by Core" has the description "Cores are matched by number: this run was recorded
+  before GST could tell machines apart."
+- **Until "Start"** the page keeps the cores it tests, not the cores it skips: "Start" skips every
+  core of the machine as it is then but those, so a core that came online after the page opened is
+  skipped, not tested. When one of them is gone, "Start" shows its reason as a toast instead. Editing
+  "Cores to Skip" makes the page an ordinary setup.
+- From the command line: `gst run core-by-core --retest <id>`, with the identifier `gst history`
+  lists (architecture.md, "The command line").
 
 #### When a run cannot start, or its record is not saved
 
@@ -1944,8 +1996,8 @@ pills (accessible label "Steps of the sequence"), one per step: a state glyph an
 tooltip "2 rounds, 3 min per core". State, first match wins:
 
 - the step was skipped, because its test is not available on this machine: dash; the label becomes
-  "{i} · {test title} · Skipped", for example "3 · Processor Diagnostic · Skipped" in "Undervolt
-  Check" on E, in dimmed text of normal weight, with the tooltip "Skipped: not available on this
+  "{i} · {test title} · Skipped", for example "3 · Processor Diagnostic · Skipped" in "Curve
+  Tuning" on E, in dimmed text of normal weight, with the tooltip "Skipped: not available on this
   machine";
 - an error happened during the step (for the step in which the run ended, also an error at its very
   end): cross on the error colour;
@@ -2019,11 +2071,20 @@ it marks the best core and "●" dimmed the second best; cores of equal rank sha
 group with fewer than two different ranks has none (on B the efficiency clusters, all 41). The
 shapes carry the meaning, not a gold or silver colour. Its tooltip is "Core {n}[, performance
 core|, efficiency core][, {temperature}][, preference {rank}[, the best of its cache group|, the
-second best of its cache group]]", for example "Core 0, performance core, 45.2 °C, preference 70,
-the best of its cache group". The tooltip names the rank and the temperature only when the header
-shows them. When the map draws a mark, the note under the map is "★ the best core of its cache
-group, ● the second best. The numbers are the preference rank, as the system reports it: higher is
-preferred." (settled after M6b, with the prototype's revision of the marks).
+second best of its cache group]][, {load pattern} · {n} pause(s)]", for example "Core 0, performance
+core, 45.2 °C, preference 70, the best of its cache group". The tooltip names the rank and the
+temperature only when the header shows them. When the map draws a mark, the note under the map is
+"★ the best core of its cache group, ● the second best. The numbers are the preference rank, as the
+system reports it: higher is preferred." (settled after M6b, with the prototype's revision of the
+marks).
+
+Under a load pattern (M7.5) the tooltip of a core that ended a turn counts its pauses: the idle
+windows in which every thread of the core was confirmed paused, summed over its turns, for example
+"Core 3, Load and Idle · 16 pauses". The core whose turn runs has no count yet. The note under the
+map then ends with "A pause is an idle window in which every thread of the core was confirmed
+paused; each core’s tooltip counts its pauses.", on a line of its own after any other note. The
+live view shows nothing else of the pattern. The demo's scenario `load-and-idle` (a case of state
+10, on A) is its Core by Core run under "Load and Idle", 16 pauses on each core, at its end.
 
 A cell shows the state glyph, the CPU number (dimmed) and the value at the end. It is not
 interactive here. Its tooltip, also its accessible label, is "CPU {n} · Core {N}[, first thread|,
@@ -3787,7 +3848,8 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   <date> · ran <duration>" (for example "Core by Core · 2 rounds, 3 min per core · Mon 30 Nov 19:49
   · ran 1 h 36 min"; the detail is "<n> steps" for a sequence), the verdict as a large title (for an
   aborted run "Aborted: <reason>", for example "Aborted: Temperature Limit"), the verdict sentence,
-  a dimmed note, and the pill buttons "Run Again" and "Share…".
+  a dimmed note, and the pill buttons "Run Again", "Retest Affected Cores…" (when the run has
+  affected cores, see "Retest Affected Cores") and "Share…".
 - "Run Again" clears a finished run from the Test view and starts a new run with the same
   definition, through the same warnings as every start: when something may spoil the result, an
   AdwAlertDialog with the heading "Start “<test or sequence name>”?" ("Start the Quick Check?" for
@@ -4038,8 +4100,8 @@ The variable parts:
 - **Parameters** (`paramText`, Main 957-964, 1669-1680), a comma-separated list:
   - the summary: for Cooling "Until the temperatures settle, at most <n> min"; otherwise "Until
     stopped", "<n> round" / "<n> rounds" or the duration in words; Core by Core adds "<short
-    duration> per core"; Memory adds the amount, for example "30.0 GiB" (one decimal below 100 GiB,
-    none from 100);
+    duration> per core", and under a load pattern "load and idle" or "rapid load and idle" (M7.5);
+    Memory adds the amount, for example "30.0 GiB" (one decimal below 100 GiB, none from 100);
   - for All Cores, Core by Core, and Processor and Memory: "all sizes", "small sizes", "medium
     sizes" or "large sizes"; for these and Processor Diagnostic, which has no size, the instruction
     set, as "AVX2 (automatic)" or "SSE2 (automatic)" when chosen automatically, else its name;

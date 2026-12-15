@@ -500,6 +500,7 @@ fn cut_record(bench: &Bench) -> (PathBuf, Vec<u8>, usize) {
                 core: core_ref,
                 cpus: vec![core],
                 completed: true,
+                load: None,
             }
         }
     };
@@ -1057,6 +1058,7 @@ fn the_export_is_the_record_with_only_the_private_values_allowed() {
             slot: Some("DIMM_A1".to_owned()),
             serial: Some("SERIAL-0001".to_owned()),
         }],
+        machine: Some("6a1f2e3d4c5b46a7b8c9d0e1f2a3b4c5".to_owned()),
     };
     let mut recorder = Recorder::create(&bench.path("runs"), &info, &private).must();
     let event = |second: u64, kind| RunEvent {
@@ -1088,6 +1090,14 @@ fn the_export_is_the_record_with_only_the_private_values_allowed() {
         (
             record::Privacy {
                 serial_numbers: true,
+                host_name: true,
+            },
+            true,
+            true,
+        ),
+        (
+            record::Privacy {
+                serial_numbers: true,
                 host_name: false,
             },
             false,
@@ -1106,6 +1116,8 @@ fn the_export_is_the_record_with_only_the_private_values_allowed() {
         let text = String::from_utf8(bytes.clone()).must();
         assert_eq!(text.contains("export-host"), host, "{privacy:?}");
         assert_eq!(text.contains("SERIAL-0001"), serial, "{privacy:?}");
+        // The machine ID never leaves the machine, whatever the switches.
+        assert!(!text.contains("6a1f2e3d4c5b46a7"), "{privacy:?}");
         let exported: serde_json::Value = serde_json::from_slice(&bytes).must();
         assert_eq!(exported["format"], 1);
         assert_eq!(exported["run"], read(record::RUN));

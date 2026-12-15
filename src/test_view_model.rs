@@ -62,6 +62,9 @@ pub(crate) struct InterruptedCard {
     pub(crate) name: String,
     /// The text and the pairs.
     pub(crate) card: interrupted::Card,
+    /// What "Retest Affected Cores…" offers: the core whose turn the freeze cut, and those that
+    /// failed before it.
+    pub(crate) retest: crate::retest::Offer,
 }
 
 /// The quick-check card.
@@ -119,6 +122,7 @@ impl SequenceId {
         match self {
             Self::BuiltIn(BuiltIn::QuickCheck) => "built-in:quick-check".to_owned(),
             Self::BuiltIn(BuiltIn::Overnight) => "built-in:overnight".to_owned(),
+            Self::BuiltIn(BuiltIn::UndervoltCheck) => "built-in:undervolt-check".to_owned(),
             Self::File(file) => format!("file:{}", file.display()),
         }
     }
@@ -128,6 +132,7 @@ impl SequenceId {
         match target {
             "built-in:quick-check" => Some(Self::BuiltIn(BuiltIn::QuickCheck)),
             "built-in:overnight" => Some(Self::BuiltIn(BuiltIn::Overnight)),
+            "built-in:undervolt-check" => Some(Self::BuiltIn(BuiltIn::UndervoltCheck)),
             _ => target
                 .strip_prefix("file:")
                 .filter(|path| !path.is_empty())
@@ -318,6 +323,12 @@ pub(crate) fn build(
         interrupted: history.interrupted.as_ref().map(|run| InterruptedCard {
             name: run.name.clone(),
             card: interrupted::card(&run.loaded, now, unit, names),
+            retest: crate::retest::Offer::of(
+                &run.loaded.info,
+                &run.loaded.state,
+                run.private.as_ref(),
+                facts,
+            ),
         }),
         quick_check,
         tests,
@@ -410,9 +421,11 @@ pub(crate) fn checking(
         checking: true,
         no_engines: None,
         no_runs: !history.has_runs,
+        // The machine is not read yet: the retest shows once it is.
         interrupted: history.interrupted.as_ref().map(|run| InterruptedCard {
             name: run.name.clone(),
             card: interrupted::card(&run.loaded, now, unit, names),
+            retest: crate::retest::Offer::Hidden,
         }),
         quick_check: QuickCheckCard {
             title: test_view::quick_check_title(first_start),

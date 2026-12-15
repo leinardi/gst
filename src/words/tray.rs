@@ -126,7 +126,7 @@ pub(crate) fn start() -> String {
     gettextrs::gettext("Start")
 }
 
-/// A built-in sequence's item: "Quick Check", "Overnight".
+/// A built-in sequence's item: "Quick Check", "Overnight", "Undervolt Check".
 pub(crate) fn sequence(sequence: &Sequence) -> String {
     sequences::name(sequence)
 }

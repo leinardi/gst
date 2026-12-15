@@ -24,7 +24,7 @@ use std::sync::LazyLock;
 use adw::{prelude::*, subclass::prelude::*};
 use engine::{
     safety::Warning,
-    test::{ComputationSize, CoreThreads, InstructionSet, Kind, SettleSensor, Test},
+    test::{ComputationSize, CoreThreads, InstructionSet, Kind, LoadPattern, SettleSensor, Test},
 };
 use gtk::{
     gio,
@@ -122,6 +122,8 @@ mod imp {
         pub order: TemplateChild<adw::ComboRow>,
         #[template_child]
         pub both_threads: TemplateChild<adw::SwitchRow>,
+        #[template_child]
+        pub load_pattern: TemplateChild<adw::ComboRow>,
         #[template_child]
         pub skip: TemplateChild<adw::ActionRow>,
         #[template_child]
@@ -326,6 +328,25 @@ impl SetupPage {
             .collect()
     }
 
+    /// Whether the page is a retest's ("Retest Affected Cores…"), for the demo's shots.
+    pub(crate) fn retests(&self) -> bool {
+        self.imp()
+            .setup
+            .borrow()
+            .as_ref()
+            .is_some_and(|setup| setup.targets().is_some())
+    }
+
+    /// The subtitle of "Cores to Skip", for the demo's check.
+    #[cfg(test)]
+    pub(crate) fn skip_subtitle(&self) -> String {
+        self.imp()
+            .skip
+            .subtitle()
+            .map(|subtitle| subtitle.to_string())
+            .unwrap_or_default()
+    }
+
     /// Whether "Start" can be pressed, for the demo's check.
     #[cfg(test)]
     pub(crate) fn can_start(&self) -> bool {
@@ -337,8 +358,17 @@ impl SetupPage {
         let Some(test) = self.test() else {
             return;
         };
+        let targets = self
+            .imp()
+            .setup
+            .borrow()
+            .as_ref()
+            .and_then(|setup| setup.targets().map(|targets| targets.cores.clone()));
         if let Some(window) = self.root().and_downcast::<crate::window::Window>() {
-            window.test_view().start_test(test);
+            match targets {
+                Some(targets) => window.test_view().start_retest(test, targets),
+                None => window.test_view().start_test(test),
+            }
         }
     }
 
@@ -493,6 +523,12 @@ impl SetupPage {
             .set_subtitle(&words::instruction_set_subtitle(&setup.missing_sets()));
         imp.order.set_model(Some(&strings(
             setup.orders().into_iter().map(words::order).collect(),
+        )));
+        imp.load_pattern.set_model(Some(&strings(
+            LoadPattern::ALL
+                .into_iter()
+                .map(words::load_pattern)
+                .collect(),
         )));
         let ranks = setup.ranks();
         imp.order
@@ -650,8 +686,23 @@ impl SetupPage {
             .set_visible(setup.shows_row(Row::LoadBothThreads));
         imp.both_threads
             .set_active(cores.threads == CoreThreads::Both);
+        if let Some(index) = LoadPattern::ALL
+            .iter()
+            .position(|pattern| *pattern == cores.load)
+        {
+            imp.load_pattern
+                .set_selected(u32::try_from(index).unwrap_or_default());
+        }
+        imp.load_pattern
+            .set_subtitle(&words::load_pattern_subtitle(cores.load));
         imp.skip
             .set_subtitle(&words::skip_subtitle(&cores.skip, setup.packages()));
+        // A retest of a record from before GST kept the machine's ID says how its cores were found.
+        let note = setup
+            .targets()
+            .filter(|targets| targets.by_number)
+            .map(|_| crate::words::retest::matched_by_number());
+        imp.core_by_core.set_description(note.as_deref());
 
         set_range(&imp.memory_size, setup.spin_range(Spin::MemorySize));
         set_range(&imp.threads, setup.spin_range(Spin::Threads));
@@ -950,6 +1001,19 @@ impl SetupPage {
                 page.edit(|setup| {
                     let cores = setup.cores();
                     setup.set_cores(engine::test::CoreByCoreOptions { threads, ..cores })
+                });
+            }
+        ));
+        imp.load_pattern.connect_selected_notify(clone!(
+            #[weak(rename_to = page)]
+            self,
+            move |row| {
+                let Some(load) = LoadPattern::ALL.get(row.selected() as usize).copied() else {
+                    return;
+                };
+                page.edit(|setup| {
+                    let cores = setup.cores();
+                    setup.set_cores(engine::test::CoreByCoreOptions { load, ..cores })
                 });
             }
         ));

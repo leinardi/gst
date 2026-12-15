@@ -27,6 +27,9 @@ repository.workspace = true
 publish = false
 
 [dependencies]
+# The app-specific machine ID of a retest (src/retest.rs), by the scheme of systemd's
+# sd_id128_get_machine_app_specific.
+hmac = "0.13.0"
 # What the tests run on and watch (docs/architecture.md, "Workspace").
 machine = { path = "../machine" }
 serde = { version = "1.0.229", features = ["derive"] }
@@ -34,6 +37,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1"
 # The path of a key a sequence file gets wrong.
 serde_path_to_error = "0.1.20"
+sha2 = "0.11.3"
 thiserror = "2"
 # Sequence files (docs/architecture.md, "Persistence").
 toml = "1.2.3"
@@ -43,7 +47,7 @@ tracing = "0.1.44"
 # FIFOs, locks and waits of starting and ending engines (docs/architecture.md, "Starting and ending
 # processes"), and the terminal whose keys a run from the command line reads (src/terminal.rs).
 nix = { version = "0.31.4", default-features = false, features = ["signal"] }
-rustix = { version = "1.1.6", features = ["event", "fs", "process", "termios"] }
+rustix = { version = "1.1.6", features = ["event", "fs", "process", "termios", "time"] }
 signal-hook = { version = "0.3.18", default-features = false }
 
 [features]

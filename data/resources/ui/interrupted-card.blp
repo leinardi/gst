@@ -53,8 +53,10 @@ template $StressInterruptedCard: Adw.Bin {
         spacing: 6;
       }
 
-      Box {
-        spacing: 8;
+      // Wraps in a narrow window, where the pills do not fit one line.
+      Adw.WrapBox {
+        child-spacing: 8;
+        line-spacing: 6;
         margin-top: 4;
 
         Button {
@@ -64,6 +66,17 @@ template $StressInterruptedCard: Adw.Bin {
           styles [
             "pill",
             "suggested-action",
+          ]
+        }
+
+        // Only when a core is affected (ui.md, "Card for an interrupted run").
+        Button retest {
+          label: _("Retest Affected Cores…");
+          action-name: "test.retest-interrupted";
+          visible: false;
+
+          styles [
+            "pill",
           ]
         }
 

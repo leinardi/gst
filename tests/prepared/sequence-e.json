@@ -96,7 +96,7 @@
           }
         }
       ],
-      "title": "Undervolt Check"
+      "title": "Curve Tuning"
     },
     "warnings": [
       "power_saver"

@@ -198,6 +198,9 @@ fn the_archive_s_layout() {
         .filter_map(|module| module.serial.clone())
         .collect();
     needles.extend(private.host_name.clone());
+    // Nor the machine's ID, which only a retest reads.
+    needles.extend(private.machine.clone());
+    assert!(private.machine.is_some());
     assert!(!needles.is_empty());
     holds_none(
         &files,

@@ -409,7 +409,12 @@ fn the_pages_are_task_8_s_table() {
     }
     // Every page of M6a is a shot of state 2; the derived runs are runs.
     for shot in &shots {
-        if shot.page() && !matches!(shot.milestone(), Milestone::M6b | Milestone::M7) {
+        if shot.page()
+            && !matches!(
+                shot.milestone(),
+                Milestone::M6b | Milestone::M7 | Milestone::M7_5
+            )
+        {
             assert_eq!(shot.state, State::IDLE, "{}", shot.name());
             assert_eq!(shot.milestone(), Milestone::M6a, "{}", shot.name());
         }
@@ -814,6 +819,62 @@ fn a_page_outside_m6b_s_table_is_refused() {
                 machine
             )),
             "{entries:?}"
+        );
+    }
+}
+
+#[test]
+fn the_run_of_m7_5_is_a_s_core_by_core_under_load_and_idle() {
+    let taken = shots(MANIFEST).expect("the manifest is valid");
+    let runs: Vec<&Shot> = taken
+        .iter()
+        .filter(|shot| shot.milestone() == Milestone::M7_5 && !shot.page())
+        .collect();
+    assert_eq!(runs.len(), 4);
+    assert!(runs.iter().all(|shot| {
+        shot.state == State::PASSED
+            && shot.machine == Machine::Desktop
+            && shot.scenario == Some(LOAD_AND_IDLE)
+            && shot.case() == Case::LoadAndIdle
+    }));
+    assert!(names_of(&taken).contains(&"10-load-and-idle-a-wide-light".to_owned()));
+}
+
+#[test]
+fn the_page_of_m7_5_is_the_retest_of_a_s_failed_run() {
+    let taken = shots(MANIFEST).expect("the manifest is valid");
+    let retests: Vec<&Shot> = taken
+        .iter()
+        .filter(|shot| shot.milestone() == Milestone::M7_5 && shot.page())
+        .collect();
+    assert_eq!(retests.len(), 4);
+    assert!(retests.iter().all(|shot| {
+        shot.state == State::IDLE
+            && shot.machine == Machine::Desktop
+            && shot.view == View::History
+            && shot.result == Some(PastRun::CoreByCore)
+            && shot.dialog.is_none()
+            && shot.scenario == Some(RETEST)
+    }));
+    assert!(
+        names_of(&taken).contains(&"02-history-result-core-by-core-retest-a-wide-light".to_owned())
+    );
+    // Only A's failed Core by Core: no other run and no other machine.
+    let entry = |result, machines: &'static [Machine]| Entry {
+        state: State::IDLE,
+        machines,
+        scenario: Some(RETEST),
+        view: View::History,
+        dialog: None,
+        result: Some(result),
+    };
+    for refused in [
+        entry(PastRun::Overnight, &[Machine::Desktop]),
+        entry(PastRun::CoreByCore, &[Machine::Workstation]),
+    ] {
+        assert!(
+            matches!(shots(&[refused]), Err(ManifestError::NotInTable(..))),
+            "{refused:?}"
         );
     }
 }

@@ -166,7 +166,8 @@ since the last reset, and the last five minutes for a sparkline. It exists with 
 
 A `Test` is one of six kinds with its options: All Cores, Core by Core, Processor Diagnostic,
 Memory, Cooling, Processor and Memory. A `Sequence` is an ordered list of tests with durations, a
-repeat count and what to do when a step fails; Quick Check and Overnight are built in.
+repeat count and what to do when a step fails; Quick Check, Overnight and Undervolt Check are built
+in (`sequence::BuiltIn`, whose `sequence()` gives each one's steps).
 
 A test and the `machine` snapshot give a `Plan`: which engine processes run on which logical CPUs,
 in which order and for how long. Planning is a pure function, so "core by core, one thread per core,
@@ -357,11 +358,15 @@ classifier alike, by the guard's outcome (who ended the process, how) and why th
 | own exit 1, or a `failed` line | wrong result | Failed |
 | own death by a signal | crash | Failed |
 | own exit with any other status, 0 included (`-loop 0` never ends by itself) | unexpected exit, "worker crashed" | Failed |
+| any end but its own, with `switch-failed` (a [load pattern](#load-pattern) switch the guard could not confirm), whatever the reason and the work before | the guard failed | Aborted |
 
 OpenDCDiag and the worker follow the same split: a scheduled end with the driver's positive
 evidence passes, a stop is "no errors before the stop", anything the engine did by itself outside
 its documented completion is an error of its kind (OpenDCDiag's own exit 1 with `exit: fail` is a
-diagnostic failure; a worker's valid `done` followed by a signal or another status, Aborted).
+diagnostic failure; a worker's valid `done` followed by a signal or another status, Aborted). Once a
+stop was asked, the watchdog no longer makes a silent process a hang: the stop's own bound (the
+grace, or the worker's) ends it, and a kill after a stop stays a stop. A scheduled end or a rotation
+keeps the watchdog.
 
 ### One run at a time
 
@@ -433,6 +438,64 @@ enforced. The application and the harness share it.
   has reported the engine's exit, the supervisor closes its write end and drains the FIFO to end of
   file, so a line written just before the exit is read. Standard output is drained into a small ring
   buffer, never parsed.
+
+### Load pattern
+
+Core by Core's "Load Pattern" (`test::LoadPattern`) stops the engine for a moment now and then, so
+that the core drops to idle and climbs back to its highest clock: "Load and Idle" runs it 10 s, then
+stops it 1 s; "Rapid Load and Idle" 500 ms each. The method is CoreCycler's; the transitions it
+adds are where some undervolted cores fail, which GST does not measure.
+
+- **One schedule** (`schedule::Schedule`): a load window and an idle window in turn, from an epoch
+  on `CLOCK_MONOTONIC`, which every process of the machine shares. Where a moment falls, its window
+  and the next switch are a pure function of the time since the epoch, so every party agrees on
+  each window without telling the others. A schedule takes a load window of at least 50 ms and an
+  idle window of at most 5 s.
+- **The guard switches.** With `--load-idle <load ms> <idle ms> <epoch ns>`
+  (`process::Launch::load_idle`), the guard starts its engine only inside a load window with at
+  least 20 ms of it left, and otherwise waits for the next one, serving its stops as it does while
+  starting (a `term`, a `kill` or the owner's exit during the wait ends it as `failed stopped`, with
+  nothing started). It then sends SIGSTOP to the engine and its group at the start of each idle
+  window and SIGCONT at the start of each load window. The boundaries are best effort: Linux can
+  deschedule the guard anywhere, so on every wake-up it reads the schedule again and applies the
+  phase it is in.
+- **Every switch is confirmed.** After each STOP or CONT the guard reads the engine's state in
+  `/proc/<pid>/stat` (`T` after a STOP, anything else after a CONT), and tries again on its next
+  wake-up. A signal the kernel refuses, a state still wrong when the window ends, or a window that
+  went by without its switch, is a failed switch: the guard kills the engine, and its outcome has
+  the cause `kill` and ends with `switch-failed`. A signal that finds the engine already exited is
+  not one: the engine's own exit is reported as without a pattern. Before a `term`, a `kill` or the
+  owner's exit ends the engine, a switch still waiting is read once more and fails if it is still
+  not confirmed; on a `term` the guard stops switching, sends SIGTERM, then SIGCONT, which confirms
+  nothing.
+- **What the guard reports.** A status line `idle <ms>` or `load <ms>` (the time since the epoch)
+  for each switch it confirms, written without blocking and only evidence, and in its outcome
+  `windows <first> <last>`: the range of idle windows, by their cycle from the epoch, in which it
+  read the engine stopped. The range has no gap, because a missed window is a failed switch.
+- **One epoch per turn.** The supervisor fixes the epoch when a Core by Core turn starts, on both
+  clocks (the machine's monotonic one for the guards, the run's for itself), and gives it to every
+  engine of the turn, both threads of a core and every restart.
+- **The active clock.** A patterned engine's silence, its time without verified work and its slice
+  are measured on an active clock: the run's clock less the scheduled idle since the engine's spawn,
+  each idle window counted once. The schedule decides it, not the guard's status lines, so a line
+  dropped or late changes nothing; a resume that never comes is a failed switch, and the watchdog
+  still catches a dwell long enough. The startup bound grows by one idle window, the time a guard
+  may wait to start its engine. The turn's end, the scheduled end, the stop bound and the grace stay
+  on the run's clock, and so does the estimate.
+- **The judgement** (the termination table): an engine that ended by itself is judged by its own
+  exit, a failed switch or not, so a wrong result or a crash is never hidden; otherwise a failed
+  switch ends the engine Aborted, "The engine's supervisor process failed", whatever it verified or
+  why it was ended, so it is never a pass.
+- **Pauses.** A pause of a core is an idle window of the schedule in which every thread of the core
+  was confirmed stopped: per CPU, the union of the windows the guards of its engines reported (a
+  restart's included); per core, the windows all its CPUs share. `TurnEnded` carries them as
+  `load` (`supervisor::LoadIdle`: the pattern and the count), computed when the turn ends and
+  stored, so a replayed record shows what the live run showed. Windows are counted, never time: no
+  paused or active time is claimed. `RunState::pauses` sums them per core over its turns, and the
+  CPU map gives each core's count in its tooltip (ui.md, "CPU map card").
+- **Where it is chosen.** The setup page's row "Load Pattern", the sequence file's `load_pattern`
+  and `gst run --load-pattern`; it shows in the step's summary ("1 round, 2 min per core, load and
+  idle"), so in the sequence page, the history and the result's parameters.
 
 ### Verdicts and state
 
@@ -518,6 +581,48 @@ so that the journal, which keeps no samples, replays to the same state.
   ended passed, so a CPU one of whose processes verified nothing does not pass the run. Decided with
   the user on 2026-12-04; its short reason and sentence are in ui.md ("Safety stops"), as are those
   of the supervisor's other aborts.
+- **Affected cores** (M7.5): `RunState::affected_cores` gathers, as the events arrive, the cores
+  "Retest Affected Cores…" tests again: each core with a processor error, the core whose Core by
+  Core turn ran when the machine froze or restarted (whatever the verdict, so a run Failed "then
+  interrupted" counts both), and the core whose turn ran when an abort, a safety stop or an error
+  without CPUs (the kernel's count, a machine check) arrived; the error itself stays the
+  machine's. A stop by the user affects no core. They are taken when the event arrives, before the
+  cap on error details, because the supervisor sends `TurnEnded` (which closes the open turn), then
+  `Ended`, then `Finished`: at the end the turn is gone. `affected_step` keeps the step of the
+  first. A replayed record gives the same cores as its live run.
+
+### Retesting the affected cores
+
+`engine::retest` holds the one rule the window and `gst run core-by-core --retest` share (M7.5):
+
+- **The workload** (`retest::workload`): the step during which the first affected core was found,
+  from the record's `definition`. A Core by Core step is copied whole; for another kind, the first
+  Core by Core step of the run is, or Core by Core's defaults when there is none, with the
+  computation size and the instruction set of the step where the core was found when it has them
+  (All Cores, Processor and Memory). Of the group "Core by Core" the time on each core and the
+  threads carry over; the order becomes "In sequence" and the length one round. A record without a
+  definition retests Core by Core's defaults.
+- **Whether the record is this machine's** (`retest::applies`). A record names cores as `(package,
+  core)`, which another machine has too, so a record keeps the machine's app-specific ID in
+  `private.json`: HMAC-SHA256 keyed with `/etc/machine-id` (readable inside the Flatpak) over the
+  text of GST's application ID, its first 16 bytes marked as a version 4 UUID, after the scheme of
+  systemd's `sd_id128_get_machine_app_specific` (which takes a 128-bit application ID, so the values
+  differ). At most 64 bytes of the file are read. The raw machine ID is never stored. With both IDs
+  known, a retest needs them equal and every affected core to have the logical CPUs it had: a
+  processor swapped under the same installation is refused. A record from before M7.5 has no ID: it
+  is retested when the processor model (the model name on x86-64, the implementer, part and variant
+  on aarch64) and the logical CPUs of every affected core match, and the setup page says the cores
+  are matched by number. Everything else is refused: another ID, an ID that cannot be read here, a
+  record whose cores cannot be told apart (a logical CPU without its package or core), or one whose
+  snapshot holds no topology.
+- **The cores to skip** (`retest::skip_for`): the setup keeps the target cores, and at the start
+  every core of the machine as it is then but the targets is skipped, so a core that came online
+  since the page opened is skipped, not tested; a target that is gone, or has no CPU in the
+  affinity, refuses the start.
+- **The ID never leaves the machine.** The session writes it into `private.json` from its
+  `Environment` (the window's machine source reads it, a demo machine has its own); the export,
+  the shared text and the support report never carry it, whatever the privacy switches, and the
+  report counts it among the private values it scans for.
 
 ### Safety stops and warnings
 
@@ -624,7 +729,7 @@ and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/g
 | `journal.jsonl` | `RunEvent`s, one per line: phases, steps of a sequence, turns of cores, errors, throttling, safety stops, and a progress checkpoint every few seconds | Appended; flushed to disk at every error and at every checkpoint |
 | `samples.csv` | One line per second, columns declared in the first line | Appended; flushed every few seconds |
 | `result.json` | Verdict, per step for a sequence, and the summary shown in the history list | Once, at the end |
-| `private.json` | The host name and each memory module's slot and serial number (`RunPrivate`), mode 0600 | Once, at the start |
+| `private.json` | The host name, each memory module's slot and serial number, and the machine's app-specific ID (`RunPrivate`), mode 0600 | Once, at the start |
 | `live.lock`, `writer.lock` | Held by the live run, and by the writer until its last write | Created at the start |
 
 A directory without `result.json` that no live run owns is an interrupted run: its journal says what
@@ -638,7 +743,9 @@ beside the files.
 `run.json` holds no private value. `private.json` keeps the values a shared result may name, as
 they were when the run started: the host name (`/proc/sys/kernel/hostname`, read into the
 snapshot as a `Private` that is never serialised) and each module's slot and serial number, so
-that a result shared after a failing module was swapped names the module that was tested.
+that a result shared after a failing module was swapped names the module that was tested. It also
+keeps the machine's app-specific ID for a retest ("Retesting the affected cores"), which nothing
+shares.
 `RunPrivate::of` is the one function of `engine` that reads a `Private` value (the
 `private_values` meta-test). A record without it (one written before M6b) has no serial numbers
 and no host name to share. `run.json` also keeps the run's `definition` (`Definition`: every
@@ -651,10 +758,10 @@ JSON as not recorded); a snapshot that does not read back leaves a result withou
 and never stops the record from loading.
 
 `run.json` (`RunInfo`) carries the run's `origin` when its caller gave one: `{"test": "<kind>"}`
-for a test started on its own, `{"built_in": "quick_check"}` or `"overnight"` for a built-in
-sequence, `"sequence"` for one of the user's. The field is optional and format 1 is unchanged: a
-record written before it loads with no origin, and none is inferred from its title or steps, so it
-gives the Test view no "Last run" caption but can still be its interrupted card.
+for a test started on its own, `{"built_in": "quick_check"}`, `"overnight"` or `"undervolt_check"`
+for a built-in sequence, `"sequence"` for one of the user's. The field is optional and format 1 is
+unchanged: a record written before it loads with no origin, and none is inferred from its title or
+steps, so it gives the Test view no "Last run" caption but can still be its interrupted card.
 
 `run.json` also carries the run's `sensors` (`RunSensors`), decided once when the run is planned
 (`RunSensors::decide`, from the request's `SensorChoice`: the user's pins and derived pair): the
@@ -827,7 +934,8 @@ chooser portal (`gtk::FileDialog`, then `gio::File::replace_contents`):
   Results" (`include-serial-numbers`, `include-host-name`, both off by default): `host_name`, and
   `modules` with each module's `slot` and `serial`, from `private.json`. With both off it is
   `{}`, and since `run.json` holds no private value (its machine description is redacted when it
-  is written), the file names neither the machine nor its modules.
+  is written), the file names neither the machine nor its modules. The machine's ID in
+  `private.json` is never exported, whatever the switches.
 - The shared text (`words::share::text`) follows the same switches. It is made by
   `run_view_model::share` from what the result page shows (`run_view_model::finished`), the run
   read back by `run::replay` with its `private.json`, so the page and the text cannot disagree; the
@@ -1403,7 +1511,7 @@ holds its test and only the options that differ from that test's defaults.
 
 ```toml
 format = 1
-name = "Undervolt Check"
+name = "Curve Tuning"
 repeat = 2                        # 1 to 50; absent: 1
 when_a_step_fails = "stop"        # or "go_on", the default
 
@@ -1423,8 +1531,9 @@ With `until_stopped = true`, a step may also hold the `rounds` (Core by Core, Me
 `minutes` (the others) it keeps for when it can no longer run until stopped. The other keys:
 `instruction_set` (`automatic`, `sse2`, `avx2`, `avx512`) for All Cores, Core by
 Core and Processor and Memory; `cpus`, a CPU list as the kernel writes it, for All Cores, the
-Processor Diagnostic and Processor and Memory; `threads_per_core` (`one`, `both`) and
-`skip_cores` (`[{ package = 0, core = 3 }]`) for Core by Core; `memory_mib`, a multiple of 512,
+Processor Diagnostic and Processor and Memory; `threads_per_core` (`one`, `both`),
+`skip_cores` (`[{ package = 0, core = 3 }]`) and `load_pattern` (`steady`, `load_and_idle`,
+`rapid_load_and_idle`) for Core by Core; `memory_mib`, a multiple of 512,
 for Memory and Processor and Memory; `memory_threads` and `patterns` (the worker's test names, in
 order) for Memory; `maximum_minutes` (10 to 180, in steps of 5) and `settle_sensor` (`{ driver,
 device, channel }`) for Cooling.
@@ -1697,9 +1806,11 @@ a stable build, `gst-devel/` for Devel.
   the window does: the Test view's options, parsed by `src/cli/run_args.rs`, the one parser of
   `gst run` and `gst harness run`; `--duration` takes the setup page's time in whole minutes
   (`45m`, `2h`, `1h30m`). `--sequence` names one of the user's sequences, or a built-in one, by
-  its name, or a sequence file. The safety settings are the window's Preferences (the GSettings
-  schema, its defaults where it is not installed), resolved on the live sensors as a start from
-  the window resolves them (`start::Preferences::resolve_on`); `--stop-at-first-error`,
+  its name, or a sequence file. A built-in name comes first: a sequence of the user's saved under
+  a name that became a built-in's (such as "Undervolt Check" in M7.5) is reached by its file. The
+  safety settings are the window's Preferences (the GSettings schema, its defaults where it is not
+  installed), resolved on the live sensors as a start from the window resolves them
+  (`start::Preferences::resolve_on`); `--stop-at-first-error`,
   `--continue-at-first-error`, `--temperature-limit` (which also turns the stop on),
   `--no-temperature-stop`, `--stop-on-battery` and `--no-stop-on-battery` override one each, for
   that run. The options of the harness's checks (`--built-in`, `--seconds`, `--libexec`,
@@ -1719,6 +1830,15 @@ a stable build, `gst-devel/` for Devel.
   sandbox, where the foreground cannot be told and the run stops on SIGTTOU until brought to the
   foreground, as any program that sets the terminal does. It is refused while the window or
   another `gst run` holds the active-run lock, and when nothing of it can run here.
+  - `gst run core-by-core --retest <id>` (M7.5) retests the affected cores of the run `id` of
+    `gst history`, as "Retest Affected Cores…" does, through `engine::retest`
+    ("Retesting the affected cores"): the record's workload, every other core of the machine as
+    it is at the start skipped. The options given override what the retest copies (`--size`,
+    `--instruction-set`, `--time-on-each-core`, `--order`, `--both-threads`, `--load-pattern`, a
+    length);
+    `--skip-cores` is refused with it, and so is another test than Core by Core. A run that is
+    not ended, or that cannot be retested here, is an error with its reason. The harness does not
+    take it.
   - Output: a line per event that matters, the window's words for it (a step started, finished or
     skipped, an error, a stop, the end), and on a terminal a status line once a second with the
     banner's words; then the verdict and the record's identifier. With `--json`, JSON lines
@@ -1786,12 +1906,13 @@ included.
   size, "stop at the first error", the temperature stop and the stop on battery, and the options
   of the setup page: `--size` and `--instruction-set` by their names in the sequence file,
   `--time-on-each-core <seconds>` (a multiple of 30), `--skip-cores <package>:<core>,...`,
-  `--order`, `--both-threads`, `--threads`, `--patterns <name>,...` in their order,
+  `--order`, `--both-threads`, `--load-pattern steady|load-and-idle|rapid`, `--threads`,
+  `--patterns <name>,...` in their order,
   `--settle-sensor <driver>,<device>,<channel>` and `--maximum-minutes`; `--memory-gib` takes a
   whole or half GiB (`8`, `8.5`). An option that does not apply to the kind is refused.
-  `--built-in quick-check|overnight` runs a built-in sequence with its built-in origin, and
-  `--sequence <file>` a user's sequence with that origin. A test this machine cannot run prints
-  `{"refused": "<reason>"}`. The run starts with the pins and the derived pair of the Devel
+  `--built-in quick-check|overnight|undervolt-check` runs a built-in sequence with its built-in
+  origin, and `--sequence <file>` a user's sequence with that origin. A test this machine cannot
+  run prints `{"refused": "<reason>"}`. The run starts with the pins and the derived pair of the Devel
   profile's `sensors.toml`, as a start from the window does (none without the file, or with one GST
   does not read); `--sensors <file>` names another file, which must read.
   With `--dry-run` nothing starts: after sampling the machine for 10 s, as the window has, it
@@ -1814,8 +1935,12 @@ included.
   with the time on the run's clock it was read, what the supervisor asked of the process (the
   scheduled end, which is the dwell, a stop, the watchdog), and the guard's terminal outcome (exit
   code or signal, and whether the engine ended itself or the guard's `term` or `kill` did); then a
-  last line `{"trial": {...}}` with the supervisor's outcome (pass, fail, crash, hang or other) and
-  the bound. `--mislabel <outcome>` prints that outcome instead, for the campaign's own test.
+  last line `{"trial": {...}}` with the supervisor's outcome (pass, fail, crash, hang, guard_failed
+  or other) and the bound. `--load-pattern <steady|load-and-idle|rapid>` runs the trial as one Core
+  by Core turn on its CPU for the dwell under that [load pattern](#load-pattern): the start then
+  carries the schedule and its epoch on the run's clock, each switch the guard confirmed is an
+  `idle` or `load` piece of evidence, and the outcome says whether a switch failed. `--mislabel
+  <outcome>` prints that outcome instead, for the campaign's own test.
 
 The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
 could not start), 4 refused here or while another run holds the active-run lock (printed as
@@ -1842,17 +1967,23 @@ own; it flips one bit of a running Mlucas through `ptrace` from the host (the sa
 its descendant) and runs each trial through `engine-harness.sh`, the adapter that speaks the
 `RESULT` line of the spike's `engine-patched.sh`. The adapter judges each trial twice: the
 supervisor's outcome, and `classify.py`, a reference classifier written apart from the supervisor's
-code that reads the raw evidence alone: fail on a `failed` line or exit 1; crash on a signal nobody
-asked the guard for; hang on a kill the dwell did not request after a gap longer than the bound
-(before the first line, between two lines, or from the last line to the end), so that a kill by the
-watchdog is judged by the timestamps and not by the kill; pass on verified lines and an end the dwell
-requested; any other end by the engine itself, exit 0 included, a crash, as in the table above. The
-two must agree, or the trial is `disagree`. `make campaign-prove` proves the comparison first on
-the fake Mlucas built from the tree: its `run`, `fail`, `crash` and `hang` scripts give pass, fail,
-crash and hang on both paths, a pass followed by exit 2 is a crash on both, and a trial mislabelled
-with `--mislabel` is reported as a disagreement. `make campaign` then runs the spike's 144 trials on
-each Mlucas build of the processor (`scripts/campaign/campaign.sh`, in a private installation of the
-bundle). On the 5950X on 2026-12-05 all 288 trials agreed, none disagreed and none went unjudged:
+code that reads the raw evidence alone: fail on a `failed` line or exit 1 (under a load pattern, an
+exit 1 the engine did not make itself after a failed switch is guard_failed instead); crash on a
+signal nobody asked the guard for; under a load pattern, guard_failed on an end the engine did not
+make itself with a switch the guard could not confirm; hang on a kill the dwell did not request
+after a gap longer than the bound (before the first line, between two lines, or from the last line
+to the end; under a load pattern less the scheduled idle in it, each window once, as the
+supervisor's active clock does), so that a kill by the watchdog is judged by the timestamps and not
+by the kill; pass on verified lines and an end the dwell requested; any other end by the engine
+itself, exit 0 included, a crash, as in the table above. The two must agree, or the trial is
+`disagree`. `make campaign-prove` proves the comparison first on the fake Mlucas built from the
+tree: its `run`, `fail`, `crash` and `hang` scripts give pass, fail, crash and hang on both paths,
+and so do `run`, `fail` and `hang` under `--load-pattern rapid`, a guard that skips a resume (its
+test-only `--test-skip-resume`) gives guard_failed on both, a pass followed by exit 2 is a crash on
+both, and a trial mislabelled with `--mislabel` is reported as a disagreement. `make campaign` then
+runs the spike's 144 trials on each Mlucas build of the processor (`scripts/campaign/campaign.sh`,
+in a private installation of the bundle). On the 5950X on 2026-12-05 all 288 trials agreed, none
+disagreed and none went unjudged:
 
 | Build | Mode | Trials | Detected | Crash | Masked | Hang | Spike 5 (detected, crash, masked, hang) |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -1894,7 +2025,7 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   is untouched.
 - **The seeded data** is written through `Recorder` from scripted events, never as JSON by hand:
   the history of each machine (ui.md, "Seeded runs in the prototype"), the interrupted run of state
-  13, and the user's sequence "Undervolt Check". Each run of the history is played through the
+  13, and the user's sequence "Curve Tuning". Each run of the history is played through the
   demo's player at once, as a live run of its kind on its machine (`Scenario::of_seeded`): its
   samples, the memory worker's lines, the clocks and temperatures of its errors, its Cooling result;
   a run the machine froze in stops writing at its moment, without a result.

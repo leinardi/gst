@@ -105,6 +105,8 @@ pub(crate) enum StartChoice {
     Memory,
     /// Overnight.
     Overnight,
+    /// Undervolt Check.
+    UndervoltCheck,
 }
 
 /// What a [`StartChoice`] starts.
@@ -118,12 +120,13 @@ pub(crate) enum Start {
 
 impl StartChoice {
     /// The submenu's items, in its order.
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::QuickCheck,
         Self::AllCores,
         Self::CoreByCore,
         Self::Memory,
         Self::Overnight,
+        Self::UndervoltCheck,
     ];
 
     /// What it starts.
@@ -131,6 +134,7 @@ impl StartChoice {
         match self {
             Self::QuickCheck => Start::Sequence(Sequence::quick_check()),
             Self::Overnight => Start::Sequence(Sequence::overnight()),
+            Self::UndervoltCheck => Start::Sequence(Sequence::undervolt_check()),
             Self::AllCores => Start::Test(Test::default_for(Kind::AllCores)),
             Self::CoreByCore => Start::Test(Test::default_for(Kind::CoreByCore)),
             Self::Memory => Start::Test(Test::default_for(Kind::Memory)),

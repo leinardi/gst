@@ -32,8 +32,8 @@ use super::{OnFailure, Repeat, Sequence, SequenceError};
 use crate::files;
 use crate::test::{
     ComputationSize, CoolingMaximum, CoreByCoreOptions, CoreOrder, CoreRef, CoreThreads, CoreTime,
-    CpuChoice, InstructionSet, Kind, Length, MemoryOptions, MemorySize, Minutes, OptionError,
-    Options, Pattern, Patterns, Processor, Rounds, SettleSensor, Test, Threads,
+    CpuChoice, InstructionSet, Kind, Length, LoadPattern, MemoryOptions, MemorySize, Minutes,
+    OptionError, Options, Pattern, Patterns, Processor, Rounds, SettleSensor, Test, Threads,
 };
 
 /// The version of the format this build reads and writes.
@@ -126,6 +126,8 @@ struct StepFile {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     skip_cores: Option<Vec<CoreRef>>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    load_pattern: Option<LoadPattern>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     memory_mib: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     memory_threads: Option<u64>,
@@ -158,9 +160,11 @@ fn applies(key: &str, kind: Kind) -> bool {
             kind,
             Kind::AllCores | Kind::ProcessorDiagnostic | Kind::ProcessorAndMemory
         ),
-        "time_on_each_core_seconds" | "order" | "threads_per_core" | "skip_cores" => {
-            kind == Kind::CoreByCore
-        }
+        "time_on_each_core_seconds"
+        | "order"
+        | "threads_per_core"
+        | "skip_cores"
+        | "load_pattern" => kind == Kind::CoreByCore,
         "memory_mib" => matches!(kind, Kind::Memory | Kind::ProcessorAndMemory),
         "memory_threads" | "patterns" => kind == Kind::Memory,
         "maximum_minutes" | "settle_sensor" => kind == Kind::Cooling,
@@ -185,6 +189,7 @@ impl StepFile {
             ("order", self.order.is_some()),
             ("threads_per_core", self.threads_per_core.is_some()),
             ("skip_cores", self.skip_cores.is_some()),
+            ("load_pattern", self.load_pattern.is_some()),
             ("memory_mib", self.memory_mib.is_some()),
             ("memory_threads", self.memory_threads.is_some()),
             ("patterns", self.patterns.is_some()),
@@ -302,6 +307,7 @@ impl StepFile {
                         .skip_cores
                         .clone()
                         .map_or(cores.skip, |skip| skip.into_iter().collect()),
+                    load: self.load_pattern.unwrap_or(cores.load),
                 },
             },
             Options::ProcessorDiagnostic { .. } => Options::ProcessorDiagnostic { cpus },
@@ -409,6 +415,7 @@ impl StepFile {
                 step.threads_per_core = differs(cores.threads, defaults.threads);
                 step.skip_cores =
                     (!cores.skip.is_empty()).then(|| cores.skip.iter().copied().collect());
+                step.load_pattern = differs(cores.load, defaults.load);
             }
             (Options::ProcessorDiagnostic { cpus: choice }, _) => step.cpus = cpus(choice),
             (Options::Memory(memory), _) => {

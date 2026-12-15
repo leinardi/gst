@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use engine::{
     sequence::{BuiltIn, MAX_NAME_CHARS, Sequence, SequenceEstimate},
-    test::{Length, MemorySize, Options, Test},
+    test::{Length, LoadPattern, MemorySize, Options, Test},
 };
 
 use crate::{
@@ -33,6 +33,7 @@ pub(crate) fn name(sequence: &Sequence) -> String {
     match sequence.built_in() {
         Some(BuiltIn::QuickCheck) => gettextrs::gettext("Quick Check"),
         Some(BuiltIn::Overnight) => gettextrs::gettext("Overnight"),
+        Some(BuiltIn::UndervoltCheck) => gettextrs::gettext("Undervolt Check"),
         None => sequence.name().to_owned(),
     }
 }
@@ -139,17 +140,33 @@ const NAMED_HOURS: [u64; 2] = [1, 8];
 pub(crate) fn step_summary(test: &Test, planned_memory: Option<u64>) -> String {
     let length = length(test);
     match test.options() {
-        Options::CoreByCore { cores, .. } => gettext_f(
-            // Translators: a Core by Core step, as in "1 round, 3 min per core".
-            "{length}, {time} per core",
-            &[
-                ("length", &length),
-                (
-                    "time",
-                    &format::duration(cores.time_on_each_core.duration()),
+        Options::CoreByCore { cores, .. } => {
+            let summary = gettext_f(
+                // Translators: a Core by Core step, as in "1 round, 3 min per core".
+                "{length}, {time} per core",
+                &[
+                    ("length", &length),
+                    (
+                        "time",
+                        &format::duration(cores.time_on_each_core.duration()),
+                    ),
+                ],
+            );
+            match cores.load {
+                LoadPattern::Steady => summary,
+                LoadPattern::LoadAndIdle => gettext_f(
+                    // Translators: a Core by Core step under a load pattern, as in "1 round, 2 min
+                    // per core, load and idle".
+                    "{summary}, load and idle",
+                    &[("summary", &summary)],
                 ),
-            ],
-        ),
+                LoadPattern::RapidLoadAndIdle => gettext_f(
+                    // Translators: as in "1 round, 2 min per core, rapid load and idle".
+                    "{summary}, rapid load and idle",
+                    &[("summary", &summary)],
+                ),
+            }
+        }
         Options::Memory(memory) => memory_summary(
             &length,
             memory.size.map(MemorySize::bytes).or(planned_memory),
@@ -317,7 +334,7 @@ mod tests {
     }
 
     /// The prototype's sample sequence (ui.md 1113).
-    fn undervolt_check() -> Sequence {
+    fn curve_tuning() -> Sequence {
         let all_cores = Test::new(
             Length::Minutes(Minutes::new(15).expect("valid minutes")),
             Options::AllCores(Processor {
@@ -327,7 +344,7 @@ mod tests {
         )
         .expect("a valid test");
         Sequence::new(
-            "Undervolt Check",
+            "Curve Tuning",
             vec![
                 core_by_core(1, 120, CoreOrder::PreferredFirst),
                 all_cores,
@@ -357,7 +374,7 @@ mod tests {
     fn built_in_names_are_translated_and_the_users_kept() {
         assert_eq!(name(&Sequence::quick_check()), "Quick Check");
         assert_eq!(name(&Sequence::overnight()), "Overnight");
-        assert_eq!(name(&undervolt_check()), "Undervolt Check");
+        assert_eq!(name(&curve_tuning()), "Curve Tuning");
     }
 
     #[test]
@@ -378,15 +395,12 @@ mod tests {
             "Built in · All Cores, Core by Core, Memory, Processor and Memory · about 3 h 44 min"
         );
         assert_eq!(
-            subtitle(
-                &undervolt_check(),
-                &estimate(Some(secs(2 * 3600 + 4 * 60)), 0)
-            ),
+            subtitle(&curve_tuning(), &estimate(Some(secs(2 * 3600 + 4 * 60)), 0)),
             "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 2 h 04 min"
         );
         // On E the unavailable step keeps its title and is left out of the estimate.
         assert_eq!(
-            subtitle(&undervolt_check(), &estimate(Some(secs(38 * 60)), 1)),
+            subtitle(&curve_tuning(), &estimate(Some(secs(38 * 60)), 1)),
             "Core by Core, All Cores, Processor Diagnostic, repeated 2 times · about 38 min"
         );
         let endless = Sequence::new(
@@ -430,16 +444,47 @@ mod tests {
                 "1 hour"
             ]
         );
-        let undervolt = undervolt_check();
+        let tuning = curve_tuning();
         assert_eq!(
-            step_summary(&undervolt.steps()[0], None),
+            step_summary(&tuning.steps()[0], None),
             "1 round, 2 min per core"
         );
-        assert_eq!(step_summary(&undervolt.steps()[1], None), "15 minutes");
+        assert_eq!(step_summary(&tuning.steps()[1], None), "15 minutes");
         assert_eq!(
             step_summary(&core_by_core(1, 150, CoreOrder::InSequence), None),
             "1 round, 2 min 30 s per core"
         );
+        let mut patterned = core_by_core(1, 120, CoreOrder::InSequence);
+        for (pattern, words) in [
+            (
+                LoadPattern::LoadAndIdle,
+                "1 round, 2 min per core, load and idle",
+            ),
+            (
+                LoadPattern::RapidLoadAndIdle,
+                "1 round, 2 min per core, rapid load and idle",
+            ),
+        ] {
+            let Options::CoreByCore {
+                size,
+                instruction_set,
+                cores,
+            } = patterned.options().clone()
+            else {
+                panic!("a Core by Core test");
+            };
+            patterned = patterned
+                .with_options(Options::CoreByCore {
+                    size,
+                    instruction_set,
+                    cores: CoreByCoreOptions {
+                        load: pattern,
+                        ..cores
+                    },
+                })
+                .expect("valid options");
+            assert_eq!(step_summary(&patterned, None), words);
+        }
         assert_eq!(step_summary(&minutes(Kind::AllCores, 480), None), "8 hours");
         assert_eq!(step_summary(&minutes(Kind::AllCores, 120), None), "2 h");
         assert_eq!(
@@ -505,17 +550,17 @@ mod tests {
     #[test]
     fn total_lines() {
         // ui.md 1429 to 1435.
-        let undervolt = undervolt_check();
+        let tuning = curve_tuning();
         assert_eq!(
-            total(&undervolt, &estimate(Some(secs(2 * 3600 + 4 * 60)), 0)),
+            total(&tuning, &estimate(Some(secs(2 * 3600 + 4 * 60)), 0)),
             "About 2 h 04 min in all, 2 times through."
         );
         assert_eq!(
-            total(&undervolt, &estimate(Some(secs(38 * 60)), 1)),
+            total(&tuning, &estimate(Some(secs(38 * 60)), 1)),
             "About 38 min in all, 2 times through. One step is skipped on this machine."
         );
         assert_eq!(
-            total(&undervolt, &estimate(Some(secs(38 * 60)), 2)),
+            total(&tuning, &estimate(Some(secs(38 * 60)), 2)),
             "About 38 min in all, 2 times through. 2 steps are skipped on this machine."
         );
         assert_eq!(

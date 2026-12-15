@@ -36,6 +36,7 @@ fn facts(machine: Machine) -> Arc<Facts> {
         snapshot: machine.snapshot(),
         inventory: Inventory::with(Path::new("/app/libexec"), Engine::ALL),
         mask: None,
+        machine: Some(crate::demo::private::machine_id(machine)),
     })
 }
 

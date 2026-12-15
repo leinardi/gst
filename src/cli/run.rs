@@ -19,11 +19,11 @@
 //! terminal a status line once a second with the banner's words; with `--json`, JSON lines.
 //! Ctrl+C is the Stop button.
 
-use std::{io::IsTerminal as _, sync::Arc};
+use std::{io::IsTerminal as _, path::Path, sync::Arc};
 
 use engine::{
     inventory::{CpuMask, Inventory},
-    lock,
+    lock, retest,
     session::{self, Ended, Environment, LastStepCooling, Planned, Request, StartError},
     state::{Layout, LogEntry, LogKind, RunState},
     supervisor::{Bounds, EventKind, RunEvent},
@@ -87,8 +87,17 @@ pub(crate) fn run(args: &[String]) -> u8 {
     let paths = Paths::resolve(paths::profile());
     let snapshot = Snapshot::read(&Root::live("/"));
     let base = safety(super::app_settings().as_ref(), &snapshot.sensors);
+    let machine = retest::machine_id(Path::new(retest::MACHINE_ID));
     let request = parsed.and_then(|mut parsed| {
         parsed.resolve_sequence(&paths.sequences)?;
+        if parsed.retests() {
+            // The affinity as the run will use it; all CPUs when it cannot be read, so the run
+            // itself finds out.
+            let mask = CpuMask::current().unwrap_or_else(|_| {
+                CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect())
+            });
+            parsed.resolve_retest(&paths.runs, &snapshot, machine.as_deref(), &mask)?;
+        }
         parsed.request(base).map(|request| (parsed, request))
     });
     let (parsed, request) = match request {
@@ -123,6 +132,7 @@ pub(crate) fn run(args: &[String]) -> u8 {
         bounds: Bounds::DEFAULT,
         clock: Arc::new(SystemClock::new()),
         sources: Box::new(|| Source::of(&Root::live("/"))),
+        machine,
     };
     let stop = match session::stop_on_signals() {
         Ok(stop) => stop,

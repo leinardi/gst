@@ -37,6 +37,8 @@ mod imp {
         pub text: TemplateChild<gtk::Label>,
         #[template_child]
         pub pairs: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub retest: TemplateChild<gtk::Button>,
         /// What it shows, laid out again when the width class changes.
         pub(crate) card: RefCell<Option<Card>>,
         /// Whether the window is narrow.
@@ -70,6 +72,14 @@ glib::wrapper! {
 }
 
 impl InterruptedCard {
+    /// "Retest Affected Cores…": shown only when a core is affected, with the tooltip that says
+    /// why it cannot be used, if it cannot (the Test view disables its action).
+    pub(crate) fn set_retest(&self, visible: bool, tooltip: Option<&str>) {
+        let button = &self.imp().retest;
+        button.set_visible(visible);
+        button.set_tooltip_text(tooltip);
+    }
+
     /// Shows `card`.
     pub(crate) fn set_card(&self, card: Card) {
         let imp = self.imp();

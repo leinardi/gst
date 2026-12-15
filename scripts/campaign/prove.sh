@@ -21,8 +21,10 @@
 # through `gst harness trial` and scripts/campaign/engine-harness.sh, built from this tree. Its
 # run, fail, crash and hang scripts must give pass, fail, crash and hang, with the reference
 # classifier agreeing from the raw evidence; a pass followed by exit 2 must be a non-pass on both
-# paths; and a trial whose supervisor outcome is deliberately mislabelled (--mislabel) must be
-# reported as a disagreement.
+# paths; under a load pattern (--load-pattern rapid) run, fail and hang must still give pass, fail
+# and hang, and a guard that skips a resume (its test-only --test-skip-resume) the guard's failure;
+# and a trial whose supervisor outcome is deliberately mislabelled (--mislabel) must be reported as
+# a disagreement.
 
 set -euo pipefail
 
@@ -42,6 +44,14 @@ cat >"$work/libexec/mlucas-sse2" <<EOF
 exec '$target/fake-engine' --fake-driver mlucas "\$@"
 EOF
 chmod +x "$work/libexec/mlucas-sse2"
+# The same engines under a guard that never resumes its engine after an idle window.
+mkdir -m 700 "$work/libexec-skip"
+cp "$work/libexec/mlucas-sse2" "$work/libexec-skip/"
+cat >"$work/libexec-skip/gst-engine-guard" <<EOF
+#!/bin/sh
+exec '$target/gst-engine-guard' --test-skip-resume '$work/skipped' "\$@"
+EOF
+chmod +x "$work/libexec-skip/gst-engine-guard"
 
 failures=0
 # <fake script> <expected RESULT status> [trial argument]...
@@ -66,10 +76,15 @@ check fail fail
 check crash crash
 check hang hang
 check exit-2 crash
+check run pass --load-pattern rapid
+check fail fail --load-pattern rapid
+check hang hang --load-pattern rapid
+check run guard_failed --load-pattern rapid --libexec "$work/libexec-skip"
 check run disagree --mislabel fail
 
 [[ $failures -eq 0 ]] || {
 	echo "campaign-prove: $failures cases failed" >&2
 	exit 1
 }
-echo "campaign-prove: every case gives its outcome, and the comparison catches a mislabelled one"
+echo "campaign-prove: every case gives its outcome, under a load pattern too, and the comparison" \
+	"catches a mislabelled one"

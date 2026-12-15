@@ -37,6 +37,13 @@ pub(crate) const fn host_name(machine: Machine) -> &'static str {
     }
 }
 
+/// The app-specific ID of `machine` (`engine::retest::app_specific`), from a machine ID made of
+/// its letter: the same on every start, another on each machine.
+pub(crate) fn machine_id(machine: Machine) -> String {
+    let letter = machine.letter().bytes().next().unwrap_or(b'?');
+    engine::retest::app_specific(&[letter; 16])
+}
+
 /// The private values a run on `machine`, whose description is `snapshot`, keeps: its host name
 /// and a serial number for each filled slot, A's from the brief, the others' made up from the
 /// machine's letter and the slot's position.
@@ -65,5 +72,6 @@ pub(crate) fn private(machine: Machine, snapshot: &Snapshot) -> RunPrivate {
         format: FORMAT,
         host_name: Some(host_name(machine).to_owned()),
         modules,
+        machine: Some(machine_id(machine)),
     }
 }

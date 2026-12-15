@@ -283,7 +283,7 @@ fn scroll_target(shot: Shot, window: &Window) -> ScrollTo {
             }
         }
         // The sections at the end of a finished run: the hardware whole, the statistics above it.
-        Some(manifest::RESULT) => ScrollTo::End,
+        Some(manifest::RESULT | manifest::LOAD_AND_IDLE) => ScrollTo::End,
         Some(_) | None => ScrollTo::Top,
     }
 }
@@ -349,8 +349,9 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) 
     )?;
     match shot.milestone() {
         Milestone::M6a | Milestone::M6b => return page_ready(shot, app, window, requested),
+        Milestone::M7_5 if shot.page() => return page_ready(shot, app, window, requested),
         Milestone::M7 => return desktop_ready(shot, app, window, requested),
-        Milestone::M4a | Milestone::M4b => {}
+        Milestone::M4a | Milestone::M4b | Milestone::M7_5 => {}
     }
     if shot.case() == Case::StartFailed {
         return start_failed_ready(app, window, requested);
@@ -364,10 +365,9 @@ fn ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) 
         None if shot.state.shows_sequence() => {
             let page = window.sequence_page();
             check(
-                page.as_ref().is_some_and(|page| {
-                    page.title() == "Undervolt Check" && !page.total().is_empty()
-                }),
-                "the page of Undervolt Check is shown",
+                page.as_ref()
+                    .is_some_and(|page| page.title() == "Curve Tuning" && !page.total().is_empty()),
+                "the page of Curve Tuning is shown",
             )?;
             // A page pushed takes the focus into its name, but not every time by the shot's
             // frames: the shot shows it with the focus, the same every time.
@@ -441,6 +441,9 @@ fn desktop_ready(
 /// result page and its dialog, each opened once (`requested`) and polled until it shows what the
 /// shot asks.
 fn page_ready(shot: Shot, app: &Application, window: &Window, requested: &Requested) -> Readiness {
+    if shot.scenario == Some(manifest::RETEST) {
+        return retest_ready(shot, app, window, requested);
+    }
     let Some(source) = app
         .conditions()
         .and_then(crate::conditions::Conditions::source)
@@ -493,6 +496,38 @@ fn page_ready(shot: Shot, app: &Application, window: &Window, requested: &Reques
         result_ready(shot, run, app, window, requested)?;
     }
     dialog_ready(shot, app, window, requested)
+}
+
+/// The conditions of the shot of a retest's setup page: the shot's result page opened, then its
+/// "Retest Affected Cores…" activated once (`requested`), until the Core by Core page of the
+/// retest shows over the Test view.
+fn retest_ready(
+    shot: Shot,
+    app: &Application,
+    window: &Window,
+    requested: &Requested,
+) -> Readiness {
+    if window
+        .setup_page()
+        .is_some_and(|page| page.retests() && page.is_mapped())
+    {
+        return check(!window.dialog_open(), "no dialog is open");
+    }
+    let Some(run) = shot.result else {
+        return Err("the shot names its run");
+    };
+    if !requested.dialog.get() {
+        if !window.shows_view(shot.view.id()) {
+            pages::show_view(window, shot.view);
+            return Err("the window shows the shot's view");
+        }
+        result_ready(shot, run, app, window, requested)?;
+        let activated = window.result_page().is_some_and(|page| {
+            gtk::prelude::WidgetExt::activate_action(&page, "result.retest", None).is_ok()
+        });
+        requested.dialog.set(activated);
+    }
+    Err("the setup page of the retest is shown")
 }
 
 /// The conditions of a page's dialog: none open when the shot asks for none, else the shot's,
@@ -661,7 +696,10 @@ fn run_view_ready(shot: Shot, app: &Application, window: &Window) -> Readiness {
         window.test_view().shows_run_completely(),
         "the run view shows the run's header while it lives, its verdict once it is done",
     )?;
-    if shot.scenario == Some(manifest::RESULT) {
+    if matches!(
+        shot.scenario,
+        Some(manifest::RESULT | manifest::LOAD_AND_IDLE)
+    ) {
         check(
             window.test_view().run_view().result_sections().is_visible(),
             "the finished run shows its sections",

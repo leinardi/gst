@@ -28,8 +28,8 @@ use engine::{
     },
     test::{
         ComputationSize, CoolingMaximum, CoreByCoreOptions, CoreOrder, CoreRef, CoreThreads,
-        CoreTime, CpuChoice, InstructionSet, Kind, Length, MemoryOptions, MemorySize, Minutes,
-        Options, Pattern, Patterns, Processor, Rounds, SettleSensor, Test, Threads,
+        CoreTime, CpuChoice, InstructionSet, Kind, Length, LoadPattern, MemoryOptions, MemorySize,
+        Minutes, Options, Pattern, Patterns, Processor, Rounds, SettleSensor, Test, Threads,
     },
 };
 use machine::sensors::SensorId;
@@ -66,6 +66,7 @@ fn everything() -> Sequence {
                         },
                     ]
                     .into(),
+                    load: LoadPattern::RapidLoadAndIdle,
                 },
             },
         )
@@ -235,6 +236,11 @@ fn unknown_and_inapplicable_keys_name_their_path() {
         "format = 1\nname = \"A\"\n[[step]]\ntest = \"memory\"\nminutes = 5\nrounds = 2\n",
     );
     assert_eq!(path, "step[0]");
+    let (path, message) = field_error(
+        "format = 1\nname = \"A\"\n[[step]]\ntest = \"all_cores\"\nload_pattern = \"load_and_idle\"\n",
+    );
+    assert_eq!(path, "step[0].load_pattern");
+    assert_eq!(message, "does not apply to All Cores");
     let (path, _) = field_error("format = 1\nname = \"A\"\n[[step]]\ntest = \"warp\"\n");
     assert_eq!(path, "step[0].test");
 }
@@ -303,4 +309,22 @@ fn files_are_read_with_a_cap_and_written_atomically() {
     fs::write(&broken, "format = 1\nname = ").unwrap();
     assert!(load(&broken).is_err());
     assert_eq!(fs::read_to_string(&broken).unwrap(), "format = 1\nname = ");
+}
+
+#[test]
+fn a_load_pattern_is_read_written_and_left_out_when_steady() {
+    let text = "format = 1\nname = \"A\"\n[[step]]\ntest = \"core_by_core\"\nload_pattern = \
+                \"rapid_load_and_idle\"\n";
+    let sequence = from_toml(text).unwrap();
+    let Options::CoreByCore { cores, .. } = sequence.steps()[0].options() else {
+        panic!("{sequence:?}");
+    };
+    assert_eq!(cores.load, LoadPattern::RapidLoadAndIdle);
+    let written = to_toml(&sequence).unwrap();
+    assert!(
+        written.contains("load_pattern = \"rapid_load_and_idle\""),
+        "{written}"
+    );
+    let steady = to_toml(&Sequence::overnight().duplicate("Mine").unwrap()).unwrap();
+    assert!(!steady.contains("load_pattern"), "{steady}");
 }

@@ -32,6 +32,8 @@ pub(crate) struct Entry {
     pub start: u64,
     /// Whether it has exited and waits to be reaped.
     pub zombie: bool,
+    /// Whether a signal stopped it (state `T`).
+    pub stopped: bool,
 }
 
 /// Reads one process's entry, `None` when it is gone or the file does not parse.
@@ -52,6 +54,7 @@ pub(crate) fn parse_stat(pid: i32, text: &str) -> Option<Entry> {
         pgrp: fields.get(2)?.parse().ok()?,
         start: fields.get(19)?.parse().ok()?,
         zombie: *fields.first()? == "Z",
+        stopped: *fields.first()? == "T",
     })
 }
 
@@ -110,12 +113,16 @@ mod tests {
                 ppid: 17,
                 pgrp: 4242,
                 start: 987_654,
-                zombie: false
+                zombie: false,
+                stopped: false,
             }
         );
         assert_eq!(parse_stat(1, "1 (init) S 0"), None);
         let zombie = parse_stat(7, "7 (x) Z 1 7 7 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 55 0 0").unwrap();
         assert!(zombie.zombie);
+        let stopped =
+            parse_stat(8, "8 (x) T 1 8 8 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 56 0 0").unwrap();
+        assert!(stopped.stopped && !stopped.zombie);
     }
 
     #[test]

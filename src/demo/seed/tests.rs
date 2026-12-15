@@ -132,11 +132,11 @@ fn machine_a_has_five_runs_and_the_others_two() {
 }
 
 #[test]
-fn undervolt_check_is_written_once_and_loads() {
+fn curve_tuning_is_written_once_and_loads() {
     let dir = TempDir::new().expect("a temporary directory");
     let file = write_sequences(&dir.path().join("sequences")).expect("written");
     let sequence = sequence_file::load(&file).expect("loads");
-    assert_eq!(sequence.name(), "Undervolt Check");
+    assert_eq!(sequence.name(), "Curve Tuning");
     assert_eq!(sequence.steps().len(), 3);
     assert_eq!(sequence.runs().count(), 6, "twice");
     assert_eq!(sequence.on_failure(), OnFailure::Stop);

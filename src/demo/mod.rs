@@ -195,6 +195,8 @@ pub(crate) enum Milestone {
     M6b,
     /// Background, tray, notifications.
     M7,
+    /// Undervolt testing: the setup page a failed run's "Retest Affected Cores…" opens.
+    M7_5,
 }
 
 impl State {
@@ -204,7 +206,7 @@ impl State {
     pub(crate) const IDLE: Self = Self(2);
     /// "3 · Configuring a test": the setup page of Core by Core.
     pub(crate) const CONFIGURING: Self = Self(3);
-    /// "3 · Editing a sequence": the page of the user's "Undervolt Check".
+    /// "3 · Editing a sequence": the page of the user's "Curve Tuning".
     pub(crate) const EDITING: Self = Self(4);
     /// "5 · Preparing (memory test)".
     pub(crate) const PREPARING: Self = Self(6);
@@ -331,7 +333,7 @@ impl State {
         matches!(self, Self::WINDOW_CLOSED | Self::NO_TRAY)
     }
 
-    /// Whether the state shows the page of the user's "Undervolt Check" over the main page.
+    /// Whether the state shows the page of the user's "Curve Tuning" over the main page.
     pub(crate) fn shows_sequence(self) -> bool {
         self == Self::EDITING
     }
@@ -1144,16 +1146,20 @@ pub(crate) enum Case {
     /// The state, then an installed engine that fails to launch: the alert "Could Not Start the
     /// Test" with its response "Save Support Report…" (ui.md, "Support report").
     StartFailed,
+    /// State 10, "Passed", on A as a Core by Core run under the load pattern "Load and Idle": the
+    /// pattern among its parameters and the pauses of its cores.
+    LoadAndIdle,
 }
 
 impl Case {
     /// Every case.
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Plain,
         Self::MemoryErrors,
         Self::DerivedPower,
         Self::HiddenFan,
         Self::StartFailed,
+        Self::LoadAndIdle,
     ];
 
     /// Its value in the action's target and the shot's scenario.
@@ -1164,6 +1170,7 @@ impl Case {
             Self::DerivedPower => "derived",
             Self::HiddenFan => "hidden",
             Self::StartFailed => "start-failed",
+            Self::LoadAndIdle => "load-and-idle",
         }
     }
 

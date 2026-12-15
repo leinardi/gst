@@ -113,6 +113,7 @@ fn no_run_offers_the_starts_and_no_temperature_without_a_sensor() {
             "  Core by Core, 1 round",
             "  Memory, 4 rounds",
             "  Overnight",
+            "  Undervolt Check",
             "",
             "Quit",
         ]

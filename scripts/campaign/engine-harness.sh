@@ -26,11 +26,11 @@
 # runs one Mlucas of that build on that CPU for the dwell, at the length the spike gave that CPU,
 # keeps what the trial printed in <run dir>/trial.jsonl, judges it again with classify.py from the
 # raw evidence alone, and prints RESULT<TAB>status<TAB>seconds<TAB>detail: the supervisor's
-# outcome (pass, fail, crash, hang, or error for anything else) when the reference agrees, or
-# disagree with both.
+# outcome (pass, fail, crash, hang, guard_failed, or error for anything else) when the reference
+# agrees, or disagree with both.
 #
 # GST_HARNESS is the harness command (default: the installed Devel Flatpak); GST_TRIAL_ARGS adds
-# arguments to the trial (--libexec, --mislabel).
+# arguments to the trial (--libexec, --load-pattern, --mislabel).
 
 set -u
 
@@ -68,7 +68,7 @@ if [[ $supervisor != "$reference" ]]; then
 	exit 0
 fi
 case $supervisor in
-pass | fail | crash | hang) result=$supervisor ;;
+pass | fail | crash | hang | guard_failed) result=$supervisor ;;
 *) result=error ;;
 esac
 printf 'RESULT\t%s\t%s\tfft=%s %s (both)\n' "$result" "$seconds" "$fft" "$reason"

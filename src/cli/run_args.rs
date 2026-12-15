@@ -29,15 +29,15 @@ use std::{
 
 use engine::{
     plan::Span,
-    process,
+    process, record, retest,
     safety::TemperaturePreference,
-    sequence::{BuiltIn, Sequence, file as sequence_file},
+    sequence::{BuiltIn, file as sequence_file},
     session::{Request, SensorChoice},
     supervisor::FirstError,
     test::{
         ComputationSize, CoolingMaximum, CoreOrder, CoreRef, CoreThreads, CoreTime, CpuChoice,
-        InstructionSet, Kind, Length, MemorySize, Minutes, Options, Pattern, Patterns, Rounds,
-        SettleSensor, Test, Threads,
+        InstructionSet, Kind, Length, LoadPattern, MemorySize, Minutes, Options, Pattern, Patterns,
+        Rounds, SettleSensor, Test, Threads,
     },
 };
 use gtk::glib;
@@ -46,7 +46,7 @@ use machine::{cpulist::CpuList, sensors::SensorId};
 use crate::{
     config, paths, sensor_settings, sequences,
     start::{SafetySettings, StartInput},
-    words::cli as words,
+    words::{cli as words, retest as retest_words},
 };
 
 /// The temperature stop a user may set, in °C (ui.md, "Safety and Errors": "Stop At").
@@ -105,6 +105,7 @@ pub(crate) struct RunArgs {
     skip: Option<BTreeSet<CoreRef>>,
     order: Option<CoreOrder>,
     both_threads: bool,
+    load: Option<LoadPattern>,
     threads: Option<Threads>,
     patterns: Option<Patterns>,
     settle: Option<SettleSensor>,
@@ -115,6 +116,11 @@ pub(crate) struct RunArgs {
     temperature_stop: Option<bool>,
     user_limit: Option<i64>,
     stop_on_battery: Option<bool>,
+    /// `--retest`: the run whose affected cores Core by Core tests again.
+    retest: Option<String>,
+    /// The test a retest starts from ([`RunArgs::resolve_retest`]), the options of the command
+    /// line applied over it.
+    base: Option<Test>,
     /// The harness's: the engines' directory, the records' directory and the sensor settings,
     /// instead of the profile's.
     pub(crate) libexec: Option<PathBuf>,
@@ -173,6 +179,16 @@ fn named<T: serde::de::DeserializeOwned>(
             .ok()
         })
         .ok_or_else(|| Problem::Usage(words::takes_name(option)))
+}
+
+/// A load pattern by its name on the command line: `steady`, `load-and-idle` or `rapid`.
+pub(crate) fn load_pattern(name: &str) -> Option<LoadPattern> {
+    match name {
+        "steady" => Some(LoadPattern::Steady),
+        "load-and-idle" => Some(LoadPattern::LoadAndIdle),
+        "rapid" => Some(LoadPattern::RapidLoadAndIdle),
+        _ => None,
+    }
 }
 
 /// A temperature limit in degrees Celsius with at most one decimal, as Preferences stores it
@@ -325,6 +341,11 @@ impl RunArgs {
                     parsed.length = Some(Length::Rounds(rounds));
                 }
                 "--until-stopped" => parsed.length = Some(Length::UntilStopped),
+                // Only `gst run` resolves a retest against the records of the window.
+                "--retest" if caller == Caller::User => {
+                    let id = value(args.next(), || words::takes_run(option))?;
+                    parsed.retest = Some(id.to_owned());
+                }
                 "--cpus" => parsed.cpus = Some(number(option, args.next())?),
                 "--memory-gib" => parsed.memory = Some(memory_gib(option, args.next())?),
                 _ => {
@@ -344,6 +365,14 @@ impl RunArgs {
         }
         if parsed.what == What::Nothing {
             return Err(Problem::Usage(words::nothing_to_run()));
+        }
+        if parsed.retest.is_some() {
+            if parsed.what != What::Test(Kind::CoreByCore) {
+                return Err(Problem::Usage(retest_words::only_core_by_core()));
+            }
+            if parsed.skip.is_some() {
+                return Err(Problem::Usage(retest_words::skip_conflicts()));
+            }
         }
         Ok(parsed)
     }
@@ -367,6 +396,13 @@ impl RunArgs {
             "--skip-cores" => self.skip = Some(cores(option, args.next())?),
             "--order" => self.order = Some(named(option, args.next(), "_")?),
             "--both-threads" => self.both_threads = true,
+            "--load-pattern" => {
+                self.load = Some(
+                    args.next()
+                        .and_then(|name| load_pattern(name))
+                        .ok_or_else(|| Problem::Usage(words::takes_name(option)))?,
+                );
+            }
             "--threads" => {
                 self.threads = Some(
                     Threads::new(number(option, args.next())?)
@@ -463,9 +499,69 @@ impl RunArgs {
         }
     }
 
-    /// The test of `kind` with these options over its defaults.
+    /// For `--retest <id>`: the retest of the run `id` among the records in `runs`, on the machine
+    /// of `snapshot` whose ID is `machine`, with every core but the run's affected ones skipped,
+    /// as the window's "Retest Affected Cores…" makes it (`engine::retest`); the options of the
+    /// command line then apply over it.
+    ///
+    /// # Errors
+    ///
+    /// [`Problem::Failed`] when no ended run has the identifier, or it cannot be retested here.
+    pub(crate) fn resolve_retest(
+        &mut self,
+        runs: &Path,
+        snapshot: &machine::Snapshot,
+        machine: Option<&str>,
+        mask: &engine::inventory::CpuMask,
+    ) -> Result<(), Problem> {
+        let Some(id) = self.retest.clone() else {
+            return Ok(());
+        };
+        let Some(entry) = record::list(runs)
+            .into_iter()
+            .find(|entry| entry.name == id)
+        else {
+            return Err(Problem::Failed(words::no_run(&id)));
+        };
+        if record::is_live(&entry.directory) {
+            return Err(Problem::Failed(words::run_not_ended(&id)));
+        }
+        let loaded = record::load(&entry.directory).map_err(|error| {
+            Problem::Failed(words::file_problem(
+                &entry.directory.display().to_string(),
+                &error.to_string(),
+            ))
+        })?;
+        let private = record::private(&entry.directory);
+        let here = retest::Here { snapshot, machine };
+        let refused = |refusal| Problem::Failed(retest_words::refused(&id, &refusal));
+        let ready = retest::prepare(
+            &loaded.info,
+            &loaded.state,
+            private
+                .as_ref()
+                .and_then(|private| private.machine.as_deref()),
+            &here,
+        )
+        .map_err(refused)?;
+        let test = retest::with_skip(&ready.test, &ready.targets, &snapshot.topology, mask)
+            .map_err(refused)?;
+        self.base = Some(test);
+        Ok(())
+    }
+
+    /// Whether `--retest` was given.
+    pub(crate) const fn retests(&self) -> bool {
+        self.retest.is_some()
+    }
+
+    /// The test of `kind` with these options over its defaults, or over the retest's test.
     pub(crate) fn test(&self, kind: Kind) -> Result<Test, Problem> {
-        let default = Test::default_for(kind);
+        let default = self
+            .base
+            .clone()
+            .filter(|base| base.kind() == kind)
+            .unwrap_or_else(|| Test::default_for(kind));
         let mut options = default.options().clone();
         self.apply_processor(kind, &mut options)?;
         self.apply_memory(kind, &mut options)?;
@@ -557,18 +653,19 @@ impl RunArgs {
         Ok(())
     }
 
-    /// `--time-on-each-core`, `--skip-cores`, `--order` and `--both-threads`.
+    /// `--time-on-each-core`, `--skip-cores`, `--order`, `--both-threads` and `--load-pattern`.
     fn apply_core_by_core(&self, kind: Kind, options: &mut Options) -> Result<(), Problem> {
         let any = self.time_on_each_core.is_some()
             || self.skip.is_some()
             || self.order.is_some()
-            || self.both_threads;
+            || self.both_threads
+            || self.load.is_some();
         if !any {
             return Ok(());
         }
         let Options::CoreByCore { cores, .. } = options else {
             return Err(Problem::Usage(words::not_for(
-                "--time-on-each-core, --skip-cores, --order, --both-threads",
+                "--time-on-each-core, --skip-cores, --order, --both-threads, --load-pattern",
                 &kind.to_string(),
             )));
         };
@@ -583,6 +680,9 @@ impl RunArgs {
         }
         if self.both_threads {
             cores.threads = CoreThreads::Both;
+        }
+        if let Some(load) = self.load {
+            cores.load = load;
         }
         Ok(())
     }
@@ -636,12 +736,7 @@ impl RunArgs {
                 })?;
                 StartInput::sequence(sequence, safety)
             }
-            What::BuiltIn(BuiltIn::QuickCheck) => {
-                StartInput::sequence(Sequence::quick_check(), safety)
-            }
-            What::BuiltIn(BuiltIn::Overnight) => {
-                StartInput::sequence(Sequence::overnight(), safety)
-            }
+            What::BuiltIn(built_in) => StartInput::sequence(built_in.sequence(), safety),
             What::Nothing => return Err(Problem::Usage(words::nothing_to_run())),
         };
         Ok(input
@@ -770,6 +865,23 @@ mod tests {
     }
 
     #[test]
+    fn a_load_pattern_is_named_on_the_command_line() {
+        for (name, pattern) in [
+            ("steady", LoadPattern::Steady),
+            ("load-and-idle", LoadPattern::LoadAndIdle),
+            ("rapid", LoadPattern::RapidLoadAndIdle),
+        ] {
+            let request =
+                parsed(&["core-by-core", "--both-threads", "--load-pattern", name]).expect(name);
+            let Options::CoreByCore { cores, .. } = request.tests[0].options() else {
+                panic!("{:?}", request.tests[0].options());
+            };
+            assert_eq!(cores.load, pattern, "{name}");
+            assert_eq!(cores.threads, CoreThreads::Both, "{name}");
+        }
+    }
+
+    #[test]
     fn a_duration_is_the_test_view_s_time() {
         for (given, minutes) in [("45", 45), ("45m", 45), ("2h", 120), ("1h30m", 90)] {
             let request = parsed(&["all-cores", "--duration", given]).expect("a request");
@@ -813,6 +925,9 @@ mod tests {
             &["cooling", "--settle-sensor", "k10temp,pci-00c3"],
             &["all-cores", "--maximum-minutes", "10"],
             &["all-cores", "--both-threads"],
+            &["all-cores", "--load-pattern", "rapid"],
+            &["core-by-core", "--load-pattern", "fast"],
+            &["core-by-core", "--load-pattern"],
             &["--built-in", "nightly"],
             &["cooling", "--until-stopped"],
             &["cooling", "--minutes", "15"],
@@ -936,16 +1051,16 @@ mod tests {
     #[test]
     fn a_sequence_is_found_by_its_name() {
         let directory = tempfile::TempDir::new().expect("a temporary directory");
-        let undervolt = crate::demo::seed::undervolt_check().expect("a valid sequence");
+        let tuning = crate::demo::seed::curve_tuning().expect("a valid sequence");
         let file = directory.path().join("a.toml");
-        sequence_file::save(&file, &undervolt).expect("saved");
+        sequence_file::save(&file, &tuning).expect("saved");
         let resolved = |name: &str| {
             let mut args =
                 RunArgs::parse(&strings(&["--sequence", name]), Caller::User).expect("parsed");
             args.resolve_sequence(directory.path()).map(|()| args.what)
         };
         assert_eq!(
-            resolved(&undervolt.name().to_uppercase()),
+            resolved(&tuning.name().to_uppercase()),
             Ok(What::Sequence(file.clone()))
         );
         assert_eq!(
@@ -954,14 +1069,19 @@ mod tests {
         );
         assert_eq!(resolved("overnight"), Ok(What::BuiltIn(BuiltIn::Overnight)));
         assert_eq!(
+            resolved("Undervolt Check"),
+            Ok(What::BuiltIn(BuiltIn::UndervoltCheck))
+        );
+        assert_eq!(
+            resolved("undervolt-check"),
+            Ok(What::BuiltIn(BuiltIn::UndervoltCheck))
+        );
+        assert_eq!(
             resolved(&file.display().to_string()),
             Ok(What::Sequence(file.clone()))
         );
         assert!(matches!(resolved("nothing"), Err(Problem::Failed(_))));
-        sequence_file::save(&directory.path().join("b.toml"), &undervolt).expect("saved");
-        assert!(matches!(
-            resolved(undervolt.name()),
-            Err(Problem::Failed(_))
-        ));
+        sequence_file::save(&directory.path().join("b.toml"), &tuning).expect("saved");
+        assert!(matches!(resolved(tuning.name()), Err(Problem::Failed(_))));
     }
 }

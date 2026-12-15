@@ -34,6 +34,7 @@ fn facts(machine: Machine) -> Facts {
         snapshot: machine.snapshot(),
         inventory: Inventory::with(Path::new("/app/libexec"), Engine::ALL),
         mask: None,
+        machine: Some(crate::demo::private::machine_id(machine)),
     }
 }
 
@@ -142,7 +143,7 @@ fn the_desktop_shows_every_test_and_the_first_start_wording() {
         .iter()
         .map(|row| row.name.as_str())
         .collect();
-    assert_eq!(names, ["Quick Check", "Overnight"]);
+    assert_eq!(names, ["Quick Check", "Overnight", "Undervolt Check"]);
     assert!(model.sequences.iter().all(SequenceRow::built_in));
     assert_eq!(
         model.sequences.first().map(|row| (
@@ -200,7 +201,7 @@ fn a_history_ends_the_first_start_and_captions_the_last_quick_check() {
 fn a_user_s_sequence_follows_the_built_ins_with_its_own_icon() {
     let stored = Stored {
         file: PathBuf::from("/sequences/a.toml"),
-        sequence: crate::demo::seed::undervolt_check().expect("the sample sequence"),
+        sequence: crate::demo::seed::curve_tuning().expect("the sample sequence"),
     };
     let model = build(
         &facts(Machine::Virtual),
@@ -211,7 +212,7 @@ fn a_user_s_sequence_follows_the_built_ins_with_its_own_icon() {
         &SensorSettings::default(),
     );
     let row = model.sequences.last().expect("the user's row");
-    assert_eq!(row.name, "Undervolt Check");
+    assert_eq!(row.name, "Curve Tuning");
     assert_eq!(row.icon, "view-list-ordered-symbolic");
     assert!(!row.built_in());
     assert!(
@@ -258,6 +259,47 @@ fn interrupted_card_named(machine: Machine, names: &SensorSettings) -> Interrupt
     )
     .interrupted
     .expect("the card")
+}
+
+#[test]
+fn the_interrupted_card_offers_to_retest_the_core_whose_turn_the_freeze_cut() {
+    let card = interrupted_card(Machine::Desktop);
+    let crate::retest::Offer::Ready(retest) = &card.retest else {
+        panic!("{:?}", card.retest);
+    };
+    let cores: Vec<u32> = retest.targets.iter().map(|core| core.core).collect();
+    assert_eq!(cores, [5], "the card's \"Running\": Core 5");
+    // The same record on another machine is refused, with its reason.
+    let runs = tempfile::TempDir::new().expect("a temporary directory");
+    let snapshot = Machine::Desktop.snapshot();
+    crate::demo::seed::write_runs(
+        runs.path(),
+        Machine::Desktop,
+        &snapshot,
+        &[crate::demo::seed::interrupted(
+            Machine::Desktop,
+            1_796_116_500_000,
+        )],
+        &engine::session::SensorChoice::default(),
+        &crate::demo::private::private(Machine::Desktop, &snapshot),
+    )
+    .expect("the run is written");
+    let history = crate::history_index::scan(runs.path(), "");
+    let elsewhere = build(
+        &facts(Machine::Workstation),
+        &history,
+        &[],
+        &now(),
+        TemperatureUnit::Celsius,
+        &SensorSettings::default(),
+    )
+    .interrupted
+    .expect("the card");
+    assert_eq!(
+        elsewhere.retest,
+        crate::retest::Offer::Refused(engine::retest::Refusal::OtherMachine)
+    );
+    assert!(elsewhere.retest.tooltip().is_some());
 }
 
 #[test]
@@ -416,6 +458,11 @@ fn while_the_machine_is_read_every_row_waits_and_the_quick_check_cannot_start() 
             (
                 "Overnight",
                 "Built in · All Cores, Core by Core, Memory, Processor and Memory",
+                true
+            ),
+            (
+                "Undervolt Check",
+                "Built in · Core by Core, All Cores, Processor and Memory",
                 true
             ),
         ]

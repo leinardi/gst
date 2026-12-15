@@ -37,6 +37,8 @@
 //! - `crash`: some valid progress, then death by SIGSEGV.
 //! - `hang`: silent until killed; ignores `stop`.
 //! - `ignore-stop`: valid progress every 100 ms; SIGTERM and `stop` change nothing.
+//! - `verify-then-hang`: valid progress every 100 ms three times, then silent until killed;
+//!   SIGTERM and `stop` change nothing.
 //! - `garbage`: lines no parser knows, exit 0.
 //! - `flood`: valid progress as fast as it can until stopped.
 //! - `chatter`: hung but chattering: after the preamble, a malformed line every 10 ms, forever.
@@ -162,6 +164,7 @@ enum Script {
     BackOff,
     Prepare,
     RoundsJump,
+    VerifyThenHang,
 }
 
 impl Script {
@@ -190,6 +193,7 @@ impl Script {
             "back-off" => Self::BackOff,
             "prepare" => Self::Prepare,
             "rounds-jump" => Self::RoundsJump,
+            "verify-then-hang" => Self::VerifyThenHang,
             _ => return None,
         })
     }
@@ -215,7 +219,8 @@ impl Script {
             | Self::Flood
             | Self::Chatter
             | Self::Fork
-            | Self::FailAtExit => true,
+            | Self::FailAtExit
+            | Self::VerifyThenHang => true,
         }
     }
 }
@@ -344,6 +349,7 @@ impl Fake {
                 self.ignore_stops()
             }
             Script::IgnoreStop => self.ignore_stops(),
+            Script::VerifyThenHang => self.verify_then_hang(),
             Script::BackOff => self.back_off(),
             Script::Prepare => self.prepare_until_stopped(),
             Script::RoundsJump => self.rounds_jump(),
@@ -396,6 +402,20 @@ impl Fake {
                 Ok(1)
             }
         }
+    }
+
+    /// Three units of valid progress 100 ms apart, then silence for ever, with SIGTERM caught and
+    /// `stop` never read.
+    fn verify_then_hang(&mut self) -> io::Result<u8> {
+        signal_hook::flag::register(
+            signal_hook::consts::SIGTERM,
+            Arc::new(AtomicBool::new(false)),
+        )?;
+        for _ in 0..3 {
+            self.progress(1)?;
+            thread::sleep(PACE);
+        }
+        forever()
     }
 
     /// Valid progress every 100 ms for ever, with SIGTERM caught and `stop` never read.

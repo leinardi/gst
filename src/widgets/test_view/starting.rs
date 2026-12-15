@@ -43,6 +43,14 @@ use crate::{
 enum Start {
     /// A setup page's "Start": the page shows its warnings itself, so nothing asks.
     Test(Test),
+    /// The "Start" of a retest's setup page: its test, every core of the machine as it is now but
+    /// `targets` skipped (`engine::retest::skip_for`).
+    Retest {
+        /// The test, its cores to skip as the page showed them.
+        test: Test,
+        /// The cores it tests.
+        targets: std::collections::BTreeSet<engine::test::CoreRef>,
+    },
     /// Any other start: the alert asks when a warning applies.
     Sequence(Sequence),
 }
@@ -53,8 +61,7 @@ impl Start {
     fn again(request: &Request) -> Option<Self> {
         match request.origin {
             Origin::Test(_) => request.tests.first().cloned().map(Self::Test),
-            Origin::BuiltIn(BuiltIn::QuickCheck) => Some(Self::Sequence(Sequence::quick_check())),
-            Origin::BuiltIn(BuiltIn::Overnight) => Some(Self::Sequence(Sequence::overnight())),
+            Origin::BuiltIn(built_in) => Some(Self::Sequence(built_in.sequence())),
             Origin::Sequence => {
                 let (steps, repeat) = folded(&request.tests);
                 Sequence::new(
@@ -90,6 +97,17 @@ impl TestView {
     /// "Start" of a setup page: at once, unless a run began meanwhile.
     pub(crate) fn start_test(&self, test: Test) {
         self.begin(Start::Test(test), false);
+    }
+
+    /// "Start" of a retest's setup page: `test` with every core but `targets` skipped, computed
+    /// now against the machine's topology and affinity, so a core that came online since the page
+    /// opened is skipped; a target that is gone refuses the start with a toast.
+    pub(crate) fn start_retest(
+        &self,
+        test: Test,
+        targets: std::collections::BTreeSet<engine::test::CoreRef>,
+    ) {
+        self.begin(Start::Retest { test, targets }, false);
     }
 
     /// Starts `sequence`: the quick-check card, Ctrl+Return, a sequence's menu and its page.
@@ -158,16 +176,28 @@ impl TestView {
                     let safety = preferences.resolve(&facts);
                     let input = match start {
                         Start::Test(test) => StartInput::test(test, safety),
+                        Start::Retest { test, targets } => {
+                            let test = crate::retest::skipping_all_but(&test, &targets, &facts)?;
+                            StartInput::test(test, safety)
+                        }
                         Start::Sequence(sequence) => StartInput::sequence(sequence, safety),
                     }
                     .with_sensors(sensors);
-                    start::prepare(&input, &facts, &conditions, started_unix_ms)
+                    Ok(start::prepare(&input, &facts, &conditions, started_unix_ms))
                 })
                 .await;
                 let Ok(prepared) = prepared else {
                     tracing::error!("Preparing a start panicked");
                     view.imp().starting.set(false);
                     return;
+                };
+                let prepared = match prepared {
+                    Ok(prepared) => prepared,
+                    Err(refusal) => {
+                        view.imp().starting.set(false);
+                        view.toast(&crate::words::retest::refusal(&refusal));
+                        return;
+                    }
                 };
                 if !view
                     .source()
@@ -199,12 +229,7 @@ impl TestView {
         let quick_check =
             prepared.request.origin == engine::record::Origin::BuiltIn(BuiltIn::QuickCheck);
         let name = match prepared.request.origin {
-            engine::record::Origin::BuiltIn(BuiltIn::QuickCheck) => {
-                sequence_words::name(&Sequence::quick_check())
-            }
-            engine::record::Origin::BuiltIn(BuiltIn::Overnight) => {
-                sequence_words::name(&Sequence::overnight())
-            }
+            engine::record::Origin::BuiltIn(built_in) => sequence_words::name(&built_in.sequence()),
             engine::record::Origin::Sequence | engine::record::Origin::Test(_) => {
                 prepared.request.title.clone()
             }
@@ -315,7 +340,7 @@ mod tests {
     fn again(tests: Vec<Test>, origin: Origin, inventory: &Inventory) -> Option<Start> {
         let snapshot = Machine::Desktop.snapshot();
         let request = Request {
-            title: "Undervolt Check".to_owned(),
+            title: "Curve Tuning".to_owned(),
             tests,
             on_failure: OnFailure::GoOn,
             first_error: FirstError::GoOn,

@@ -23,6 +23,7 @@
 pub mod guard;
 pub mod protocol;
 pub mod report;
+mod switcher;
 mod tree;
 
 use std::collections::BTreeSet;
@@ -45,6 +46,8 @@ use rustix::process::{self as rprocess, Pid, PidfdFlags, Signal, WaitId, WaitIdO
 
 pub use protocol::{Cause, Control, Exit, Failure, Outcome, Status};
 pub use report::{Flow, Report};
+
+use crate::schedule::Schedule;
 
 /// The guard's program name, in the libexec directory beside the engines.
 pub const GUARD: &str = "gst-engine-guard";
@@ -99,6 +102,18 @@ pub enum Hook {
     PauseBeforeLease(PathBuf),
     /// The guard kills itself with SIGKILL once its engine runs, before `ready`.
     DieAfterSpawn,
+    /// Under a load pattern, the guard never sends the CONT that ends an idle window, as if it
+    /// had, and creates this file once it first skips one.
+    SkipResume(PathBuf),
+    /// Under a load pattern, every STOP fails as if the kernel refused it.
+    FailStop,
+    /// Under a load pattern, the guard sleeps this long after the engine starts and before every
+    /// switch, as a guard the scheduler left out does.
+    Delay(Duration),
+    /// Under a load pattern, before a STOP the guard waits until the engine has exited.
+    LateStop,
+    /// Under a load pattern, the guard writes no `idle` or `load` line.
+    WithholdSwitchLines,
 }
 
 /// How to start one engine under a guard.
@@ -110,6 +125,7 @@ pub struct Launch {
     program: PathBuf,
     arguments: Vec<OsString>,
     extra: Vec<OsString>,
+    pattern: Vec<OsString>,
     launcher: Vec<OsString>,
 }
 
@@ -130,6 +146,7 @@ impl Launch {
             program: program.into(),
             arguments: Vec::new(),
             extra: Vec::new(),
+            pattern: Vec::new(),
             launcher: Vec::new(),
         }
     }
@@ -151,7 +168,31 @@ impl Launch {
                 self.extra.push(file.into());
             }
             Hook::DieAfterSpawn => self.extra.push("--test-die-after-spawn".into()),
+            Hook::SkipResume(file) => {
+                self.extra.push("--test-skip-resume".into());
+                self.extra.push(file.into());
+            }
+            Hook::FailStop => self.extra.push("--test-fail-stop".into()),
+            Hook::Delay(delay) => {
+                self.extra.push("--test-delay".into());
+                self.extra.push(delay.as_millis().to_string().into());
+            }
+            Hook::LateStop => self.extra.push("--test-late-stop".into()),
+            Hook::WithholdSwitchLines => self.extra.push("--test-withhold-switch-lines".into()),
         }
+        self
+    }
+
+    /// Runs the engine under the load pattern `schedule`, from `epoch` on the monotonic clock
+    /// ([`crate::schedule::now`]): every guard of a turn gets the same epoch.
+    #[must_use]
+    pub fn load_idle(mut self, schedule: Schedule, epoch: Duration) -> Self {
+        self.pattern = vec![
+            "--load-idle".into(),
+            schedule.load().as_millis().to_string().into(),
+            schedule.idle().as_millis().to_string().into(),
+            epoch.as_nanos().to_string().into(),
+        ];
         self
     }
 
@@ -205,6 +246,7 @@ impl Launch {
             .arg(&control_path)
             .arg("--status")
             .arg(&status_path)
+            .args(&self.pattern)
             .args(&self.extra)
             .arg("--")
             .arg(&self.program)
@@ -363,6 +405,7 @@ impl Guarded {
                 Status::Ready(pid) => self.ready = Some(pid),
                 Status::Failed(failure) => self.failure = Some(failure),
                 Status::Outcome(outcome) => self.outcome = Some(outcome),
+                Status::Switched(..) => {}
             }
             statuses.push(status);
         }
