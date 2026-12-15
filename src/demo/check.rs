@@ -45,6 +45,8 @@ use crate::{
     window::Window,
 };
 
+mod desktop;
+
 /// Iterates the default context until `done`, failing after `within`.
 #[expect(
     clippy::disallowed_methods,
@@ -1251,6 +1253,10 @@ fn the_setup_page_follows_its_rows(app: &Application, window: &Window) {
     });
     assert_eq!(app.stress_run().title(), "All Cores");
     assert!(app.demo_playing().is_some(), "a demo start ran a session");
+    assert!(
+        window.shows_base(),
+        "a start shows the run on the Test view's main page, the setup page popped"
+    );
 
     app.activate_action("demo-state", Some(&15_u32.to_variant()));
     until(

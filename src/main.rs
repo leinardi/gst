@@ -19,6 +19,7 @@
 //! GST: stress-tests the processor and the memory, and watches the machine meanwhile.
 
 mod application;
+mod background;
 mod cli;
 mod conditions;
 mod config;
@@ -32,10 +33,13 @@ mod history;
 mod history_index;
 mod history_model;
 mod i18n;
+mod inhibit;
 mod log;
 mod machine_reads;
 mod machine_source;
+mod notify;
 mod paths;
+mod portal;
 mod preferences_model;
 mod report;
 #[cfg_attr(
@@ -59,6 +63,8 @@ mod start;
 mod start_check;
 mod test_view_model;
 mod time;
+mod tray;
+mod tray_model;
 mod widgets;
 mod window;
 #[cfg_attr(

@@ -149,7 +149,7 @@ impl TestView {
     }
 
     /// Whether the run is on display: live, or done with a verdict, and not dismissed.
-    fn run_on_display(&self, run: &StressRun) -> bool {
+    pub(crate) fn run_on_display(&self, run: &StressRun) -> bool {
         run.number() != self.imp().dismissed.get()
             && match run.lifecycle() {
                 Lifecycle::Live | Lifecycle::Ending => true,
@@ -445,8 +445,14 @@ impl TestView {
     pub(crate) fn dismiss_run(&self) {
         if let Some(app) = self.app() {
             self.imp().dismissed.set(app.stress_run().number());
+            // Nor does it come back at the next start (rule 56).
+            app.forget_shown_run(None);
         }
         self.update_run();
+        // The tray tells the finished run no more.
+        if let Some(app) = self.app() {
+            app.update_tray();
+        }
     }
 
     /// The record in `directory` was deleted: the run it holds is no longer shown, and the history
@@ -461,6 +467,11 @@ impl TestView {
         let Some(app) = self.app() else {
             return;
         };
+        let names: Vec<&str> = directories
+            .iter()
+            .filter_map(|directory| directory.file_name().and_then(|name| name.to_str()))
+            .collect();
+        app.forget_shown_run(Some(&names));
         let shown = matches!(
             app.stress_run().end(),
             Some(End::Finished { directory: shown, .. }) if directories.contains(&shown)

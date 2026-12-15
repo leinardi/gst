@@ -1147,6 +1147,34 @@ to be stopped without one, on GNOME.
 
 **By hand**: the same on KDE Plasma.
 
+**Result** on 2026-12-14: the five tasks are on `m7/background`. The demo shows states 16 and 17
+and "Quit and Stop the Test?", follows its desktop in `make demo-check`, and its capture is
+byte-identical on two runs. In the installed Devel Flatpak on GNOME 50.1 on the development machine,
+with the AppIndicator extension:
+
+- All Cores went on with the window closed, under "GST Keeps Testing", and the tray's icon, status
+  and temperature followed the run;
+- with the preference "Ask" the close asked first, with no desktop prompt;
+- with the background permission at "ask", each close brought exactly one prompt, and a prompt left
+  unanswered was withdrawn at the 120 s deadline with the "could not find out" alert;
+- with the permission at "no", the alert named the permission; allowed again in Settings › Apps,
+  the next close in the same process hid the window;
+- "Stop Test and Close" opened the next start on the run's result;
+- the session listed GST's inhibitor ("suspend, idle") during a run, and it was gone after
+  `flatpak kill`, which left no engine running; the next start showed the card of the
+  interrupted run.
+
+With the extension disabled, GST saw the host go while running, the close opened the no-tray alert,
+and "Stop Test and Close" ended the run as Stopped, the next start opening on its result. One fault,
+found by the demo's new check, was fixed: "Hide GST" closed an open "Stop the Test?" unanswered,
+and every later "Stop Test" then asked nothing.
+
+Not done:
+
+- **The screen past the idle delay:** postponed, since Steam's overlay inhibited idle on the
+  development machine.
+- **KDE Plasma:** left out by the maintainer for this milestone.
+
 ## M8: `1.0.0`
 
 - The documentation site and the pages for users, the command line included.

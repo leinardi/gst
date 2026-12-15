@@ -229,6 +229,10 @@ impl State {
     pub(crate) const INTERRUPTED: Self = Self(14);
     /// "14 · A test unavailable here", always on machine E.
     pub(crate) const UNAVAILABLE: Self = Self(15);
+    /// "15 · Window closed, with a tray": the window hidden during a run, the tray showing GST.
+    pub(crate) const WINDOW_CLOSED: Self = Self(16);
+    /// "15 · Window closed, no tray": the alert "A Test Is Running" of a desktop with no tray.
+    pub(crate) const NO_TRAY: Self = Self(17);
     /// "Cooling test result".
     pub(crate) const COOLING: Self = Self(18);
     /// "Cooling test, not settled in time", always on machine A.
@@ -311,6 +315,22 @@ impl State {
         vec![Switch::PowerSaver, second]
     }
 
+    /// Whether the state's desktop shows a tray: all but state 17's (ui.md, "Window and Desktop").
+    pub(crate) fn tray_available(self) -> bool {
+        self != Self::NO_TRAY
+    }
+
+    /// Whether the state shows, in its window, a live run that can be stopped: states 6 to 8, over
+    /// which the alerts of closing and quitting during a run open.
+    pub(crate) fn shows_stoppable_run(self) -> bool {
+        matches!(self, Self::PREPARING | Self::RUNNING | Self::FAILING)
+    }
+
+    /// Whether the state closes the window once its run can be stopped: states 16 and 17.
+    pub(crate) fn closes_window(self) -> bool {
+        matches!(self, Self::WINDOW_CLOSED | Self::NO_TRAY)
+    }
+
     /// Whether the state shows the page of the user's "Undervolt Check" over the main page.
     pub(crate) fn shows_sequence(self) -> bool {
         self == Self::EDITING
@@ -381,11 +401,15 @@ pub(crate) enum Dialog {
     ClearHistory,
     /// The dialog of the support report, "Save Support Report…" of the primary menu.
     Report,
+    /// The alert "A Test Is Running" of a close with the preference "Ask", over a live run.
+    CloseRunning,
+    /// The alert "Quit and Stop the Test?", over a live run.
+    QuitRunning,
 }
 
 impl Dialog {
-    /// The nine, in the order of `--dialog`'s usage.
-    pub(crate) const ALL: [Self; 9] = [
+    /// The eleven, in the order of `--dialog`'s usage.
+    pub(crate) const ALL: [Self; 11] = [
         Self::DerivedPower,
         Self::Preferences,
         Self::Shortcuts,
@@ -395,6 +419,8 @@ impl Dialog {
         Self::DeleteResult,
         Self::ClearHistory,
         Self::Report,
+        Self::CloseRunning,
+        Self::QuitRunning,
     ];
 
     /// Its name on the command line and in a shot's name.
@@ -409,6 +435,8 @@ impl Dialog {
             Self::DeleteResult => "delete-result",
             Self::ClearHistory => "clear-history",
             Self::Report => "report",
+            Self::CloseRunning => "close-running",
+            Self::QuitRunning => "quit-running",
         }
     }
 
@@ -429,7 +457,9 @@ impl Dialog {
             | Self::About
             | Self::Share
             | Self::DeleteResult
-            | Self::Report => None,
+            | Self::Report
+            | Self::CloseRunning
+            | Self::QuitRunning => None,
         }
     }
 
@@ -447,6 +477,7 @@ impl Dialog {
             | Self::About
             | Self::RenameSensor => Milestone::M6a,
             Self::Share | Self::DeleteResult | Self::ClearHistory | Self::Report => Milestone::M6b,
+            Self::CloseRunning | Self::QuitRunning => Milestone::M7,
         }
     }
 }
@@ -579,7 +610,7 @@ const USAGE: &str = concat!(
     "gst demo [--machine a|b|c|d|e] [--state <n>] [--view sensors|hardware|history] ",
     "[--result core-by-core|memory|cooling|overnight|quick-check|interrupted] ",
     "[--dialog derived-power|preferences|shortcuts|about|rename-sensor|share|delete-result|",
-    "clear-history|report] ",
+    "clear-history|report|close-running|quit-running] ",
     "[--capture <dir> [--never-ready] | --list-shots] [--store]"
 );
 
@@ -626,7 +657,7 @@ pub(crate) enum ArgsError {
     State(String),
     /// `--view` without `sensors`, `hardware` or `history`.
     View(String),
-    /// `--dialog` without one of its nine names.
+    /// `--dialog` without one of its eleven names.
     Dialog(String),
     /// `--view` with a dialog that opens over another view.
     DialogView(Dialog, View),
@@ -638,6 +669,8 @@ pub(crate) enum ArgsError {
     OverResult(Dialog),
     /// `--result` with a run the state's history does not hold on the machine.
     NotSeeded(PastRun, State, Machine),
+    /// An alert of closing or quitting during a run over a state that shows no such run.
+    NoLiveRun(Dialog, State),
     /// `--capture` without a directory.
     CaptureDir,
     /// `--never-ready` without `--capture`.
@@ -670,7 +703,8 @@ impl fmt::Display for ArgsError {
                 formatter,
                 concat!(
                     "--dialog takes derived-power, preferences, shortcuts, about, ",
-                    "rename-sensor, share, delete-result, clear-history or report, not {value:?}"
+                    "rename-sensor, share, delete-result, clear-history, report, close-running ",
+                    "or quit-running, not {value:?}"
                 ),
                 value = value
             ),
@@ -696,6 +730,12 @@ impl fmt::Display for ArgsError {
                 state.title(),
                 machine.title(),
                 run.id()
+            ),
+            Self::NoLiveRun(dialog, state) => write!(
+                formatter,
+                "--dialog {} needs a run that can be stopped (--state 6, 7 or 8), not “{}”",
+                dialog.id(),
+                state.title()
             ),
             Self::DialogView(dialog, view) => write!(
                 formatter,
@@ -842,6 +882,12 @@ fn page_view(args: Args, view: Option<View>) -> Result<View, ArgsError> {
             return Err(ArgsError::OverResult(dialog));
         }
         _ => {}
+    }
+    if let Some(dialog) = args.dialog
+        && dialog.milestone() == Milestone::M7
+        && !args.state.shows_stoppable_run()
+    {
+        return Err(ArgsError::NoLiveRun(dialog, args.state));
     }
     if let Some(run) = args.result {
         let machine = args.state.machine(args.machine);

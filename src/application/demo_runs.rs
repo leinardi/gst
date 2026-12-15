@@ -39,7 +39,7 @@ use super::Application;
 use crate::{
     config,
     demo::{
-        self, Case, Machine, Milestone, State,
+        self, Case, Machine, State,
         player::{Command, Control, DemoClock, Player, Playing},
         script::Scenario,
         seed,
@@ -54,6 +54,10 @@ use crate::{
 
 /// How often the demo looks whether the run that plays has ended.
 const RUN_POLL: Duration = Duration::from_millis(20);
+
+/// How long the interactive demo leaves its window hidden: no tray host serves its icon, so nothing
+/// else leads back to it.
+const HIDDEN_FOR: Duration = Duration::from_secs(5);
 
 impl Application {
     /// The scripted run that plays, if any.
@@ -121,10 +125,6 @@ impl Application {
         let state = demo.controls.state_value();
         let case = demo.controls.case_value();
         demo.applied.set(None);
-        if state.milestone() == Milestone::M7 {
-            tracing::info!("Demo: the state “{}” arrives with M7", state.title());
-            return;
-        }
         let machine = state.machine(demo.controls.machine_value());
         let preferences = self.demo_base(state, machine, case);
         let ticket = demo.tickets.issue();
@@ -215,6 +215,9 @@ impl Application {
                         demo.applied.set(Some((machine, state)));
                         demo.applied_case.set(case);
                         app.open_state_page(state, machine);
+                        if state.closes_window() {
+                            app.close_when_stoppable(ticket);
+                        }
                         tracing::debug!("Demo: “{}” applied on {}", state.title(), machine.title());
                         demo.controls.emit_by_name::<()>("applied", &[]);
                     }
@@ -225,10 +228,20 @@ impl Application {
         ));
     }
 
-    /// The base every state starts from: the Test view's main page, no warning condition but the
-    /// state's, no card dismissed, the temperature stop at the machine's default (on at 90 °C for
-    /// state 12 on A, ui.md 731); the safety preferences then.
+    /// The base every state starts from: the window shown on the Test view's main page, no close
+    /// attempt and no notification left, no warning condition but the state's, the desktop's
+    /// switches on but state 17's tray, the close preference and the temperature stop at their
+    /// defaults (the stop on at 90 °C for state 12 on A, ui.md 731), no card dismissed; the safety
+    /// preferences then.
     fn demo_base(&self, state: State, machine: Machine, case: Case) -> crate::start::Preferences {
+        self.call_off_close();
+        if self
+            .main_window()
+            .is_some_and(|window| !window.is_visible())
+        {
+            self.show_window(super::Withdraw::KeepsTesting);
+        }
+        self.withdraw_notifications();
         // Before the state's run takes its pins and derived pair.
         self.apply_demo_sensors(case);
         if let Some(demo) = self.imp().demo.get() {
@@ -240,8 +253,11 @@ impl Application {
                 demo.controls.turn_on(switch);
             }
             demo.switching_battery.set(false);
+            demo.controls.set_tray_available(state.tray_available());
+            demo.controls.set_background_allowed(true);
         }
         let settings = gio::Settings::new(config::APP_ID);
+        settings.reset(settings::CLOSE_DURING_TEST);
         settings.reset(settings::DISMISSED_INTERRUPTED_RUN);
         settings.reset(settings::TEMPERATURE_STOP);
         settings.reset(settings::TEMPERATURE_LIMIT);
@@ -320,6 +336,122 @@ impl Application {
                     Case::Plain
                 }
         })
+    }
+
+    /// States 16 and 17 close the window once the run of `ticket` stands at its moment, where it
+    /// can be stopped, as the reviewer would, so that "GST Keeps Testing" offers "Stop Test":
+    /// hidden with a tray, the alert "A Test Is Running" without one. A later choice made meanwhile
+    /// closes nothing.
+    fn close_when_stoppable(&self, ticket: u64) {
+        glib::spawn_future_local(clone!(
+            #[weak(rename_to = app)]
+            self,
+            async move {
+                let current = |app: &Self| {
+                    app.imp()
+                        .demo
+                        .get()
+                        .is_some_and(|demo| demo.latest.load(Ordering::Acquire) == ticket)
+                };
+                let ready = |app: &Self| {
+                    app.stress_run().stoppable()
+                        && app.demo_run_at_moment()
+                        && app.main_window().is_some()
+                };
+                while current(&app) && app.stress_run().busy() && !ready(&app) {
+                    glib::timeout_future(RUN_POLL).await;
+                }
+                if !current(&app) || !ready(&app) {
+                    return;
+                }
+                if let Some(window) = app.main_window().filter(WidgetExt::is_visible) {
+                    window.close();
+                }
+            }
+        ));
+    }
+
+    /// "Window and Desktop": the desktop that the close decisions, the tray and Preferences see,
+    /// and "Close the Window", the window's close button while it is shown.
+    pub(super) fn setup_demo_desktop(&self, controls: &demo::controls::Demo) {
+        self.demo_tray_changed(controls.tray_available());
+        controls.connect_notify_local(
+            Some("tray-available"),
+            clone!(
+                #[weak(rename_to = app)]
+                self,
+                move |controls, _| app.demo_tray_changed(controls.tray_available())
+            ),
+        );
+        controls.connect_notify_local(
+            Some("background-allowed"),
+            clone!(
+                #[weak(rename_to = app)]
+                self,
+                move |_, _| app.desktop_changed()
+            ),
+        );
+        let close = gio::ActionEntry::builder("demo-close-window")
+            .activate(|app: &Self, _, _| {
+                if let Some(window) = app.main_window().filter(WidgetExt::is_visible) {
+                    window.close();
+                }
+            })
+            .build();
+        self.add_action_entries([close]);
+    }
+
+    /// "Close the Window" is there while the window is shown (ui.md, "Window and Desktop").
+    pub(super) fn follow_window_for_demo(&self, window: &Window) {
+        if self.demo_controls().is_none() {
+            return;
+        }
+        let follow = clone!(
+            #[weak(rename_to = app)]
+            self,
+            move |window: &Window| {
+                if let Some(action) = app
+                    .lookup_action("demo-close-window")
+                    .and_downcast::<gio::SimpleAction>()
+                {
+                    action.set_enabled(window.is_visible());
+                }
+            }
+        );
+        follow(window);
+        window.connect_visible_notify(follow);
+        // The interactive demo's tray is a model no host serves, and the demo is not the single
+        // instance, so a second launch cannot reach it: a hidden window comes back by itself. The
+        // capture and the checks drive the tray through the code.
+        if cfg!(test) || self.capture().is_some() {
+            return;
+        }
+        window.connect_visible_notify(clone!(
+            #[weak(rename_to = app)]
+            self,
+            move |window| {
+                if window.is_visible() {
+                    return;
+                }
+                glib::timeout_add_local_once(
+                    HIDDEN_FOR,
+                    clone!(
+                        #[weak]
+                        app,
+                        #[weak]
+                        window,
+                        move || {
+                            if !window.is_visible() && app.main_window().as_ref() == Some(&window) {
+                                app.show_window(super::Withdraw::KeepsTesting);
+                                app.demo_note(
+                                    "No tray serves the demo's icon, so the hidden window is shown again.",
+                                );
+                            }
+                        }
+                    ),
+                );
+            }
+        ));
     }
 
     /// Shows the view of `--view` and opens the result page of `--result` and the dialog of
@@ -540,10 +672,13 @@ impl Application {
         }
     }
 
-    /// The machine froze and restarted: the window shows the chooser with the card for the run
-    /// that did not finish, no alert open (ui.md 841 to 846; the notifications and starting GST
-    /// come with M7).
+    /// The machine froze and restarted: the window is shown, with the chooser and the card for the
+    /// run that did not finish, no alert open and no notification left (ui.md, "Safety Stops and
+    /// Failures").
     fn after_freeze(&self) {
+        self.call_off_close();
+        self.show_window(super::Withdraw::KeepsTesting);
+        self.withdraw_notifications();
         for window in self.windows() {
             if let Some(window) = window.downcast_ref::<Window>() {
                 window.close_dialog();

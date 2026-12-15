@@ -63,7 +63,8 @@ fn translatable(path: &str, content: &str) -> bool {
     } else if has_extension(path, "rs") {
         RUST_STRING.is_match(content)
     } else {
-        path.starts_with("data/") && has_extension(path, "in")
+        // A D-Bus service file names the binary and nothing a user reads.
+        path.starts_with("data/") && has_extension(path, "in") && !path.ends_with(".service.in")
     }
 }
 
@@ -139,6 +140,10 @@ fn potfiles_rules() {
         ),
         ("src/c.rs".to_owned(), "gettext(\"C\")\n".to_owned()),
         ("src/d.rs".to_owned(), "fn main() {}\n".to_owned()),
+        (
+            "data/e.service.in".to_owned(),
+            "[D-BUS Service]\nName=@app-id@\n".to_owned(),
+        ),
     ];
     let complete = "# sorted\ndata/a.desktop.in.in\ndata/resources/ui/b.blp\nsrc/c.rs\n";
     assert_eq!(potfiles_problems(complete, &sources), Vec::<String>::new());

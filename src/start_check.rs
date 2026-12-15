@@ -251,6 +251,8 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
         sensors: &sensors,
     };
     let app = Application::new(paths);
+    // The private bus has no notification server: the end of a run is recorded instead.
+    app.record_notifications();
     app.register(None::<&gio::Cancellable>)
         .expect("the application registers");
     let window = Window::new(&app);

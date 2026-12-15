@@ -79,6 +79,8 @@ publish = false
 [dependencies]
 # Results of threads and blocking reads, read on the main loop (glib::spawn_future_local).
 async-channel = "2"
+# The futures of the portal's requests raced against their deadlines (src/portal.rs).
+futures-lite = "2"
 # Keep the version features in sync with the dependency() checks in meson.build and the
 # runtime-version of the Flatpak manifests (build-aux/). Required: GNOME 50 (GTK 4.22, libadwaita
 # 1.9, what Ubuntu 26.04 ships); built and tested on the GNOME 51 runtime. adw's gtk_v4_* feature
@@ -100,6 +102,18 @@ toml = "1.2.3"
 # The demo mode keeps the application's files in a temporary directory (src/demo/).
 tempfile = "3.27.0"
 tracing = "0.1"
+# The desktop portal's Background and Inhibit (src/portal.rs) and the host's inhibitors outside the
+# sandbox (src/inhibit.rs): the zbus 5 that ksni resolves to, on async-io, so there is one zbus and no
+# tokio. Not ashpd: its requests return only once answered, so a prompt could never be closed.
+zbus = { version = "5", default-features = false, features = ["async-io"] }
+# The tray icon, a StatusNotifierItem (src/tray.rs), as GX52 serves it: on async-io, so no tokio.
+ksni = { version = "0.3.9", default-features = false, features = ["async-io"] }
+# Ends the launch a tray click starts when it shows no window, over gtk_shell1 (src/tray/launch.rs):
+# GTK sends it only without xdg-activation. The pure-Rust backend, no libwayland.
+wayland-client = "0.31.15"
+wayland-scanner = "0.31.11"
+# The errors of src/tray/launch.rs, taken over from GX52.
+thiserror = "2"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }
 # The support report's archive, a .tar.gz (src/report/archive.rs): pure Rust, flate2 on its
 # miniz_oxide backend.
@@ -109,6 +123,9 @@ flate2 = { version = "1", default-features = false, features = ["rust_backend"] 
 # The settings tests compile the real schema into a temporary directory (src/settings.rs).
 [dev-dependencies]
 tempfile = "3.27.0"
+# A fake portal on a peer-to-peer connection over a socket pair, so no session bus is needed
+# (src/portal/tests.rs).
+zbus = { version = "5", default-features = false, features = ["async-io", "p2p"] }
 # Machine trees for the tests of the facts the Test view reads (src/conditions.rs), and the
 # recorder's settling for the fixture records of the history (src/history_index.rs).
 engine = { path = "engine", features = ["test-util"] }

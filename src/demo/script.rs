@@ -1005,6 +1005,8 @@ fn state_script(state: State, machine: Machine, snapshot: &Snapshot) -> Option<(
                 ..Script::default()
             },
         )),
+        // 15 · Window closed, with a tray or not: All Cores, 1 hour, at 20 min, running.
+        16 | 17 => Some((all_cores(), script(Some(at(20, 0))))),
         // 8 · Stopping: it ends as stopped 8 s later.
         9 => Some((
             all_cores(),

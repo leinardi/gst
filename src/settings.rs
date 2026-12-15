@@ -19,7 +19,10 @@
 use engine::{record::Keep, supervisor::FirstError};
 use gtk::{gio, glib, prelude::*};
 
-use crate::words::{format::TemperatureUnit, sensors::PinnedRange};
+use crate::{
+    background::ClosePreference,
+    words::{format::TemperatureUnit, sensors::PinnedRange},
+};
 
 /// `temperature-unit`.
 pub(crate) const TEMPERATURE_UNIT: &str = "temperature-unit";
@@ -31,14 +34,25 @@ pub(crate) const TEMPERATURE_LIMIT: &str = "temperature-limit";
 pub(crate) const STOP_ON_BATTERY: &str = "stop-on-battery";
 /// `when-error-found`.
 pub(crate) const WHEN_ERROR_FOUND: &str = "when-error-found";
+/// `close-during-test`.
+pub(crate) const CLOSE_DURING_TEST: &str = "close-during-test";
+/// `notify-end`: "End of a Run".
+pub(crate) const NOTIFY_END: &str = "notify-end";
+/// `notify-first-error`: "First Error".
+pub(crate) const NOTIFY_FIRST_ERROR: &str = "notify-first-error";
+/// `notify-safety-stop`: "Safety Stop".
+pub(crate) const NOTIFY_SAFETY_STOP: &str = "notify-safety-stop";
 /// The keys Preferences sets, which apply at once wherever they are shown (rule 16).
-pub(crate) const PREFERENCES: [&str; 5] = [
+pub(crate) const PREFERENCES: [&str; 6] = [
     TEMPERATURE_UNIT,
     TEMPERATURE_STOP,
     TEMPERATURE_LIMIT,
     STOP_ON_BATTERY,
     WHEN_ERROR_FOUND,
+    CLOSE_DURING_TEST,
 ];
+/// `shown-run`.
+pub(crate) const SHOWN_RUN: &str = "shown-run";
 /// `dismissed-interrupted-run`.
 pub(crate) const DISMISSED_INTERRUPTED_RUN: &str = "dismissed-interrupted-run";
 /// `keep-runs`.
@@ -55,6 +69,13 @@ const PINNED_RANGE_VALUES: [(PinnedRange, &str); 3] = [
     (PinnedRange::FiveMinutes, "5-minutes"),
     (PinnedRange::ThirtyMinutes, "30-minutes"),
     (PinnedRange::OneHour, "1-hour"),
+];
+
+/// The values of `close-during-test`, in the order of its row.
+const CLOSE_VALUES: [(ClosePreference, &str); 3] = [
+    (ClosePreference::KeepTesting, "background"),
+    (ClosePreference::Ask, "ask"),
+    (ClosePreference::Stop, "stop"),
 ];
 
 /// The values of `keep-runs`, in the order of "Keep Runs".
@@ -291,6 +312,55 @@ pub(crate) fn dismiss_interrupted_run(
     settings.set_string(DISMISSED_INTERRUPTED_RUN, name)
 }
 
+/// What closing the window during a test does.
+pub(crate) fn close_preference(settings: &gio::Settings) -> ClosePreference {
+    let value = settings.string(CLOSE_DURING_TEST);
+    CLOSE_VALUES
+        .iter()
+        .find(|(_, name)| *name == value.as_str())
+        .map_or(ClosePreference::default(), |(preference, _)| *preference)
+}
+
+/// Sets what closing the window during a test does.
+///
+/// # Errors
+///
+/// When the key is not writable.
+pub(crate) fn set_close_preference(
+    settings: &gio::Settings,
+    preference: ClosePreference,
+) -> Result<(), glib::BoolError> {
+    let value = CLOSE_VALUES
+        .iter()
+        .find(|(each, _)| *each == preference)
+        .map_or("background", |(_, name)| name);
+    settings.set_string(CLOSE_DURING_TEST, value)
+}
+
+/// "Closing the Window During a Test" in the order its choices are listed.
+pub(crate) const fn close_choices() -> [ClosePreference; 3] {
+    [
+        ClosePreference::KeepTesting,
+        ClosePreference::Ask,
+        ClosePreference::Stop,
+    ]
+}
+
+/// The directory name of the run the next start shows (rule 56); empty for none. Unchecked: the
+/// caller checks it with `engine::record::is_run_name` before it resolves it.
+pub(crate) fn shown_run(settings: &gio::Settings) -> glib::GString {
+    settings.string(SHOWN_RUN)
+}
+
+/// Remembers the run in `name` for the next start; an empty name forgets it.
+///
+/// # Errors
+///
+/// When the key is not writable.
+pub(crate) fn set_shown_run(settings: &gio::Settings, name: &str) -> Result<(), glib::BoolError> {
+    settings.set_string(SHOWN_RUN, name)
+}
+
 #[cfg(test)]
 pub(crate) mod tests {
     use std::{fs, process::Command};
@@ -342,8 +412,13 @@ pub(crate) mod tests {
         assert_eq!(dismissed_interrupted_run(&settings), "");
         assert_eq!(keep_runs(&settings), Keep::Forever);
         assert_eq!(pinned_range(&settings), PinnedRange::FiveMinutes);
+        assert_eq!(close_preference(&settings), ClosePreference::KeepTesting);
+        assert_eq!(shown_run(&settings), "");
         assert!(!settings.boolean(INCLUDE_SERIAL_NUMBERS));
         assert!(!settings.boolean(INCLUDE_HOST_NAME));
+        for key in [NOTIFY_END, NOTIFY_FIRST_ERROR, NOTIFY_SAFETY_STOP] {
+            assert!(settings.boolean(key), "{key} is on by default");
+        }
         assert_eq!(settings.int("window-width"), 1220);
         assert_eq!(settings.int("window-height"), 720);
         assert!(!settings.boolean("is-maximized"));
@@ -379,6 +454,12 @@ pub(crate) mod tests {
             assert_eq!(pinned_range(&settings), range);
             assert_eq!(pinned_range_named(pinned_range_name(range)), Some(range));
         }
+        for preference in close_choices() {
+            set_close_preference(&settings, preference).expect("writable");
+            assert_eq!(close_preference(&settings), preference);
+        }
+        set_shown_run(&settings, "1764000000000").expect("writable");
+        assert_eq!(shown_run(&settings), "1764000000000");
         dismiss_interrupted_run(&settings, "1764000000000").expect("writable");
         assert_eq!(dismissed_interrupted_run(&settings), "1764000000000");
     }

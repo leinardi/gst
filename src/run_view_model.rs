@@ -221,18 +221,6 @@ pub(crate) fn verdict_card(
 ) -> Option<VerdictCard> {
     let outcome = state.outcome()?;
     let tally = tally(state);
-    let cores: Vec<_> = state
-        .failed_cores()
-        .into_iter()
-        .map(|(core, kind)| (core.core, kind))
-        .collect();
-    let place = interruption(outcome).and_then(|cut| interrupted::place_in(state.setup(), cut));
-    let facts = verdict::Facts {
-        tally,
-        cores: &cores,
-        place: place.as_ref(),
-        unit,
-    };
     let detail = if outline.sequence {
         verdict::steps_detail(outline.steps.len())
     } else {
@@ -250,10 +238,29 @@ pub(crate) fn verdict_card(
         badge: verdict::look(&outcome.verdict),
         caption: verdict::caption(title, &detail, started, now, outcome.duration),
         title: verdict::title(&outcome.verdict),
-        sentence: verdict::sentence(outcome, &facts),
+        sentence: verdict_sentence(state, unit)?,
         note: verdict::note(&outcome.verdict, tally.memory > 0),
         report: matches!(outcome.verdict, Verdict::Aborted(_)),
     })
+}
+
+/// The verdict's sentence of a run once it is done, its temperatures in `unit`: the card's and the
+/// end notification's.
+pub(crate) fn verdict_sentence(state: &RunState, unit: TemperatureUnit) -> Option<String> {
+    let outcome = state.outcome()?;
+    let cores: Vec<_> = state
+        .failed_cores()
+        .into_iter()
+        .map(|(core, kind)| (core.core, kind))
+        .collect();
+    let place = interruption(outcome).and_then(|cut| interrupted::place_in(state.setup(), cut));
+    let facts = verdict::Facts {
+        tally: tally(state),
+        cores: &cores,
+        place: place.as_ref(),
+        unit,
+    };
+    Some(verdict::sentence(outcome, &facts))
 }
 
 /// The interruption a run ended with, as its verdict or after an error.

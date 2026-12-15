@@ -1385,3 +1385,35 @@ fn a_record_whose_machine_does_not_read_back_shows_its_parameters() {
     assert!(sections.hardware.is_empty());
     assert_eq!(sections.statistics, None);
 }
+
+#[test]
+fn the_first_error_is_told_once_with_its_entry_after_the_list_follows() {
+    with_context(|context| {
+        let run = StressRun::new();
+        let told = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+        let seen = std::rc::Rc::clone(&told);
+        run.connect_first_error(move |run, entry| {
+            seen.borrow_mut().push((
+                entry.cpus.clone(),
+                entry.error.kind,
+                run.error_list().n_items(),
+            ));
+        });
+        let events = vec![
+            event(Duration::ZERO, EventKind::Started),
+            error(secs(10), 1),
+            error(secs(20), 0),
+            event(secs(30), EventKind::Finished),
+        ];
+        assert!(run.start_runner("All Cores", script(events, 1000, saved())));
+        until(context, secs(10), "the end", || {
+            run.lifecycle() == Lifecycle::Ended
+        });
+        assert_eq!(run.errors(), 2);
+        assert_eq!(
+            *told.borrow(),
+            [(vec![1], ErrorKind::WrongResult, 1)],
+            "once, for the first error, with the list holding it"
+        );
+    });
+}

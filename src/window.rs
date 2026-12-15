@@ -26,6 +26,7 @@ use crate::{
     application::Application, config, widgets::TestView, words::run::verdict as verdict_words,
 };
 
+mod close;
 mod report;
 mod run;
 
@@ -84,8 +85,11 @@ mod imp {
         /// The alert "Stop the Test?", while it is open.
         pub stop_alert: std::cell::RefCell<Option<adw::AlertDialog>>,
         pub settings: OnceCell<gio::Settings>,
-        /// The window was closed during a run: it is hidden until the session has returned.
-        pub closing: std::cell::Cell<bool>,
+        /// The alert "A Test Is Running" while it is open, with the close attempt it answers for.
+        pub(crate) close_alert:
+            std::cell::RefCell<Option<(crate::background::AttemptId, adw::AlertDialog)>>,
+        /// The alert "Quit and Stop the Test?" while it is open.
+        pub(crate) quit_alert: std::cell::RefCell<Option<adw::AlertDialog>>,
         /// The last toast shown, for the demo's check.
         #[cfg(test)]
         pub last_toast: std::cell::RefCell<Option<adw::Toast>>,
@@ -226,19 +230,16 @@ mod imp {
     impl WindowImpl for Window {
         fn close_request(&self) -> glib::Propagation {
             let obj = self.obj();
-            // Until M7's dialog: closing the window during a run stops it, logged as a closed
-            // window; the window hides at once and closes once the session has returned.
+            // Closing the window and quitting (ui.md): the application decides whether the
+            // window hides, asks, or closes for good.
             let app = obj
                 .application()
                 .and_downcast::<crate::application::Application>();
-            if let Some(app) = app.filter(|app| app.stress_run().busy()) {
-                self.closing.set(true);
-                app.stress_run()
-                    .stop(engine::session::StopRequest::WindowClosed);
-                obj.set_visible(false);
+            if let Some(app) = app
+                && app.close_window() == glib::Propagation::Stop
+            {
                 return glib::Propagation::Stop;
             }
-            self.closing.set(false);
             // Closing the window leaves a sequence page too: its name is settled (rule 19).
             for page in self
                 .navigation_view
@@ -317,6 +318,29 @@ impl Window {
         directory: std::path::PathBuf,
         opened: impl FnOnce() + 'static,
     ) {
+        self.read_result(directory, opened, |window| {
+            window.toast(&crate::words::run::result::not_read());
+        });
+    }
+
+    /// Opens the page of the past run whose record is in `directory`, as [`Self::open_result`]
+    /// does; `failed` is called, and nothing shown, when it cannot be read.
+    pub(crate) fn open_result_or(
+        &self,
+        directory: std::path::PathBuf,
+        failed: impl FnOnce() + 'static,
+    ) {
+        self.read_result(directory, || {}, move |_| failed());
+    }
+
+    /// Reads the past run in `directory` off the main thread, then pushes its page and calls
+    /// `opened`, or calls `failed`.
+    fn read_result(
+        &self,
+        directory: std::path::PathBuf,
+        opened: impl FnOnce() + 'static,
+        failed: impl FnOnce(&Self) + 'static,
+    ) {
         let Some(app) = self
             .application()
             .and_downcast::<crate::application::Application>()
@@ -347,11 +371,11 @@ impl Window {
                     }
                     Ok((Err(error), _)) => {
                         tracing::warn!(%error, "A past run could not be read");
-                        window.toast(&crate::words::run::result::not_read());
+                        failed(&window);
                     }
                     Err(_) => {
                         tracing::error!("Reading a past run panicked");
-                        window.toast(&crate::words::run::result::not_read());
+                        failed(&window);
                     }
                 }
             }
@@ -699,11 +723,6 @@ impl Window {
         ));
     }
 
-    /// Whether the window was closed during a run and waits for its end to close.
-    pub(crate) fn closing(&self) -> bool {
-        self.imp().closing.get()
-    }
-
     /// The alert "Could Not Start the Test" with `body` and the support report's hint (ui.md,
     /// "When a run cannot start, or its record is not saved").
     pub(crate) fn alert_start_failed(&self, body: &str) {
@@ -788,7 +807,8 @@ impl Window {
         self.imp().stack.visible_child_name().as_deref() == Some(VIEWS[0])
     }
 
-    /// Shows the base of the demo's states: the Test view's main page.
+    /// Shows the Test view's main page, whatever view and pages were shown: where a run that
+    /// starts shows, and the base of the demo's states.
     pub(crate) fn show_base(&self) {
         let imp = self.imp();
         imp.stack.set_visible_child_name(VIEWS[0]);

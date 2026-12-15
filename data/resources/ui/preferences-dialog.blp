@@ -1,9 +1,9 @@
 using Gtk 4.0;
 using Adw 1;
 // Adapted from GX52's data/resources/ui/preferences-dialog.blp (same author and licence) at 3ff21b7.
-// The Preferences dialog (ui.md, "Preferences dialog"). The pages and groups of later milestones
-// (Background, Notifications) come with them. The temperature stop and the
-// "Derived Power" row follow the machine (preferences_dialog.rs).
+// The Preferences dialog (ui.md, "Preferences dialog"). The temperature stop and the "Derived
+// Power" row follow the machine, the subtitle of "Closing the Window During a Test" the desktop
+// (preferences_dialog.rs).
 template $StressPreferencesDialog: Adw.PreferencesDialog {
   Adw.PreferencesPage {
     name: "general";
@@ -77,6 +77,39 @@ template $StressPreferencesDialog: Adw.PreferencesDialog {
             _("Stop at the first error"),
           ]
         };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Background");
+      // Sensitive in every case; its subtitle follows the desktop.
+      Adw.ComboRow close_during_test {
+        title: _("Closing the Window During a Test");
+        // In the order of settings::close_choices.
+        model: StringList {
+          strings [
+            _("Keep testing in the background"),
+            _("Ask"),
+            _("Stop the test"),
+          ]
+        };
+      }
+    }
+
+    Adw.PreferencesGroup {
+      title: _("Notifications");
+
+      Adw.SwitchRow notify_end {
+        title: _("End of a Run");
+        subtitle: _("With its verdict");
+      }
+
+      Adw.SwitchRow notify_first_error {
+        title: _("First Error");
+      }
+
+      Adw.SwitchRow notify_safety_stop {
+        title: _("Safety Stop");
       }
     }
   }

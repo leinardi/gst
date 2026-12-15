@@ -15,7 +15,8 @@
 
 //! The demo's pages on the window: the view selected, the result page of a seeded run and the
 //! dialog opened over them, as a reviewer opens them, for `gst demo --view`, `--result` and
-//! `--dialog` and for the capture's shots of M6a and M6b (docs/architecture.md, "The demo mode").
+//! `--dialog` and for the capture's shots of M6a, M6b and M7 (docs/architecture.md, "The demo
+//! mode").
 
 use std::path::PathBuf;
 
@@ -25,6 +26,8 @@ use gtk::glib;
 use super::{Args, Case, Dialog, Machine, PastRun, State, View};
 use crate::{
     application::Application,
+    background::ClosePreference,
+    settings,
     widgets::{DerivedPowerDialog, PreferencesDialog, ShareDialog},
     window::Window,
     words,
@@ -144,6 +147,8 @@ fn alert_heading(dialog: Dialog) -> Option<String> {
     match dialog {
         Dialog::DeleteResult => Some(words::run::result::delete_heading()),
         Dialog::ClearHistory => Some(words::history::clear_heading()),
+        Dialog::CloseRunning => Some(words::background::running_heading()),
+        Dialog::QuitRunning => Some(words::background::quit_heading()),
         Dialog::Report
         | Dialog::DerivedPower
         | Dialog::Preferences
@@ -157,8 +162,9 @@ fn alert_heading(dialog: Dialog) -> Option<String> {
 /// Opens `dialog` over `window` of `app` as a reviewer would, `case` choosing the sensor of
 /// "Rename Sensor": the derived power's with derived power set up, else "Water In". False while it
 /// cannot open yet: the Rename dialog waits for the Sensors view's row, the dialogs of a result
-/// page for its page. The Derived Power dialog opens once the machine is read, and only where the
-/// setup is offered.
+/// page for its page, the alerts of closing and quitting during a run for a run that can be
+/// stopped. The Derived Power dialog opens once the machine is read, and only where the setup is
+/// offered. "A Test Is Running" is a close with the preference "Ask", which the next state resets.
 pub(crate) fn open_dialog(app: &Application, window: &Window, dialog: Dialog, case: Case) -> bool {
     match dialog {
         Dialog::DerivedPower => {
@@ -207,6 +213,24 @@ pub(crate) fn open_dialog(app: &Application, window: &Window, dialog: Dialog, ca
             window.ask_support_report();
             true
         }
+        Dialog::CloseRunning => {
+            if !app.stress_run().stoppable() {
+                return false;
+            }
+            if let Err(error) = settings::set_close_preference(app.settings(), ClosePreference::Ask)
+            {
+                tracing::error!("Demo: the close preference could not be set: {error}");
+            }
+            window.close();
+            true
+        }
+        Dialog::QuitRunning => {
+            if !app.stress_run().stoppable() {
+                return false;
+            }
+            app.quit_requested();
+            true
+        }
     }
 }
 
@@ -231,7 +255,10 @@ pub(crate) fn shows_dialog(window: &Window, dialog: Dialog) -> bool {
         Dialog::Report => {
             !shown.is::<adw::AlertDialog>() && shown.title() == words::report::heading()
         }
-        Dialog::DeleteResult | Dialog::ClearHistory => shown
+        Dialog::DeleteResult
+        | Dialog::ClearHistory
+        | Dialog::CloseRunning
+        | Dialog::QuitRunning => shown
             .downcast_ref::<adw::AlertDialog>()
             .is_some_and(|alert| alert.heading().map(String::from) == alert_heading(dialog)),
     }

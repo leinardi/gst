@@ -1004,6 +1004,7 @@ in GX52.
 | `run` | during a run | The supervisor: processes, watchdog, safety stops |
 | `gst-record` | during a run | The run record's writer: the only thread that writes its files |
 | tray | while a tray host exists | `ksni`'s own executor |
+| `zbus` | once the portal is asked | `zbus`'s own executor: the portal's messages, read by tasks of the main loop |
 | blocking pool | on demand | `gio::spawn_blocking` for files: history, export, sequences |
 
 - Workers send to the main thread over one `async_channel`, read in a `glib::spawn_future_local`
@@ -1075,11 +1076,17 @@ it returned; a refused start goes back to idle. The application holds itself fro
 ended, and a start is refused at once while the run is busy, not from the next lock poll (rule 20).
 How each end is told is in ui.md, "When a run cannot start, or its record is not saved".
 
-Until M7 brings its dialog: `app.quit` (Ctrl+Q, the menu) during a run stops it with
-`StopRequest::Quit`, hides the windows and quits once the session has returned; closing the window
-(Ctrl+W, the close button) stops it with `StopRequest::WindowClosed`, hides the window and closes it
-once the session has returned. So a quit is never logged as a closed window, and the process ends
-only after the record is saved (or its save failed, which is logged) and the lock released.
+A close or a quit that stops the run (ui.md, "Closing the window and quitting") stops it with
+`StopRequest::WindowClosed` or `StopRequest::Quit`, hides the window and quits once the session
+has returned, so a quit is never logged as a closed window, and the process ends only after the
+record is saved (or its save failed, which is logged) and the lock released. Nothing is written when
+the stop is chosen: the application keeps a quit intent, because the run may still be starting,
+with no recorder yet, or be refused and never get a record. When `ended` brings a saved record
+(`End::Finished` without `not_saved`), the key `shown-run` gets its directory's name, and the
+next start opens that result (rule 56); any other end leaves the key alone. The key is checked with
+`engine::record::is_run_name` before it is resolved under `runs/`, and a name that fails, or a
+record that cannot be read, is forgotten and logged once. A run that goes live forgets it, and so do
+"Done" and deleting or clearing that record.
 
 ## Interface
 
@@ -1481,18 +1488,73 @@ hidden = true                     # absent: shown; a hidden sensor is never pinn
 
 As GX52, with what a test adds:
 
-- **Single instance** through `GApplication`; a second start presents the window. `--hidden` starts
-  without one.
-- **During a run** the application holds itself, inhibits suspend and idle, and asks the Background
-  portal (`ashpd`) for the right to run without a window.
-- **Closing the window during a run**: with a tray host and the right to run in the background the
-  window is destroyed and the run goes on; otherwise a dialog offers to keep the window or stop the
-  test. Preferences can make it always ask or always stop.
-- **Tray**: `ksni`, a model behind a mutex, the menu rebuilt on request: show or hide first, the
-  state of the run in one line, stop, recent tests, quit. The icon changes shape with the state.
-  GX52's tray modules are taken over with their workarounds.
-- **Notifications**: `gio::Notification` for the end of a run, the first error, a safety stop, and
-  once when the window hides and the test goes on, with buttons bound to application actions.
+- **Single instance** through `GApplication`; a second start presents the window, hidden or not.
+  Started by D-Bus activation for a notification's action (`--gapplication-service`), GST makes its
+  window only when the action shows it.
+- **During a run** the application holds itself and inhibits suspend and idle, from `Starting` to
+  `Ended`, also while the window is hidden (`src/inhibit.rs`). Not `gtk::Application::inhibit`:
+  GTK 4.22's portal backend calls `Inhibit` synchronously with no bound on the wait, and its
+  Wayland path can return a cookie when the call underneath failed. The Inhibit portal is asked
+  through `src/portal.rs`, and a grant that comes after the run ended is released at once; a
+  request not answered within 10 s is a diagnostic in the ring, and the run goes on. On a host
+  without the portal, `org.freedesktop.login1` (`sleep:idle`, `block`) and
+  `org.freedesktop.ScreenSaver` are asked by the same rules. If GST exits with a request
+  outstanding, its connection closes and the portal drops the requests of a sender that has gone.
+- **The portal's requests** (`src/portal.rs`): `RequestBackground` and `Inhibit` by the portal's
+  request protocol on one `zbus` connection. The request's path is computed before the call from
+  the sender's unique name and a fresh `handle_token`, and its `Response` is subscribed to first,
+  so `Request.Close` can withdraw a prompt at any time; a path the call returns that differs is
+  used instead. Each request is a task that always awaits its method reply. A cancellation is a
+  state: it stays pending, `Close` retried a second apart, until a `Close` succeeds or the request
+  is known to have ended (a background request by any response or an error, an inhibition only by
+  an error or a failed response: its success is what makes the `Close` necessary).
+- **Closing the window** (`src/background.rs`, pure, and `src/application/background.rs`): the
+  window hides rather than being destroyed, so "Show GST" returns to the same Test view, sensor
+  feed and open result; its state is saved at every hide. With no run it hides and a hold keeps GST
+  in the tray where there is a tray and the right to run in the background, and GST quits
+  otherwise. During a run the preference decides, as ui.md orders it: "Stop the test" stops; with
+  no tray, or "Ask", the alert "A Test Is Running" asks; "Keep testing in the background" hides on a
+  grant. The background right is one of `Unasked`, `Pending`, `Allowed`, `Denied`, `Failed`
+  and `Unsupported`. An unsandboxed GST is `Unsupported`, since the portal watches only
+  sandboxed apps, and hides without asking; so does a portal without the Background interface.
+  A sandboxed GST hides only on the `Allowed` of the close attempt itself: the permission can be
+  "ask", which prompts on every request, so a request is sent only when the window is about to
+  hide, once per close attempt, never at start-up or at a run's start, with `autostart` off. The
+  last reply feeds only Preferences' subtitle. Each close is an attempt bound to its run; a newer
+  close, "Keep Window Open", the alert closed, a quit, the run's end and the window shown again
+  cancel it, and its open request is withdrawn. A request waits for the one before it to be over,
+  so at most one prompt is ever open, and a prompt still open at GST's 120 s deadline is
+  withdrawn and counts as `Failed`. "Keep testing in the background" waits up to 2 s for the
+  reply with the window shown, then asks with the "still asking" body; a reply that comes while
+  the alert is open updates it in place, and never hides the window by itself. Every hide checks
+  the tray at that moment: gone, the window stays and the no-tray alert opens, or GST quits with
+  no run. A right revoked while the window is hidden is the portal's to act on: if it ends GST, the
+  run is found as interrupted at the next start, as any killed run.
+- **Tray**: `ksni`, a model behind a mutex, the menu rebuilt on request (`src/tray.rs`): show or
+  hide first, then the state of the run and the package temperature, both disabled, then "Stop
+  Test", "Stopping…" or the submenu "Start" of the built-in starts, then Quit. The model is pure
+  (`src/tray_model.rs`), built from the run, the finished run the Test view shows and the latest
+  sample; the main thread publishes it only when it changed, on every change of the run, of the
+  window's visibility and, while a tray host shows the icon, of every sample. The icon is one of
+  seven symbolic shapes, installed under the application's ID so that Flatpak exports them. GX52's
+  tray modules are taken over with their workarounds: the start's generations
+  (`src/tray/lifecycle.rs`) and the end of a click's launch over `gtk_shell1`
+  (`src/tray/launch.rs`). Whether a host shows the icon is what the close decisions read as "a
+  tray"; a host lost while the window is hidden shows the window. "Hide GST" closes the window's
+  dialogs, then closes it as its close button does (ui.md, rule 55). The demo starts no tray: its
+  tray is the model, published while its switch "Tray Available" is on.
+- **Notifications** (`src/notify.rs`): `gio::Notification` for the end of a run, the first error, a
+  safety stop, and every time the window hides while the test goes on. Each kind has one stable
+  ID (`keeps-testing`, `first-error`, `end`, a safety stop's too), so a notification replaces the
+  one before it of its kind, an earlier process's included; a run going live withdraws them all.
+  The buttons are the application actions `app.show` and `app.stop-test`, whose string target
+  names the kind, the run (`RunToken`) and its record: the application records the run each kind
+  was last sent for, and an action withdraws or stops only for that run, so a late action of an
+  earlier run shows the window and nothing else. The desktop file is D-Bus activatable, with a
+  D-Bus service that starts GST for an action when it is not running; such a cold "Show" opens the
+  record's result. While the run stops, its notifications are sent again without "Stop Test". The
+  first error comes from the run's `first-error` signal, emitted after its lists follow the
+  count. The demo sends to a recording.
 - **Power saver**: the system bus is not reachable in the sandbox, so `power-profiles-daemon` cannot
   be asked, and nothing else names the mode: `/sys/firmware/acpi/platform_profile` is absent on
   the development machine and on the laptop checked. `GPowerProfileMonitor` goes through the
@@ -1586,9 +1648,9 @@ is `tar` and `flate2` with its pure Rust backend (`miniz_oxide`), deterministic 
 ## Sandbox, modules and architectures
 
 - **Permissions**: the display sockets, `--device=dri` so that GTK draws with the GPU and not with
-  the processor under test, `--filesystem=/run/udev:ro`. Nothing else. The tray's
-  `--talk-name=org.kde.StatusNotifierWatcher` is added by M7 with the tray: a release asks Flathub's
-  review only for what its code uses.
+  the processor under test, `--filesystem=/run/udev:ro`, and the tray's
+  `--talk-name=org.kde.StatusNotifierWatcher` (M7). Nothing else: a release asks Flathub's review
+  only for what its code uses.
 - **Licences**: the licence files of both engines are installed with the application.
 - **Modules**: `mlucas` (three builds on x86-64, one on aarch64) with the patch set, `opendcdiag`
   with its build dependencies (x86-64 only), then the application, all in `build-aux/`. The engines
@@ -1839,12 +1901,22 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
 - **The review controls** are the properties of one object (`demo::controls::Demo`), each with a
   property action `app.demo-<property>`, in a "Demo" section at the top of the primary menu:
   machine, state, the simulation's speed (1×, 10×, 60×, 600×), the four "Before the Start"
-  switches, "Narrow Window" (400 × 820, the wide window 1220 × 856) and the style; what the panel
+  switches, "Window and Desktop" ("Tray Available" and "Background Running Allowed", both on by
+  default, with "Close the Window", `app.demo-close-window`, the close button while the window is
+  shown), "Narrow Window" (400 × 820, the wide window 1220 × 856) and the style; what the panel
   injects into the running test and its safety stops and freeze are the application's action
   `app.demo-simulate` (`demo::simulate`), each checked against the run of the shown machine and
   refused with the panel's line of ui.md, shown as a toast.
-  Choosing a state or a machine resets the base of ui.md (the Test view's main page, the switches
-  off, no card dismissed, the temperature stop at the machine's default) and writes the machine's
+  The demo spawns no tray and asks no portal: "Tray Available" is whether the desktop shows a tray,
+  whose model is published but served to no host, "Background Running Allowed" answers every close
+  attempt, and the notifications go to the recording. Since no host shows the icon and the demo is
+  not the single instance, a second launch cannot reach a hidden window either: outside the capture
+  and the checks, which click the tray through the code, a hidden window is shown again after 5 s
+  with a toast that says why.
+  Choosing a state or a machine resets the base of ui.md (the window shown on the Test view's main
+  page, no close attempt and no notification left, the switches off but the desktop's on, no card
+  dismissed, the close preference and the temperature stop at their defaults) and writes the
+  machine's
   history again off the main thread, the last choice winning: the jobs run one at a time, and one
   that is no longer the last stops before it touches the files. A run that plays goes first: the
   demo lets it go at once (its record left without a result) and waits until its session returned;
@@ -1852,8 +1924,11 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   each writer to exit, even past the save bound, before it removes the directory, whichever choice
   took the writer. Choices made meanwhile collapse to the last, and a start in the Test view is a
   choice too: it takes a ticket, is prepared under the same lock, and plays only if no later choice
-  was made. States 6 to 13, 18 and 19 then play the state's run; 16 and 17 log that they come with
-  M7 and change nothing. The switches a state turns on are not simulations in the run let go.
+  was made. States 6 to 13 and 16 to 19 then play the state's run; 16 and 17 close the window once
+  the run stands at its moment, state 16 with a tray (hidden, "GST Keeps Testing"), state 17 with
+  "Tray Available" off (the alert "A Test Is Running"). "Freeze the Machine" also shows the window
+  and removes the notifications. The switches a state turns on are not simulations in the run let
+  go.
 - **The scripted runs** (`demo::script`, `demo::player`) go through the run's bridge as a
   `Runner::Player`, so the window cannot tell them from a session. A scenario plans the state's
   test on the machine's recording as a real start does, and schedules its events (a turn, a worker,
@@ -1882,11 +1957,17 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   that the primary menu's item and the window action open the same dialog. Another opens the pages
   of M6b on A as `--result` and `--dialog` do: Core by Core's page with its share dialog and "Delete
   This Result?", the alert of "Clear History…", About's "Troubleshooting", and state 13's run
-  through "Open Result".
+  through "Open Result". Another (`demo::check::desktop`) follows the desktop: Preferences'
+  subtitle with the switches, an idle close into the tray, state 16's notification and tray model,
+  the tray's "Show GST", "Hide GST" and "Stop Test", "Stop Test" from the notification and
+  "Stopping…", Quit while hidden, a close with "Ask" and with neither a tray nor the right,
+  a freeze while hidden, state 17, and the preference "Stop the test" ending the run and the
+  window.
 - **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
-  E's only, as ui.md forces it), a state of M7 and a state listed twice under one scenario. An entry
+  E's only, as ui.md forces it), state 16, which hides the window, and a state listed twice under
+  one scenario. An entry
   may name a scenario of its state (the graph or the errors scrolled into view, a data case), so
   that two shots of one state and machine are distinct. A scenario can also be a case of the
   state's run (`demo::Case`), which the capture asks for through the action `demo-case`, not in
@@ -1937,7 +2018,15 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   run is listed and its page, opened once, is on top. The share dialog's switches, which are
   Preferences' too, are on for the shot `private` only, and the scenario `troubleshooting` shows
   About on its page "Troubleshooting". The seeded records keep each machine's host name and serial
-  numbers (`demo::private`), which the share dialog shows with its switches on.
+  numbers (`demo::private`), which the share dialog shows with its switches on. M7 (task 4) adds
+  state 17 on every machine, ready once its run stands at its moment and the alert of a desktop
+  with no tray shows its two responses; `quit-running` ("Quit and Stop the Test?") over state 7 on
+  A; and Preferences on A with the scenarios `no-tray` and `background-denied`, each ready once
+  the subtitle of "Closing the Window During a Test" is the desktop's. `--dialog close-running`
+  ("A Test Is Running" with the preference "Ask": its body and three responses) and `quit-running`
+  open by hand over the live run of state 6, 7 or 8, and the arguments refuse them over any other
+  state; `close-running` has no shot, being outside the plan's table of M7, which captures that
+  alert as state 17's.
 - **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
   `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
   states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality
@@ -2047,3 +2136,39 @@ Left open on purpose, each settled by the first task that needs it:
   private value: it would refuse every report of a machine left at its default. A Recorder over a
   recording replayed (the demo's machines) keeps that recording as it is, already redacted.
   "Save Support Report…" is on the card of every aborted run, whatever the reason.
+- **One `zbus`, no `ashpd`** (M7). `ksni` sits on `zbus` 5, and GST depends on `zbus` 5 itself,
+  without default features and on `async-io`, so there is one `zbus` and no tokio. `ashpd` 0.13
+  returns a request only once both its method reply and its `Response` came, and keeps its path to
+  itself, so GST could never close a prompt still on screen; `src/portal.rs` makes the two calls
+  GST needs by the request protocol instead. Its tests run against a fake portal on a
+  peer-to-peer connection over a socket pair, with no session bus.
+- **What a close does** (M7). The decisions are pure (`background::close`, `background::quit`)
+  and the close attempts a state machine (`background::Attempts`) whose effects the application
+  applies, so every rule of ui.md and of the Background portal is tested without a display. A
+  sandboxed GST whose reply is pending or failed keeps its window: the alert says "GST is still
+  asking the desktop whether it may run in the background, …" or "GST could not find out whether
+  …", with "Keep Window Open" and "Stop Test and Close". A run is told apart across processes by a
+  `RunToken`, a nonce drawn once per process joined with its number, since `StressRun::number`
+  restarts in each process.
+- **The run shown after a stop to quit** (M7). Rule 56 is `shown-run`, written when the run's
+  saved record is known and cleared by a run that goes live, so a start that is refused after
+  "Stop and Quit" leaves the earlier result to show. The result opens as the page of a past run,
+  replayed as M6b's result page is.
+- **The first error under "Stop the sequence"** (M7, decided by the maintainer on 2026-12-14,
+  amending M7's plan, which had it say "The test stops."). The failing step runs to its end (rule
+  17), so the first-error notification says that the test continues and offers "Stop Test"; only
+  "Stop at the first error" gives "The test stops." without "Stop Test" (ui.md, "Still differs from
+  the decisions").
+- **"Hide GST" is a close** (M7). ui.md's rule 55 said that "Hide GST" never stops a test, while its
+  tray menu says that it does exactly what closing the window does; M7's plan took the menu's
+  reading, so one path decides every hide, and rule 55 now says so. With the preference "Stop the
+  test", "Hide GST" during a run stops it and quits.
+- **An alert closed unanswered is asked again** (M7). "Hide GST" closes every dialog without an
+  answer, and libadwaita does not end `choose` for an alert closed that way, so "Stop the Test?"
+  and "Quit and Stop the Test?" are asked again when the one stored is no longer on screen, and only
+  the alert that answered clears its slot.
+- **The demo's desktop** (M7). The demo runs in a private D-Bus session that activates nothing, so
+  it spawns no `ksni` and asks no portal: two switches of "Window and Desktop" stand for the tray
+  host and the background right, the tray is the published model and the notifications the
+  recording. States 16 and 17 close the window themselves once their run stands at its moment, so
+  "GST Keeps Testing" offers "Stop Test" as ui.md shows it.

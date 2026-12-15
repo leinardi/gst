@@ -103,7 +103,7 @@ fn a_machine_the_state_excludes_is_rejected() {
 }
 
 #[test]
-fn the_states_of_a_run_are_taken_and_those_of_m7_wait() {
+fn the_states_of_a_run_are_taken_and_the_hidden_window_is_not() {
     // "8 · Stopping" and "15 · Window closed, with a tray".
     const STOPPING: [Entry; 1] = [Entry {
         state: State::new_const(9),
@@ -124,8 +124,109 @@ fn the_states_of_a_run_are_taken_and_those_of_m7_wait() {
     assert_eq!(shots(&STOPPING).map(|shots| shots.len()), Ok(4));
     assert_eq!(
         shots(&TRAY),
-        Err(ManifestError::NotYet(State::new_const(16)))
+        Err(ManifestError::WindowHidden(State::WINDOW_CLOSED))
     );
+}
+
+#[test]
+fn the_shots_of_m7_are_its_table() {
+    let taken = shots(MANIFEST).expect("the manifest is valid");
+    let machines = |filter: &dyn Fn(&Shot) -> bool| -> Vec<Machine> {
+        let mut machines: Vec<Machine> = taken
+            .iter()
+            .filter(|shot| filter(shot))
+            .map(|shot| shot.machine)
+            .collect();
+        machines.dedup();
+        machines
+    };
+    // State 17, the alert of a desktop with no tray, on A to E at both widths and both styles.
+    assert_eq!(
+        machines(&|shot| shot.state == State::NO_TRAY),
+        Machine::ALL.to_vec()
+    );
+    assert_eq!(
+        taken
+            .iter()
+            .filter(|shot| shot.state == State::NO_TRAY)
+            .count(),
+        Machine::ALL.len() * 4
+    );
+    // "Quit and Stop the Test?" over state 7 on A.
+    let quits: Vec<&Shot> = taken
+        .iter()
+        .filter(|shot| shot.dialog == Some(Dialog::QuitRunning))
+        .collect();
+    assert_eq!(quits.len(), 4);
+    assert!(quits.iter().all(|shot| {
+        shot.state == State::RUNNING
+            && shot.machine == Machine::Desktop
+            && shot.milestone() == Milestone::M7
+    }));
+    // Preferences' three subtitles on A: the default's, with no tray, with background denied.
+    for scenario in [None, Some(NO_TRAY), Some(DENIED)] {
+        assert!(
+            machines(&|shot| shot.dialog == Some(Dialog::Preferences) && shot.scenario == scenario)
+                .contains(&Machine::Desktop),
+            "{scenario:?}"
+        );
+    }
+    assert!(names_of(&taken).contains(&"17-c-narrow-dark".to_owned()));
+    assert!(names_of(&taken).contains(&"07-quit-running-a-wide-light".to_owned()));
+    assert!(names_of(&taken).contains(&"02-preferences-no-tray-a-wide-light".to_owned()));
+
+    // Nothing else: state 16 hides the window, "A Test Is Running" is state 17's, and the others
+    // are on A only.
+    let entry = |state, machine: &'static [Machine], scenario, dialog| Entry {
+        state,
+        machines: machine,
+        scenario,
+        view: View::Test,
+        dialog,
+        result: None,
+    };
+    assert_eq!(
+        shots(&[entry(State::WINDOW_CLOSED, &[Machine::Desktop], None, None)]),
+        Err(ManifestError::WindowHidden(State::WINDOW_CLOSED))
+    );
+    for refused in [
+        entry(
+            State::RUNNING,
+            &[Machine::Desktop],
+            None,
+            Some(Dialog::CloseRunning),
+        ),
+        entry(
+            State::RUNNING,
+            &[Machine::Virtual],
+            None,
+            Some(Dialog::QuitRunning),
+        ),
+        entry(
+            State::IDLE,
+            &[Machine::Desktop],
+            None,
+            Some(Dialog::QuitRunning),
+        ),
+        entry(
+            State::IDLE,
+            &[Machine::Virtual],
+            Some(NO_TRAY),
+            Some(Dialog::Preferences),
+        ),
+        entry(State::IDLE, &[Machine::Desktop], Some(DENIED), None),
+        entry(
+            State::NO_TRAY,
+            &[Machine::Desktop],
+            None,
+            Some(Dialog::Preferences),
+        ),
+    ] {
+        assert!(
+            matches!(shots(&[refused]), Err(ManifestError::NotInTable(..))),
+            "{refused:?}"
+        );
+    }
 }
 
 #[test]
@@ -308,7 +409,7 @@ fn the_pages_are_task_8_s_table() {
     }
     // Every page of M6a is a shot of state 2; the derived runs are runs.
     for shot in &shots {
-        if shot.page() && shot.milestone() != Milestone::M6b {
+        if shot.page() && !matches!(shot.milestone(), Milestone::M6b | Milestone::M7) {
             assert_eq!(shot.state, State::IDLE, "{}", shot.name());
             assert_eq!(shot.milestone(), Milestone::M6a, "{}", shot.name());
         }

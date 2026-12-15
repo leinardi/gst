@@ -36,6 +36,14 @@ ignore = [
     # parses reaches the application. No vulnerability is reported against it; serde-saphyr is the
     # safe-Rust way out if that changes.
     { id = "RUSTSEC-2024-0449", reason = "unsafe-libyaml is unmaintained, transitive via serde_yaml_ng in the meta crate (library and tests), never the application; no known vulnerability" },
+    # zbus 6 absorbed these three crates, so their zbus 5 releases get no more updates. They come
+    # through zbus 5, which GST uses for the portal (src/portal.rs) because ksni, the tray GX52
+    # hands over, needs it: its latest release, 0.3.9, has no zbus 6 release, and GST keeps one
+    # zbus. No vulnerability is reported against them; drop these once ksni moves to zbus 6 and
+    # GST with it.
+    { id = "RUSTSEC-2026-0370", reason = "zvariant merged into zbus 6; transitive via zbus 5, the one ksni's latest release needs; no known vulnerability" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names merged into zbus 6; transitive via zbus 5, the one ksni's latest release needs; no known vulnerability" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive merged into zbus 6; transitive via zbus 5, the one ksni's latest release needs; no known vulnerability" },
 ]
 
 [licenses]
@@ -59,6 +67,9 @@ allow = [
     # unicode-ident (through proc-macro2), whose Unicode data tables carry it; a permissive,
     # GPL-compatible licence.
     "Unicode-3.0",
+    # ksni, the tray (src/tray.rs, as in GX52); a public-domain dedication with a fallback licence,
+    # which the FSF lists as GPL-compatible.
+    "Unlicense",
 ]
 confidence-threshold = 0.9
 
