@@ -22,10 +22,15 @@ Reads what `gst harness trial` printed and judges the trial from its raw evidenc
 report lines with the time each was read and the guard's terminal outcome, by an explicit rule
 written apart from the supervisor's code, which it never imports or mirrors:
 
-  fail   a `failed` radix-set line, or exit 1
+  fail   a `failed` radix-set line, or exit 1 (by the engine itself, under a load pattern whose
+         guard failed a switch)
   crash  a signal the guard was not asked for (the engine's own end by a signal)
+  guard_failed
+         under a load pattern, an end the engine did not make itself, with a switch its guard
+         could not confirm (`switch_failed`)
   hang   a kill the dwell did not request, after a gap longer than the bound: before the first
-         line, between two lines, or from the last line to the end
+         line, between two lines, or from the last line to the end; under a load pattern the
+         scheduled idle windows are taken out of each gap, each counted once
   pass   verified lines (a radix set `passed`, or rejected for `roundoff`) and an end the dwell
          requested
   other ends follow the termination table of the engine drivers: an exit by the engine itself
@@ -45,8 +50,17 @@ def seconds(value):
     return value["secs"] + value["nanos"] / 1e9
 
 
+def idle_until(pattern, at):
+    """The scheduled idle from the pattern's epoch to `at`: whole cycles, then the part of an idle
+    window that has begun."""
+    load, idle = seconds(pattern["load"]), seconds(pattern["idle"])
+    since = max(0.0, at - seconds(pattern["epoch"]))
+    cycles, into = divmod(since, load + idle)
+    return cycles * idle + max(0.0, into - load)
+
+
 def classify(lines):
-    started_at, bound, end, end_at = None, None, None, None
+    started_at, bound, end, end_at, pattern = None, None, None, None, None
     requests, reports = [], []
     for raw in lines:
         record = json.loads(raw)
@@ -56,6 +70,7 @@ def classify(lines):
         (kind, body), = evidence.items()
         if kind == "started":
             started_at, bound = seconds(body["at"]), seconds(body["bound"])
+            pattern = body.get("pattern")
         elif kind == "report":
             reports.append((seconds(body["at"]), body["text"]))
         elif kind == "asked":
@@ -86,13 +101,22 @@ def classify(lines):
     code = detail.get("code") if how == "exited" else None
     signal = detail.get("signal") if how == "signalled" else None
     by = detail["by"]
+    switch_failed = detail.get("switch_failed", False)
 
-    if "failed" in statuses or code == 1:
+    if "failed" in statuses or (code == 1 and (by == "engine" or not switch_failed)):
         return "fail", f"failed lines {statuses.count('failed')}, exit {code}"
     if signal is not None and by == "engine":
         return "crash", f"signal {signal}, nobody asked"
+    if switch_failed and by != "engine":
+        return "guard_failed", f"{how} {detail}: a switch the guard could not confirm"
     times = ([started_at] if started_at is not None else []) + [at for at, _ in stamped] + [end_at]
-    gap = max((later - earlier for earlier, later in zip(times, times[1:])), default=0.0)
+
+    def active(earlier, later):
+        if pattern is None:
+            return later - earlier
+        return later - earlier - (idle_until(pattern, later) - idle_until(pattern, earlier))
+
+    gap = max((active(earlier, later) for earlier, later in zip(times, times[1:])), default=0.0)
     if by == "kill" and "scheduled" not in requests and bound is not None and gap > bound:
         return "hang", f"a gap of {gap:.1f} s over the bound of {bound:.0f} s, then a kill"
     verified = sum(status in ("passed", "roundoff") for status in statuses)

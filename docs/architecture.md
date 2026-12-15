@@ -1926,8 +1926,12 @@ included.
   with the time on the run's clock it was read, what the supervisor asked of the process (the
   scheduled end, which is the dwell, a stop, the watchdog), and the guard's terminal outcome (exit
   code or signal, and whether the engine ended itself or the guard's `term` or `kill` did); then a
-  last line `{"trial": {...}}` with the supervisor's outcome (pass, fail, crash, hang or other) and
-  the bound. `--mislabel <outcome>` prints that outcome instead, for the campaign's own test.
+  last line `{"trial": {...}}` with the supervisor's outcome (pass, fail, crash, hang, guard_failed
+  or other) and the bound. `--load-pattern <steady|load-and-idle|rapid>` runs the trial as one Core
+  by Core turn on its CPU for the dwell under that [load pattern](#load-pattern): the start then
+  carries the schedule and its epoch on the run's clock, each switch the guard confirmed is an
+  `idle` or `load` piece of evidence, and the outcome says whether a switch failed. `--mislabel
+  <outcome>` prints that outcome instead, for the campaign's own test.
 
 The exit status of `run`: 0 passed, 2 failed, 3 another verdict (or none: a step after the first
 could not start), 4 refused here or while another run holds the active-run lock (printed as
@@ -1954,17 +1958,23 @@ own; it flips one bit of a running Mlucas through `ptrace` from the host (the sa
 its descendant) and runs each trial through `engine-harness.sh`, the adapter that speaks the
 `RESULT` line of the spike's `engine-patched.sh`. The adapter judges each trial twice: the
 supervisor's outcome, and `classify.py`, a reference classifier written apart from the supervisor's
-code that reads the raw evidence alone: fail on a `failed` line or exit 1; crash on a signal nobody
-asked the guard for; hang on a kill the dwell did not request after a gap longer than the bound
-(before the first line, between two lines, or from the last line to the end), so that a kill by the
-watchdog is judged by the timestamps and not by the kill; pass on verified lines and an end the dwell
-requested; any other end by the engine itself, exit 0 included, a crash, as in the table above. The
-two must agree, or the trial is `disagree`. `make campaign-prove` proves the comparison first on
-the fake Mlucas built from the tree: its `run`, `fail`, `crash` and `hang` scripts give pass, fail,
-crash and hang on both paths, a pass followed by exit 2 is a crash on both, and a trial mislabelled
-with `--mislabel` is reported as a disagreement. `make campaign` then runs the spike's 144 trials on
-each Mlucas build of the processor (`scripts/campaign/campaign.sh`, in a private installation of the
-bundle). On the 5950X on 2026-12-05 all 288 trials agreed, none disagreed and none went unjudged:
+code that reads the raw evidence alone: fail on a `failed` line or exit 1 (under a load pattern, an
+exit 1 the engine did not make itself after a failed switch is guard_failed instead); crash on a
+signal nobody asked the guard for; under a load pattern, guard_failed on an end the engine did not
+make itself with a switch the guard could not confirm; hang on a kill the dwell did not request
+after a gap longer than the bound (before the first line, between two lines, or from the last line
+to the end; under a load pattern less the scheduled idle in it, each window once, as the
+supervisor's active clock does), so that a kill by the watchdog is judged by the timestamps and not
+by the kill; pass on verified lines and an end the dwell requested; any other end by the engine
+itself, exit 0 included, a crash, as in the table above. The two must agree, or the trial is
+`disagree`. `make campaign-prove` proves the comparison first on the fake Mlucas built from the
+tree: its `run`, `fail`, `crash` and `hang` scripts give pass, fail, crash and hang on both paths,
+and so do `run`, `fail` and `hang` under `--load-pattern rapid`, a guard that skips a resume (its
+test-only `--test-skip-resume`) gives guard_failed on both, a pass followed by exit 2 is a crash on
+both, and a trial mislabelled with `--mislabel` is reported as a disagreement. `make campaign` then
+runs the spike's 144 trials on each Mlucas build of the processor (`scripts/campaign/campaign.sh`,
+in a private installation of the bundle). On the 5950X on 2026-12-05 all 288 trials agreed, none
+disagreed and none went unjudged:
 
 | Build | Mode | Trials | Detected | Crash | Masked | Hang | Spike 5 (detected, crash, masked, hang) |
 | --- | --- | --- | --- | --- | --- | --- | --- |

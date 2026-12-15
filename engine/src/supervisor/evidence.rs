@@ -38,6 +38,29 @@ pub enum Evidence {
         pid: u32,
         /// The longest silence the supervisor allows it.
         bound: Duration,
+        /// Under a load pattern, its schedule: the silence it is allowed leaves out the idle
+        /// windows.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        pattern: Option<Schedule>,
+    },
+    /// Under a load pattern, its guard read it stopped after a switch to an idle window. Only
+    /// evidence: the line may come late or not at all.
+    Idle {
+        /// Where.
+        unit: Unit,
+        /// When the supervisor read the line.
+        at: Duration,
+        /// When the guard confirmed it, since the schedule's epoch.
+        since_epoch: Duration,
+    },
+    /// Under a load pattern, its guard read it running again after a switch to a load window.
+    Load {
+        /// Where.
+        unit: Unit,
+        /// When the supervisor read the line.
+        at: Duration,
+        /// When the guard confirmed it, since the schedule's epoch.
+        since_epoch: Duration,
     },
     /// Bytes of its report (for Mlucas the `-report` FIFO, for the others standard output), as
     /// one read gave them: whole lines or not.
@@ -67,6 +90,17 @@ pub enum Evidence {
         /// How.
         end: Termination,
     },
+}
+
+/// A load pattern's windows and its epoch on the run's clock.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+pub struct Schedule {
+    /// The load window.
+    pub load: Duration,
+    /// The idle window.
+    pub idle: Duration,
+    /// The epoch, on the run's clock.
+    pub epoch: Duration,
 }
 
 /// Why the supervisor ended a process.
@@ -107,6 +141,9 @@ pub enum Termination {
         code: i32,
         /// Who ended it.
         by: EndedBy,
+        /// Under a load pattern, a switch its guard could not confirm.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        switch_failed: bool,
     },
     /// A signal ended it.
     Signalled {
@@ -114,6 +151,9 @@ pub enum Termination {
         signal: i32,
         /// Who ended it.
         by: EndedBy,
+        /// Under a load pattern, a switch its guard could not confirm.
+        #[serde(skip_serializing_if = "std::ops::Not::not")]
+        switch_failed: bool,
     },
     /// The guard started no engine.
     NotStarted,
@@ -145,9 +185,18 @@ impl From<Ending> for Termination {
                     Cause::Kill => EndedBy::Kill,
                     Cause::Owner => EndedBy::Owner,
                 };
+                let switch_failed = outcome.switch_failed;
                 match outcome.exit {
-                    Exit::Code(code) => Self::Exited { code, by },
-                    Exit::Signal(signal) => Self::Signalled { signal, by },
+                    Exit::Code(code) => Self::Exited {
+                        code,
+                        by,
+                        switch_failed,
+                    },
+                    Exit::Signal(signal) => Self::Signalled {
+                        signal,
+                        by,
+                        switch_failed,
+                    },
                 }
             }
             Ending::NotStarted(_) => Self::NotStarted,

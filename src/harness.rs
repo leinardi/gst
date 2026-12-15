@@ -34,7 +34,7 @@ use engine::{
     safety::TemperaturePreference,
     session::{self, Ended, Environment, LastStepCooling, Planned, StartError},
     supervisor::{Bounds, EventKind, FirstError},
-    test::ComputationSize,
+    test::{ComputationSize, LoadPattern},
     trial::{Outcome as TrialOutcome, Trial, TrialError},
 };
 use gtk::glib;
@@ -61,7 +61,8 @@ const USAGE: &str = "usage: gst harness machine
        gst harness run --sequence <file> | --built-in <quick-check|overnight> [options]
        gst harness replay <record directory>
        gst harness trial --build <sse2|avx2|avx512|asimd> --cpu <n> --fft <K> --dwell <seconds>
-                         [--libexec <dir>] [--mislabel <outcome>]
+                         [--load-pattern <steady|load-and-idle|rapid>] [--libexec <dir>]
+                         [--mislabel <outcome>]
 
 kinds: all-cores, core-by-core, processor-diagnostic, memory, cooling, processor-and-memory
 options: --seconds <n> | --minutes <n> | --duration <45m, 2h, 1h30m> | --rounds <n> (on
@@ -87,8 +88,9 @@ dry run: --dry-run prints {\"prepared\": {request, warnings}} as one line and st
          machine with those conditions instead
 exit: 0 passed, 2 failed, 3 another verdict, 4 refused here or by another run, 5 record not
       saved, 1 any other error
-trial: prints the raw evidence and the supervisor's outcome; --mislabel, for the campaign's own
-       test, prints that outcome instead; exit 0 when it ran, 4 when the build is missing";
+trial: prints the raw evidence and the supervisor's outcome; --load-pattern runs it as one Core by
+       Core turn under that pattern; --mislabel, for the campaign's own test, prints that
+       outcome instead; exit 0 when it ran, 4 when the build is missing";
 
 /// The harness arguments in the command line `args` (program name first): those after
 /// `harness`, when it is the first argument of a development build.
@@ -374,6 +376,7 @@ impl TrialArgs {
     fn parse(args: &[String]) -> Result<Self, String> {
         let (mut build, mut cpu, mut kilo, mut dwell) = (None, None, None, None);
         let (mut libexec, mut mislabel) = (None, None);
+        let mut pattern = LoadPattern::Steady;
         let mut args = args.iter();
         while let Some(arg) = args.next() {
             match arg.as_str() {
@@ -394,6 +397,18 @@ impl TrialArgs {
                 "--fft" => kilo = Some(number(arg, args.next())?),
                 "--dwell" => dwell = Some(Duration::from_secs(number(arg, args.next())?)),
                 "--libexec" => libexec = Some(path(arg, args.next())?),
+                "--load-pattern" => {
+                    pattern = match args.next().map(String::as_str) {
+                        Some("steady") => LoadPattern::Steady,
+                        Some("load-and-idle") => LoadPattern::LoadAndIdle,
+                        Some("rapid") => LoadPattern::RapidLoadAndIdle,
+                        _ => {
+                            return Err(format!(
+                                "--load-pattern takes steady, load-and-idle or rapid\n{USAGE}"
+                            ));
+                        }
+                    };
+                }
                 "--mislabel" => {
                     let name = args.next().map_or("", String::as_str);
                     mislabel = Some(
@@ -425,6 +440,7 @@ impl TrialArgs {
                 cpu,
                 kilo,
                 dwell,
+                pattern,
             },
             libexec,
             mislabel,
@@ -560,8 +576,10 @@ mod tests {
             "256",
             "--dwell",
             "20",
+            "--load-pattern",
+            "rapid",
             "--mislabel",
-            "hang",
+            "guard_failed",
         ]))
         .unwrap();
         assert_eq!(
@@ -571,9 +589,10 @@ mod tests {
                 cpu: 3,
                 kilo: 256,
                 dwell: Duration::from_secs(20),
+                pattern: LoadPattern::RapidLoadAndIdle,
             }
         );
-        assert_eq!(args.mislabel, Some(TrialOutcome::Hang));
+        assert_eq!(args.mislabel, Some(TrialOutcome::GuardFailed));
         for wrong in [
             &["--build", "avx2", "--cpu", "3", "--fft", "256"][..],
             &[
@@ -596,6 +615,18 @@ mod tests {
                 "1",
                 "--mislabel",
                 "x",
+            ],
+            &[
+                "--build",
+                "sse2",
+                "--cpu",
+                "0",
+                "--fft",
+                "8",
+                "--dwell",
+                "1",
+                "--load-pattern",
+                "slow",
             ],
         ] {
             assert!(TrialArgs::parse(&strings(wrong)).is_err(), "{wrong:?}");

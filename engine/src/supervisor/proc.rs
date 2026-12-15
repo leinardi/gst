@@ -437,6 +437,21 @@ impl Proc {
     /// Reads what came, without blocking: statuses, streams, the guard's end.
     pub fn service(&mut self, now: Duration, events: &mut Vec<EventKind>) -> io::Result<()> {
         for status in self.guarded.read()? {
+            if let Status::Switched(phase, since_epoch) = status {
+                let (unit, at) = (self.unit(), now);
+                self.testify(match phase {
+                    crate::schedule::Phase::Idle => Evidence::Idle {
+                        unit,
+                        at,
+                        since_epoch,
+                    },
+                    crate::schedule::Phase::Load => Evidence::Load {
+                        unit,
+                        at,
+                        since_epoch,
+                    },
+                });
+            }
             if let Status::Ready(pid) = status {
                 self.ready = true;
                 self.last_valid = self.active(now);
@@ -455,6 +470,11 @@ impl Proc {
                     at: now,
                     pid,
                     bound: self.bound(),
+                    pattern: self.pattern.map(|pattern| super::evidence::Schedule {
+                        load: pattern.schedule.load(),
+                        idle: pattern.schedule.idle(),
+                        epoch: pattern.clock,
+                    }),
                 });
             }
         }

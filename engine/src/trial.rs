@@ -31,13 +31,13 @@ use machine::time::Clock;
 
 use crate::inventory::{Engine, Inventory};
 use crate::lock::{self, AcquireError, ActiveRun};
-use crate::plan::{FftLength, Mlucas, Plan, Span, Unavailable, Work};
+use crate::plan::{FftLength, Mlucas, Plan, Span, Turn, Unavailable, Work};
 use crate::safety::Safety;
-use crate::supervisor::evidence::Evidence;
+use crate::supervisor::evidence::{EndedBy, Evidence, Termination};
 use crate::supervisor::{
-    self, Bounds, ErrorKind, EventKind, FirstError, RunEvent, Settings, Unit, UnitResult,
+    self, Abort, Bounds, ErrorKind, EventKind, FirstError, RunEvent, Settings, Unit, UnitResult,
 };
-use crate::test::Kind;
+use crate::test::{CoreOrder, CoreRef, Kind, LoadPattern};
 
 /// The iterations of each radix set, as in the spike.
 pub const ITERATIONS: u32 = 1000;
@@ -53,6 +53,8 @@ pub struct Trial {
     pub kilo: u32,
     /// How long it runs when nothing ends it before.
     pub dwell: Duration,
+    /// The load pattern: under one, the trial is one Core by Core turn on its CPU for its dwell.
+    pub pattern: LoadPattern,
 }
 
 /// What the supervisor made of a trial.
@@ -67,6 +69,8 @@ pub enum Outcome {
     Crash,
     /// It hung: the watchdog ended it.
     Hang,
+    /// Its guard failed: under a load pattern, a switch it could not confirm.
+    GuardFailed,
     /// Anything else: it verified nothing, could not start, or another error.
     Other,
 }
@@ -109,8 +113,9 @@ impl std::fmt::Display for TrialError {
 impl std::error::Error for TrialError {}
 
 impl Trial {
-    /// Its plan: All Cores on its one CPU at its one length, for its dwell; the slice is twice the
-    /// dwell, so no rotation comes.
+    /// Its plan: All Cores on its one CPU at its one length, for its dwell, or under a load pattern
+    /// one Core by Core turn on that CPU for the dwell; the slice is twice the dwell, so no
+    /// rotation comes.
     ///
     /// # Errors
     ///
@@ -120,20 +125,42 @@ impl Trial {
         if !inventory.has(engine) {
             return Err(Unavailable::EngineMissing(engine));
         }
-        Ok(Plan {
-            kind: Kind::AllCores,
-            span: Span::Time(self.dwell),
-            work: Work::Mlucas {
-                mlucas: Mlucas {
-                    build: self.build,
-                    program: inventory.path(engine),
-                    lengths: vec![FftLength {
-                        kilo: self.kilo,
-                        iterations: ITERATIONS,
-                    }],
-                    slice: self.dwell.saturating_mul(2),
+        let mlucas = Mlucas {
+            build: self.build,
+            program: inventory.path(engine),
+            lengths: vec![FftLength {
+                kilo: self.kilo,
+                iterations: ITERATIONS,
+            }],
+            slice: self.dwell.saturating_mul(2),
+        };
+        if self.pattern.is_steady() {
+            return Ok(Plan {
+                kind: Kind::AllCores,
+                span: Span::Time(self.dwell),
+                work: Work::Mlucas {
+                    mlucas,
+                    cpus: vec![self.cpu],
                 },
-                cpus: vec![self.cpu],
+            });
+        }
+        Ok(Plan {
+            kind: Kind::CoreByCore,
+            span: Span::Rounds(1),
+            work: Work::CoreByCore {
+                mlucas,
+                turns: vec![Turn {
+                    // The trial knows no topology: its CPU stands for the core.
+                    core: CoreRef {
+                        package: 0,
+                        core: self.cpu,
+                    },
+                    cpus: vec![self.cpu],
+                }],
+                order: CoreOrder::InSequence,
+                ranks: None,
+                time_on_each_core: self.dwell,
+                load: self.pattern,
             },
         })
     }
@@ -194,18 +221,43 @@ impl Trial {
         if let Err(error) = fs::remove_dir_all(&directory) {
             tracing::warn!(%error, "the trial's directory stays");
         }
+        let evidence: Vec<Evidence> = received.try_iter().collect();
         Ok(Ran {
-            outcome: outcome(&events, Unit::Cpu(self.cpu)),
-            evidence: received.try_iter().collect(),
+            outcome: outcome(&events, &evidence, Unit::Cpu(self.cpu)),
+            evidence,
             events,
             bound: bounds.mlucas_watchdog(self.kilo),
         })
     }
 }
 
-/// The supervisor's outcome for `unit`: its first error, else how it ended.
+/// The supervisor's outcome for `unit`: its first error, else how it ended. An abort is the
+/// guard's failure only when the unit's own end says its guard failed a switch, which no other
+/// cause of [`Abort::GuardFailed`] (a guard that died, an owner that went) does.
 #[must_use]
-pub fn outcome(events: &[RunEvent], unit: Unit) -> Outcome {
+pub fn outcome(events: &[RunEvent], evidence: &[Evidence], unit: Unit) -> Outcome {
+    let switch_failed = evidence.iter().any(|evidence| {
+        matches!(
+            evidence,
+            Evidence::Ended {
+                unit: ended,
+                end: Termination::Exited {
+                    by,
+                    switch_failed: true,
+                    ..
+                } | Termination::Signalled {
+                    by,
+                    switch_failed: true,
+                    ..
+                },
+                ..
+            } if *ended == unit && *by != EndedBy::Engine
+        )
+    });
+    let guard_failed = switch_failed
+        && events
+            .iter()
+            .any(|event| event.kind == EventKind::Aborted(Abort::GuardFailed));
     let error = events.iter().find_map(|event| {
         if let EventKind::Error(error) = &event.kind
             && error.unit == unit
@@ -232,10 +284,72 @@ pub fn outcome(events: &[RunEvent], unit: Unit) -> Outcome {
         (Some(ErrorKind::Crash), _) => Outcome::Crash,
         (Some(ErrorKind::Hang), _) => Outcome::Hang,
         (None, Some(UnitResult::Passed)) => Outcome::Pass,
+        (None, Some(UnitResult::Aborted)) if guard_failed => Outcome::GuardFailed,
         (
             Some(ErrorKind::DiagnosticFailure | ErrorKind::Memory | ErrorKind::ReportedByKernel)
             | None,
             _,
         ) => Outcome::Other,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn event(kind: EventKind) -> RunEvent {
+        RunEvent {
+            generation: 1,
+            at: Duration::ZERO,
+            kind,
+        }
+    }
+
+    fn ended(end: Termination) -> Evidence {
+        Evidence::Ended {
+            unit: Unit::Cpu(0),
+            at: Duration::ZERO,
+            end,
+        }
+    }
+
+    #[test]
+    fn only_a_failed_switch_is_the_guard_s_failure() {
+        let events = [
+            event(EventKind::Aborted(Abort::GuardFailed)),
+            event(EventKind::Ended {
+                unit: Unit::Cpu(0),
+                result: UnitResult::Aborted,
+            }),
+        ];
+        let unit = Unit::Cpu(0);
+        // A guard that died, and one whose owner went: no switch failed, so another end.
+        assert_eq!(
+            outcome(&events, &[ended(Termination::GuardFailed)], unit),
+            Outcome::Other
+        );
+        let owner = Termination::Signalled {
+            signal: 9,
+            by: EndedBy::Owner,
+            switch_failed: false,
+        };
+        assert_eq!(outcome(&events, &[ended(owner)], unit), Outcome::Other);
+        // The unit's own end says its guard failed a switch.
+        let switch = Termination::Signalled {
+            signal: 9,
+            by: EndedBy::Kill,
+            switch_failed: true,
+        };
+        assert_eq!(
+            outcome(&events, &[ended(switch)], unit),
+            Outcome::GuardFailed
+        );
+        // Another unit's failed switch is not this one's.
+        let other = Evidence::Ended {
+            unit: Unit::Cpu(1),
+            at: Duration::ZERO,
+            end: switch,
+        };
+        assert_eq!(outcome(&events, &[other], unit), Outcome::Other);
     }
 }

@@ -29,6 +29,7 @@ use std::time::Duration;
 use engine::inventory::{Engine, Inventory};
 use engine::supervisor::Bounds;
 use engine::supervisor::evidence::{EndedBy, Evidence, Request, Termination};
+use engine::test::LoadPattern;
 use engine::trial::{Outcome, Ran, Trial};
 use machine::features::MlucasBuild;
 use machine::time::SystemClock;
@@ -59,6 +60,12 @@ const BOUNDS: Bounds = Bounds {
 
 /// A trial of the fake Mlucas running `script` for a dwell of 3 s.
 fn trial(script: &str) -> Ran {
+    trial_with(script, LoadPattern::Steady, "")
+}
+
+/// A trial of the fake Mlucas running `script` for a dwell of 3 s under `pattern`, its guard
+/// given the test-only `flags`.
+fn trial_with(script: &str, pattern: LoadPattern, flags: &str) -> Ran {
     let directory = tempfile::tempdir().must();
     let libexec = directory.path().join("libexec");
     let runtime = directory.path().join("runtime");
@@ -76,11 +83,19 @@ fn trial(script: &str) -> Ran {
         cpu: 0,
         kilo: 64,
         dwell: Duration::from_secs(3),
+        pattern,
     };
+    let guard = libexec.join("guard");
+    fs::write(
+        &guard,
+        format!("#!/bin/sh\nexec '{GUARD}' {flags} \"$@\"\n"),
+    )
+    .must();
+    fs::set_permissions(&guard, fs::Permissions::from_mode(0o755)).must();
     trial
         .run(
             &Inventory::probe(&libexec),
-            GUARD.as_ref(),
+            &guard,
             &runtime,
             BOUNDS,
             Arc::new(SystemClock::new()),
@@ -144,7 +159,8 @@ fn the_four_scripts_give_the_four_outcomes_with_their_own_evidence() {
             termination(&fail),
             Some(Termination::Exited {
                 code: 1,
-                by: EndedBy::Engine | EndedBy::Term
+                by: EndedBy::Engine | EndedBy::Term,
+                switch_failed: false,
             })
         ),
         "{:?}",
@@ -158,7 +174,8 @@ fn the_four_scripts_give_the_four_outcomes_with_their_own_evidence() {
         termination(&crash),
         Some(Termination::Signalled {
             signal: 11,
-            by: EndedBy::Engine
+            by: EndedBy::Engine,
+            switch_failed: false,
         })
     );
     // Silence past the bound, then the watchdog's kill.
@@ -169,7 +186,8 @@ fn the_four_scripts_give_the_four_outcomes_with_their_own_evidence() {
         termination(&hang),
         Some(Termination::Signalled {
             signal: 9,
-            by: EndedBy::Kill
+            by: EndedBy::Kill,
+            switch_failed: false,
         })
     );
 }
@@ -183,7 +201,52 @@ fn a_pass_then_exit_2_is_no_pass() {
         termination(&ran),
         Some(Termination::Exited {
             code: 2,
-            by: EndedBy::Engine
+            by: EndedBy::Engine,
+            switch_failed: false,
         })
     );
+}
+
+#[test]
+fn under_a_load_pattern_a_trial_passes_with_its_pauses_and_a_missed_resume_is_the_guard_s_failure()
+{
+    let pass = trial_with("run", LoadPattern::RapidLoadAndIdle, "");
+    assert_eq!(pass.outcome, Outcome::Pass, "{:#?}", pass.events);
+    assert!(matches!(
+        pass.evidence.first(),
+        Some(Evidence::Started {
+            pattern: Some(schedule),
+            ..
+        }) if schedule.idle == Duration::from_millis(500)
+    ));
+    let switches = |ran: &Ran, idle: bool| {
+        ran.evidence
+            .iter()
+            .filter(|evidence| match evidence {
+                Evidence::Idle { .. } => idle,
+                Evidence::Load { .. } => !idle,
+                _ => false,
+            })
+            .count()
+    };
+    assert!(switches(&pass, true) >= 2, "{:#?}", pass.evidence);
+    assert!(switches(&pass, false) >= 2, "{:#?}", pass.evidence);
+    // The resume at 1 s never comes: at the end of its window the guard kills the engine.
+    let directory = tempfile::tempdir().must();
+    let marker = directory.path().join("skipped");
+    let missed = trial_with(
+        "run",
+        LoadPattern::RapidLoadAndIdle,
+        &format!("--test-skip-resume '{}'", marker.display()),
+    );
+    assert!(marker.exists());
+    assert_eq!(missed.outcome, Outcome::GuardFailed, "{:#?}", missed.events);
+    assert!(matches!(
+        termination(&missed),
+        Some(Termination::Signalled {
+            signal: 9,
+            by: EndedBy::Kill,
+            switch_failed: true,
+        })
+    ));
 }
