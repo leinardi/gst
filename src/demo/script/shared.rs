@@ -382,17 +382,32 @@ fn with_both_switches_off_no_private_value_is_shared() {
 }
 
 /// The texts of `machine`'s seeded runs, newest first, each with both switches on, then both off;
-/// the version as `{VERSION}`.
+/// this build's version as `{VERSION}` on the line of the versions, the only one that names it. The
+/// seeded records carry a version of their own, which a release may share: replaced everywhere, it
+/// would turn their headers into the placeholder too.
 fn seeded_texts(machine: Machine) -> String {
     let (_runs, pasts) = seeded(machine);
     let mut texts = Vec::new();
     for past in &pasts {
         for (switches, privacy) in [("on", BOTH), ("off", Privacy::default())] {
-            texts.push(format!(
-                "===== {} ({switches})\n{}",
-                past.info.title,
-                text_of(past, privacy).replace(crate::config::VERSION, "{VERSION}")
-            ));
+            let mut versions = 0;
+            let text = text_of(past, privacy)
+                .split_inclusive('\n')
+                .map(|line| {
+                    if line.contains(" · Mlucas ") {
+                        versions += 1;
+                        line.replace(crate::config::VERSION, "{VERSION}")
+                    } else {
+                        line.to_owned()
+                    }
+                })
+                .collect::<String>();
+            assert_eq!(
+                versions, 1,
+                "{}: the line of the versions is not found once",
+                past.info.title
+            );
+            texts.push(format!("===== {} ({switches})\n{text}", past.info.title));
         }
     }
     format!("{}\n", texts.join("\n\n"))
