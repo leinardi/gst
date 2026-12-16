@@ -37,9 +37,9 @@ release-bump: ## Write VERSION=X.Y.Z into Cargo.toml, Cargo.lock, meson.build an
 
 # release drives a whole release with the maintainer's gh login (scripts/release.sh): it resumes
 # where a previous run stopped, so after a failure it is run again, unchanged, once the cause is
-# fixed. FLATHUB_BASE (.mk/flathub.mk) picks the Flathub branches: beta (the default), master
-# (1.0.0 or later), or "beta master"; FLATHUB=none stops at the published release, with no Flathub
-# lookup or write (the first beta, docs/internal/release.md). With no VERSION, the version is the
+# fixed. FLATHUB_BASE (.mk/flathub.mk) picks the Flathub branches: master (the default), beta (once
+# the Flathub repository has one), or "beta master"; FLATHUB=none stops at the published release,
+# with no Flathub lookup or write (1.0.0, a new submission: docs/internal/release.md). With no VERSION, the version is the
 # one the Release workflow derives with svu from the Conventional Commits since the last release
 # (1.0.0 on), read back from the bump pull request it opens; a run that stopped before the release
 # was published resumes without VERSION too. release-dry-run dispatches the dry run of the current

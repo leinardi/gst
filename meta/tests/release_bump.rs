@@ -259,18 +259,25 @@ fn the_first_release_gets_the_fixed_description() {
     let metainfo = scratch.read(METAINFO);
     assert_eq!(versions(&metainfo), with_legacy(&["0.99.0"]));
     let first = items(&metainfo, "0.99.0");
-    assert_eq!(first.len(), 5, "{first:#?}");
+    assert_eq!(first.len(), 7, "{first:#?}");
     assert!(
         first[0].contains("GST is renamed Cautes and rewritten in Rust"),
         "the first item: {}",
         first[0]
     );
-    // 0.7 was GST's: no Cautes 0.7 ever existed.
-    assert!(
-        first[2].contains("from GST 0.7"),
-        "the third item: {}",
-        first[2]
-    );
+    // What a user of 0.7 must know: the new ID and the move of the data, what is ignored and
+    // what is gone. 0.7 was GST's: no Cautes 0.7 ever existed.
+    for (index, wanted) in [
+        (1, "com.leinardi.Cautes"),
+        (3, "Nothing is carried over from GST 0.7"),
+        (4, "Not kept from GST 0.7"),
+    ] {
+        assert!(
+            first[index].contains(wanted),
+            "item {index}: {}",
+            first[index]
+        );
+    }
     assert!(
         metainfo.contains(&format!(
             "    <release version=\"0.99.0\" date=\"{DATE}\">\n      <description translate=\"no\">\n"
@@ -315,7 +322,7 @@ fn the_first_stable_release_gets_the_rewrite_notes() {
         items(&metainfo, "0.99.0"),
         "the rewrite description"
     );
-    assert_eq!(stable.len(), 5, "{stable:#?}");
+    assert_eq!(stable.len(), 7, "{stable:#?}");
 
     // The next release is an ordinary one again.
     scratch.commit("fix(run-view): clamp the clock offsets");
@@ -366,7 +373,7 @@ fn notes_come_from_feat_and_fix_and_unpublished_entries_go() {
     );
     assert_eq!(
         items(&metainfo, "0.99.0").len(),
-        5,
+        7,
         "the published 0.99.0 stays"
     );
 

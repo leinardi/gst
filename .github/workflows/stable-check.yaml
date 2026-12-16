@@ -1,16 +1,16 @@
-name: Beta check
+name: Stable check
 
-# What Flathub's beta branch publishes, checked on both architectures (docs/internal/release.md,
-# "The first beta"): scripts/smoke-test.sh --beta installs com.leinardi.Cautes//beta from flathub-beta
-# into an installation of its own, requires flatpak info to show origin flathub-beta, branch beta,
-# the runner's architecture and the version given, then launches that exact ref on a headless
-# weston and quits it. Dispatched by hand once Flathub has published a beta build; it changes
-# nothing. Until 1.0.0 the default branch is master, which carries a stub of this file.
+# What Flathub publishes, checked on both architectures: the publication checkpoint of a release
+# (docs/internal/release.md, "The submission of 1.0.0"). scripts/smoke-test.sh --stable installs
+# com.leinardi.Cautes//stable from the public flathub remote into an installation of its own,
+# requires flatpak info to show origin flathub, branch stable, the runner's architecture and the
+# version given, then launches that exact ref on a headless weston and quits it. Dispatched by hand
+# once Flathub has published the release; it changes nothing.
 on:
   workflow_dispatch:
     inputs:
       version:
-        description: "The version Flathub's beta branch should publish, X.Y.Z"
+        description: "The version Flathub should publish on stable, X.Y.Z"
         type: string
         required: true
 
@@ -47,7 +47,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Install the beta from flathub-beta and launch it
+      - name: Install the stable release from flathub and launch it
         env:
           VERSION: ${{ inputs.version }}
-        run: scripts/smoke-test.sh --beta "$VERSION"
+        run: scripts/smoke-test.sh --stable "$VERSION"

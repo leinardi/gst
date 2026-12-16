@@ -18,26 +18,21 @@
 # The maintainer's side of the Flathub repository (docs/internal/release.md, "The Flathub pull
 # requests"). It keeps a clone of flathub/com.leinardi.Cautes under FLATHUB_DIR, prepares a branch
 # there, pushes it with the maintainer's own git login and opens its pull request with the
-# maintainer's gh login (or updates the one already open). It never pushes to `master`, and pushes
-# `beta` only to create it.
+# maintainer's gh login (or updates the one already open). It never pushes to a Flathub branch
+# itself: what lands there is a merged pull request.
 #
-#   pr VERSION BASE    a branch cautes/vVERSION-BASE from BASE (beta or master) of one commit whose
-#                      tree is the release vVERSION: the files of its flathub-payload.tar asset,
-#                      build-aux/flathub/flathub.json and build-aux/flathub/README.md, and nothing
-#                      else (the first one removes the legacy Python tree and its submodules).
-#                      Against master before 1.0.0 it is the test build of the beta branch (never
-#                      merged).
-#   beta VERSION SHA   creates `beta` at SHA, the head of the open cautes/vVERSION-master pull
-#                      request, once Flathub's test build (BUILD_CHECK) passed on that very commit
-#                      and the branch still points at it; then closes that pull request. The push
-#                      is create-only (it fails if `beta` exists). Run again, it finishes closing
-#                      the pull request when `beta` already points at SHA, and stops when it points
-#                      elsewhere.
+# It serves the releases after the first: 1.0.0 is a new submission to flathub/flathub, made by
+# hand (docs/internal/release.md, "The submission of 1.0.0"), which creates the repository. While
+# build-aux/flathub/first-submission is committed, `pr` refuses to run.
+#
+#   pr VERSION BASE    a branch cautes/vVERSION-BASE from BASE (master, or beta once the repository
+#                      has one) of one commit whose tree is the release vVERSION: the files of its
+#                      flathub-payload.tar asset, build-aux/flathub/flathub.json and
+#                      build-aux/flathub/README.md, and nothing else.
 #   merge BASE         waits for the open cautes/* pull request into BASE to pass Flathub's test
 #                      build (the BUILD_CHECK check, on its head commit, with no other check
 #                      failing), prints the test build's install command, and merges that commit on
-#                      confirmation (ASSUME_YES=1 answers yes, ASSUME_YES=0 no). A 0.x pull request
-#                      into master, the test build of the beta branch, is refused.
+#                      confirmation (ASSUME_YES=1 answers yes, ASSUME_YES=0 no).
 #
 # The payload is downloaded from the release and checked before anything is extracted or pushed:
 # its entries are regular files and directories only (no link, no device), with relative paths
@@ -49,7 +44,7 @@
 # copied. Re-running `pr` rebuilds its branch from the base and force-pushes it (with a lease), so
 # it also refreshes an open pull request.
 #
-# Usage: scripts/flathub-release.sh pr VERSION BASE | beta VERSION SHA | merge BASE
+# Usage: scripts/flathub-release.sh pr VERSION BASE | merge BASE
 #
 # Environment: FLATHUB_DIR (the directory holding the Flathub clone, required), FLATHUB_URL (what
 # it clones and pushes to, default the SSH URL of the Flathub repository; an existing clone of the
@@ -78,6 +73,8 @@ POLL_SECONDS="${POLL_SECONDS:-30}"
 WAIT_SECONDS="${WAIT_SECONDS:-7200}"
 BUILD_CHECK="${BUILD_CHECK:-flathub/build}"
 FILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../build-aux/flathub" && pwd)"
+# Committed while flathub/com.leinardi.Cautes does not exist yet (its content says why).
+FIRST_SUBMISSION="${FILES_DIR}/first-submission"
 REFS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/flathub-refs.jq"
 PAYLOAD_ASSET=flathub-payload.tar
 APP_SOURCE='.modules[] | select(type == "object" and .name == "cautes") | .sources[]
@@ -87,7 +84,7 @@ APP_SOURCE='.modules[] | select(type == "object" and .name == "cautes") | .sourc
 PAYLOAD_PATH='^[A-Za-z0-9_+-][A-Za-z0-9._+-]*(/[A-Za-z0-9_+-][A-Za-z0-9._+-]*)*/?$'
 
 usage() {
-	die "usage: flathub-release.sh pr VERSION BASE | beta VERSION SHA | merge BASE"
+	die "usage: flathub-release.sh pr VERSION BASE | merge BASE"
 }
 
 check_version() {
@@ -186,6 +183,8 @@ pr() {
 	local version="$1" base="$2"
 	check_version "${version}"
 	check_base "${base}"
+	[[ ! -e "${FIRST_SUBMISSION}" ]] ||
+		die "build-aux/flathub/first-submission is committed: ${FLATHUB_REPO} does not exist before the first submission, which is made by hand (docs/internal/release.md, \"The submission of 1.0.0\"); delete the marker once it exists"
 	local tag="v${version}" branch="cautes/v${version}-${base}"
 	local commit
 	commit="$(tag_commit "${tag}")"
@@ -207,54 +206,23 @@ pr() {
 		die "the extracted payload is not the files its listing named"
 
 	open_clone
-	has_branch "${base}" || die "${FLATHUB_REPO} has no ${base} branch yet: run 'pr ${version} master' and 'beta ${version} SHA' first"
-	local legacy=true
-	# The Rust manifest vendors the crates from cargo-sources.json; the legacy Python one does not.
-	if git show "origin/${base}:${APP_ID}.json" 2>/dev/null |
-		jq -e '[.modules[]? | select(type == "object" and .name == "cautes") | .sources[]?
-			| select(. == "cargo-sources.json")] | length > 0' >/dev/null 2>&1; then
-		legacy=false
-	fi
+	has_branch "${base}" || die "${FLATHUB_REPO} has no ${base} branch"
 
 	git switch --quiet --force-create "${branch}" "origin/${base}"
-	# Everything goes, the submodules too: the tree is the payload, flathub.json and the README.
+	# Everything goes: the tree is the payload, flathub.json and the README.
 	git rm -r --quiet -- .
-	if [[ -f .gitmodules ]]; then
-		rm -f .gitmodules
-	fi
 	cp -R "${ASSETS}/payload/." .
 	cp "${FILES_DIR}/flathub.json" flathub.json
 	cp "${FILES_DIR}/README.md" README.md
 
-	local title body
-	if [[ "${legacy}" == true ]]; then
-		title="Migrate to the Rust rewrite (${tag})"
-	else
-		title="Update to ${tag}"
-	fi
+	local title="Update to ${tag}" body
 	body="Release: ${RELEASE_PAGES}/tag/${tag}
 
 The manifest, cargo-sources.json, the module files of the engines and their patches are the release's flathub-payload.tar; flathub.json and README.md come from build-aux/flathub in leinardi/cautes.
 
 $(cat "${FILES_DIR}/permissions.md")"
-	if [[ "${legacy}" == true ]]; then
-		body="${body}
-
-Replaces the Python application (0.7.x) with the Rust rewrite and removes the files only it used (the Python modules, the PyPI dependencies, stress-ng, lm-sensors and the submodules)."
-	fi
-	if [[ "${base}" == master && "${version}" == 0.* ]]; then
-		title="${title}: test build for the beta branch"
-		body="${body}
-
-Test build for the new beta branch: not to be merged into master. Once the build passes, beta is created at this pull request's tested head commit, and this pull request is closed."
-	fi
 	commit_and_push "${branch}" "${base}" "${title}"
 	publish_pull_request "${branch}" "${base}" "${title}" "${body}"
-	if [[ "${base}" == master && "${version}" == 0.* ]]; then
-		echo
-		echo "Once the bot's test build passes, with the head commit it built:"
-		echo "  make flathub-beta VERSION=${version} TESTED=$(git rev-parse HEAD)"
-	fi
 }
 
 # The regular files of payload $1, one a line, sorted, from its listing (nothing is extracted).
@@ -332,55 +300,6 @@ check_payload() {
 $(diff <(echo "${expected}") <(echo "${files}") || true)"
 }
 
-beta() {
-	local version="$1" tested="$2"
-	check_version "${version}"
-	[[ "${tested}" =~ ^[0-9a-f]{40}$ ]] || die "the tested commit must be a full 40-hex SHA (got '${tested}')"
-	local source="cautes/v${version}-master"
-	open_clone
-	local url
-	url="$(open_pull_request "${source}" master)"
-	if has_branch beta; then
-		# A retry: the push succeeded before, only the close is left. beta elsewhere stops here.
-		[[ "$(git rev-parse origin/beta)" == "${tested}" ]] ||
-			die "${FLATHUB_REPO} already has a beta branch, at $(git rev-parse --short origin/beta), not ${tested:0:12}: update it with 'pr VERSION beta'"
-		echo "beta is already at ${tested:0:12}."
-	else
-		[[ -n "${url}" ]] || die "no open pull request from ${source} into master: run 'pr ${version} master' first"
-		has_branch "${source}" || die "no ${source} branch: run 'pr ${version} master' first"
-		# The branch, the pull request's head and the commit Flathub built must be one commit.
-		local head
-		head="$("${GH}" pr view "${url}" --repo "${FLATHUB_REPO}" --json headRefOid --jq .headRefOid)"
-		[[ "${head}" == "${tested}" ]] ||
-			die "the head of ${url} is ${head:-unknown}, not the tested ${tested:0:12}: it moved, so its build must pass again"
-		[[ "$(git rev-parse "origin/${source}")" == "${tested}" ]] ||
-			die "${source} is at $(git rev-parse --short "origin/${source}"), not the tested ${tested:0:12}"
-		git merge-base --is-ancestor origin/master "${tested}" ||
-			die "${source} is not based on the current master: run 'pr ${version} master' again"
-		local checks build failed
-		checks="$("${GH}" pr checks "${url}" --repo "${FLATHUB_REPO}" --json name,bucket \
-			--jq '.[] | "\(.bucket) \(.name)"' 2>/dev/null || true)"
-		failed="$(grep -E '^(fail|cancel) ' <<<"${checks}" || true)"
-		[[ -z "${failed}" ]] || die "the checks of ${url} failed:
-${failed}"
-		build="$(awk -v name="${BUILD_CHECK}" '$2 == name { print $1 }' <<<"${checks}")"
-		[[ "${build}" == pass ]] || die "${BUILD_CHECK} has not passed on ${url} (${build:-not reported}): wait for Flathub's test build"
-		# The checks just read are the head's: a push between the two reads would be a build of
-		# another commit.
-		head="$("${GH}" pr view "${url}" --repo "${FLATHUB_REPO}" --json headRefOid --jq .headRefOid)"
-		[[ "${head}" == "${tested}" ]] ||
-			die "the head of ${url} moved to ${head:-unknown} while its checks were read: run it again"
-		# Create-only: the empty lease fails the push if beta appeared meanwhile.
-		git push --quiet --force-with-lease=refs/heads/beta: origin "${tested}:refs/heads/beta"
-		echo "Created beta at ${tested:0:12}: its official build starts now."
-	fi
-	if [[ -n "${url}" ]]; then
-		"${GH}" pr close "${url}" --repo "${FLATHUB_REPO}" \
-			--comment "beta was created at ${tested:0:12}, the head this pull request's test build passed on; this test build is not merged into master."
-		echo "Closed the test-build pull request: ${url}"
-	fi
-}
-
 check_base() {
 	[[ "$1" == beta || "$1" == master ]] || die "the base must be beta or master (got '$1')"
 }
@@ -414,10 +333,8 @@ merge() {
 	[[ -n "${found}" ]] || die "no open cautes/* pull request into ${base}: run make release or make flathub-pr first"
 	[[ "$(wc -l <<<"${found}")" -eq 1 ]] || die "more than one open cautes/* pull request into ${base}:
 ${found}"
-	local url head
-	read -r url head <<<"${found}"
-	[[ ! ("${base}" == master && "${head}" =~ ^cautes/v0\.) ]] ||
-		die "${url} is a 0.x release into master, the test build of the beta branch: create beta with make flathub-beta instead"
+	local url _
+	read -r url _ <<<"${found}"
 
 	# The commit the checks are read for and the merge is pinned to: a push to the branch meanwhile
 	# makes the merge fail instead of merging a commit nobody saw built.
@@ -468,10 +385,6 @@ case "${1:-}" in
 pr)
 	[[ $# -eq 3 ]] || usage
 	pr "$2" "$3"
-	;;
-beta)
-	[[ $# -eq 3 ]] || usage
-	beta "$2" "$3"
 	;;
 merge)
 	[[ $# -eq 2 ]] || usage

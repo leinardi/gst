@@ -3,13 +3,13 @@ name: CI
 # Adapted from gx52/.github/workflows/ci.yaml at 92687b6 (same author and licence), itself adapted
 # from swarm-device-access/.github/workflows/ci.yaml at 4cd31c4cea79 (Apache-2.0, same author),
 # with the engine self-test, the launch smoke test and the stable build gate of Cautes. The
-# authoritative checks run on every pull request and every push to rust-rewrite, the trunk until
-# 1.0.0; the reviewdog jobs only annotate pull requests. ci-result is the one required check.
+# authoritative checks run on every pull request and every push to main, the trunk; the reviewdog
+# jobs only annotate pull requests. ci-result is the one required check.
 on:
   pull_request:
   push:
     branches:
-      - rust-rewrite
+      - main
   workflow_dispatch:
     inputs:
       radix-sweep:

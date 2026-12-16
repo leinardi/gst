@@ -31,12 +31,13 @@
 #   4. nothing yet: dispatch release.yaml and wait for it.
 #
 # Then scripts/flathub-release.sh opens (or updates) the Flathub pull request into each of BASES:
-# beta, master, or "beta master". master needs 1.0.0 or later: a 0.x release goes to beta only.
+# master, beta (once the Flathub repository has one), or "beta master". master needs 1.0.0 or
+# later: a 0.x release is refused there, since master is what Flathub publishes as stable.
 #
 # FLATHUB=none is the GitHub-only mode: the same steps up to the published release, then nothing on
 # the Flathub side: no lookup and no write, on the first run and on every resumed one. The Flathub
-# steps are then run by hand with the flathub-* targets (the first beta: docs/internal/release.md,
-# "The first beta"). It is only ever chosen by that variable, never from what a remote holds.
+# steps are then run by hand (1.0.0, a new submission: docs/internal/release.md, "The submission of
+# 1.0.0"). It is only ever chosen by that variable, never from what a remote holds.
 #
 # With an empty VERSION the version is the one the Release workflow derives with svu (allowed from
 # 1.0.0 on, scripts/release-policy.sh), read back from GitHub: an open release/vX.Y.Z pull request
@@ -49,16 +50,16 @@
 # current branch (as pushed) and waits for it, and does nothing else.
 #
 # Usage: scripts/release.sh [VERSION] [BASES | --dry-run]   (VERSION: default derived; BASES:
-# default beta)
+# default master)
 #
 # Environment: FLATHUB (empty: the Flathub pull requests too; none: GitHub only), ASSUME_YES=1
 # answers every prompt yes and ASSUME_YES=0 no (otherwise they are read from the terminal, and no
 # terminal is a no). For the tests: GH (default gh), FLATHUB_RELEASE (default
-# scripts/flathub-release.sh), REPOSITORY (default leinardi/cautes), TRUNK (default rust-rewrite)
+# scripts/flathub-release.sh), REPOSITORY (default leinardi/cautes), TRUNK (default main)
 # and POLL_SECONDS (default 15).
 #
-# Adapted from GX52's scripts/release.sh at 3ff21b7 (same author and licence), with the trunk
-# rust-rewrite and the GitHub-only mode.
+# Adapted from GX52's scripts/release.sh at 3ff21b7 (same author and licence), with the GitHub-only
+# mode.
 
 set -euo pipefail
 
@@ -69,7 +70,7 @@ die() {
 
 GH="${GH:-gh}"
 REPOSITORY="${REPOSITORY:-leinardi/cautes}"
-TRUNK="${TRUNK:-rust-rewrite}"
+TRUNK="${TRUNK:-main}"
 FLATHUB="${FLATHUB:-}"
 [[ -z "${FLATHUB}" || "${FLATHUB}" == none ]] ||
 	die "FLATHUB is empty (the Flathub pull requests too) or none (GitHub only), not '${FLATHUB}'"
@@ -78,12 +79,17 @@ FLATHUB_RELEASE="${FLATHUB_RELEASE:-$(dirname "${BASH_SOURCE[0]}")/flathub-relea
 
 [[ $# -le 2 ]] || die "usage: release.sh [VERSION] [BASES | --dry-run]"
 VERSION="${1:-}"
-BASES="${2:-beta}"
+BASES="${2:-master}"
 DRY_RUN=false
 if [[ "${BASES}" == --dry-run ]]; then
 	DRY_RUN=true
-	BASES=beta
+	BASES=master
 fi
+# While Flathub has no repository for the application, its pull request cannot be opened: the
+# first release goes there by hand (docs/internal/release.md), so it is refused before GitHub.
+FIRST_SUBMISSION="$(dirname "${BASH_SOURCE[0]}")/../build-aux/flathub/first-submission"
+[[ "${DRY_RUN}" == true || -n "${FLATHUB}" || ! -e "${FIRST_SUBMISSION}" ]] ||
+	die "Flathub has no repository for the application yet (build-aux/flathub/first-submission): run with FLATHUB=none"
 VERSION_REGEX='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$'
 [[ -z "${VERSION}" || "${VERSION}" =~ ${VERSION_REGEX} ]] ||
 	die "the version must be X.Y.Z (got '${VERSION}')"
@@ -105,7 +111,7 @@ set_version() {
 	local base
 	[[ "${DRY_RUN}" == false && "${VERSION}" == 0.* ]] || return 0
 	for base in "${BASE_LIST[@]}"; do
-		[[ "${base}" != master ]] || die "${TAG} is a 0.x release: it goes to beta only"
+		[[ "${base}" != master ]] || die "${TAG} is a 0.x release: it never goes to master, Flathub's stable"
 	done
 }
 [[ -z "${VERSION}" ]] || set_version

@@ -135,8 +135,10 @@ xml_escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\
 # is what the users of the legacy 0.7.x see when it replaces it on Flathub stable.
 REWRITE=(
 	"GST is renamed Cautes and rewritten in Rust with GTK 4 and libadwaita"
+	"Its application ID is now com.leinardi.Cautes: the update moves GST and its data folder to it"
 	"New tests on new engines: Mlucas and OpenDCDiag load the processor and Cautes's own memory test checks the memory; stress-ng is no longer used"
-	"Nothing is carried over from GST 0.7: its settings start from their defaults"
+	"Nothing is carried over from GST 0.7: its settings start from their defaults, and its old files are left unread"
+	"Not kept from GST 0.7: the benchmarks and the check for updates"
 	"Cautes now runs on 64-bit ARM (aarch64) as well as on x86-64"
 	"Fewer permissions: no network access and no commands run on the host"
 )

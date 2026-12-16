@@ -23,7 +23,7 @@ name: Release publish
 on:
   push:
     branches:
-      - rust-rewrite
+      - main
     paths:
       - Cargo.toml
       - Cargo.lock
@@ -50,7 +50,6 @@ jobs:
       version_command: make -s release-version
       allowed_files: Cargo.toml Cargo.lock meson.build data/com.leinardi.Cautes.metainfo.xml.in.in
       ci_workflow: ci.yaml
-      base_branch: rust-rewrite
       # ci.yaml's flatpak job allows 75 minutes, plus the queue.
       ci_timeout_minutes: 90
 
@@ -114,4 +113,3 @@ jobs:
       version: ${{ needs.decide.outputs.tag }}
       prerelease: ${{ startsWith(needs.decide.outputs.tag, 'v0.') }}
       artifact_name: release-assets
-      base_branch: rust-rewrite

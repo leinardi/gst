@@ -118,26 +118,28 @@ jobs:
       - name: Lint the Flathub manifest
         run: flatpak-builder-lint manifest "$PAYLOAD/$APP_ID.json"
 
-      # What the Flathub pull request of this release changes on the Flathub branch, for review:
-      # beta until 1.0.0; before the beta branch exists, master's legacy manifest (the Python
-      # application, whose whole tree the first pull request replaces). Any change beyond the tag
-      # and the commit of the app source (a runtime bump, new finish-args, a module) is named in
-      # the summary, so it is looked at before the pull request is merged.
+      # What the Flathub pull request of this release changes on master, Flathub's stable branch,
+      # for review. Any change beyond the tag and the commit of the app source (a runtime bump, new
+      # finish-args, a module) is named in the summary, so it is looked at before the pull request
+      # is merged. While build-aux/flathub/first-submission is committed, the Flathub repository
+      # does not exist yet (1.0.0 is a new submission, docs/internal/release.md "The submission of
+      # 1.0.0"): only this diff is skipped, with a notice, and the payload is still written, linted
+      # and built. Without the marker an unreachable repository fails the check. A file and not an
+      # input, because the publish run that release-on-merge starts carries no input.
       - name: Diff against the Flathub branch
         env:
           TAG: ${{ inputs.tag }}
           BRANCH_DIR: _flatpak/flathub-branch
+          MARKER: build-aux/flathub/first-submission
         run: |
           set -euo pipefail
+          if [ -f "$MARKER" ]; then
+            echo "::notice::$MARKER is committed: $FLATHUB_REPO does not exist before the first submission, so the diff is skipped; the payload is written, linted and built as always."
+            echo "First submission ($MARKER): no Flathub branch to diff against." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           url="https://github.com/$FLATHUB_REPO.git"
-          branch=beta
-          if [[ "$TAG" != v0.* ]]; then
-            branch=master
-          fi
-          if ! git ls-remote --exit-code --heads "$url" "refs/heads/$branch" >/dev/null; then
-            echo "::notice::$FLATHUB_REPO has no $branch branch yet: the diff is against master."
-            branch=master
-          fi
+          branch=master
           git clone --quiet --depth 1 --branch "$branch" "$url" "$BRANCH_DIR"
           # git diff --no-index exits 1 when the files differ, which is expected; above 1 is an error.
           review_diff() {
@@ -146,7 +148,7 @@ jobs:
             [ "$status" -le 1 ]
           }
           # The files the pull request's one commit leaves: the payload, flathub.json and the README
-          # (scripts/flathub-release.sh); the first one removes the legacy tree.
+          # (scripts/flathub-release.sh).
           echo "The files of $FLATHUB_REPO $branch (<) against the payload's (>):"
           diff_status=0
           diff <(git -C "$BRANCH_DIR" ls-files | LC_ALL=C sort) \

@@ -1,0 +1,12 @@
+This file marks the first submission of com.leinardi.Cautes to Flathub.
+
+1.0.0 goes to Flathub as a new application, through a pull request on flathub/flathub, so the
+repository flathub/com.leinardi.Cautes does not exist until Flathub merges that submission
+(docs/internal/release.md, "The submission of 1.0.0"). While this file is committed:
+
+- .github/workflows/flathub-check.yaml skips only its diff against the Flathub branch, with a
+  notice; the payload is still written, linted and built on both architectures;
+- scripts/flathub-release.sh pr refuses to run, since there is no repository to push to.
+
+Delete it on main in the first change after flathub/com.leinardi.Cautes exists, so that the next
+release is diffed against it and its pull request is opened there.

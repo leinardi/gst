@@ -21,7 +21,8 @@
 //! with FLATHUB=none, nowhere on Flathub: neither the Flathub script nor git is ever run then.
 //!
 //! Adapted from GX52's `meta/tests/release_driver.rs` at 3ff21b7 (same author and licence), with
-//! the trunk rust-rewrite and the GitHub-only mode.
+//! the GitHub-only mode. The script runs with its own default trunk, main, and its default Flathub
+//! branch, master.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -29,7 +30,6 @@ use std::os::unix::fs::PermissionsExt;
 use meta::scratch::{Run, Scratch};
 
 const SCRIPT: &str = "scripts/release.sh";
-const TRUNK: &str = "rust-rewrite";
 
 /// GitHub, as far as release.sh asks it. State in `GH_STATE`: `release` (the release exists, holding
 /// its `isDraft`: `true` or `false`), `pr-open` (`number head url`), `pr-merged` (`merge url`), the
@@ -64,7 +64,7 @@ dispatched() { # ref version id: a release.yaml run, and on the trunk the bump p
 	local ref="$1" version="$2" result count id
 	result="$(knob dispatch-result success)"
 	id="$(add_run release.yaml "" "$ref" workflow_dispatch "$result" "$3")"
-	if [[ "$result" == success && "$ref" == rust-rewrite ]]; then
+	if [[ "$result" == success && "$ref" == main ]]; then
 		count=$(($(knob dispatches 0) + 1))
 		echo "$count" >"$state/dispatches"
 		[[ "$version" != - ]] || version="$(knob derived 1.1.0)"
@@ -115,7 +115,7 @@ if [[ "$1" == api ]]; then
 		echo "workflow run release.yaml $ref $version" >>"$state/log"
 		if [[ -f "$state/dispatch-late" ]]; then
 			rm "$state/dispatch-late"
-			add_run release.yaml "" rust-rewrite workflow_dispatch success >/dev/null
+			add_run release.yaml "" main workflow_dispatch success >/dev/null
 			id="$(next_id)"
 			echo "$id $ref $version" >"$state/pending"
 			echo "$id"
@@ -192,7 +192,7 @@ case "$group" in
 	echo "$w|$c|$b|$e|completed|$result|$created|$url" >"$state/runs/$positional"
 	if [[ "$w" == release-publish.yaml && "$result" == success ]]; then echo false >"$state/release"; fi
 	;;
-"pr diff") echo "+version = \"0.99.1\"" ;;
+"pr diff") echo "+version = \"1.0.1\"" ;;
 "pr review") echo "pr review $positional" >>"$state/log" ;;
 "pr merge")
 	[[ "$args" == *" --admin "* && "$args" == *" --match-head-commit head"* ]] || { echo "pr merge without --admin --match-head-commit" >&2; exit 1; }
@@ -203,7 +203,7 @@ case "$group" in
 	mv "$state/pr-open-branch" "$state/pr-merged-branch"
 	mv "$state/pr-open-author" "$state/pr-merged-author"
 	result="$(knob publish-result success)"
-	add_run release-publish.yaml merge1 rust-rewrite push "$result" >/dev/null
+	add_run release-publish.yaml merge1 main push "$result" >/dev/null
 	if [[ "$result" == success ]]; then
 		echo false >"$state/release"
 	elif [[ -f "$state/publish-leaves-draft" ]]; then
@@ -297,7 +297,6 @@ impl Setup {
                 ("FLATHUB_RELEASE", flathub.as_str()),
                 ("FLATHUB", flathub_mode),
                 ("GH_STATE", state.as_str()),
-                ("TRUNK", TRUNK),
                 ("POLL_SECONDS", "0"),
                 ("ASSUME_YES", if yes { "1" } else { "0" }),
                 ("PATH", path.as_str()),
@@ -338,27 +337,27 @@ impl Setup {
 #[test]
 fn a_release_runs_from_the_dispatch_to_the_flathub_pull_request() {
     let setup = Setup::new();
-    let output = setup.succeeds(&["0.99.1"]);
+    let output = setup.succeeds(&["1.0.1"]);
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 0.99.1",
+            "workflow run release.yaml main 1.0.1",
             "pr review 28",
             "pr merge 28",
-            "flathub pr 0.99.1 beta",
+            "flathub pr 1.0.1 master",
         ]
     );
-    assert!(output.contains("The release v0.99.1 exists"), "{output}");
+    assert!(output.contains("The release v1.0.1 exists"), "{output}");
     assert!(
-        output.contains("make flathub-merge FLATHUB_BASE=beta"),
+        output.contains("make flathub-merge FLATHUB_BASE=master"),
         "{output}"
     );
 
     // Done is done: running it again only refreshes the Flathub pull request.
-    setup.succeeds(&["0.99.1"]);
+    setup.succeeds(&["1.0.1"]);
     assert_eq!(
         setup.log().last().map(String::as_str),
-        Some("flathub pr 0.99.1 beta")
+        Some("flathub pr 1.0.1 master")
     );
     assert_eq!(
         setup.log().len(),
@@ -370,19 +369,16 @@ fn a_release_runs_from_the_dispatch_to_the_flathub_pull_request() {
 #[test]
 fn a_declined_merge_is_resumed_without_a_second_dispatch() {
     let setup = Setup::new();
-    setup.stops(&["0.99.1"], false, "not merged: run make release again");
-    assert_eq!(
-        setup.log(),
-        ["workflow run release.yaml rust-rewrite 0.99.1"]
-    );
-    setup.succeeds(&["0.99.1"]);
+    setup.stops(&["1.0.1"], false, "not merged: run make release again");
+    assert_eq!(setup.log(), ["workflow run release.yaml main 1.0.1"]);
+    setup.succeeds(&["1.0.1"]);
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 0.99.1",
+            "workflow run release.yaml main 1.0.1",
             "pr review 28",
             "pr merge 28",
-            "flathub pr 0.99.1 beta",
+            "flathub pr 1.0.1 master",
         ]
     );
 }
@@ -393,22 +389,22 @@ fn a_failed_publish_is_re_run_once_and_resumed_after_the_fix() {
     setup.knob("publish-result", "failure");
     setup.knob("rerun-result", "failure");
     setup.stops(
-        &["0.99.1"],
+        &["1.0.1"],
         true,
         "release-publish.yaml failed again after a re-run",
     );
     // The cause is fixed: the next re-run passes. The resumed run neither dispatches nor merges.
     setup.knob("rerun-result", "success");
-    setup.succeeds(&["0.99.1"]);
+    setup.succeeds(&["1.0.1"]);
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 0.99.1",
+            "workflow run release.yaml main 1.0.1",
             "pr review 28",
             "pr merge 28",
             "run rerun 3",
             "run rerun 3",
-            "flathub pr 0.99.1 beta",
+            "flathub pr 1.0.1 master",
         ]
     );
 }
@@ -420,23 +416,23 @@ fn a_draft_left_by_a_failed_publish_is_finished_not_skipped() {
     setup.knob("publish-leaves-draft", "");
     setup.knob("rerun-result", "failure");
     setup.stops(
-        &["0.99.1"],
+        &["1.0.1"],
         true,
         "release-publish.yaml failed again after a re-run",
     );
     // A draft exists now; it is not the release, so the resumed run re-runs the publish before
     // anything reaches Flathub.
     setup.knob("rerun-result", "success");
-    setup.succeeds(&["0.99.1"]);
+    setup.succeeds(&["1.0.1"]);
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 0.99.1",
+            "workflow run release.yaml main 1.0.1",
             "pr review 28",
             "pr merge 28",
             "run rerun 3",
             "run rerun 3",
-            "flathub pr 0.99.1 beta",
+            "flathub pr 1.0.1 master",
         ]
     );
 }
@@ -444,22 +440,19 @@ fn a_draft_left_by_a_failed_publish_is_finished_not_skipped() {
 #[test]
 fn a_bump_behind_the_fixed_trunk_is_refreshed() {
     let setup = Setup::new();
-    setup.stops(&["0.99.1"], false, "not merged: run make release again");
+    setup.stops(&["1.0.1"], false, "not merged: run make release again");
     // Fixed on the trunk, which moved on: the bump pull request is refreshed.
     setup.knob("behind", "1");
-    let output = setup.succeeds(&["0.99.1"]);
-    assert!(
-        output.contains("is 1 commit(s) behind rust-rewrite"),
-        "{output}"
-    );
+    let output = setup.succeeds(&["1.0.1"]);
+    assert!(output.contains("is 1 commit(s) behind main"), "{output}");
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 0.99.1",
-            "workflow run release.yaml rust-rewrite 0.99.1",
+            "workflow run release.yaml main 1.0.1",
+            "workflow run release.yaml main 1.0.1",
             "pr review 28",
             "pr merge 28",
-            "flathub pr 0.99.1 beta",
+            "flathub pr 1.0.1 master",
         ]
     );
 }
@@ -468,9 +461,9 @@ fn a_bump_behind_the_fixed_trunk_is_refreshed() {
 fn a_failed_release_workflow_is_dispatched_again() {
     let setup = Setup::new();
     setup.knob("dispatch-result", "failure");
-    setup.stops(&["0.99.1"], false, "the release workflow failed");
+    setup.stops(&["1.0.1"], false, "the release workflow failed");
     setup.knob("dispatch-result", "success");
-    setup.succeeds(&["0.99.1"]);
+    setup.succeeds(&["1.0.1"]);
     assert_eq!(
         setup
             .log()
@@ -484,19 +477,27 @@ fn a_failed_release_workflow_is_dispatched_again() {
 #[test]
 fn flathub_branches_follow_the_version() {
     let setup = Setup::new();
+    // master is Flathub's stable: a 0.x release never goes there, by default or by name.
     setup.stops(
-        &["0.99.1", "master"],
+        &["0.99.1"],
         true,
-        "a 0.x release: it goes to beta only",
+        "v0.99.1 is a 0.x release: it never goes to master, Flathub's stable",
     );
-    setup.stops(&["0.99.1", "stable"], true, "beta or master (got 'stable')");
+    setup.stops(&["0.99.1", "master"], true, "a 0.x release");
+    setup.stops(&["1.0.1", "stable"], true, "beta or master (got 'stable')");
     setup.stops(&["0.99"], true, "must be X.Y.Z");
     // Any blank separates the branches, so a tab does not hide master from the 0.x check.
     setup.stops(&["0.99.1", "beta\tmaster"], true, "a 0.x release");
     setup.stops(&["0.99.1", "beta\nmaster"], true, "a 0.x release");
     assert!(setup.log().is_empty(), "a refused run called GitHub");
 
-    // From 1.0.0 on, straight to stable, or to both (here with the release already published).
+    // A 0.x release may still go to beta alone (here with the release already published).
+    let beta = Setup::new();
+    beta.knob("release", "false");
+    beta.succeeds(&["0.99.1", "beta"]);
+    assert_eq!(beta.log(), ["flathub pr 0.99.1 beta"]);
+
+    // From 1.0.0 on, to stable, or to both.
     let both = Setup::new();
     both.knob("release", "false");
     both.succeeds(&["1.0.0", "beta master"]);
@@ -513,7 +514,7 @@ fn an_empty_version_is_the_one_the_release_workflow_derives() {
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite -",
+            "workflow run release.yaml main -",
             "pr review 28",
             "pr merge 28",
             "flathub pr 1.1.0 beta",
@@ -534,7 +535,7 @@ fn an_empty_version_is_the_one_the_release_workflow_derives() {
     bare.succeeds(&[]);
     assert_eq!(
         bare.log().first().map(String::as_str),
-        Some("workflow run release.yaml rust-rewrite -")
+        Some("workflow run release.yaml main -")
     );
 }
 
@@ -546,10 +547,10 @@ fn an_empty_version_resumes_the_open_bump_pull_request() {
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite -",
+            "workflow run release.yaml main -",
             "pr review 28",
             "pr merge 28",
-            "flathub pr 1.1.0 beta",
+            "flathub pr 1.1.0 master",
         ]
     );
 }
@@ -570,12 +571,12 @@ fn an_empty_version_resumes_a_merged_bump_whose_release_is_missing() {
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite -",
+            "workflow run release.yaml main -",
             "pr review 28",
             "pr merge 28",
             "run rerun 3",
             "run rerun 3",
-            "flathub pr 1.1.0 beta",
+            "flathub pr 1.1.0 master",
         ]
     );
 }
@@ -591,11 +592,11 @@ fn a_derived_release_is_refreshed_with_its_version() {
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite -",
-            "workflow run release.yaml rust-rewrite 1.1.0",
+            "workflow run release.yaml main -",
+            "workflow run release.yaml main 1.1.0",
             "pr review 28",
             "pr merge 28",
-            "flathub pr 1.1.0 beta",
+            "flathub pr 1.1.0 master",
         ]
     );
 }
@@ -605,7 +606,7 @@ fn a_derived_0_x_release_does_not_reach_master() {
     let setup = Setup::new();
     setup.knob("derived", "0.99.2");
     setup.stops(&["", "master"], true, "v0.99.2 is a 0.x release");
-    assert_eq!(setup.log(), ["workflow run release.yaml rust-rewrite -"]);
+    assert_eq!(setup.log(), ["workflow run release.yaml main -"]);
 }
 
 #[test]
@@ -622,10 +623,10 @@ fn a_bump_pull_request_a_person_opened_is_never_resumed() {
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite -",
+            "workflow run release.yaml main -",
             "pr review 28",
             "pr merge 28",
-            "flathub pr 1.1.0 beta",
+            "flathub pr 1.1.0 master",
         ]
     );
 }
@@ -639,10 +640,10 @@ fn another_run_does_not_stand_in_for_the_dispatch() {
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 1.1.0",
+            "workflow run release.yaml main 1.1.0",
             "pr review 28",
             "pr merge 28",
-            "flathub pr 1.1.0 beta",
+            "flathub pr 1.1.0 master",
         ]
     );
 }
@@ -665,22 +666,22 @@ fn the_bump_ci_is_shown_not_waited_for() {
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 1.1.0",
+            "workflow run release.yaml main 1.1.0",
             "pr review 28",
             "pr merge 28",
-            "flathub pr 1.1.0 beta",
+            "flathub pr 1.1.0 master",
         ]
     );
 }
 #[test]
 fn github_only_stops_at_the_published_release() {
     let setup = Setup::new();
-    let run = setup.run_with(&["0.99.0"], true, "none");
+    let run = setup.run_with(&["1.0.0"], true, "none");
     assert!(run.success, "{}", run.text);
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 0.99.0",
+            "workflow run release.yaml main 1.0.0",
             "pr review 28",
             "pr merge 28",
         ],
@@ -688,13 +689,13 @@ fn github_only_stops_at_the_published_release() {
     );
     assert!(
         run.text
-            .contains("make flathub-pr VERSION=0.99.0 FLATHUB_BASE=<beta or master>"),
+            .contains("make flathub-pr VERSION=1.0.0 FLATHUB_BASE=<beta or master>"),
         "{}",
         run.text
     );
 
     // Run again once published, it does nothing at all.
-    let again = setup.run_with(&["0.99.0"], true, "none");
+    let again = setup.run_with(&["1.0.0"], true, "none");
     assert!(again.success, "{}", again.text);
     assert_eq!(
         setup.log().len(),
@@ -708,20 +709,38 @@ fn github_only_resumes_a_failed_publish_without_reaching_flathub() {
     let setup = Setup::new();
     setup.knob("publish-result", "failure");
     setup.knob("rerun-result", "failure");
-    let run = setup.run_with(&["0.99.0"], true, "none");
+    let run = setup.run_with(&["1.0.0"], true, "none");
     assert!(!run.success, "{}", run.text);
     setup.knob("rerun-result", "success");
-    let resumed = setup.run_with(&["0.99.0"], true, "none");
+    let resumed = setup.run_with(&["1.0.0"], true, "none");
     assert!(resumed.success, "{}", resumed.text);
     assert_eq!(
         setup.log(),
         [
-            "workflow run release.yaml rust-rewrite 0.99.0",
+            "workflow run release.yaml main 1.0.0",
             "pr review 28",
             "pr merge 28",
             "run rerun 3",
             "run rerun 3",
         ]
+    );
+}
+
+#[test]
+fn the_first_submission_is_refused_before_github_unless_github_only() {
+    let setup = Setup::new();
+    setup.cautes.write(
+        "build-aux/flathub/first-submission",
+        "the first submission\n",
+    );
+    setup.stops(&["1.0.0"], true, "run with FLATHUB=none");
+    assert!(setup.log().is_empty(), "a refused run called GitHub");
+    let run = setup.run_with(&["1.0.0"], true, "none");
+    assert!(run.success, "FLATHUB=none was refused:\n{}", run.text);
+    assert!(
+        !setup.log().iter().any(|line| line.starts_with("flathub")),
+        "GitHub only reached Flathub: {:?}",
+        setup.log()
     );
 }
 

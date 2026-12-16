@@ -118,7 +118,9 @@ test(
         'GSETTINGS_SCHEMA_DIR': meson.project_build_root() / 'data',
         'GSETTINGS_BACKEND': 'memory',
     },
-    timeout: 600,
+    # Building the test binaries counts towards it: from 450 to more than 600 seconds on GitHub's
+    # runners, the tests themselves under a minute.
+    timeout: 1800,
     is_parallel: false,
 )
 

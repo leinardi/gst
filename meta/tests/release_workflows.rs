@@ -16,18 +16,22 @@
 //! The release workflows hold together (docs/internal/release.md): the bump and the merge agree on the
 //! version command and the allowed files, which are the four files of the version and the paths
 //! that start the publish run; every reusable workflow of gh-reusable-workflows is pinned to one
-//! commit and given the trunk, rust-rewrite, which is not the default branch; the publish jobs run
-//! in their order, each only after the one before; the dry run gates and checks the bumped tree;
-//! the gate runs the engine self-test and proves it passed; the Flathub check builds its payload
-//! from a clean directory on both architectures; the release attaches the two bundles and the
-//! payload; no release workflow reaches a secret or an environment, as the Flathub pull request is
-//! opened on the Flathub side; and the dispatch inputs are those of master's stubs, which a
-//! meta-test on the trunk cannot read (docs/internal/release.md lists them). Every rule has a
-//! negative control.
+//! commit and given no base branch, so it works on the default branch, main, the trunk; the publish
+//! jobs run in their order, each only after the one before; the dry run gates and checks the bumped
+//! tree; the gate runs the engine self-test and proves it passed; the Flathub check builds its
+//! payload from a clean directory on both architectures, and its diff against Flathub's master is
+//! skipped only while build-aux/flathub/first-submission is committed (its script is run here,
+//! against a stub git); the release attaches the two bundles and the payload; no release workflow
+//! reaches a secret or an environment, as the Flathub pull request is opened on the Flathub side;
+//! the stable check installs what Flathub publishes on stable; and the dispatch inputs are the ones
+//! the maintainer's commands and docs/internal/release.md use. Every rule has a negative control.
 //!
 //! Adapted from GX52's `meta/tests/release_workflows.rs` at 3ff21b7 (same author and licence).
 
 use std::collections::BTreeSet;
+use std::fs;
+use std::os::unix::fs::PermissionsExt;
+use std::process::Command;
 use std::sync::LazyLock;
 
 use meta::repo;
@@ -38,7 +42,8 @@ const RELEASE: &str = ".github/workflows/release.yaml";
 const PUBLISH: &str = ".github/workflows/release-publish.yaml";
 const GATE: &str = ".github/workflows/release-gate.yaml";
 const FLATHUB: &str = ".github/workflows/flathub-check.yaml";
-const TRUNK: &str = "rust-rewrite";
+const STABLE_CHECK: &str = ".github/workflows/stable-check.yaml";
+const TRUNK: &str = "main";
 const VERSION_FILES: [&str; 4] = [
     "Cargo.toml",
     "Cargo.lock",
@@ -52,13 +57,14 @@ static PINNED: LazyLock<Regex> = LazyLock::new(|| {
         .unwrap_or_else(|error| panic!("invalid pattern: {error}"))
 });
 
-/// The four workflows, parsed.
+/// The four release workflows and the stable check, parsed.
 #[derive(Clone)]
 struct Workflows {
     release: Value,
     publish: Value,
     gate: Value,
     flathub: Value,
+    stable: Value,
 }
 
 fn parse(name: &str, content: &str) -> Value {
@@ -71,6 +77,7 @@ fn workflows() -> Workflows {
         publish: parse(PUBLISH, &repo::read(PUBLISH)),
         gate: parse(GATE, &repo::read(GATE)),
         flathub: parse(FLATHUB, &repo::read(FLATHUB)),
+        stable: parse(STABLE_CHECK, &repo::read(STABLE_CHECK)),
     }
 }
 
@@ -164,9 +171,10 @@ fn version_problems(workflows: &Workflows) -> Vec<String> {
     problems
 }
 
-/// Every reusable workflow of gh-reusable-workflows is pinned to one commit and names the trunk as
-/// its `base_branch`: they use the default branch when none is given, and Cautes's default branch is
-/// master, the legacy application, until M8. Every action is pinned to a full SHA.
+/// Every reusable workflow of gh-reusable-workflows is pinned to one commit and given no
+/// `base_branch`: they use the default branch when none is given, which is main, the trunk, and a
+/// `base_branch` left over would bump, gate or tag another branch. Every action is pinned to a full
+/// SHA.
 fn pin_problems(workflows: &Workflows) -> Vec<String> {
     let mut problems = Vec::new();
     let mut commits = BTreeSet::new();
@@ -180,9 +188,9 @@ fn pin_problems(workflows: &Workflows) -> Vec<String> {
             let called = text(&job["uses"]);
             if let Some(rest) = called.strip_prefix(REUSABLE) {
                 commits.insert(rest.split('@').nth(1).unwrap_or_default().to_owned());
-                if text(&job["with"]["base_branch"]) != TRUNK {
+                if !job["with"]["base_branch"].is_null() {
                     problems.push(format!(
-                        "{file} {name}: base_branch is {:?}, not the trunk, {TRUNK}",
+                        "{file} {name}: base_branch is {:?}: the default branch, {TRUNK}, is the trunk",
                         job["with"]["base_branch"]
                     ));
                 }
@@ -363,7 +371,7 @@ fn asset_problems(publish: &Value, flathub: &Value) -> Vec<String> {
 /// No release workflow reaches a secret or an environment, and the Flathub check writes nothing
 /// outside its run: the Flathub pull request is opened with the maintainer's own login
 /// (docs/internal/release.md, "The Flathub pull requests"). The check is a called workflow only, so
-/// master needs no stub of it.
+/// nothing dispatches it on its own.
 fn token_problems(workflows: &Workflows) -> Vec<String> {
     let mut problems = Vec::new();
     for (file, workflow) in [
@@ -418,9 +426,8 @@ fn token_problems(workflows: &Workflows) -> Vec<String> {
     problems
 }
 
-/// One dispatch input as master's stub declares it: name, type, required, default (`~` for
-/// none), options.
-type StubInput = (
+/// One dispatch input: name, type, required, default (`~` for none), options.
+type DispatchInput = (
     &'static str,
     &'static str,
     bool,
@@ -430,13 +437,11 @@ type StubInput = (
 
 /// ci.yaml, which version-bump-pr dispatches on the bump branch.
 const CI: &str = ".github/workflows/ci.yaml";
-const BETA_CHECK: &str = ".github/workflows/beta-check.yaml";
 
-/// The dispatch inputs of each workflow master carries a stub of. GitHub dispatches a workflow only
-/// when the default branch has a file of that name, and runs the file of the ref it is given:
-/// release.yaml for a release or a dry run, ci.yaml for the bump pull request's CI, beta-check.yaml
-/// for the install from Flathub's beta.
-const STUB_INPUTS: &[(&str, &[StubInput])] = &[
+/// The dispatch inputs of each workflow dispatched with inputs: release.yaml for a release or a dry
+/// run (`make release`, `make release-dry-run`), ci.yaml for the bump pull request's CI
+/// (version-bump-pr), stable-check.yaml for the install of what Flathub publishes on stable.
+const DISPATCH_INPUTS: &[(&str, &[DispatchInput])] = &[
     (
         RELEASE,
         &[
@@ -445,7 +450,7 @@ const STUB_INPUTS: &[(&str, &[StubInput])] = &[
         ],
     ),
     (CI, &[("radix-sweep", "boolean", false, "false", &[])]),
-    (BETA_CHECK, &[("version", "string", true, "~", &[])]),
+    (STABLE_CHECK, &[("version", "string", true, "~", &[])]),
 ];
 
 fn scalar(value: &Value) -> String {
@@ -461,13 +466,12 @@ fn scalar(value: &Value) -> String {
 fn input_problems(workflows: &Workflows) -> Vec<String> {
     let mut problems = Vec::new();
     let ci = parse(CI, &repo::read(CI));
-    let beta_check = parse(BETA_CHECK, &repo::read(BETA_CHECK));
-    for (file, want) in STUB_INPUTS {
+    for (file, want) in DISPATCH_INPUTS {
         let workflow = match *file {
             RELEASE => &workflows.release,
             CI => &ci,
-            BETA_CHECK => &beta_check,
-            other => panic!("master carries no stub of {other}"),
+            STABLE_CHECK => &workflows.stable,
+            other => panic!("no dispatch inputs are checked for {other}"),
         };
         let inputs = &workflow["on"]["workflow_dispatch"]["inputs"];
         let names: Vec<&str> = inputs
@@ -479,7 +483,7 @@ fn input_problems(workflows: &Workflows) -> Vec<String> {
         let want_names: Vec<&str> = want.iter().map(|(name, ..)| *name).collect();
         if names != want_names {
             problems.push(format!(
-                "{file}: the dispatch inputs are {names:?}, the stub's {want_names:?}"
+                "{file}: the dispatch inputs are {names:?}, not {want_names:?}"
             ));
         }
         for (name, kind, required, default, options) in *want {
@@ -495,7 +499,7 @@ fn input_problems(workflows: &Workflows) -> Vec<String> {
                 || scalar(&input["default"]) != *default
                 || have_options != options.to_vec()
             {
-                problems.push(format!("{file}: the input {name} is not the stub's"));
+                problems.push(format!("{file}: the input {name} is not as documented"));
             }
         }
     }
@@ -518,9 +522,7 @@ fn runs(job: &Value) -> String {
 fn guard_problems(workflows: &Workflows) -> Vec<String> {
     let mut problems = Vec::new();
     let policy = runs(job(&workflows.release, "policy"));
-    if !policy
-        .contains("[ \"$DRY_RUN\" != \"true\" ] && [ \"$REF\" != \"refs/heads/rust-rewrite\" ]")
-    {
+    if !policy.contains("[ \"$DRY_RUN\" != \"true\" ] && [ \"$REF\" != \"refs/heads/main\" ]") {
         problems.push("release.yaml's policy job lets a real run off the trunk".to_owned());
     }
     let build = job(&workflows.gate, "build");
@@ -566,9 +568,9 @@ fn guard_problems(workflows: &Workflows) -> Vec<String> {
             .into_iter()
             .flatten()
             .any(|step| {
-                text(&step["if"]) == "github.ref != 'refs/heads/rust-rewrite'"
+                text(&step["if"]) == "github.ref != 'refs/heads/main'"
                     && text(&step["env"]["TRUNK_URL"])
-                        == "https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/"
+                        == "https://raw.githubusercontent.com/leinardi/cautes/main/"
             })
     {
         problems
@@ -651,6 +653,8 @@ fn all_problems(workflows: &Workflows) -> Vec<String> {
         token_problems(workflows),
         input_problems(workflows),
         guard_problems(workflows),
+        stable_problems(&workflows.stable),
+        diff_step_problems(&workflows.flathub),
     ]
     .concat()
 }
@@ -671,6 +675,7 @@ fn set(workflows: &mut Workflows, path: &[&str], value: Value) {
         "publish" => &mut workflows.publish,
         "gate" => &mut workflows.gate,
         "flathub" => &mut workflows.flathub,
+        "stable" => &mut workflows.stable,
         other => panic!("no workflow {other}"),
     };
     for key in keys {
@@ -702,14 +707,24 @@ fn value_breaks() -> Vec<Break> {
             Value::Sequence(vec!["Cargo.toml".into()]),
         ),
         (
-            "the bump on the default branch",
+            "the bump on the old trunk",
             vec!["release", "jobs", "bump", "with", "base_branch"],
-            Value::Null,
+            "rust-rewrite".into(),
+        ),
+        (
+            "the decision on another branch",
+            vec!["publish", "jobs", "decide", "with", "base_branch"],
+            "rust-rewrite".into(),
         ),
         (
             "the tag on another branch",
             vec!["publish", "jobs", "publish", "with", "base_branch"],
-            "main".into(),
+            "master".into(),
+        ),
+        (
+            "the publish run on the old trunk",
+            vec!["publish", "on", "push", "branches"],
+            parse("branches", "[rust-rewrite]"),
         ),
         (
             "another reusable commit",
@@ -1000,6 +1015,335 @@ fn gate_build_with(key: &str, value: &Value) -> Value {
     steps
 }
 
+/// The steps of `job` in `workflow`, each passed through `change`.
+fn steps_with(workflow: &Value, job_name: &str, change: &dyn Fn(&mut Value)) -> Value {
+    let mut steps = job(workflow, job_name)["steps"].clone();
+    for step in steps.as_sequence_mut().into_iter().flatten() {
+        change(step);
+    }
+    steps
+}
+
+/// `run` with `from` replaced by `to`; panics when `from` is not there, so a break whose anchor
+/// went away is noticed instead of breaking nothing.
+fn replaced(run: &str, from: &str, to: &str) -> String {
+    assert!(
+        run.contains(from),
+        "the break's anchor {from:?} is not in:\n{run}"
+    );
+    run.replace(from, to)
+}
+
+/// Breaks of the trunk: the guards and the screenshot mirror on the old trunk.
+fn trunk_breaks() -> Vec<Break> {
+    let workflows = workflows();
+    vec![
+        (
+            "a real release from the old trunk",
+            vec!["release", "jobs", "policy", "steps"],
+            steps_with(&workflows.release, "policy", &|step| {
+                if let Some(run) = step["run"].as_str()
+                    && run.contains("refs/heads/")
+                {
+                    step["run"] =
+                        replaced(run, "refs/heads/main", "refs/heads/rust-rewrite").into();
+                }
+            }),
+        ),
+        (
+            "the screenshots mirrored on the trunk",
+            vec!["gate", "jobs", "build", "steps"],
+            steps_with(&workflows.gate, "build", &|step| {
+                if text(&step["name"]).starts_with("Point the screenshots") {
+                    step["if"] = "github.ref != 'refs/heads/rust-rewrite'".into();
+                }
+            }),
+        ),
+        (
+            "the screenshots looked for on the old trunk",
+            vec!["gate", "jobs", "build", "steps"],
+            steps_with(&workflows.gate, "build", &|step| {
+                if text(&step["name"]).starts_with("Point the screenshots") {
+                    step["env"]["TRUNK_URL"] =
+                        "https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/".into();
+                }
+            }),
+        ),
+    ]
+}
+
+/// The stable check installs what Flathub publishes on stable, at the version it is given.
+fn stable_problems(stable: &Value) -> Vec<String> {
+    let installs = jobs(stable).iter().any(|(_, job)| {
+        job["steps"]
+            .as_sequence()
+            .into_iter()
+            .flatten()
+            .any(|step| {
+                text(&step["run"]) == r#"scripts/smoke-test.sh --stable "$VERSION""#
+                    && text(&step["env"]["VERSION"]) == "${{ inputs.version }}"
+            })
+    });
+    if installs {
+        Vec::new()
+    } else {
+        vec![
+            "stable-check.yaml does not run scripts/smoke-test.sh --stable with the version given"
+                .to_owned(),
+        ]
+    }
+}
+
+/// Breaks of the stable check: the old beta install, or a version that may be left out.
+fn stable_breaks() -> Vec<Break> {
+    let workflows = workflows();
+    vec![
+        (
+            "the beta installed instead of stable",
+            vec!["stable", "jobs", "install", "steps"],
+            steps_with(&workflows.stable, "install", &|step| {
+                if let Some(run) = step["run"].as_str() {
+                    step["run"] = replaced(run, "--stable", "--beta").into();
+                }
+            }),
+        ),
+        (
+            "an optional version",
+            vec![
+                "stable",
+                "on",
+                "workflow_dispatch",
+                "inputs",
+                "version",
+                "required",
+            ],
+            false.into(),
+        ),
+    ]
+}
+
+/// The name of flathub-check's diff step.
+const DIFF_STEP: &str = "Diff against the Flathub branch";
+/// The marker the diff step and scripts/flathub-release.sh look for, relative to the checkout.
+const FIRST_SUBMISSION: &str = "build-aux/flathub/first-submission";
+
+/// Stands in for git on PATH: logs its arguments; a clone fails as on a repository that does not
+/// exist.
+const STUB_GIT: &str = r#"#!/usr/bin/env bash
+echo "git $*" >>"${STUB_LOG:?}"
+if [[ "$1" == clone ]]; then
+	echo "fatal: repository '${*: -2:1}' not found" >&2
+	exit 128
+fi
+"#;
+
+/// What a run of the diff step did.
+struct DiffRun {
+    success: bool,
+    /// The stub git's calls, one `git ARGS` line each.
+    git: Vec<String>,
+    summary: String,
+    output: String,
+}
+
+/// Runs the diff step's script with bash as the runner would, in a temporary checkout that has the
+/// first-submission marker or not, for `tag`: the workflow's and the step's env (the tag input
+/// replaced by `tag`), a step summary file and the stub git first on PATH. None when the step is
+/// missing.
+fn run_diff_step(flathub: &Value, tag: &str, marker: bool) -> Option<DiffRun> {
+    let step = job(flathub, "prepare")["steps"]
+        .as_sequence()
+        .into_iter()
+        .flatten()
+        .find(|step| text(&step["name"]) == DIFF_STEP)?;
+    let dir = tempfile::tempdir().unwrap_or_else(|error| panic!("temporary dir: {error}"));
+    let path = |relative: &str| dir.path().join(relative);
+    let work = path("work");
+    fs::create_dir_all(path("bin")).unwrap_or_else(|error| panic!("bin: {error}"));
+    fs::create_dir_all(&work).unwrap_or_else(|error| panic!("work: {error}"));
+    if marker {
+        let file = work.join(FIRST_SUBMISSION);
+        if let Some(parent) = file.parent() {
+            fs::create_dir_all(parent).unwrap_or_else(|error| panic!("{error}"));
+        }
+        fs::write(&file, repo::read(FIRST_SUBMISSION))
+            .unwrap_or_else(|error| panic!("{}: {error}", file.display()));
+    }
+    let git = path("bin/git");
+    fs::write(&git, STUB_GIT).unwrap_or_else(|error| panic!("write the stub git: {error}"));
+    fs::set_permissions(&git, fs::Permissions::from_mode(0o755))
+        .unwrap_or_else(|error| panic!("make the stub git executable: {error}"));
+    let script = path("step.sh");
+    fs::write(&script, text(&step["run"])).unwrap_or_else(|error| panic!("step.sh: {error}"));
+
+    let mut command = Command::new("bash");
+    command
+        .args(["--noprofile", "--norc", "-e"])
+        .arg(&script)
+        .current_dir(&work);
+    for env in [&flathub["env"], &step["env"]] {
+        for (key, value) in env.as_mapping().into_iter().flatten() {
+            let (Some(key), Some(value)) = (key.as_str(), value.as_str()) else {
+                continue;
+            };
+            command.env(key, value.replace("${{ inputs.tag }}", tag));
+        }
+    }
+    let log = path("git.log");
+    let summary = path("summary.md");
+    command
+        .env("STUB_LOG", &log)
+        .env("GITHUB_STEP_SUMMARY", &summary)
+        .env(
+            "PATH",
+            format!(
+                "{}:{}",
+                path("bin").display(),
+                std::env::var("PATH").unwrap_or_default()
+            ),
+        );
+    let output = command
+        .output()
+        .unwrap_or_else(|error| panic!("bash: {error}"));
+    Some(DiffRun {
+        success: output.status.success(),
+        git: fs::read_to_string(&log)
+            .unwrap_or_default()
+            .lines()
+            .map(str::to_owned)
+            .collect(),
+        summary: fs::read_to_string(&summary).unwrap_or_default(),
+        output: format!(
+            "{}{}",
+            String::from_utf8_lossy(&output.stdout),
+            String::from_utf8_lossy(&output.stderr)
+        ),
+    })
+}
+
+/// While build-aux/flathub/first-submission is committed, the diff step skips the diff without a
+/// look at Flathub, for 1.0.0 and for a 1.0.1 made while Flathub reviews the submission, and says
+/// so in the summary. Without it the step clones Flathub's master, and a repository it cannot
+/// reach fails it.
+fn diff_step_problems(flathub: &Value) -> Vec<String> {
+    let mut problems = Vec::new();
+    for tag in ["v1.0.0", "v1.0.1"] {
+        let Some(run) = run_diff_step(flathub, tag, true) else {
+            return vec![format!("flathub-check.yaml has no step {DIFF_STEP:?}")];
+        };
+        if !run.success || !run.git.is_empty() {
+            problems.push(format!(
+                "the diff step, {tag} with the first-submission marker: exit {}, git {:?}, want \
+                 exit 0 and no git:\n{}",
+                if run.success { "0" } else { "non-zero" },
+                run.git,
+                run.output
+            ));
+        }
+        if !run.summary.contains("First submission") {
+            problems.push(format!(
+                "the diff step, {tag} with the first-submission marker: the summary does not say \
+                 the diff was skipped:\n{}",
+                run.summary
+            ));
+        }
+    }
+    let Some(run) = run_diff_step(flathub, "v1.1.0", false) else {
+        return problems;
+    };
+    if run.success {
+        problems.push(format!(
+            "the diff step, v1.1.0 without the marker: an unreachable Flathub repository passed:\n{}",
+            run.output
+        ));
+    }
+    let clones_master = run.git.iter().any(|call| {
+        call.starts_with("git clone ")
+            && call.contains("--branch master ")
+            && call.contains("https://github.com/flathub/com.leinardi.Cautes.git")
+    });
+    if !clones_master {
+        problems.push(format!(
+            "the diff step, v1.1.0 without the marker: it does not clone Flathub's master: {:?}",
+            run.git
+        ));
+    }
+    problems
+}
+
+/// Breaks of the diff step: the marker ignored or looked for elsewhere, the diff skipped always, an
+/// unreachable repository let through, another branch diffed.
+fn diff_breaks() -> Vec<Break> {
+    let flathub = workflows().flathub;
+    let diff_step = |change: &dyn Fn(&mut Value)| {
+        steps_with(&flathub, "prepare", &|step| {
+            if text(&step["name"]) == DIFF_STEP {
+                change(step);
+            }
+        })
+    };
+    let run_replaced = |from: &'static str, to: &'static str| {
+        diff_step(&move |step: &mut Value| {
+            let run = replaced(text(&step["run"]), from, to);
+            step["run"] = run.into();
+        })
+    };
+    let path = vec!["flathub", "jobs", "prepare", "steps"];
+    vec![
+        (
+            "the diff not skipped for the first submission",
+            path.clone(),
+            run_replaced(r#"if [ -f "$MARKER" ]; then"#, "if false; then"),
+        ),
+        (
+            "the diff always skipped",
+            path.clone(),
+            run_replaced(r#"if [ -f "$MARKER" ]; then"#, "if true; then"),
+        ),
+        (
+            "the marker looked for elsewhere",
+            path.clone(),
+            diff_step(&|step| {
+                step["env"]["MARKER"] = "build-aux/flathub/first-pr".into();
+            }),
+        ),
+        (
+            "an unreachable repository let through",
+            path.clone(),
+            run_replaced(
+                r#"git clone --quiet --depth 1 --branch "$branch" "$url" "$BRANCH_DIR""#,
+                r#"git clone --quiet --depth 1 --branch "$branch" "$url" "$BRANCH_DIR" || exit 0"#,
+            ),
+        ),
+        (
+            "the diff against beta",
+            path.clone(),
+            run_replaced("branch=master", "branch=beta"),
+        ),
+        (
+            "no diff step",
+            path,
+            Value::Sequence(
+                job(&flathub, "prepare")["steps"]
+                    .as_sequence()
+                    .into_iter()
+                    .flatten()
+                    .filter(|step| text(&step["name"]) != DIFF_STEP)
+                    .cloned()
+                    .collect(),
+            ),
+        ),
+    ]
+}
+
+/// The diff step, run against a stub git: with the marker it exits 0 without a look at Flathub
+/// (v1.0.0, and a review-driven v1.0.1); without it an unreachable repository fails it (v1.1.0).
+#[test]
+fn the_flathub_diff_is_skipped_only_for_the_first_submission() {
+    let problems = diff_step_problems(&workflows().flathub);
+    assert!(problems.is_empty(), "{}", problems.join("\n"));
+}
+
 /// Each mutation breaks one rule, and the checks see it.
 #[test]
 fn the_checks_catch_each_break() {
@@ -1009,6 +1353,9 @@ fn the_checks_catch_each_break() {
         .chain(flathub_breaks())
         .chain(token_breaks())
         .chain(guard_breaks())
+        .chain(trunk_breaks())
+        .chain(stable_breaks())
+        .chain(diff_breaks())
     {
         let mut broken = good.clone();
         set(&mut broken, &path, value);
@@ -1030,7 +1377,7 @@ fn the_screenshots_follow_the_trunk_url() {
         })
         .collect();
     assert!(!images.is_empty(), "the metainfo lists no screenshots");
-    let trunk = "https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/data/screenshots/";
+    let trunk = "https://raw.githubusercontent.com/leinardi/cautes/main/data/screenshots/";
     for image in images {
         assert!(image.starts_with(trunk), "{image} is not under {trunk}");
     }
