@@ -34,7 +34,7 @@ pub(crate) fn test_engines() -> String {
     gettextrs::gettext("Test Engines")
 }
 
-/// "Mlucas 21.0.2, development snapshot 9a4faa9, by Ernst W. Mayer, with changes by the Cautes
+/// "Mlucas 21.0.2, development snapshot e89657d, by Ernst W. Mayer, with changes by the Cautes
 /// project".
 pub(crate) fn mlucas(versions: &EngineVersions) -> String {
     gettext_f(
@@ -46,7 +46,7 @@ pub(crate) fn mlucas(versions: &EngineVersions) -> String {
     )
 }
 
-/// "OpenDCDiag, snapshot bb5eb89, by Intel Corporation and contributors".
+/// "OpenDCDiag, snapshot 2fb0a49, by Intel Corporation and contributors".
 pub(crate) fn opendcdiag(versions: &EngineVersions) -> String {
     gettext_f(
         "OpenDCDiag, snapshot {snapshot}, by Intel Corporation and contributors",

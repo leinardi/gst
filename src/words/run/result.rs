@@ -422,7 +422,7 @@ mod tests {
                 Kind::CoreByCore,
                 Some(&versions)
             ),
-            "2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches)."
+            "2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches)."
         );
         assert_eq!(
             step_value("1 hour", &[], Kind::ProcessorDiagnostic, None),

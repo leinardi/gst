@@ -137,7 +137,7 @@ Machine
   System: Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   Graphics: AMD graphics (amdgpu)
   Drives: Samsung SSD 990 PRO 4TB, CT2000MX500SSD1, Samsung SSD 840, SanDisk SDSSDH32
-  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0";
+  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0";
 
 /// The text of machine B.
 const HYBRID_LAPTOP: &str = r"Processor
@@ -224,7 +224,7 @@ Machine
   System: Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   Graphics: Intel graphics (i915)
   Drives: Samsung SSD 990 PRO 2TB
-  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0";
+  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0";
 
 /// The text of machine C.
 const OLDER_LAPTOP: &str = r"Processor
@@ -303,7 +303,7 @@ Machine
   System: Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic
   Graphics: Intel graphics (i915)
   Drives: Micron 1100 SATA
-  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0";
+  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0";
 
 /// The text of machine D.
 const WORKSTATION: &str = r"Processor
@@ -442,7 +442,7 @@ Machine
   Board: Supermicro H12DSU-iN
   Firmware: American Megatrends International, LLC. · 2.8 · 2025-01-16
   System: Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0";
+  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0";
 
 /// The text of machine E.
 const VIRTUAL: &str = r"Processor
@@ -482,7 +482,7 @@ Machine
   Board: Not described by the firmware
   Firmware: SeaBIOS · 1.16.3-debian-1.16.3-2 · 2014-04-01
   System: Ubuntu 24.04.3 LTS, kernel 6.17.0-demo
-  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0";
+  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0";
 
 /// The view of a demo machine.
 fn view_with(machine: Machine, settings: &SensorSettings, serials: Serials) -> HardwareView {
@@ -721,8 +721,8 @@ fn the_rows_follow_the_documented_examples() {
     assert_eq!(
         value(&desktop.machine, "Versions").text,
         concat!(
-            "Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · ",
-            "OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0"
+            "Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · ",
+            "OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0"
         )
     );
     let hybrid = view_of(Machine::HybridLaptop);
@@ -975,7 +975,7 @@ fn the_versions_row_marks_an_engine_that_is_not_installed() {
     });
     assert_eq!(
         value(&view.machine, "Versions").text,
-        "Cautes 1.0.0 · Mlucas: not installed · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine: not installed"
+        "Cautes 1.0.0 · Mlucas: not installed · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine: not installed"
     );
 }
 

@@ -1229,11 +1229,11 @@ The longer description, shown on the setup page:
 
 The engine line on the setup page is "Run by {engine}." with these names (Main 921-923):
 
-- All Cores, Core by Core, Cooling: "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with
+- All Cores, Core by Core, Cooling: "Run by Mlucas 21.0.2 (development snapshot e89657d, with
   Cautes’s patches)."
-- Processor Diagnostic: "Run by OpenDCDiag (snapshot bb5eb89)."
+- Processor Diagnostic: "Run by OpenDCDiag (snapshot 2fb0a49)."
 - Memory: "Run by Cautes memory engine 1.0.0."
-- Processor and Memory: "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches)
+- Processor and Memory: "Run by Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches)
   and Cautes memory engine 1.0.0."
 
 A test is unavailable in two cases (Main 926-930); in the prototype both apply to machine E only:
@@ -2496,13 +2496,13 @@ pattern tests for Memory. A step that was skipped has its row like any other, it
 "Skipped: not available on this machine." in place of "Run by {engine}.", since it never ran
 (settled in M4b). The temperature stop is the one the run had in force, read from the run as rule
 4 asks (settled in M4b: the prototype read the current preferences). The engine is "OpenDCDiag
-(snapshot bb5eb89)" for Processor Diagnostic, "Cautes memory engine 1.0.0" for Memory, "Mlucas
-21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) and Cautes memory engine 1.0.0" for
-Processor and Memory, and "Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches)" for
+(snapshot 2fb0a49)" for Processor Diagnostic, "Cautes memory engine 1.0.0" for Memory, "Mlucas
+21.0.2 (development snapshot e89657d, with Cautes’s patches) and Cautes memory engine 1.0.0" for
+Processor and Memory, and "Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches)" for
 the others. Examples: the row "Memory" with "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests.
 Run by Cautes memory engine 1.0.0."; in a sequence the row "2 · Core by Core" with "2 rounds, 3 min
 per core, all sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2
-(development snapshot 9a4faa9, with Cautes’s patches)." (RunView 209-218; Main 1628-1629, 1673-1680,
+(development snapshot e89657d, with Cautes’s patches)." (RunView 209-218; Main 1628-1629, 1673-1680,
 1669-1672, 921-923)
 
 **Hardware and Versions.** A group with the description "A snapshot taken when the run started." and
@@ -2511,7 +2511,7 @@ BL16G36C16U4B.M16FE1)", or "4.0 GiB · no module information"), "Board and firmw
 name, or the product's name where the firmware describes no board, then the firmware: "ASUSTeK
 COMPUTER INC. ROG CROSSHAIR VII HERO · American Megatrends Inc. · 4603 · 2021-09-14"), "System"
 ("Arch Linux, kernel 6.17.8-arch1-1") and "Versions" ("Cautes 1.0.0 · Mlucas 21.0.2 (development
-snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine
+snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine
 1.0.0"). (Main 1630, 1664-1668) Settled in M4b: several packages read "2 × {name}"; an Arm
 processor, which `/proc/cpuinfo` names by numbers, "Implementer 0x41, part 0xd0c"; modules of
 different kinds are counted by kind and joined by " · ", a module the firmware gives no maker and
@@ -3466,8 +3466,8 @@ An AdwPreferencesGroup titled "Machine" with these property rows:
   architecture.md, "Decided during implementation").
 - "Drives": the names joined with ", ", "Micron 7450 PRO 1.92TB, Micron 7450 PRO 1.92TB".
 - "Versions": "Cautes {version} · {Mlucas version} · {OpenDCDiag version} · {memory engine
-  version}"; in the prototype "Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with
-  Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0". An engine that is
+  version}"; in the prototype "Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with
+  Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0". An engine that is
   not installed reads "{engine}: not installed" instead, "Mlucas: not installed" or "Cautes memory
   engine: not installed"; OpenDCDiag only on x86-64, where it is built (settled after M6a).
 
@@ -3637,7 +3637,7 @@ Machine
   System: Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   Graphics: AMD graphics (amdgpu)
   Drives: Samsung SSD 990 PRO 4TB, CT2000MX500SSD1, Samsung SSD 840, SanDisk SDSSDH32
-  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0
+  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0
 ```
 
 With serial numbers on, a module's row reads "Serial number: E1A4C3F2".
@@ -3893,8 +3893,8 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   only the processor’s own protection".
 - "Hardware and Versions", description "A snapshot taken when the run started.": rows "Processor",
   "Memory", "Board and firmware", "System" ("<distribution>, kernel <version>") and "Versions"
-  ("Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag
-  (snapshot bb5eb89) · Cautes memory engine 1.0.0").
+  ("Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag
+  (snapshot 2fb0a49) · Cautes memory engine 1.0.0").
 - The "Temperature stop" row, the limit line and bar, the power source and the engines' versions
   read what applied during the run, from its record (rule 4).
 - A record that does not hold the whole run says so in a warning-coloured line under the verdict's
@@ -4179,7 +4179,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 4603, 2021-09-14
   Arch Linux, kernel 6.17.8-arch1-1
-  Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine 1.0.0
+  Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0
 
 Sensors during the run (min / avg / max)
   Tctl                    51.9 °C / 72.0 °C / 73.8 °C
@@ -4392,9 +4392,9 @@ An AdwAboutDialog, opened with "About Cautes" (Main 478, 2488-2493):
   as copyable text"; "Tests keep running in the background, with a tray icon where the desktop has
   one".
 - Developers: "Roberto Leinardi", linked to "https://github.com/leinardi".
-- Acknowledgement section "Test Engines": "Mlucas 21.0.2, development snapshot 9a4faa9, by Ernst W.
+- Acknowledgement section "Test Engines": "Mlucas 21.0.2, development snapshot e89657d, by Ernst W.
   Mayer, with changes by the Cautes project", linked to "https://github.com/primesearch/Mlucas";
-  "OpenDCDiag, snapshot bb5eb89, by Intel Corporation and contributors", linked to
+  "OpenDCDiag, snapshot 2fb0a49, by Intel Corporation and contributors", linked to
   "https://github.com/opendcdiag/opendcdiag".
 - Copyright: "© 2018–2026 Roberto Leinardi". Licence: GPL-3.0-or-later.
 - Legal sections: "Mlucas, with changes by the Cautes project", "© Ernst W. Mayer", licence

@@ -13,7 +13,7 @@ Machine
     Controller1-ChannelA-DIMM0 serial B05E1A1F
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  29.0 °C / 29.0 °C / 29.0 °C
@@ -37,7 +37,7 @@ Machine
   2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  29.0 °C / 29.0 °C / 29.0 °C
@@ -63,7 +63,7 @@ Machine
     Controller1-ChannelA-DIMM0 serial B05E1A1F
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  29.2 °C / 67.4 °C / 74.8 °C
@@ -87,7 +87,7 @@ Machine
   2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  29.2 °C / 67.4 °C / 74.8 °C
@@ -114,7 +114,7 @@ Machine
     Controller1-ChannelA-DIMM0 serial B05E1A1F
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  30.4 °C / 79.8 °C / 85.0 °C
@@ -139,7 +139,7 @@ Machine
   2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  30.4 °C / 79.8 °C / 85.0 °C

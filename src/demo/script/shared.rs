@@ -131,7 +131,7 @@ const FAILED_ON_A: &[&str] = &[
     "    DIMM_B2 serial E1A4C411",
     "  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03",
     "  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic",
-    "  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}",
+    "  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}",
     "",
     "Sensors during the run (min / avg / max)",
     "  Tctl                 70.6 °C / 93.9 °C / 95.0 °C",

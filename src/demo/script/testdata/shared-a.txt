@@ -15,7 +15,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.4 °C / 70.4 °C / 70.4 °C
@@ -40,7 +40,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.4 °C / 70.4 °C / 70.4 °C
@@ -73,7 +73,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.5 °C / 80.3 °C / 80.7 °C
@@ -102,7 +102,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.5 °C / 80.3 °C / 80.7 °C
@@ -131,7 +131,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.4 °C / 84.3 °C / 87.5 °C
@@ -156,7 +156,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.4 °C / 84.3 °C / 87.5 °C
@@ -188,7 +188,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.5 °C / 90.9 °C / 94.9 °C
@@ -216,7 +216,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.5 °C / 90.9 °C / 94.9 °C
@@ -248,7 +248,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.6 °C / 86.9 °C / 95.0 °C
@@ -276,7 +276,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.6 °C / 86.9 °C / 95.0 °C
@@ -306,7 +306,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.6 °C / 90.6 °C / 95.0 °C
@@ -332,7 +332,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.6 °C / 90.6 °C / 95.0 °C

@@ -19,7 +19,7 @@ Machine
     P2-DIMMG1 serial D05E1AD9
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.0 °C / 52.0 °C / 52.0 °C
@@ -42,7 +42,7 @@ Machine
   8 × 32 GiB DDR4-3200 (Samsung M393A4K40DB3-CWE)
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.0 °C / 52.0 °C / 52.0 °C
@@ -73,7 +73,7 @@ Machine
     P2-DIMMG1 serial D05E1AD9
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.1 °C / 73.1 °C / 76.5 °C
@@ -96,7 +96,7 @@ Machine
   8 × 32 GiB DDR4-3200 (Samsung M393A4K40DB3-CWE)
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.1 °C / 73.1 °C / 76.5 °C
@@ -128,7 +128,7 @@ Machine
     P2-DIMMG1 serial D05E1AD9
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.4 °C / 79.4 °C / 87.0 °C
@@ -152,7 +152,7 @@ Machine
   8 × 32 GiB DDR4-3200 (Samsung M393A4K40DB3-CWE)
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.4 °C / 79.4 °C / 87.0 °C

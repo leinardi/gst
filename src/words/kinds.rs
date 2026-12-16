@@ -91,9 +91,9 @@ pub(crate) fn description(kind: Kind) -> String {
 pub(crate) struct EngineVersions {
     /// Mlucas's release: "21.0.2".
     pub(crate) mlucas: String,
-    /// The Mlucas commit built: "9a4faa9".
+    /// The Mlucas commit built: "e89657d".
     pub(crate) mlucas_snapshot: String,
-    /// The OpenDCDiag commit built: "bb5eb89".
+    /// The OpenDCDiag commit built: "2fb0a49".
     pub(crate) opendcdiag_snapshot: String,
     /// The memory worker's version: "1.0.0".
     pub(crate) memory: String,
@@ -102,9 +102,9 @@ pub(crate) struct EngineVersions {
 /// The Mlucas release the pinned development snapshot follows.
 const MLUCAS_VERSION: &str = "21.0.2";
 /// The Mlucas commit `build-aux/modules/mlucas.json` builds.
-const MLUCAS_COMMIT: &str = "9a4faa9f8b7ece08cf1f1858d16aa9f51a444e7a";
+const MLUCAS_COMMIT: &str = "e89657d68159c745c388d6f66ebb3b63f6ba449b";
 /// The OpenDCDiag commit `build-aux/modules/opendcdiag.json` builds.
-const OPENDCDIAG_COMMIT: &str = "bb5eb891a95c370bf669bf59d56873c9cb958ee9";
+const OPENDCDIAG_COMMIT: &str = "2fb0a499cd29e642394fdb41dec42029314c69d8";
 
 /// The versions of the engines this build of Cautes brings; the memory engine is Cautes's own, of
 /// `version`.
@@ -149,7 +149,7 @@ pub(crate) fn recorded_versions(
     }
 }
 
-/// The engine line of the setup page: "Run by OpenDCDiag (snapshot bb5eb89)." (ui.md 1044 to 1051).
+/// The engine line of the setup page: "Run by OpenDCDiag (snapshot 2fb0a49)." (ui.md 1044 to 1051).
 pub(crate) fn engine_line(kind: Kind, versions: &EngineVersions) -> String {
     let engine = match kind {
         Kind::AllCores | Kind::CoreByCore | Kind::Cooling => mlucas_name(versions),
@@ -173,7 +173,7 @@ pub(crate) fn engine_line(kind: Kind, versions: &EngineVersions) -> String {
     )
 }
 
-/// Mlucas by its version: "Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches)".
+/// Mlucas by its version: "Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches)".
 pub(crate) fn mlucas_name(versions: &EngineVersions) -> String {
     gettext_f(
         // Translators: an engine and its version; "Cautes’s patches" are the changes Cautes makes.
@@ -185,7 +185,7 @@ pub(crate) fn mlucas_name(versions: &EngineVersions) -> String {
     )
 }
 
-/// OpenDCDiag by its version: "OpenDCDiag (snapshot bb5eb89)".
+/// OpenDCDiag by its version: "OpenDCDiag (snapshot 2fb0a49)".
 pub(crate) fn opendcdiag_name(versions: &EngineVersions) -> String {
     gettext_f(
         "OpenDCDiag (snapshot {snapshot})",
@@ -306,14 +306,14 @@ mod tests {
                 "{commit}"
             );
         }
-        assert_eq!(built_versions("1.0.0").mlucas_snapshot, "9a4faa9");
+        assert_eq!(built_versions("1.0.0").mlucas_snapshot, "e89657d");
     }
 
     fn versions() -> EngineVersions {
         EngineVersions {
             mlucas: "21.0.2".to_owned(),
-            mlucas_snapshot: "9a4faa9".to_owned(),
-            opendcdiag_snapshot: "bb5eb89".to_owned(),
+            mlucas_snapshot: "e89657d".to_owned(),
+            opendcdiag_snapshot: "2fb0a49".to_owned(),
             memory: "1.0.0".to_owned(),
         }
     }
@@ -372,14 +372,14 @@ mod tests {
     #[test]
     fn engine_lines() {
         // ui.md 1044 to 1051.
-        let mlucas = "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches).";
+        let mlucas = "Run by Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches).";
         let expected = [
             mlucas,
             mlucas,
-            "Run by OpenDCDiag (snapshot bb5eb89).",
+            "Run by OpenDCDiag (snapshot 2fb0a49).",
             "Run by Cautes memory engine 1.0.0.",
             mlucas,
-            "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) and Cautes memory engine 1.0.0.",
+            "Run by Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) and Cautes memory engine 1.0.0.",
         ];
         for (kind, want) in Kind::ALL.into_iter().zip(expected) {
             assert_eq!(engine_line(kind, &versions()), want, "{kind:?}");

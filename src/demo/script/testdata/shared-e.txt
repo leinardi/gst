@@ -11,7 +11,7 @@ Machine
   4.0 GiB · no module information
   QEMU Standard PC (Q35 + ICH9, 2009), firmware SeaBIOS, 1.16.3-debian-1.16.3-2, 2014-04-01
   Ubuntu 24.04.3 LTS, kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 ===== All Cores (off)
 Cautes 1.0.0 · All Cores: INTERRUPTED
@@ -26,7 +26,7 @@ Machine
   4.0 GiB · no module information
   QEMU Standard PC (Q35 + ICH9, 2009), firmware SeaBIOS, 1.16.3-debian-1.16.3-2, 2014-04-01
   Ubuntu 24.04.3 LTS, kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 ===== Memory (on)
 Cautes 1.0.0 · Memory: PASSED
@@ -41,7 +41,7 @@ Machine
   4.0 GiB · no module information
   QEMU Standard PC (Q35 + ICH9, 2009), firmware SeaBIOS, 1.16.3-debian-1.16.3-2, 2014-04-01
   Ubuntu 24.04.3 LTS, kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 ===== Memory (off)
 Cautes 1.0.0 · Memory: PASSED
@@ -56,7 +56,7 @@ Machine
   4.0 GiB · no module information
   QEMU Standard PC (Q35 + ICH9, 2009), firmware SeaBIOS, 1.16.3-debian-1.16.3-2, 2014-04-01
   Ubuntu 24.04.3 LTS, kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 ===== Quick Check (on)
 Cautes 1.0.0 · Quick Check: PASSED
@@ -72,7 +72,7 @@ Machine
   4.0 GiB · no module information
   QEMU Standard PC (Q35 + ICH9, 2009), firmware SeaBIOS, 1.16.3-debian-1.16.3-2, 2014-04-01
   Ubuntu 24.04.3 LTS, kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 ===== Quick Check (off)
 Cautes 1.0.0 · Quick Check: PASSED
@@ -88,4 +88,4 @@ Machine
   4.0 GiB · no module information
   QEMU Standard PC (Q35 + ICH9, 2009), firmware SeaBIOS, 1.16.3-debian-1.16.3-2, 2014-04-01
   Ubuntu 24.04.3 LTS, kernel 6.17.0-demo
-  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
