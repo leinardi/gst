@@ -17,8 +17,10 @@ GX52's pipeline in M5 of the [roadmap](roadmap.md). The short version, the comma
   each Flathub branch the release goes to ([Versions and channels](#versions-and-channels)), from
   the branch `gst/vX.Y.Z-<branch>`, whose tree is the payload, `flathub.json` and the README.
   `make release` opens it; the maintainer merges it with `make flathub-merge` once Flathub's bot
-  built it, and Flathub then builds and publishes. The first release, `0.99.0`, goes to Flathub
-  another way ([The first beta](#the-first-beta)).
+  built it, and Flathub then builds and publishes. The first release, `1.0.0`, goes to Flathub
+  another way, as a new application under the new name ([The submission of
+  1.0.0](#the-submission-of-100)); until M8 moves them, the pipeline and this document name the old
+  ID.
 
 ## One version source
 
@@ -242,7 +244,62 @@ to create it: after that first push Flathub protects it.
 pull requests of its own. It has no `only-arches`, so Flathub builds both `x86_64` and
 `aarch64`.
 
+## The submission of 1.0.0
+
+The application is renamed Cautes at `1.0.0`, with the new ID `com.leinardi.Cautes`
+([architecture.md, "Names"](../architecture.md#names)). Flathub takes a new ID only as a new app,
+so the first published release of the rewrite is `1.0.0`, submitted as one, and the old ID is
+then rebased onto it. Flathub agreed to this in
+[flathub/flathub#11461](https://github.com/flathub/flathub/issues/11461) (closed 2026-12-02), on
+condition that the submission asks only for the rewrite's permissions. The
+[first beta](#the-first-beta) below is retired and never run. M8 moves the scripts, the
+workflows and the meta-tests that name `flathub/com.leinardi.gst` to the new path. The steps are
+the maintainer's, following Flathub's
+[submission](https://docs.flathub.org/docs/for-app-authors/submission) and
+[renaming](https://docs.flathub.org/docs/for-app-authors/maintenance) guides:
+
+1. The rename is merged, and `make release VERSION=1.0.0 FLATHUB=none` makes the GitHub release
+   with its `flathub-payload.tar`. Nothing goes to Flathub yet.
+2. Fork [flathub/flathub](https://github.com/flathub/flathub) with "Copy the master branch only"
+   unchecked, clone the fork with `--branch=new-pr` and make a branch from `new-pr`. Add the
+   payload's manifest `com.leinardi.Cautes.json` (sources at the `v1.0.0` tag), its
+   `flathub.json` and the files it names, and check them with `flathub-build --install`,
+   `flatpak run com.leinardi.Cautes` and `make flatpak-lint-manifest`.
+3. Open the pull request against the base branch `new-pr` (not `master`), titled `Add
+   com.leinardi.Cautes`, with the justification of every permission
+   (`build-aux/flathub/permissions.md`), the reference to flathub/flathub#11461 and a mention of
+   its two reviewers.
+4. Once the review's comments are answered, the comment `bot, build` starts a test build for both
+   architectures. The gate of `1.0.0` is run on it (roadmap.md, "Gate for 1.0.0"). A change asked
+   by the review is a new release, `1.0.1`; a tag is never moved.
+5. After approval Flathub merges the submission into a new repository,
+   `flathub/com.leinardi.Cautes`, and invites the maintainer, who needs two-factor authentication
+   and has a week to accept. The official build is published within a few hours.
+6. Verification: `leinardi.com` verifies `com.leinardi.gst` and GX52 by DNS (Flathub's API says
+   `"method":"dns"`). In Flathub's developer portal, the new application's "Verification" gives
+   its token, which goes into one more TXT record at `_flathub.leinardi.com`, beside the existing
+   ones.
+7. The end-of-life rebase: a pull request on `flathub/com.leinardi.gst`'s `master` that adds
+   only this `flathub.json`, so the old manifest still builds, merged once Flathub's bot built it:
+
+   ```json
+   {
+     "end-of-life": "The application has been renamed to com.leinardi.Cautes.",
+     "end-of-life-rebase": "com.leinardi.Cautes"
+   }
+   ```
+
+   At their next update, users of `com.leinardi.gst` are asked to move to `com.leinardi.Cautes`.
+   Flatpak moves their data directory with them, the download counts are merged, and the old
+   listing leaves the website.
+
+From then on a release is `make release` into `flathub/com.leinardi.Cautes`, and a beta, when
+one is wanted, is that repository's own `beta` branch.
+
 ## The first beta
+
+Retired on 2026-12-16 and never run: the rename made the first release a new submission ([The
+submission of 1.0.0](#the-submission-of-100)). M8 removes this path. As it was built in M5:
 
 `flathub/com.leinardi.gst` has no `beta` branch yet, and only Flathub's bot builds what reaches
 it, so the first one is made from a test build that passed. `0.99.0` goes this way, each step the

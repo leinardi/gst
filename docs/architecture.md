@@ -72,15 +72,39 @@ pinned commits ([spike 5](internal/research/spikes/07-engine-modules.md)).
 
 ## Names
 
-The application ID is `com.leinardi.gst` and does not change; development builds append `.Devel`.
-The name shown to users may still change, so it appears in few places: the desktop file, the
-metainfo, the About dialog and the translatable strings that contain it.
+**The application is renamed Cautes at `1.0.0`** (decided 2026-12-16). In Roman Mithraism Cautes
+is the torchbearer with the raised, burning torch; in Latin *cautes* is a rocky crag, and the
+adverb *caute* means "carefully": fire, solidity and care, for an application that loads a machine
+and judges it carefully. The old name had two faults: "Gtk" in "GtkStressTesting", and `gst`, which
+reads as GStreamer (and is the binary of GNU Smalltalk). The rename is total, the application ID
+included. Flathub agreed to it in
+[flathub/flathub#11461](https://github.com/flathub/flathub/issues/11461), on condition that the
+rewrite is submitted under the new ID with only its own permissions, and the old ID is rebased onto
+it (docs/internal/release.md, "The submission of 1.0.0").
 
-- Binary `gst`, gettext domain `gst`, configuration directory `gst` (`gst-devel` for development
-  builds), as in 0.7.
+Until M8 makes the change, the code carries the old names: ID `com.leinardi.gst`, binary `gst`,
+gettext domain `gst`, data directory `gst` (`gst-devel` for development builds), as in 0.7. From
+M8 on:
+
+| What | Before | From `1.0.0` |
+| --- | --- | --- |
+| Name shown to users | GST (GtkStressTesting) | Cautes |
+| Application ID, GSettings schema, D-Bus name, desktop file, icons | `com.leinardi.gst` | `com.leinardi.Cautes` |
+| Development builds | `com.leinardi.gst.Devel` | `com.leinardi.Cautes.Devel` |
+| Resource path | `/com/leinardi/gst/` | `/com/leinardi/Cautes/` |
+| Binary and command | `gst` | `cautes` |
+| Gettext domain | `gst` | `cautes` |
+| Data and configuration directories | `gst`, `gst-devel` | `cautes`, `cautes-devel` |
+| Repository | `leinardi/gst` | `leinardi/cautes` |
+
+The metainfo of `com.leinardi.Cautes` lists `com.leinardi.gst` under `provides` and `replaces`.
+When Flathub rebases the old ID onto the new one, Flatpak moves the user's data directory with it,
+so the old directory of 0.7 arrives in the new one: the application ignores what it does not know.
+The data of the development builds is not moved; nothing else of the rewrite was ever published.
+
 - **GObject type names do not start with `Gst`.** That prefix belongs to GStreamer, which GTK can
   load for media. The types use the prefix `Stress`: `StressApplication`, `StressWindow`,
-  `StressCpuMap`.
+  `StressCpuMap`. The prefix stays after the rename.
 - The engines are named to the user as they are: Mlucas by the version of its snapshot and
   OpenDCDiag by its commit, since it has no version number, in the Hardware view and the About
   dialog. Mlucas is GPL-2.0-or-later (its source files say so, and Debian records it so; the GPL 3

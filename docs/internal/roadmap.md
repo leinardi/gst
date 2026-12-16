@@ -946,6 +946,15 @@ permission review has passed.
 **By hand**: everything on Flathub, with the maintainer's login. The decision about the name of the
 application has to be taken before this milestone, since the name is in the metainfo.
 
+**Result** on 2026-12-16: the pipeline, the metainfo and the scripts are in `rust-rewrite`, and its
+dry run of `0.99.0` passed on 2026-12-09, but `0.99.0` was never published, so "Done when" was
+never met. The beta path is retired: the application is renamed Cautes with a new ID
+(architecture.md, "Names"), and Flathub, which agreed to the rename in
+[flathub/flathub#11461](https://github.com/flathub/flathub/issues/11461), takes a new ID as a new
+submission. The first published release of the rewrite is therefore `1.0.0`, submitted as
+`com.leinardi.Cautes` in M8 (release.md, "The submission of 1.0.0"); the scripts' first beta
+(`make flathub-beta`) is never run.
+
 ## M6a: Sensors, Hardware and the dialogs
 
 M6 was split on 2026-12-09, as M4 was: M6a brings the sensors, derived power and pinning (with
@@ -1276,7 +1285,15 @@ out by the maintainer for this milestone. The pattern's behaviour on real hardwa
 - `CHANGELOG.md`, the legacy one until then, retired: a release's notes are its GitHub release and
   the metainfo's `<release>` (docs/internal/release.md).
 - The branch renamed to `main` and made the default; `master` deleted.
-- `1.0.0`, and the pull request that replaces the Python manifest on Flathub's `master`.
+- The rename to Cautes (architecture.md, "Names"): every reference, the application ID
+  `com.leinardi.Cautes` included, the repository renamed to `leinardi/cautes`, and its issues
+  turned on, since About and the support report point there. The icons for the new name are made
+  by the maintainer before M8 is planned.
+- The release pipeline moved to the new ID: the first release is a new submission, later ones go
+  to `flathub/com.leinardi.Cautes` (release.md, "The submission of 1.0.0").
+- `1.0.0`, submitted to Flathub as `com.leinardi.Cautes`, with `com.leinardi.gst` in its
+  metainfo's `provides` and `replaces`; once it is published, the end-of-life rebase of
+  `com.leinardi.gst` onto it.
 
 **By hand**: one complete run of the Flatpak on a Raspberry Pi 3. It has 1 GiB of memory and a small
 GPU, so the size of the memory test (the reserve of the spike would leave nothing) and the renderer
@@ -1286,12 +1303,12 @@ are the things to watch.
 
 - Every state of the brief is shown in the demo mode and has been looked at.
 - Every test kind has run for its default duration on the development machine and on one laptop,
-  from the Flathub beta.
+  from the test build of the Flathub submission.
 - An interrupted run (the machine switched off during a test) is found at the next start.
 - The upstream reports in the [index](research/README.md#upstream-reports) have been checked against
   the pinned commits.
 - The licences of both engines are installed with the application and named in the About dialog.
-- No open finding from Flathub's review of the beta.
+- No open finding from Flathub's review of the submission.
 
 ## After `1.0.0`
 

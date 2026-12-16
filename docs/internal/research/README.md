@@ -65,6 +65,15 @@ one directory per spike with its own README. Their raw results are outside the r
   `1.0.0`; the same tooling and release path. The name shown to users may still change, and
   has to be decided before the first beta. Nothing is imported from 0.7, whose database held
   only settings. (2026-12-02)
+- **The name: Cautes, with a new ID.** The application is renamed Cautes at `1.0.0`, the ID
+  included (`com.leinardi.Cautes`), which Flathub accepted in
+  [flathub/flathub#11461](https://github.com/flathub/flathub/issues/11461). There is no beta under
+  the old ID: `1.0.0` is the first published release of the rewrite, submitted as a new
+  application, and `com.leinardi.gst` is rebased onto it. This replaces the ID and the beta of
+  the entry above. The name was checked against Flathub, GitHub, crates.io, PyPI, npm and the
+  package lists of Arch, Debian and Snap, with no clash; no trademark search was made, by the
+  maintainer's choice. The reasons and the full list of names are in [architecture.md,
+  "Names"](../../architecture.md#names). (2026-12-16)
 - **Architectures**: x86-64 and aarch64. The ARM build is tested in CI on a native runner and
   once by hand on a Raspberry Pi 3. OpenDCDiag stays x86-64 only. (2026-12-02)
 - **The licence of Mlucas is GPL-2.0-or-later.** 214 of its source files say "version 2 of

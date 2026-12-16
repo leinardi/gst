@@ -8,7 +8,15 @@ key on GitHub (the Flathub branches are pushed over SSH; `FLATHUB_URL=https://..
 setup-git` works too), plus `jq`, `curl` and GNU `tar`. Run everything from the trunk,
 `rust-rewrite` (`main` from `1.0.0`), up to date.
 
-## The first beta (`0.99.0`, once)
+## `1.0.0`, the first release (once)
+
+The application is renamed Cautes, `com.leinardi.Cautes`, so `1.0.0` goes to Flathub as a new
+application and `com.leinardi.gst` is then rebased onto it: the steps are in
+[docs/internal/release.md, "The submission of
+1.0.0"](docs/internal/release.md#the-submission-of-100). The first beta below is retired and never
+run; M8 moves the commands to the new ID.
+
+## The first beta (`0.99.0`, retired)
 
 `flathub/com.leinardi.gst` has no `beta` branch yet, so the first release stops at GitHub and
 the branch is made from a test build that passed:

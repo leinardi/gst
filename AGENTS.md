@@ -4,7 +4,9 @@
 
 GST is a GNOME desktop application that stress-tests the processor and the memory of a Linux
 machine, watches the machine while the tests run and turns what the test engines report into a
-verdict. It is distributed through Flathub as `com.leinardi.gst`.
+verdict. It is distributed through Flathub as `com.leinardi.gst`. At `1.0.0` it is renamed Cautes,
+with the new ID `com.leinardi.Cautes`; M8 changes every reference ([architecture.md,
+"Names"](docs/architecture.md#names)).
 
 The application is being rewritten from Python + GTK 3 to Rust + gtk4-rs + libadwaita on the
 `rust-rewrite` branch, which becomes the trunk at `1.0.0`. The legacy `0.7.x` Python sources stay

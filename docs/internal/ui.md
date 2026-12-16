@@ -16,6 +16,10 @@ What the review settled is recorded under "Interface" in the [research
 index](research/README.md#interface); how the pieces run is in
 [architecture.md](../architecture.md).
 
+The application is renamed Cautes at `1.0.0` ([architecture.md, "Names"](../architecture.md#names)).
+Until M8 makes the change in the application, this document keeps the name GST in its strings; M8
+replaces it in both.
+
 The parts below were extracted from the prototype's source by one agent per area and checked string
 by string against it by a second; line references such as (Main 1746-1799) point into
 `art/prototype/Main.dc.html` and its sibling files, so any statement can be checked. Where the
