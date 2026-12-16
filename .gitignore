@@ -59,15 +59,3 @@ build/
 *.mo
 # The catalogue the gst-pot target writes into po/; generated from the sources, not kept.
 /po/gst.pot
-
-# --- Legacy Python application (until M8) ---
-*.egg-info/
-*.egg
-*.py[cod]
-__pycache__/
-*.so
-*.glade#
-*.autosave
-/.mypy_cache/
-.dmypy.json
-/venv/

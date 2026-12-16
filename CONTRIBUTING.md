@@ -3,8 +3,8 @@
 Bug reports, test reports from your machines, translations and pull requests are welcome. GST is
 maintained in spare time, so reviews happen on a best-effort basis.
 
-GST is being rewritten in Rust with GTK 4 and libadwaita on the `rust-rewrite` branch. The legacy
-`0.7.x` Python application in `gst/` receives no more changes; contributions go to the rewrite.
+GST is being rewritten in Rust with GTK 4 and libadwaita on the `rust-rewrite` branch, which
+replaces the legacy `0.7.x` Python application at `1.0.0`; contributions go to the rewrite.
 What is being built, and in which order, is in [docs/architecture.md](docs/architecture.md) and
 [docs/internal/roadmap.md](docs/internal/roadmap.md).
 

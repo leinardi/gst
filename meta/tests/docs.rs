@@ -26,8 +26,8 @@ use meta::links::{Checker, slug};
 use meta::{excluded, repo};
 
 /// Every relative link and fragment in the tracked Markdown, except in the files outside the hooks
-/// (the legacy Markdown that M5 and M8 rewrite, the spikes, the prototype). The list comes from
-/// git, which keeps an untracked scratch file out. Links into an excluded file are still checked.
+/// (the spikes, the prototype). The list comes from git, which keeps an untracked scratch file
+/// out. Links into an excluded file are still checked.
 #[test]
 fn relative_links_resolve() {
     let excluded = excluded::pattern();
@@ -50,19 +50,16 @@ fn relative_links_resolve() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
-/// The exclusion reaches only the files outside the hooks: the legacy Markdown and the record trees
-/// are skipped, the documents of the rewrite are not.
+/// The exclusion reaches only the files outside the hooks: the record trees are skipped, the
+/// documents of the rewrite are not.
 #[test]
 fn only_files_outside_the_hooks_are_skipped() {
     let excluded = excluded::pattern();
-    for file in [
-        "README.md",
-        "spikes/ram-engine/README.md",
-        "art/prototype/README.md",
-    ] {
+    for file in ["spikes/ram-engine/README.md", "art/prototype/README.md"] {
         assert!(excluded.is_match(file), "{file} is checked, want skipped");
     }
     for file in [
+        "README.md",
         "AGENTS.md",
         "CONTRIBUTING.md",
         "RELEASING.md",

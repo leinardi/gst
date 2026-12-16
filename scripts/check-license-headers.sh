@@ -26,9 +26,9 @@
 # .rs file of every Cargo package: src, tests, build scripts, the meta member. Exempt: the
 # make-common files the bootstrap fetches (upstream, under make-common's MIT license: the snippets
 # named in the Makefile's MK_COMMON_FILES, and the bootstrap script itself), Rust files under a
-# testdata/ directory, which are fixtures, and the legacy and record trees listed in
-# EXCLUDED_PREFIXES and EXCLUDED_PATHS below. YAML, JSON, TOML, Markdown, Blueprint, Meson and the data
-# files are never governed.
+# testdata/ directory, which are fixtures, and the record trees listed in EXCLUDED_PREFIXES and
+# EXCLUDED_PATHS below. YAML, JSON, TOML, Markdown, Blueprint, Meson and the data files are never
+# governed.
 #
 # Rust files have two more rules:
 #
@@ -95,20 +95,10 @@ EXEMPT_PATHS=(
 #   - the exported interface prototype;
 #   - the legacy Markdown that M5 and M8 rewrite.
 EXCLUDED_PREFIXES=(
-	"gst/"
-	".pycharm/"
-	".gitlab/"
-	"flatpak/"
 	"spikes/"
 	"art/prototype/"
 )
 EXCLUDED_PATHS=(
-	"requirements.txt"
-	"mypy.ini"
-	"pylintrc"
-	"flatpak"
-	"README.md"
-	"CHANGELOG.md"
 )
 
 # The shared make fragments, read from the Makefile so the list cannot drift from what the

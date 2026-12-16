@@ -9,8 +9,8 @@ with the new ID `com.leinardi.Cautes`; M8 changes every reference ([architecture
 "Names"](docs/architecture.md#names)).
 
 The application is being rewritten from Python + GTK 3 to Rust + gtk4-rs + libadwaita on the
-`rust-rewrite` branch, which becomes the trunk at `1.0.0`. The legacy `0.7.x` Python sources stay
-in `gst/`, unbuilt and outside the hooks, until M8 removes them. What to build is in
+`rust-rewrite` branch, which becomes the trunk at `1.0.0`; M8 removed the legacy `0.7.x` Python
+sources, which `master` and the `0.7.x` tags keep. What to build is in
 [`docs/architecture.md`](docs/architecture.md) and the interface specification
 [`docs/internal/ui.md`](docs/internal/ui.md); the order of the work, task by task, is in
 [`docs/internal/roadmap.md`](docs/internal/roadmap.md); why is in the research
@@ -118,10 +118,8 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
   originally <MIT|Apache-2.0>-licensed, Copyright (c) <year> Roberto Leinardi`), complete, and
   never the original licence block. GX52 is the same author and licence: a file taken from it keeps
   its header and any provenance comment it already has.
-- Outside the hooks until they go: the Python tree (`gst/`, `requirements.txt`, `mypy.ini`,
-  `pylintrc`, `.pycharm/`, `.gitlab/`), the `flatpak/` submodule, `spikes/`, `art/prototype/`,
-  the legacy `README.md` and `CHANGELOG.md`, and the retired build files. The list
-  is the `exclude` of `.pre-commit-config.yaml` and, because the licence checker lists files
+- Outside the hooks: `spikes/` (kept as the record) and `art/prototype/`. The list is the
+  `exclude` of `.pre-commit-config.yaml` and, because the licence checker lists files
   itself, `EXCLUDED_PREFIXES` and `EXCLUDED_PATHS` in `scripts/check-license-headers.sh`: change
   both together (the `license_headers` meta-test fails when they differ). The `docs` meta-test
   skips the same files.

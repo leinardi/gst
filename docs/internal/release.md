@@ -195,7 +195,7 @@ The Flathub repository builds from what it holds, not from GST's tree: its manif
 module files and patches by paths relative to itself, and Flathub's builder reads them there. So
 `scripts/flathub-manifest.sh` writes a payload, not only a manifest. The stable manifest's `dir`
 source of the `gst` module becomes a git source naming the tag and the commit the tag points at,
-with `disable-submodules` (the legacy `flatpak/` submodule is no part of the build), and nothing
+with `disable-submodules` (a safeguard: the tree has had no submodule since M8), and nothing
 else in it changes. Then it copies, at the same relative paths, exactly the files the manifest
 refers to and, in turn, the files those refer to: the module files of the engines, their patches,
 `file` sources and `cargo-sources.json`. `scripts/flathub-refs.jq` lists the references of one
@@ -466,5 +466,5 @@ a version number is never reused for different code.
   committed as `fix(deps)` and so trigger a patch release; dev dependencies, actions and
   pre-commit hooks are `chore(deps)`. The GNOME runtime and the `rust-stable` extension have no
   Dependabot ecosystem and are moved by hand.
-- **`CHANGELOG.md`** stays the legacy one until M8: a release's notes are its GitHub release and
-  the metainfo's `<release>`.
+- **No `CHANGELOG.md`:** the legacy one was retired in M8. A release's notes are its GitHub
+  release and the metainfo's `<release>`.
