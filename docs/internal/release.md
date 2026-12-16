@@ -78,8 +78,11 @@ GST does not need the follow-up release GX52 needed after its `1.0.0`:
 ## Brand colours
 
 Flathub shows the icon on a banner of the brand colour, so the colours must stand apart from the
-icon and be colourful, neither near white nor near black. The icon is a red plate (`#be1c0c` to
-`#ff1c0c`) with yellow pins (`#eab305` to `#ffda64`); its complement is blue:
+icon and be colourful, neither near white nor near black. The icon, redrawn for the rename on
+2026-12-16, is a red board (GNOME's Red 3 `#e01b24` on top, Red 4 and 5 `#c01c28` to `#a51d2d` on its
+front) with light grey pins (`#deddda`) around a dark chip that holds an orange flame
+(`#ffa348` to `#e66100`); the red keeps the colour of the old icon, and its complement is still
+blue:
 
 - light: `#99c1f1` (GNOME's Blue 1);
 - dark: `#153f7a`, a deep blue darker than GNOME's Blue 5, whose luminance is too close to the
@@ -89,13 +92,13 @@ The check follows the guidelines' method, the banner preview: the icon was rende
 on each candidate colour and compared by eye. The WCAG contrast ratio against the icon's colours
 backs the choice where hue alone would not:
 
-| Colour | `#be1c0c` | `#ff1c0c` | `#eab305` | `#ffda64` |
+| Colour | `#a51d2d` | `#e01b24` | `#deddda` | `#ffa348` |
 | --- | --- | --- | --- | --- |
-| `#99c1f1` | 3.35 | 2.07 | 1.03 | 1.37 |
-| `#153f7a` | 1.66 | 2.68 | 5.41 | 7.64 |
+| `#99c1f1` | 4.00 | 2.59 | 1.37 | 1.06 |
+| `#153f7a` | 1.39 | 2.15 | 7.64 | 5.23 |
 
-The pins sit inside the plate and never touch the banner; the plate's edge, red with a light rim,
-is what meets it.
+The pins and the flame sit inside the board and never touch the banner; the board's red edge is
+what meets it, and both blues stand apart from it by hue.
 
 ## Screenshots
 
