@@ -29,7 +29,7 @@ pub(crate) fn refusal(refusal: &Refusal) -> String {
             gettextrs::gettext("This run’s record does not tell which cores the machine had.")
         }
         Refusal::OtherMachine => gettextrs::gettext(
-            "This run was recorded on another machine, or GST cannot tell this machine apart.",
+            "This run was recorded on another machine, or Cautes cannot tell this machine apart.",
         ),
         Refusal::OtherProcessor => {
             gettextrs::gettext("This run was recorded on another processor.")
@@ -51,11 +51,11 @@ pub(crate) fn not_saved_yet() -> String {
 /// The note of the setup page of a retest whose record is matched by the numbers of its cores.
 pub(crate) fn matched_by_number() -> String {
     gettextrs::gettext(
-        "Cores are matched by number: this run was recorded before GST could tell machines apart.",
+        "Cores are matched by number: this run was recorded before Cautes could tell machines apart.",
     )
 }
 
-/// `gst run --retest` with another test than Core by Core.
+/// `cautes run --retest` with another test than Core by Core.
 pub(crate) fn only_core_by_core() -> String {
     gettextrs::gettext("--retest retests Core by Core only")
 }

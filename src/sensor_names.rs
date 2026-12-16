@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! How GST names a sensor outside its own row of the Sensors view: an input of the derived power
+//! How Cautes names a sensor outside its own row of the Sensors view: an input of the derived power
 //! (ui.md, "How an input is named") and a pinned sensor of a run, from the sensors of a snapshot,
 //! with the user's names applied when they are drawn (rule 5).
 

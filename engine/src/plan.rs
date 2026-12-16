@@ -100,7 +100,7 @@ pub enum Unavailable {
     #[error("The logical CPUs could not be read.")]
     TopologyUnknown,
     /// None of the chosen CPUs is in the affinity of the process.
-    #[error("None of the chosen logical CPUs is available to GST.")]
+    #[error("None of the chosen logical CPUs is available to Cautes.")]
     NoCpus,
     /// `MemTotal` or `MemAvailable` could not be read.
     #[error("The free memory could not be read.")]

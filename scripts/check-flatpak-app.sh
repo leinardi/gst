@@ -18,11 +18,11 @@
 #
 
 # Checks the /app of a Flatpak build directory (make flatpak-build-stable runs it on the stable
-# build): the application binary, the memory test worker gst-ramtest, the engine guard
-# gst-engine-guard and the engines in libexec for the architecture, and under share/licenses the
+# build): the application binary, the memory test worker cautes-ramtest, the engine guard
+# cautes-engine-guard and the engines in libexec for the architecture, and under share/licenses the
 # licence file of each engine packaged for it (Mlucas on both architectures, OpenDCDiag on x86-64
 # only). flatpak-builder records a module's licence files under share/licenses/<app id>/<module>/.
-# It also checks that share/gst/demo, the recordings of the demo mode, is absent: Meson installs
+# It also checks that share/cautes/demo, the recordings of the demo mode, is absent: Meson installs
 # them for the Devel profile only.
 #
 # Usage: scripts/check-flatpak-app.sh <build directory> <app id> <arch>
@@ -53,8 +53,8 @@ aarch64)
 esac
 
 problems=()
-[[ -x $app/bin/gst ]] || problems+=("bin/gst is missing or not executable")
-for engine in gst-ramtest gst-engine-guard "${engines[@]}"; do
+[[ -x $app/bin/cautes ]] || problems+=("bin/cautes is missing or not executable")
+for engine in cautes-ramtest cautes-engine-guard "${engines[@]}"; do
 	[[ -x $app/libexec/$engine ]] || problems+=("libexec/$engine is missing or not executable")
 done
 for module in "${licensed[@]}"; do
@@ -63,11 +63,11 @@ for module in "${licensed[@]}"; do
 		problems+=("share/licenses/$app_id/$module holds no licence file")
 	fi
 done
-[[ ! -e $app/share/gst/demo ]] || problems+=("share/gst/demo is there: the demo's recordings are for Devel builds only")
+[[ ! -e $app/share/cautes/demo ]] || problems+=("share/cautes/demo is there: the demo's recordings are for Devel builds only")
 
 if [[ ${#problems[@]} -gt 0 ]]; then
 	echo "check-flatpak-app: $app:" >&2
 	printf '  %s\n' "${problems[@]}" >&2
 	exit 1
 fi
-echo "check-flatpak-app: bin/gst, gst-ramtest, gst-engine-guard, ${engines[*]} and the licences of ${licensed[*]} are in place, and the demo's recordings are not"
+echo "check-flatpak-app: bin/cautes, cautes-ramtest, cautes-engine-guard, ${engines[*]} and the licences of ${licensed[*]} are in place, and the demo's recordings are not"

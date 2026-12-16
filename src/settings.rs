@@ -249,7 +249,7 @@ pub(crate) fn set_first_error(
     settings.set_string(WHEN_ERROR_FOUND, value)
 }
 
-/// The safety preferences of the schema's defaults: what a start without the schema, as `gst run`
+/// The safety preferences of the schema's defaults: what a start without the schema, as `cautes run`
 /// outside an installation, resolves (ui.md 1337 to 1353).
 pub(crate) const DEFAULT_PREFERENCES: crate::start::Preferences = crate::start::Preferences {
     stop: TemperatureStop::Machine,
@@ -370,16 +370,16 @@ pub(crate) mod tests {
     use super::*;
 
     /// The schema id the tests compile the real schema under.
-    const SCHEMA_ID: &str = "com.leinardi.gst.Test";
+    const SCHEMA_ID: &str = "com.leinardi.Cautes.Test";
 
     /// The application's real schema, compiled with `--strict` into a temporary directory, with
     /// settings on a memory backend of their own: no test sees another's values or the user's.
     pub(crate) fn test_settings() -> (TempDir, gio::Settings) {
         let dir = TempDir::new().expect("a temporary directory can be created");
-        let source = include_str!("../data/com.leinardi.gst.gschema.xml.in")
+        let source = include_str!("../data/com.leinardi.Cautes.gschema.xml.in")
             .replace("@app-id@", SCHEMA_ID)
-            .replace("@app-path@", "/com/leinardi/gst/Test/")
-            .replace("@gettext-package@", "gst");
+            .replace("@app-path@", "/com/leinardi/Cautes/Test/")
+            .replace("@gettext-package@", "cautes");
         fs::write(dir.path().join(format!("{SCHEMA_ID}.gschema.xml")), source)
             .expect("the schema can be written");
         // meson setup requires it too, so it is there wherever the application builds.

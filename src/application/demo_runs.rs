@@ -339,7 +339,7 @@ impl Application {
     }
 
     /// States 16 and 17 close the window once the run of `ticket` stands at its moment, where it
-    /// can be stopped, as the reviewer would, so that "GST Keeps Testing" offers "Stop Test":
+    /// can be stopped, as the reviewer would, so that "Cautes Keeps Testing" offers "Stop Test":
     /// hidden with a tray, the alert "A Test Is Running" without one. A later choice made meanwhile
     /// closes nothing.
     fn close_when_stoppable(&self, ticket: u64) {

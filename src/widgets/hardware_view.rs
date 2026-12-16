@@ -109,7 +109,7 @@ mod imp {
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/hardware-view.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/hardware-view.ui")]
     pub struct HardwareView {
         #[template_child]
         pub(super) processor: TemplateChild<adw::PreferencesGroup>,
@@ -653,7 +653,7 @@ impl HardwareView {
                         .build();
                     expander.add_prefix(
                         &gtk::Image::builder()
-                            .icon_name("gst-memory-symbolic")
+                            .icon_name("cautes-memory-symbolic")
                             .accessible_role(gtk::AccessibleRole::Presentation)
                             .build(),
                     );

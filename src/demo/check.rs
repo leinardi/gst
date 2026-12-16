@@ -65,7 +65,8 @@ fn until(within: Duration, what: &str, done: impl Fn() -> bool) {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_demo_actions_change_the_menu_the_window_the_style_and_the_machine() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Desktop,
@@ -589,7 +590,7 @@ fn the_pinned_range_switch(view: &crate::widgets::SensorsView, window: &Window) 
     assert!(
         shown
             .pinned_caption
-            .starts_with("The last 30 minutes. GST has been open for"),
+            .starts_with("The last 30 minutes. Cautes has been open for"),
         "{}",
         shown.pinned_caption
     );
@@ -999,10 +1000,10 @@ fn the_test_view_dismisses_duplicates_and_deletes(app: &Application, window: &Wi
     });
 }
 
-/// Saves the window as `{name}.png` into `GST_CHECK_SHOTS`, when it names a directory: the
+/// Saves the window as `{name}.png` into `CAUTES_CHECK_SHOTS`, when it names a directory: the
 /// shots of the hands-on check.
 fn shoot(window: &Window, name: &str) {
-    let Some(dir) = env::var_os("GST_CHECK_SHOTS") else {
+    let Some(dir) = env::var_os("CAUTES_CHECK_SHOTS") else {
         return;
     };
     if !window.is_mapped() {
@@ -1158,7 +1159,7 @@ fn skipping_a_core_skips_both_its_threads(app: &Application, window: &Window) {
 
 /// The dialog in the usual form on A, B and E, for the shots of the hands-on check.
 fn shots_of_the_usual_form(app: &Application, window: &Window) {
-    if env::var_os("GST_CHECK_SHOTS").is_some() {
+    if env::var_os("CAUTES_CHECK_SHOTS").is_some() {
         for (letter, machine) in [
             ("a", Machine::Desktop),
             ("b", Machine::HybridLaptop),
@@ -1322,7 +1323,7 @@ fn only_the_page_asked_for_last_opens(window: &Window) {
 /// Every setup page on A, B and E in a window tall enough for all its rows, for the hands-on
 /// check.
 fn tall_shots_of_every_setup_page(app: &Application, window: &Window) {
-    if env::var_os("GST_CHECK_SHOTS").is_none() {
+    if env::var_os("CAUTES_CHECK_SHOTS").is_none() {
         return;
     }
     let size = window.default_size();
@@ -1581,7 +1582,7 @@ fn pass(time: Duration) {
 }
 
 /// A record of `info` started at `started_unix_ms`, titled `title`, written into `runs` by a
-/// recorder the application does not know of, as `gst run` in another process would: live until
+/// recorder the application does not know of, as `cautes run` in another process would: live until
 /// `finish` is called on what this returns.
 fn foreign_record(
     runs: &std::path::Path,
@@ -1646,7 +1647,8 @@ fn ordered<T: PartialOrd>(values: &[T], ascending: bool) -> bool {
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_history_lists_sorts_follows_and_clears() {
     use crate::history_model::{Column, Sort};
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Desktop,
@@ -1887,7 +1889,8 @@ fn the_history_clears(
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn a_first_launch_without_runs_lists_a_run_that_ends_elsewhere() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Desktop,
@@ -1963,7 +1966,8 @@ fn records(app: &Application) -> Vec<(std::path::PathBuf, engine::record::Loaded
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_cpu_map_follows_the_run_and_draws_in_time() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Workstation,
@@ -2051,7 +2055,8 @@ fn the_cpu_map_follows_the_run_and_draws_in_time() {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_graph_follows_its_view_and_draws_in_time() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Desktop,
@@ -2154,7 +2159,8 @@ fn the_graph_follows_its_view_and_draws_in_time() {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_cooling_result_and_the_sections_of_a_finished_run() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Desktop,
@@ -2212,7 +2218,8 @@ fn the_cooling_result_and_the_sections_of_a_finished_run() {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_errors_and_events_of_a_memory_run() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Desktop,
@@ -2507,7 +2514,8 @@ fn one_run_live(app: &Application, machine: Machine) {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_scripted_runs_play_take_injections_stop_and_switch() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Desktop,
@@ -2901,7 +2909,7 @@ fn a_result_opens_runs_again_and_is_deleted(app: &Application, window: &Window) 
         .and_downcast::<crate::widgets::ShareDialog>()
         .expect("the share dialog");
     assert_eq!(dialog.title(), format!("Share “{}”", loaded.info.title));
-    assert!(dialog.preview().starts_with("GST "));
+    assert!(dialog.preview().starts_with("Cautes "));
     dialog.close();
     until(Duration::from_secs(5), "the dialog closed", || {
         window.visible_dialog().is_none()
@@ -2957,7 +2965,7 @@ fn the_share_dialog_previews_follows_its_switches_and_copies(window: &Window) {
     assert_eq!(dialog.title(), "Share “Cooling”");
     let preview = dialog.preview();
     assert_eq!(preview, dialog.text());
-    assert!(preview.starts_with("GST "), "{preview}");
+    assert!(preview.starts_with("Cautes "), "{preview}");
     assert!(
         preview.contains("\n\nCooling\n  Limited by temperature (inferred)."),
         "{preview}"

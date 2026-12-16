@@ -51,7 +51,7 @@ static MESON_PACKAGE: LazyLock<Regex> = LazyLock::new(|| {
 /// For each hook `pre-commit-all` may skip, the ci.yaml jobs that run it instead. A skip is only
 /// safe when every one of those jobs exists and `ci-result` needs it.
 ///
-/// cargo-test runs `cargo test --workspace` locally, but CI cannot run it in one place: gst needs
+/// cargo-test runs `cargo test --workspace` locally, but CI cannot run it in one place: cautes needs
 /// GTK 4 and libadwaita, which only the GNOME SDK has, so it is tested with engine, machine and
 /// ramtest by the meson test of the flatpak job (src/meson.build's cargo-test); the meta-tests read the git checkout,
 /// which a Flatpak build lacks, so they run in the meta job on the bare runner.
@@ -561,13 +561,13 @@ fn cargo_test_split_rules() {
       - run: cargo test --locked -p meta
 ",
     );
-    let members: BTreeSet<String> = ["engine", "gst", "machine", "meta", "ramtest"]
+    let members: BTreeSet<String> = ["engine", "cautes", "machine", "meta", "ramtest"]
         .map(str::to_owned)
         .into();
     let meson_tests = repo::read(MESON_TESTS);
     assert_eq!(
         meson_tested_packages(&meson_tests),
-        ["engine", "gst", "machine", "ramtest"]
+        ["engine", "cautes", "machine", "ramtest"]
             .map(str::to_owned)
             .into(),
         "{MESON_TESTS}'s cargo-test was not read"

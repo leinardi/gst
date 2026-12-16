@@ -64,7 +64,7 @@ pub(crate) enum MachineSource {
     },
 }
 
-/// What the Test view reads once: the machine, the engines and the CPUs GST may use.
+/// What the Test view reads once: the machine, the engines and the CPUs Cautes may use.
 #[derive(Clone, Debug)]
 pub(crate) struct Facts {
     /// The hardware.

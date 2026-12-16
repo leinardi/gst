@@ -3,7 +3,7 @@
 The short version. How it works, the channels, the one-time setup and the recovery table are in
 [docs/internal/release.md](docs/internal/release.md).
 
-Needs `gh` logged in as the maintainer (a collaborator on `flathub/com.leinardi.gst`), their SSH
+Needs `gh` logged in as the maintainer (a collaborator on `flathub/com.leinardi.Cautes`), their SSH
 key on GitHub (the Flathub branches are pushed over SSH; `FLATHUB_URL=https://...` with `gh auth
 setup-git` works too), plus `jq`, `curl` and GNU `tar`. Run everything from the trunk,
 `rust-rewrite` (`main` from `1.0.0`), up to date.
@@ -18,7 +18,7 @@ run; M8 moves the commands to the new ID.
 
 ## The first beta (`0.99.0`, retired)
 
-`flathub/com.leinardi.gst` has no `beta` branch yet, so the first release stops at GitHub and
+`flathub/com.leinardi.Cautes` has no `beta` branch yet, so the first release stops at GitHub and
 the branch is made from a test build that passed:
 
 ```bash

@@ -104,7 +104,7 @@ impl Text {
 /// A row of a device's table.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct RowView {
-    /// The sensor the row acts on; none for a row GST cannot tell from another.
+    /// The sensor the row acts on; none for a row Cautes cannot tell from another.
     pub(crate) target: Option<Target>,
     /// The user's name, else the driver's label, else the input name.
     pub(crate) name: String,
@@ -128,7 +128,7 @@ pub(crate) struct RowView {
     pub(crate) renamed: bool,
     /// A channel's row, or the derived power's, whose menu offers "Remove".
     pub(crate) kind: RowKind,
-    /// The row's tooltip, for a row GST cannot tell from another.
+    /// The row's tooltip, for a row Cautes cannot tell from another.
     pub(crate) tooltip: Option<String>,
     /// The rename dialog's body.
     pub(crate) rename_body: String,
@@ -207,17 +207,17 @@ pub(crate) struct PinnedPanel {
     pub(crate) note: Option<String>,
 }
 
-/// The time of the pinned graph: its range and how much of it GST recorded.
+/// The time of the pinned graph: its range and how much of it Cautes recorded.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PinnedTime {
     /// The range shown.
     pub(crate) range: PinnedRange,
-    /// How long GST has recorded.
+    /// How long Cautes has recorded.
     pub(crate) recorded: Duration,
 }
 
 impl PinnedTime {
-    /// The part of the range before GST was open.
+    /// The part of the range before Cautes was open.
     pub(crate) fn missing(self) -> Duration {
         self.range.span().saturating_sub(self.recorded)
     }
@@ -579,7 +579,7 @@ fn row(
 }
 
 /// The value now, the statistics and the narrow line of a sensor whose value now is `now`; a
-/// sensor GST cannot tell from another has no statistics of its own, only its value now.
+/// sensor Cautes cannot tell from another has no statistics of its own, only its value now.
 fn values(
     input: &Input<'_>,
     id: Option<&SensorId>,
@@ -598,7 +598,7 @@ fn values(
     };
     let format = |value| format_value(kind, value, input.unit);
     let now = Text::value(format(now), None);
-    // Statistics only from the feed's summary: a row without one (a sensor GST cannot tell from
+    // Statistics only from the feed's summary: a row without one (a sensor Cautes cannot tell from
     // another, or before the first sample) leaves them empty rather than repeat the value now.
     let Some(summary) = id.and_then(|id| input.feed.summary(id)) else {
         return (
@@ -829,7 +829,7 @@ pub(crate) enum ReadoutValue {
     Value(String),
     /// The sensor gave no value then.
     NoValue,
-    /// GST was not open then.
+    /// Cautes was not open then.
     NotRecorded,
 }
 
@@ -840,7 +840,7 @@ pub(crate) struct Readout {
     pub(crate) title: String,
     /// A row per panel that draws a line: the sensor's name and its value then.
     pub(crate) rows: Vec<(String, ReadoutValue)>,
-    /// "GST was not open", or "Lowest to highest in these 10 s".
+    /// "Cautes was not open", or "Lowest to highest in these 10 s".
     pub(crate) note: Option<String>,
 }
 

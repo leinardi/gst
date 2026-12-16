@@ -26,15 +26,15 @@ use engine::{
 /// The application's directories.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Paths {
-    /// The user's sequences: `$XDG_CONFIG_HOME/gst/sequences/`, `gst-devel` for Devel.
+    /// The user's sequences: `$XDG_CONFIG_HOME/cautes/sequences/`, `cautes-devel` for Devel.
     pub(crate) sequences: PathBuf,
-    /// The sensor settings: `$XDG_CONFIG_HOME/gst/sensors.toml`, `gst-devel` for Devel.
+    /// The sensor settings: `$XDG_CONFIG_HOME/cautes/sensors.toml`, `cautes-devel` for Devel.
     pub(crate) sensors: PathBuf,
     /// The run records: `engine::record::runs_dir`.
     pub(crate) runs: PathBuf,
     /// The runtime directory of the active-run lock, when `XDG_RUNTIME_DIR` is usable.
     pub(crate) runtime: Option<PathBuf>,
-    /// The engines: `GST_LIBEXEC_DIR`, else where Meson installed them.
+    /// The engines: `CAUTES_LIBEXEC_DIR`, else where Meson installed them.
     pub(crate) libexec: PathBuf,
 }
 
@@ -94,12 +94,15 @@ mod tests {
             PathBuf::from("/app/libexec"),
             Profile::Default,
         );
-        assert_eq!(stable.sequences, Path::new("/home/u/.config/gst/sequences"));
+        assert_eq!(
+            stable.sequences,
+            Path::new("/home/u/.config/cautes/sequences")
+        );
         assert_eq!(
             stable.sensors,
-            Path::new("/home/u/.config/gst/sensors.toml")
+            Path::new("/home/u/.config/cautes/sensors.toml")
         );
-        assert_eq!(stable.runs, Path::new("/home/u/.local/share/gst/runs"));
+        assert_eq!(stable.runs, Path::new("/home/u/.local/share/cautes/runs"));
         let devel = Paths::under(
             config,
             data,
@@ -109,13 +112,67 @@ mod tests {
         );
         assert_eq!(
             devel.sequences,
-            Path::new("/home/u/.config/gst-devel/sequences")
+            Path::new("/home/u/.config/cautes-devel/sequences")
         );
-        assert_eq!(devel.runs, Path::new("/home/u/.local/share/gst-devel/runs"));
+        assert_eq!(
+            devel.runs,
+            Path::new("/home/u/.local/share/cautes-devel/runs")
+        );
         assert_eq!(
             devel.sensors,
-            Path::new("/home/u/.config/gst-devel/sensors.toml")
+            Path::new("/home/u/.config/cautes-devel/sensors.toml")
         );
         assert_eq!(devel.runtime.as_deref(), Some(Path::new("/run/user/1000")));
+    }
+
+    /// Every file under `root`, with its bytes, in a stable order.
+    fn tree(root: &Path) -> Vec<(PathBuf, Vec<u8>)> {
+        let mut files = Vec::new();
+        let mut pending = vec![root.to_path_buf()];
+        while let Some(directory) = pending.pop() {
+            for entry in std::fs::read_dir(&directory).expect("read the tree") {
+                let path = entry.expect("an entry").path();
+                if path.is_dir() {
+                    pending.push(path);
+                } else {
+                    let bytes = std::fs::read(&path).expect("read a file");
+                    files.push((path, bytes));
+                }
+            }
+        }
+        files.sort();
+        files
+    }
+
+    /// When Flathub rebases the old ID onto this application, Flatpak moves 0.7's directory
+    /// into the new ID's, so its `gst` directories (`gst.db`, which held only settings) arrive
+    /// beside this application's own (docs/architecture.md, "Names"). They are ignored by
+    /// construction: no directory of either profile is in them, and listing the runs neither reads
+    /// nor writes there.
+    #[test]
+    fn the_directories_of_0_7_moved_by_the_rebase_are_left_alone() {
+        let home = tempfile::tempdir().expect("a temporary directory");
+        let config = home.path().join("config");
+        let data = home.path().join("data");
+        let legacy = [config.join("gst"), data.join("gst")];
+        for directory in &legacy {
+            std::fs::create_dir_all(directory).expect("the legacy directory");
+        }
+        std::fs::write(legacy[0].join("gst.db"), b"SQLite format 3\0settings")
+            .expect("the legacy database");
+        let before: Vec<_> = legacy.iter().map(|directory| tree(directory)).collect();
+        for profile in [Profile::Default, Profile::Development] {
+            let paths = Paths::under(&config, &data, None, PathBuf::from("/app/libexec"), profile);
+            for path in [&paths.sequences, &paths.sensors, &paths.runs] {
+                assert!(
+                    !legacy.iter().any(|directory| path.starts_with(directory)),
+                    "{} is in a directory of 0.7",
+                    path.display()
+                );
+            }
+            assert_eq!(record::list(&paths.runs).len(), 0);
+        }
+        let after: Vec<_> = legacy.iter().map(|directory| tree(directory)).collect();
+        assert_eq!(before, after);
     }
 }

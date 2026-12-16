@@ -32,7 +32,7 @@ mod imp {
     use crate::{run_view_model::cards::PackageCard as Card, widgets::TemperatureBar};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/package-card.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/package-card.ui")]
     pub struct PackageCard {
         #[template_child]
         pub card: TemplateChild<gtk::Box>,

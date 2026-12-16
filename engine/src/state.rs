@@ -232,7 +232,7 @@ pub enum Verdict {
 pub enum Then {
     /// The user stopped it this long into the run.
     Stopped {
-        /// How: "Stop", the window closed, GST quit.
+        /// How: "Stop", the window closed, Cautes quit.
         by: StopReason,
         /// The time into the run.
         after: Duration,
@@ -356,7 +356,7 @@ pub enum LogKind {
         /// How long, by the kernel's counter.
         duration: Duration,
     },
-    /// "Stop requested by you", "Stopped: the window was closed", "Stopped: GST was quit",
+    /// "Stop requested by you", "Stopped: the window was closed", "Stopped: Cautes was quit",
     /// "Safety stop: …".
     Stop(StopReason),
     /// A laptop switched to battery with "Stop When Switched to Battery" off: the run went on.

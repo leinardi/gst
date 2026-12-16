@@ -50,11 +50,11 @@ pub use report::{Flow, Report};
 use crate::schedule::Schedule;
 
 /// The guard's program name, in the libexec directory beside the engines.
-pub const GUARD: &str = "gst-engine-guard";
+pub const GUARD: &str = "cautes-engine-guard";
 
 /// The environment variable that, when set and not empty, replaces the installed libexec
 /// directory: where a development build finds the guard and the engines.
-pub const LIBEXEC_OVERRIDE: &str = "GST_LIBEXEC_DIR";
+pub const LIBEXEC_OVERRIDE: &str = "CAUTES_LIBEXEC_DIR";
 
 /// How long the supervisor waits for a guard's `ready` line before it kills the guard. A guard
 /// answers in milliseconds; the bound leaves room for a machine that is already loaded.

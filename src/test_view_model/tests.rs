@@ -59,7 +59,7 @@ fn a_row_says_its_summary_its_last_run_or_why_it_cannot_run() {
         row.subtitle,
         "One core at a time, at its highest clock and voltage, where many undervolts fail. Last run: failed, yesterday 19:51."
     );
-    assert_eq!(row.icon, "gst-cores-symbolic");
+    assert_eq!(row.icon, "cautes-cores-symbolic");
     assert!(row.available);
     let row = test_row(
         Kind::Cooling,
@@ -133,7 +133,7 @@ fn the_desktop_shows_every_test_and_the_first_start_wording() {
         model
             .quick_check
             .text
-            .starts_with("GST loads the processor")
+            .starts_with("Cautes loads the processor")
     );
     assert!(model.quick_check.text.ends_with(", then a plain answer."));
     assert_eq!(model.quick_check.caption, None);
@@ -151,7 +151,7 @@ fn the_desktop_shows_every_test_and_the_first_start_wording() {
             row.subtitle
                 .starts_with("Built in · All Cores, Memory · about ")
         )),
-        Some(("gst-quick-symbolic", true))
+        Some(("cautes-quick-symbolic", true))
     );
 }
 
@@ -307,7 +307,7 @@ fn the_interrupted_card_names_the_run_where_it_was_and_its_last_values() {
     let card = interrupted_card(Machine::Desktop).card;
     assert_eq!(
         card.text,
-        "The machine froze or restarted while “Core by Core” was running. GST found its log when it started again. For someone tuning a processor, that is a result too."
+        "The machine froze or restarted while “Core by Core” was running. Cautes found its log when it started again. For someone tuning a processor, that is a result too."
     );
     let pairs: Vec<(&str, &str)> = card
         .pairs
@@ -501,7 +501,7 @@ fn without_any_engine_the_view_lists_the_engines_instead_of_the_tests() {
         ));
     }
     expected.push((
-        "GST memory engine".to_owned(),
+        "Cautes memory engine".to_owned(),
         "Not installed · runs Memory, Processor and Memory".to_owned(),
     ));
     assert_eq!(page.engines, expected);
@@ -524,7 +524,7 @@ fn the_quick_check_says_which_step_it_skips_and_why() {
     assert!(model.quick_check.startable);
     assert_eq!(
         model.quick_check.caption.as_deref(),
-        Some("The quick check skips Memory. The GST memory engine is not installed.")
+        Some("The quick check skips Memory. The Cautes memory engine is not installed.")
     );
     let model = model_of(&facts_with(Machine::Desktop, &[Engine::OpenDcDiag]));
     assert!(!model.quick_check.startable, "neither step can run");

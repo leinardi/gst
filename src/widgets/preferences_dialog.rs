@@ -51,7 +51,7 @@ mod imp {
     use crate::application::Application;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/preferences-dialog.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/preferences-dialog.ui")]
     pub struct PreferencesDialog {
         #[template_child]
         pub(super) temperature_unit: TemplateChild<adw::ComboRow>,

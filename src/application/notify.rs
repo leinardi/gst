@@ -15,7 +15,7 @@
 
 //! The desktop notifications' side on the main thread (ui.md, "Notifications"): what sends them
 //! as the run goes, and the actions `app.show` and `app.stop-test` of their buttons. Application
-//! actions, so that the notification portal can activate them through D-Bus activation, with GST
+//! actions, so that the notification portal can activate them through D-Bus activation, with Cautes
 //! started for them when it is not running.
 
 use std::rc::Rc;
@@ -35,7 +35,7 @@ use crate::{
     window::VIEWS,
 };
 
-/// Whether showing the window withdraws "GST Keeps Testing".
+/// Whether showing the window withdraws "Cautes Keeps Testing".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Withdraw {
     /// It does: a launch, the tray, a current notification's action.
@@ -138,7 +138,7 @@ impl Application {
         }
     }
 
-    /// The window hid during a run: "GST Keeps Testing", on every hide (rule 54), whatever the
+    /// The window hid during a run: "Cautes Keeps Testing", on every hide (rule 54), whatever the
     /// switches say.
     pub(super) fn notify_keeps_testing(&self) {
         let run = self.stress_run();
@@ -235,7 +235,7 @@ impl Application {
         );
     }
 
-    /// The window was shown: "GST Keeps Testing" goes, unless the show came from a stale
+    /// The window was shown: "Cautes Keeps Testing" goes, unless the show came from a stale
     /// notification.
     pub(super) fn withdraw_on_show(&self, withdraw: Withdraw) {
         if withdraw == Withdraw::KeepsTesting
@@ -245,7 +245,7 @@ impl Application {
         }
     }
 
-    /// The window shown on the Test view's main page, made first when GST was started for a
+    /// The window shown on the Test view's main page, made first when Cautes was started for a
     /// notification's action.
     fn show_test_view(&self, withdraw: Withdraw) -> Option<crate::window::Window> {
         if self.main_window().is_none() {

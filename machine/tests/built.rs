@@ -15,7 +15,7 @@
 
 //! The demo machines D and E (`machine::test_util::demo`), published under
 //! `tests/testdata/built/` as recordings by the capture tool, validated as a capture is: a rebuild
-//! must give the committed copy byte for byte (`GST_BLESS=1` rewrites it), and each replays to what
+//! must give the committed copy byte for byte (`CAUTES_BLESS=1` rewrites it), and each replays to what
 //! the interface brief says of it.
 
 // The whole crate is test code: its helpers may unwrap, as the tests do.
@@ -85,7 +85,7 @@ fn replayed(name: &str) -> Snapshot {
 
 #[test]
 fn each_built_machine_is_what_its_builder_publishes() {
-    let bless = env::var_os("GST_BLESS").is_some();
+    let bless = env::var_os("CAUTES_BLESS").is_some();
     for (name, build) in BUILT {
         let tree = build();
         let scratch = tempfile::tempdir().unwrap();
@@ -110,12 +110,12 @@ fn each_built_machine_is_what_its_builder_publishes() {
         assert_eq!(
             paths(&held),
             paths(&rebuilt),
-            "{name}: the files differ; rebuild with GST_BLESS=1"
+            "{name}: the files differ; rebuild with CAUTES_BLESS=1"
         );
         for (path, bytes) in &rebuilt {
             assert!(
                 held.get(path) == Some(bytes),
-                "{name}: {} differs; rebuild with GST_BLESS=1",
+                "{name}: {} differs; rebuild with CAUTES_BLESS=1",
                 path.display()
             );
         }

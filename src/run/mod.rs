@@ -15,7 +15,7 @@
 
 //! The bridge from `engine::session` to the window (architecture.md, "State in the application"):
 //! `StressRun`, owned by the application, the one place a run lives. A start takes a new run
-//! number, builds what runs off the main thread and moves it to a thread "gst-run"; a reducer
+//! number, builds what runs off the main thread and moves it to a thread "cautes-run"; a reducer
 //! thread sends the main loop every event that changes state at once and the reduced samples at
 //! most once a second ([`reduce`]); the main side applies them to a `RunState` and keeps the
 //! latest snapshot, and drops a message of an earlier run. The run ends when the session returns,
@@ -664,7 +664,7 @@ fn session_runner(
     Ok(Runner::Session {
         planned: Box::new(planned),
         environment: Environment {
-            guard: paths.libexec.join("gst-engine-guard"),
+            guard: paths.libexec.join("cautes-engine-guard"),
             runtime,
             runs: paths.runs.clone(),
             bounds: Bounds::DEFAULT,

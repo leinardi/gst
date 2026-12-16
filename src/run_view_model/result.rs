@@ -409,7 +409,7 @@ fn hardware(
         Some(CpuInfo::X86_64(_)) | None => result_words::unknown(),
     };
     let mut engines = vec![
-        result_words::gst(config::VERSION),
+        result_words::cautes(config::VERSION),
         kinds::mlucas_name(versions),
     ];
     // OpenDCDiag is built for x86-64 alone: named when the run's machine was one, and by the

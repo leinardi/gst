@@ -2,10 +2,10 @@
 
 ## What this is
 
-GST is a GNOME desktop application that stress-tests the processor and the memory of a Linux
+Cautes is a GNOME desktop application that stress-tests the processor and the memory of a Linux
 machine, watches the machine while the tests run and turns what the test engines report into a
-verdict. It is distributed through Flathub as `com.leinardi.gst`. At `1.0.0` it is renamed Cautes,
-with the new ID `com.leinardi.Cautes`; M8 changes every reference ([architecture.md,
+verdict. It is distributed through Flathub as `com.leinardi.Cautes`. Until `1.0.0` it was GST,
+`com.leinardi.gst`, which is rebased onto the new ID ([architecture.md,
 "Names"](docs/architecture.md#names)).
 
 The application is being rewritten from Python + GTK 3 to Rust + gtk4-rs + libadwaita on the
@@ -17,15 +17,15 @@ sources, which `master` and the `0.7.x` tags keep. What to build is in
 ([`docs/internal/research/README.md`](docs/internal/research/README.md)).
 
 Layout ([architecture.md, "Workspace"](docs/architecture.md#workspace)): a Cargo workspace whose
-root package `gst` in `src/` is the application; `engine/` runs the tests and turns what the
+root package `cautes` in `src/` is the application; `engine/` runs the tests and turns what the
 engines report into verdicts; `machine/` reads the machine; `ramtest/` is the memory test worker
-`gst-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
+`cautes-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
 templates, a GResource bundle, a GSettings schema and gettext; so far it shows the Test, Sensors,
 Hardware and History views, a past run's result page, the share dialog, Preferences, Keyboard
-Shortcuts and About, and has a command line for users (`gst run`, `gst sensors`, `gst
-hardware`, `gst history`, in `src/cli/`).
-`engine` is being built in M3; its engine guard `gst-engine-guard` and `ramtest` are installed
+Shortcuts and About, and has a command line for users (`cautes run`, `cautes sensors`, `cautes
+hardware`, `cautes history`, in `src/cli/`).
+`engine` is being built in M3; its engine guard `cautes-engine-guard` and `ramtest` are installed
 into `libexec`. The Flatpak
 manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules
 (`build-aux/modules/`, Mlucas with the patches in `build-aux/patches/mlucas/`, OpenDCDiag on
@@ -59,20 +59,20 @@ make pre-commit-install  # install the pre-commit and commit-msg hooks
 make help          # every target with its one-line description
 
 make meson-setup   # meson setup _build -Dprofile=development (once; Meson reconfigures itself)
-make meson-compile # build the Devel app (com.leinardi.gst.Devel) with Meson
-make meson-test    # meson test: cargo test of gst, engine, machine, ramtest; desktop, metainfo, schema
-make meson-run     # meson devenv -C _build ./src/gst: run uninstalled
+make meson-compile # build the Devel app (com.leinardi.Cautes.Devel) with Meson
+make meson-test    # meson test: cargo test of cautes, engine, machine, ramtest; desktop, metainfo, schema
+make meson-run     # meson devenv -C _build ./src/cautes: run uninstalled
 make meson-install # meson install -C _build
 make demo-check    # the demo's actions on the real window, on a private headless weston
 
 make flatpak-build # Devel Flatpak into _flatpak/repo via org.flatpak.Builder (meson test: engine self-test)
 make flatpak-install  # the same without meson test (FLATPAK_TESTS=1 runs it), installed for the user
-make flatpak-bundle   # _flatpak/com.leinardi.gst.Devel.flatpak
+make flatpak-bundle   # _flatpak/com.leinardi.Cautes.Devel.flatpak
 make smoke-test    # flatpak-bundle, then launch it on a headless weston: window mapped, app.quit, exit 0
 make demo-capture  # flatpak-install, then every shot of the demo's manifest into _demo/captures
-make harness-check # flatpak-bundle, then every test kind and a sequence through gst harness, replayed
-make radix-sweep   # flatpak-bundle, then every Mlucas radix set of every FFT length GST uses
-make campaign-prove  # the campaign's comparison proved on the fake Mlucas through gst harness trial
+make harness-check # flatpak-bundle, then every test kind and a sequence through cautes harness, replayed
+make radix-sweep   # flatpak-bundle, then every Mlucas radix set of every FFT length Cautes uses
+make campaign-prove  # the campaign's comparison proved on the fake Mlucas through cautes harness trial
 make campaign      # flatpak-bundle, campaign-prove, then spike 5's fault injection through the trial mode
 make flatpak-build-stable  # the stable manifest offline from a clean state, then its binaries and licences
 make flatpak-lint-manifest # flatpak-builder-lint on both manifests (also a pre-commit hook)
@@ -142,8 +142,8 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
   signals become a verdict.
 - Every user-visible string is translatable from the first commit, and every interactive widget
   has an accessible label.
-- The app ID is `com.leinardi.gst`; development builds use `com.leinardi.gst.Devel` so both can be
-  installed side by side.
+- The app ID is `com.leinardi.Cautes`; development builds use `com.leinardi.Cautes.Devel` so both
+  can be installed side by side.
 - Prose in Markdown wraps at 100 columns (markdownlint in `make check`).
 
 ## Project skills
@@ -176,7 +176,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `**/*.rs`, `clippy.toml`, `rustfmt.toml` | `make verify`, then `make check-stage` |
 | a `Cargo.toml`, `Cargo.lock`, `rust-toolchain.toml`, `deny.toml` | `make verify`, `make rust-deny` (network) |
 | `**/*.blp`, `meson.build`, `meson.options`, `src/meson.build`, `data/**`, `po/**` | `make meson-test`, `cargo test --locked -p meta --test translations`, `make check` (blueprint and meson format hooks); `make meson-run` when the change is visible |
-| `meson.build`, `data/com.leinardi.gst.metainfo.xml.in.in` (the version) | `cargo test --locked -p meta --test version` |
+| `meson.build`, `data/com.leinardi.Cautes.metainfo.xml.in.in` (the version) | `cargo test --locked -p meta --test version` |
 | `build-aux/*.json`, `build-aux/modules/**`, `build-aux/patches/**` | `make flatpak-lint-manifest`, `make flatpak-build` (engine self-test, strict), `make smoke-test`, `make flatpak-build-stable` |
 | `tests/engine-selftest.sh`, `tests/meson.build` | `make flatpak-build` (it runs only there) |
 | `scripts/smoke-test.sh` | `make smoke-test`; once a beta is published, `scripts/smoke-test.sh --beta X.Y.Z` |

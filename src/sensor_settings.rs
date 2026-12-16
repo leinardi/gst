@@ -369,9 +369,9 @@ pub(crate) enum LoadError {
     Syntax(String),
     /// It has no `format` number.
     NoFormat,
-    /// It was written by a newer GST.
+    /// It was written by a newer Cautes.
     Future(i64),
-    /// Its format number is not one GST ever wrote.
+    /// Its format number is not one Cautes ever wrote.
     UnknownFormat(i64),
 }
 
@@ -401,11 +401,11 @@ impl fmt::Display for LoadError {
             Self::NoFormat => write!(formatter, "the file has no format number"),
             Self::Future(format) => write!(
                 formatter,
-                "the file has format {format}, newer than this version of GST reads"
+                "the file has format {format}, newer than this version of Cautes reads"
             ),
             Self::UnknownFormat(format) => write!(
                 formatter,
-                "the file has format {format}, which no version of GST writes"
+                "the file has format {format}, which no version of Cautes writes"
             ),
         }
     }
@@ -665,7 +665,7 @@ impl Writer {
         let outstanding = Arc::new(AtomicUsize::new(0));
         let done = Arc::clone(&outstanding);
         let thread = thread::Builder::new()
-            .name("gst-sensor-settings".to_owned())
+            .name("cautes-sensor-settings".to_owned())
             .spawn(move || {
                 let mut too_large_logged = false;
                 // recv gives every state sent before the sender went, so the last is written.
@@ -706,7 +706,7 @@ impl Writer {
     }
 }
 
-/// Writes `state` to `path`, unless its text is above [`MAX_BYTES`]: GST never saves a file it
+/// Writes `state` to `path`, unless its text is above [`MAX_BYTES`]: Cautes never saves a file it
 /// would refuse to load. That is logged once; the state stays in memory.
 fn write(disk: &dyn Disk, path: &Path, state: &SensorSettings, too_large_logged: &mut bool) {
     let text = match to_toml(state) {

@@ -140,7 +140,7 @@ fn a_cpu_outside_the_mask_is_shown_but_never_chosen() {
     assert!(!chooser.toggle(3), "the last CPU that may be chosen");
     assert_eq!(
         words::state(CellState::Unavailable),
-        "Outside the CPUs GST may use"
+        "Outside the CPUs Cautes may use"
     );
 
     // A list with nothing inside the mask starts again from all of them.

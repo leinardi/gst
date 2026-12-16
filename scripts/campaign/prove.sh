@@ -18,7 +18,7 @@
 
 
 # Proves the comparison of the campaign before it runs (make campaign-prove): the fake Mlucas
-# through `gst harness trial` and scripts/campaign/engine-harness.sh, built from this tree. Its
+# through `cautes harness trial` and scripts/campaign/engine-harness.sh, built from this tree. Its
 # run, fail, crash and hang scripts must give pass, fail, crash and hang, with the reference
 # classifier agreeing from the raw evidence; a pass followed by exit 2 must be a non-pass on both
 # paths; under a load pattern (--load-pattern rapid) run, fail and hang must still give pass, fail
@@ -31,14 +31,14 @@ set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(cd "$here/../.." && pwd)
 cargo build --locked --quiet -p engine --features test-util --bins
-cargo build --locked --quiet -p gst
+cargo build --locked --quiet -p cautes
 target=$(cargo metadata --format-version 1 --no-deps | jq -r .target_directory)/debug
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 mkdir -m 700 "$work/runtime" "$work/libexec"
-cp "$target/gst-engine-guard" "$work/libexec/"
-# The fake reads its script from GST_FAKE_SCRIPT.
+cp "$target/cautes-engine-guard" "$work/libexec/"
+# The fake reads its script from CAUTES_FAKE_SCRIPT.
 cat >"$work/libexec/mlucas-sse2" <<EOF
 #!/bin/sh
 exec '$target/fake-engine' --fake-driver mlucas "\$@"
@@ -47,19 +47,19 @@ chmod +x "$work/libexec/mlucas-sse2"
 # The same engines under a guard that never resumes its engine after an idle window.
 mkdir -m 700 "$work/libexec-skip"
 cp "$work/libexec/mlucas-sse2" "$work/libexec-skip/"
-cat >"$work/libexec-skip/gst-engine-guard" <<EOF
+cat >"$work/libexec-skip/cautes-engine-guard" <<EOF
 #!/bin/sh
-exec '$target/gst-engine-guard' --test-skip-resume '$work/skipped' "\$@"
+exec '$target/cautes-engine-guard' --test-skip-resume '$work/skipped' "\$@"
 EOF
-chmod +x "$work/libexec-skip/gst-engine-guard"
+chmod +x "$work/libexec-skip/cautes-engine-guard"
 
 failures=0
 # <fake script> <expected RESULT status> [trial argument]...
 check() {
 	local script=$1 expected=$2 line status
 	shift 2
-	line=$(XDG_RUNTIME_DIR=$work/runtime GST_FAKE_SCRIPT=$script GST_HARNESS="$target/gst" \
-		GST_TRIAL_ARGS="--libexec $work/libexec $*" \
+	line=$(XDG_RUNTIME_DIR=$work/runtime CAUTES_FAKE_SCRIPT=$script CAUTES_HARNESS="$target/cautes" \
+		CAUTES_TRIAL_ARGS="--libexec $work/libexec $*" \
 		"$here/engine-harness.sh" mlucas-sse2 1 4 "$work/runs/$script$*" | grep '^RESULT')
 	status=$(cut -f2 <<<"$line")
 	if [[ $status == "$expected" ]]; then

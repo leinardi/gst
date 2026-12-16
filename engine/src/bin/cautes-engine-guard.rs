@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst-engine-guard`, installed in libexec: the process between the supervisor and one engine.
+//! `cautes-engine-guard`, installed in libexec: the process between the supervisor and one engine.
 //! Everything is in [`engine::process::guard`].
 
 use std::process::ExitCode;

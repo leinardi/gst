@@ -150,7 +150,7 @@ impl Window {
         if live(&run) != Live::Stoppable {
             return;
         }
-        // Open already; one closed without an answer ("Hide GST" closes every dialog) is asked
+        // Open already; one closed without an answer ("Hide Cautes" closes every dialog) is asked
         // again.
         let open = self.imp().stop_alert.borrow().clone();
         if open.is_some_and(|open| self.visible_dialog().as_ref() == Some(open.upcast_ref())) {

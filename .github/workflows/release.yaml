@@ -87,7 +87,7 @@ jobs:
       dry_run: ${{ inputs.dry_run }}
       version_command: make -s release-version
       bump_command: make release-bump VERSION="$RELEASE_VERSION"
-      allowed_files: Cargo.toml Cargo.lock meson.build data/com.leinardi.gst.metainfo.xml.in.in
+      allowed_files: Cargo.toml Cargo.lock meson.build data/com.leinardi.Cautes.metainfo.xml.in.in
       ci_workflow: ci.yaml
       # The trunk is not the default branch (master keeps the legacy 0.7.x until M8).
       base_branch: rust-rewrite

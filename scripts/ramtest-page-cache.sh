@@ -18,10 +18,10 @@
 #
 
 # The page-cache check of the memory test worker (M2 acceptance): fills the page cache by reading
-# a scratch file on disk, then runs one round of gst-ramtest at its default size, which must come
+# a scratch file on disk, then runs one round of cautes-ramtest at its default size, which must come
 # partly from reclaimed cache, and requires it to pass on the first attempt.
 #
-# Usage: scripts/ramtest-page-cache.sh <gst-ramtest> [scratch-dir]
+# Usage: scripts/ramtest-page-cache.sh <cautes-ramtest> [scratch-dir]
 #
 # The scratch file goes in scratch-dir (default /var/tmp), which must be on disk, not tmpfs: tmpfs
 # pages are not reclaimable. It grows in steps of 1 GiB, each written then read, until the size the
@@ -33,7 +33,7 @@
 set -euo pipefail
 
 usage() {
-	echo "Usage: scripts/ramtest-page-cache.sh <gst-ramtest> [scratch-dir]" >&2
+	echo "Usage: scripts/ramtest-page-cache.sh <cautes-ramtest> [scratch-dir]" >&2
 	exit 2
 }
 

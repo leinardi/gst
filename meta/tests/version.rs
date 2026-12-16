@@ -27,7 +27,7 @@ use regex::Regex;
 const CARGO_MANIFEST: &str = "Cargo.toml";
 const CARGO_LOCK: &str = "Cargo.lock";
 const MESON_BUILD: &str = "meson.build";
-const METAINFO: &str = "data/com.leinardi.gst.metainfo.xml.in.in";
+const METAINFO: &str = "data/com.leinardi.Cautes.metainfo.xml.in.in";
 
 /// The version of a build the release workflow has not versioned yet.
 const UNRELEASED: &str = "0.0.0";
@@ -58,7 +58,7 @@ fn cargo_version(manifest: &str) -> Result<String, String> {
         .ok_or_else(|| format!("{CARGO_MANIFEST} has no [package] version"))
 }
 
-/// The version of the `gst` entry of Cargo.lock, or a problem.
+/// The version of the `cautes` entry of Cargo.lock, or a problem.
 fn lock_version(lock: &str) -> Result<String, String> {
     let table: toml::Table = lock
         .parse()
@@ -68,13 +68,13 @@ fn lock_version(lock: &str) -> Result<String, String> {
         .and_then(toml::Value::as_array)
         .into_iter()
         .flatten()
-        .filter(|package| package.get("name").and_then(toml::Value::as_str) == Some("gst"))
+        .filter(|package| package.get("name").and_then(toml::Value::as_str) == Some("cautes"))
         .filter_map(|package| package.get("version").and_then(toml::Value::as_str))
         .collect();
     match versions.as_slice() {
         [version] => Ok((*version).to_owned()),
         found => Err(format!(
-            "{CARGO_LOCK} has {} gst entries with a version, expected 1",
+            "{CARGO_LOCK} has {} cautes entries with a version, expected 1",
             found.len()
         )),
     }
@@ -125,7 +125,7 @@ fn version_problems(manifest: &str, lock: &str, build: &str, metainfo: &str) -> 
     };
     if cargo != locked {
         return vec![format!(
-            "{CARGO_MANIFEST} says {cargo}, but {CARGO_LOCK}'s gst entry says {locked}"
+            "{CARGO_MANIFEST} says {cargo}, but {CARGO_LOCK}'s cautes entry says {locked}"
         )];
     }
     if cargo != meson {
@@ -173,7 +173,7 @@ fn the_readings_find_the_versions() {
     );
     assert!(
         lock_version(&repo::read(CARGO_LOCK)).is_ok(),
-        "{CARGO_LOCK}: no gst version read"
+        "{CARGO_LOCK}: no cautes version read"
     );
     assert!(
         meson_version(&repo::read(MESON_BUILD)).is_ok(),
@@ -188,15 +188,15 @@ fn the_readings_find_the_versions() {
 /// A root manifest at `version`.
 fn manifest(version: &str) -> String {
     format!(
-        "[workspace]\nmembers = [\".\"]\n\n[package]\nname = \"gst\"\n\
+        "[workspace]\nmembers = [\".\"]\n\n[package]\nname = \"cautes\"\n\
          version = \"{version}\"\n"
     )
 }
 
-/// A Cargo.lock whose gst entry is at `version`, next to a member at `0.0.0`.
+/// A Cargo.lock whose cautes entry is at `version`, next to a member at `0.0.0`.
 fn lock(version: &str) -> String {
     format!(
-        "version = 4\n\n[[package]]\nname = \"gst\"\nversion = \"{version}\"\n\n\
+        "version = 4\n\n[[package]]\nname = \"cautes\"\nversion = \"{version}\"\n\n\
          [[package]]\nname = \"engine\"\nversion = \"0.0.0\"\n"
     )
 }
@@ -204,7 +204,7 @@ fn lock(version: &str) -> String {
 /// A meson.build whose `project()` is at `version`.
 fn build(version: &str) -> String {
     format!(
-        "project(\n    'gst',\n    'rust',\n    version: '{version}',\n    \
+        "project(\n    'cautes',\n    'rust',\n    version: '{version}',\n    \
          meson_version: '>= 1.1',\n)\n\ndependency('gtk4', version: '>= 4.22')\n"
     )
 }
@@ -307,7 +307,7 @@ fn version_rules_refuse() {
             version_problems(
                 &manifest("0.0.0"),
                 &lock("0.0.0"),
-                "project(\n    'gst',\n    'rust',\n)\n\ndependency('gtk4', version: '>= 4.22')\n",
+                "project(\n    'cautes',\n    'rust',\n)\n\ndependency('gtk4', version: '>= 4.22')\n",
                 &legacy(),
             ),
         ),
@@ -330,7 +330,7 @@ fn version_rules_refuse() {
             ),
         ),
         (
-            "no gst entry in Cargo.lock",
+            "no cautes entry in Cargo.lock",
             version_problems(
                 &manifest("0.0.0"),
                 "version = 4\n\n[[package]]\nname = \"engine\"\nversion = \"0.0.0\"\n",

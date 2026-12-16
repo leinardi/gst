@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The short summary at the top of the support report's `README.txt`, which About's
-//! Troubleshooting shows as its debugging information: GST's version and build, the Flatpak
+//! Troubleshooting shows as its debugging information: Cautes's version and build, the Flatpak
 //! runtime and the architecture, the kernel, and the engines found with their versions. Like the
 //! rest of the report it is in English, for whoever reads the issue.
 
@@ -30,7 +30,7 @@ const FLATPAK_INFO: &str = "/.flatpak-info";
 /// Where the kernel names its release.
 const OSRELEASE: &str = "/proc/sys/kernel/osrelease";
 
-/// The Flatpak sandbox GST runs in, from `/.flatpak-info`.
+/// The Flatpak sandbox Cautes runs in, from `/.flatpak-info`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Flatpak {
     /// `runtime` of `[Application]`, without its `runtime/`: `org.gnome.Platform/x86_64/50`.
@@ -78,13 +78,13 @@ impl Flatpak {
 /// What the summary says.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct Facts {
-    /// GST's version.
+    /// Cautes's version.
     pub(crate) version: String,
     /// Whether this is a development build.
     pub(crate) devel: bool,
-    /// The sandbox, when GST runs in Flatpak.
+    /// The sandbox, when Cautes runs in Flatpak.
     pub(crate) flatpak: Option<Flatpak>,
-    /// The architecture GST was built for.
+    /// The architecture Cautes was built for.
     pub(crate) arch: String,
     /// The kernel's release.
     pub(crate) kernel: Option<String>,
@@ -138,7 +138,7 @@ const fn build_name(build: MlucasBuild) -> &'static str {
     }
 }
 
-/// The summary, a line each: `GST <version> (<build>)`, `Flatpak: …`, `Architecture: …`,
+/// The summary, a line each: `Cautes <version> (<build>)`, `Flatpak: …`, `Architecture: …`,
 /// `Kernel: …`, `Engines: …`.
 pub(crate) fn text(facts: &Facts) -> String {
     let mut text = String::new();
@@ -147,7 +147,7 @@ pub(crate) fn text(facts: &Facts) -> String {
     } else {
         "release build"
     };
-    let _infallible = writeln!(text, "GST {} ({build})", facts.version);
+    let _infallible = writeln!(text, "Cautes {} ({build})", facts.version);
     let unknown = || "unknown".to_owned();
     match &facts.flatpak {
         Some(flatpak) => {
@@ -198,9 +198,9 @@ pub(crate) fn text(facts: &Facts) -> String {
         engines.push("OpenDCDiag: not installed".to_owned());
     }
     engines.push(if facts.engines.contains(&Engine::Ramtest) {
-        format!("GST memory engine {}", versions.memory)
+        format!("Cautes memory engine {}", versions.memory)
     } else {
-        "GST memory engine: not installed".to_owned()
+        "Cautes memory engine: not installed".to_owned()
     });
     let _infallible = writeln!(text, "Engines: {}", engines.join("; "));
     text
@@ -212,7 +212,7 @@ mod tests {
 
     #[test]
     fn the_flatpak_info_gives_the_runtime_and_the_arch() {
-        let info = "[Application]\nname=com.leinardi.gst.Devel\nruntime=runtime/org.gnome.Platform/x86_64/50\n\n[Instance]\narch=x86_64\nflatpak-version=1.16.1\nruntime-commit=abc\n";
+        let info = "[Application]\nname=com.leinardi.Cautes.Devel\nruntime=runtime/org.gnome.Platform/x86_64/50\n\n[Instance]\narch=x86_64\nflatpak-version=1.16.1\nruntime-commit=abc\n";
         assert_eq!(
             Flatpak::parse(info),
             Flatpak {
@@ -245,7 +245,7 @@ mod tests {
         assert_eq!(
             text(&facts),
             format!(
-                "GST 1.0.0 (release build)\nFlatpak: runtime org.gnome.Platform/x86_64/50, Flatpak 1.16.1\nArchitecture: x86_64\nKernel: 6.17.0-test\nEngines: Mlucas {} ({}): AVX2, SSE2; OpenDCDiag: not installed; GST memory engine 1.0.0\n",
+                "Cautes 1.0.0 (release build)\nFlatpak: runtime org.gnome.Platform/x86_64/50, Flatpak 1.16.1\nArchitecture: x86_64\nKernel: 6.17.0-test\nEngines: Mlucas {} ({}): AVX2, SSE2; OpenDCDiag: not installed; Cautes memory engine 1.0.0\n",
                 versions.mlucas, versions.mlucas_snapshot
             )
         );
@@ -258,7 +258,7 @@ mod tests {
         assert!(text(&bare).contains("Flatpak: no\n"));
         assert!(text(&bare).contains("Kernel: unknown\n"));
         assert!(text(&bare).ends_with(
-            "Engines: Mlucas: not installed; OpenDCDiag: not installed; GST memory engine: not installed\n"
+            "Engines: Mlucas: not installed; OpenDCDiag: not installed; Cautes memory engine: not installed\n"
         ));
         assert_eq!(engine_kinds(&facts.engines), 2);
         assert_eq!(engine_kinds(&[]), 0);

@@ -37,7 +37,7 @@ mod imp {
     use gtk::glib;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/errors-section.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/errors-section.ui")]
     pub struct ErrorsSection {
         #[template_child]
         pub heading: TemplateChild<gtk::Label>,

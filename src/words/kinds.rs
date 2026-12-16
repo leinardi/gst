@@ -106,7 +106,7 @@ const MLUCAS_COMMIT: &str = "9a4faa9f8b7ece08cf1f1858d16aa9f51a444e7a";
 /// The OpenDCDiag commit `build-aux/modules/opendcdiag.json` builds.
 const OPENDCDIAG_COMMIT: &str = "bb5eb891a95c370bf669bf59d56873c9cb958ee9";
 
-/// The versions of the engines this build of GST brings; the memory engine is GST's own, of
+/// The versions of the engines this build of Cautes brings; the memory engine is Cautes's own, of
 /// `version`.
 pub(crate) fn built_versions(version: &str) -> EngineVersions {
     EngineVersions {
@@ -117,11 +117,11 @@ pub(crate) fn built_versions(version: &str) -> EngineVersions {
     }
 }
 
-/// The versions a run's record keeps (`RunInfo.versions`): GST's, `version`, and its engines'.
+/// The versions a run's record keeps (`RunInfo.versions`): Cautes's, `version`, and its engines'.
 pub(crate) fn version_map(version: &str) -> std::collections::BTreeMap<String, String> {
     let built = built_versions(version);
     [
-        ("gst", version.to_owned()),
+        ("cautes", version.to_owned()),
         ("mlucas", built.mlucas),
         ("mlucas_snapshot", built.mlucas_snapshot),
         ("opendcdiag_snapshot", built.opendcdiag_snapshot),
@@ -132,14 +132,14 @@ pub(crate) fn version_map(version: &str) -> std::collections::BTreeMap<String, S
 }
 
 /// The engines' versions a run's record names ([`version_map`]), rule 4; a record older than them
-/// names only GST's, and one that names none is taken as `version`'s: then the engines built into
-/// this GST stand in.
+/// names only Cautes's, and one that names none is taken as `version`'s: then the engines built into
+/// this Cautes stand in.
 pub(crate) fn recorded_versions(
     versions: &std::collections::BTreeMap<String, String>,
     version: &str,
 ) -> EngineVersions {
-    let gst = versions.get("gst").map_or(version, String::as_str);
-    let built = built_versions(gst);
+    let cautes = versions.get("cautes").map_or(version, String::as_str);
+    let built = built_versions(cautes);
     let named = |name: &str, built: String| versions.get(name).cloned().unwrap_or(built);
     EngineVersions {
         mlucas: named("mlucas", built.mlucas),
@@ -173,11 +173,11 @@ pub(crate) fn engine_line(kind: Kind, versions: &EngineVersions) -> String {
     )
 }
 
-/// Mlucas by its version: "Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)".
+/// Mlucas by its version: "Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches)".
 pub(crate) fn mlucas_name(versions: &EngineVersions) -> String {
     gettext_f(
-        // Translators: an engine and its version; "GST’s patches" are the changes GST makes.
-        "Mlucas {version} (development snapshot {snapshot}, with GST’s patches)",
+        // Translators: an engine and its version; "Cautes’s patches" are the changes Cautes makes.
+        "Mlucas {version} (development snapshot {snapshot}, with Cautes’s patches)",
         &[
             ("version", &versions.mlucas),
             ("snapshot", &versions.mlucas_snapshot),
@@ -193,16 +193,16 @@ pub(crate) fn opendcdiag_name(versions: &EngineVersions) -> String {
     )
 }
 
-/// The memory engine without its version: "GST memory engine".
+/// The memory engine without its version: "Cautes memory engine".
 pub(crate) fn memory_engine() -> String {
-    gettextrs::gettext("GST memory engine")
+    gettextrs::gettext("Cautes memory engine")
 }
 
-/// The memory engine by its version: "GST memory engine 1.0.0".
+/// The memory engine by its version: "Cautes memory engine 1.0.0".
 pub(crate) fn memory_name(versions: &EngineVersions) -> String {
     gettext_f(
-        // Translators: the memory test engine GST brings, and its version.
-        "GST memory engine {version}",
+        // Translators: the memory test engine Cautes brings, and its version.
+        "Cautes memory engine {version}",
         &[("version", &versions.memory)],
     )
 }
@@ -232,7 +232,7 @@ pub(crate) fn instruction_set(set: InstructionSet) -> String {
 pub(crate) fn unavailable(reason: &Unavailable) -> String {
     match reason {
         Unavailable::EngineMissing(engine) => gettext_f(
-            // Translators: {engine} is "Mlucas", "OpenDCDiag" or "GST memory".
+            // Translators: {engine} is "Mlucas", "OpenDCDiag" or "Cautes memory".
             "The {engine} engine is not installed.",
             &[("engine", &engine_name(*engine))],
         ),
@@ -269,7 +269,7 @@ pub(crate) fn unavailable(reason: &Unavailable) -> String {
         }
         Unavailable::TopologyUnknown => gettextrs::gettext("The logical CPUs could not be read."),
         Unavailable::NoCpus => {
-            gettextrs::gettext("None of the chosen logical CPUs is available to GST.")
+            gettextrs::gettext("None of the chosen logical CPUs is available to Cautes.")
         }
         Unavailable::MemoryUnknown => gettextrs::gettext("The free memory could not be read."),
         Unavailable::LittleMemory => gettextrs::gettext("Too little memory is free to test."),
@@ -281,7 +281,7 @@ fn engine_name(engine: Engine) -> String {
     match engine {
         Engine::Mlucas(_) => "Mlucas".to_owned(),
         Engine::OpenDcDiag => "OpenDCDiag".to_owned(),
-        Engine::Ramtest => gettextrs::gettext("GST memory"),
+        Engine::Ramtest => gettextrs::gettext("Cautes memory"),
     }
 }
 
@@ -372,14 +372,14 @@ mod tests {
     #[test]
     fn engine_lines() {
         // ui.md 1044 to 1051.
-        let mlucas = "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches).";
+        let mlucas = "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches).";
         let expected = [
             mlucas,
             mlucas,
             "Run by OpenDCDiag (snapshot bb5eb89).",
-            "Run by GST memory engine 1.0.0.",
+            "Run by Cautes memory engine 1.0.0.",
             mlucas,
-            "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) and GST memory engine 1.0.0.",
+            "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) and Cautes memory engine 1.0.0.",
         ];
         for (kind, want) in Kind::ALL.into_iter().zip(expected) {
             assert_eq!(engine_line(kind, &versions()), want, "{kind:?}");
@@ -403,7 +403,7 @@ mod tests {
             ),
             (
                 Unavailable::EngineMissing(Engine::Ramtest),
-                "The GST memory engine is not installed.",
+                "The Cautes memory engine is not installed.",
             ),
             (
                 flags(&["avx2", "bmi2", "fma"]),
@@ -439,7 +439,7 @@ mod tests {
             ),
             (
                 Unavailable::NoCpus,
-                "None of the chosen logical CPUs is available to GST.",
+                "None of the chosen logical CPUs is available to Cautes.",
             ),
             (
                 Unavailable::MemoryUnknown,

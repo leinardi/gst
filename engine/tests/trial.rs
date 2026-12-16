@@ -46,7 +46,7 @@ impl<T, E: std::fmt::Debug> Must<T> for Result<T, E> {
 }
 
 const FAKE: &str = env!("CARGO_BIN_EXE_fake-engine");
-const GUARD: &str = env!("CARGO_BIN_EXE_gst-engine-guard");
+const GUARD: &str = env!("CARGO_BIN_EXE_cautes-engine-guard");
 
 const BOUNDS: Bounds = Bounds {
     startup: Duration::from_secs(10),

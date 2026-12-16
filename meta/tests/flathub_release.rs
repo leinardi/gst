@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Drives scripts/flathub-release.sh against local stand-ins: a bare repository for
-//! flathub/com.leinardi.gst holding the legacy Python tree (submodule included), an upstream
+//! flathub/com.leinardi.Cautes holding the legacy Python tree (submodule included), an upstream
 //! repository with release tags, release assets served through file:// (each a flathub-payload.tar
 //! written as the Flathub check writes it) and a fake gh that keeps its pull requests in a
 //! directory. The pull request branch carries exactly the payload, flathub.json and the README;
@@ -41,11 +41,11 @@ const FILES: [&str; 3] = [
     "build-aux/flathub/README.md",
     "build-aux/flathub/permissions.md",
 ];
-const MANIFEST: &str = "com.leinardi.gst.json";
-const PR: &str = "https://github.com/flathub/com.leinardi.gst/pull";
+const MANIFEST: &str = "com.leinardi.Cautes.json";
+const PR: &str = "https://github.com/flathub/com.leinardi.Cautes/pull";
 
-/// The legacy Python manifest: no gst module vendoring cargo-sources.json.
-const LEGACY_MANIFEST: &str = r#"{"id": "com.leinardi.gst", "modules": ["shared-modules/glu/glu-9.json", "python3-requirements.json"]}"#;
+/// The legacy Python manifest: no cautes module vendoring cargo-sources.json.
+const LEGACY_MANIFEST: &str = r#"{"id": "com.leinardi.Cautes", "modules": ["shared-modules/glu/glu-9.json", "python3-requirements.json"]}"#;
 
 /// A gh that knows `pr list`, `pr create`, `pr edit`, `pr close`, `pr checks`, `pr view` and
 /// `pr merge`: each call is a line of `GH_STATE/log` (`action|url|head|base|title`), an open pull
@@ -81,7 +81,7 @@ while (($#)); do
 	shift 2
 done
 echo "$action|$url|$head|$base|$title" >>"$state/log"
-prefix=https://github.com/flathub/com.leinardi.gst/pull
+prefix=https://github.com/flathub/com.leinardi.Cautes/pull
 number="${url##*/}"
 case "$action" in
 "pr list")
@@ -138,8 +138,8 @@ impl Payload {
     /// cargo-sources.json.
     fn of(tag: &str, commit: &str) -> Self {
         let manifest = format!(
-            r#"{{"id": "com.leinardi.gst", "modules": ["modules/eigen.json", {{"name": "gst", "sources": [
-                {{"type": "git", "url": "https://github.com/leinardi/gst.git", "tag": "{tag}",
+            r#"{{"id": "com.leinardi.Cautes", "modules": ["modules/eigen.json", {{"name": "cautes", "sources": [
+                {{"type": "git", "url": "https://github.com/leinardi/cautes.git", "tag": "{tag}",
                   "commit": "{commit}", "disable-submodules": true}},
                 "cargo-sources.json"]}}]}}"#
         );
@@ -255,15 +255,15 @@ fn entries(root: &Path, dir: &Path, out: &mut Vec<String>) {
 const RELEASE_TREE: [&str; 6] = [
     "README.md",
     "cargo-sources.json",
-    "com.leinardi.gst.json",
+    "com.leinardi.Cautes.json",
     "flathub.json",
     "modules/eigen.json",
     "patches/eigen/fix.patch",
 ];
 
 struct Setup {
-    /// The gst checkout the script runs from.
-    gst: Scratch,
+    /// The cautes checkout the script runs from.
+    cautes: Scratch,
     upstream: Scratch,
     /// The working repository behind the bare Flathub remote, holding its legacy tree.
     legacy: Scratch,
@@ -273,16 +273,16 @@ struct Setup {
 
 impl Setup {
     fn new() -> Self {
-        let gst = Scratch::new();
-        gst.copy_script(SCRIPT);
-        gst.write(REFS, &repo::read(REFS));
+        let cautes = Scratch::new();
+        cautes.copy_script(SCRIPT);
+        cautes.write(REFS, &repo::read(REFS));
         for file in FILES {
-            gst.write(file, &repo::read(file));
+            cautes.write(file, &repo::read(file));
         }
 
         let legacy = Scratch::new();
         legacy.git(&["switch", "--quiet", "--create", "master"]);
-        legacy.write("README.md", "Flathub packaging of GST.\n");
+        legacy.write("README.md", "Flathub packaging of Cautes.\n");
         legacy.write(MANIFEST, LEGACY_MANIFEST);
         legacy.write("python3-requirements.json", "{}\n");
         legacy.write(
@@ -303,7 +303,7 @@ impl Setup {
 
         let outside = tempfile::tempdir().unwrap_or_else(|error| panic!("temporary dir: {error}"));
         let setup = Self {
-            gst,
+            cautes,
             upstream: Scratch::new(),
             legacy,
             outside,
@@ -370,7 +370,7 @@ impl Setup {
             ("POLL_SECONDS", "1"),
         ];
         env.extend_from_slice(extra);
-        self.gst.run(SCRIPT, args, &env)
+        self.cautes.run(SCRIPT, args, &env)
     }
 
     fn succeeds(&self, args: &[&str]) -> String {
@@ -461,7 +461,7 @@ impl Setup {
             .to_owned();
         assert_eq!(
             tested,
-            self.tip(&format!("gst/v{version}-master")),
+            self.tip(&format!("cautes/v{version}-master")),
             "the hint's commit"
         );
         tested
@@ -475,7 +475,7 @@ fn the_migration_branch_carries_exactly_the_payload() {
     let master = setup.tip("master");
     let output = setup.succeeds(&["pr", "0.99.0", "master"]);
 
-    let branch = "gst/v0.99.0-master";
+    let branch = "cautes/v0.99.0-master";
     assert_eq!(setup.branches(), [branch, "master"], "pushed branches");
     assert_eq!(setup.files(branch), RELEASE_TREE, "the branch's tree");
     assert_eq!(setup.tip("master"), master, "master was pushed");
@@ -512,7 +512,7 @@ fn the_migration_branch_carries_exactly_the_payload() {
     );
     let body = setup.body(1);
     assert!(
-        body.starts_with("Release: https://github.com/leinardi/gst/releases/tag/v0.99.0\n"),
+        body.starts_with("Release: https://github.com/leinardi/cautes/releases/tag/v0.99.0\n"),
         "the body does not link the GitHub release:\n{body}"
     );
     assert!(body.contains("not to be merged into master"), "{body}");
@@ -612,14 +612,14 @@ fn beta_is_created_once_at_the_tested_head() {
     // Nothing changes for the release beta already has; the next one is an update.
     let same = setup.succeeds(&["pr", "0.99.0", "beta"]);
     assert!(same.contains("Nothing to change"), "{same}");
-    assert!(!setup.branches().contains(&"gst/v0.99.0-beta".to_owned()));
+    assert!(!setup.branches().contains(&"cautes/v0.99.0-beta".to_owned()));
     setup.release("v0.99.1");
     setup.succeeds(&["pr", "0.99.1", "beta"]);
     assert_eq!(
         setup.gh_calls().last().map(String::as_str),
-        Some("pr create||gst/v0.99.1-beta|beta|Update to v0.99.1"),
+        Some("pr create||cautes/v0.99.1-beta|beta|Update to v0.99.1"),
     );
-    assert_eq!(setup.files("gst/v0.99.1-beta"), RELEASE_TREE);
+    assert_eq!(setup.files("cautes/v0.99.1-beta"), RELEASE_TREE);
     assert_eq!(setup.tip("beta"), tested, "beta was pushed by pr");
 }
 
@@ -627,7 +627,10 @@ fn beta_is_created_once_at_the_tested_head() {
 fn a_built_pull_request_is_merged_on_confirmation_only() {
     let setup = Setup::new();
     setup.release("v0.99.0");
-    setup.refused(&["merge", "beta"], "no open gst/* pull request into beta");
+    setup.refused(
+        &["merge", "beta"],
+        "no open cautes/* pull request into beta",
+    );
     let tested = setup.test_build("0.99.0");
     setup.state("checks-1", "pass flathub/permissions\npass flathub/build\n");
     setup.refused(&["merge", "master"], "a 0.x release into master");
@@ -684,7 +687,7 @@ fn a_built_pull_request_is_merged_on_confirmation_only() {
     setup.state("checks-2", "pass flathub/permissions\npass flathub/build\n");
     setup.state(
         "comments-2",
-        "Test build succeeded. Install it from the testing repository:\nflatpak install --user https://dl.flathub.org/build-repo/12345/com.leinardi.gst.flatpakref\n",
+        "Test build succeeded. Install it from the testing repository:\nflatpak install --user https://dl.flathub.org/build-repo/12345/com.leinardi.Cautes.flatpakref\n",
     );
     let declined = setup.run(&["merge", "beta"]);
     assert!(
@@ -694,7 +697,7 @@ fn a_built_pull_request_is_merged_on_confirmation_only() {
     );
     assert!(
         declined.text.contains(
-            "flatpak install --user https://dl.flathub.org/build-repo/12345/com.leinardi.gst.flatpakref"
+            "flatpak install --user https://dl.flathub.org/build-repo/12345/com.leinardi.Cautes.flatpakref"
         ),
         "no test build install command:\n{}",
         declined.text
@@ -879,7 +882,7 @@ fn bad_inputs_are_refused() {
     assert!(setup.gh_calls().is_empty(), "a refused run called gh");
 
     setup.succeeds(&["pr", "0.99.0", "master"]);
-    let clone = setup.outside("clones/com.leinardi.gst");
+    let clone = setup.outside("clones/com.leinardi.Cautes");
     fs::write(format!("{clone}/stray"), "").unwrap_or_else(|error| panic!("{error}"));
     setup.refused(&["pr", "0.99.0", "master"], "has uncommitted changes");
 }
@@ -889,8 +892,8 @@ fn a_clone_of_the_same_repository_under_another_url_is_switched() {
     let setup = Setup::new();
     setup.release("v0.99.0");
     setup.succeeds(&["pr", "0.99.0", "master"]);
-    let clone = setup.outside("clones/com.leinardi.gst");
-    let ssh = "git@github.com:flathub/com.leinardi.gst.git";
+    let clone = setup.outside("clones/com.leinardi.Cautes");
+    let ssh = "git@github.com:flathub/com.leinardi.Cautes.git";
     let in_clone = |args: &[&str]| {
         let mut all = vec!["-C", clone.as_str()];
         all.extend_from_slice(args);
@@ -901,7 +904,7 @@ fn a_clone_of_the_same_repository_under_another_url_is_switched() {
         "remote",
         "set-url",
         "origin",
-        "https://github.com/flathub/com.leinardi.gst.git",
+        "https://github.com/flathub/com.leinardi.Cautes.git",
     ]);
     in_clone(&["config", &format!("url.{}.insteadOf", setup.remote()), ssh]);
     let run = setup.run_with(&["pr", "0.99.0", "master"], &[("FLATHUB_URL", ssh)]);

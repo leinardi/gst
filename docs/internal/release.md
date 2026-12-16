@@ -1,6 +1,6 @@
 # Releases
 
-How a version of GST is chosen, written, built, published and listed on Flathub, taken over from
+How a version of Cautes is chosen, written, built, published and listed on Flathub, taken over from
 GX52's pipeline in M5 of the [roadmap](roadmap.md). The short version, the commands only, is
 [RELEASING.md](../../RELEASING.md).
 
@@ -10,12 +10,12 @@ GX52's pipeline in M5 of the [roadmap](roadmap.md). The short version, the comma
   version in `Cargo.toml`, `Cargo.lock`, `meson.build` and the metainfo.
 - A `vX.Y.Z` tag on the merge commit, created only after the gate and the Flathub check passed.
 - A GitHub release with the notes (the merged pull requests) and three assets built from the merge
-  commit: two Flatpak bundles, `gst-x86_64.flatpak` and `gst-aarch64.flatpak`, and
+  commit: two Flatpak bundles, `cautes-x86_64.flatpak` and `cautes-aarch64.flatpak`, and
   `flathub-payload.tar` ([The Flathub payload](#the-flathub-payload)). A `0.x` release is a
   pre-release.
-- A pull request on [flathub/com.leinardi.gst](https://github.com/flathub/com.leinardi.gst) into
+- A pull request on [flathub/com.leinardi.Cautes](https://github.com/flathub/com.leinardi.Cautes) into
   each Flathub branch the release goes to ([Versions and channels](#versions-and-channels)), from
-  the branch `gst/vX.Y.Z-<branch>`, whose tree is the payload, `flathub.json` and the README.
+  the branch `cautes/vX.Y.Z-<branch>`, whose tree is the payload, `flathub.json` and the README.
   `make release` opens it; the maintainer merges it with `make flathub-merge` once Flathub's bot
   built it, and Flathub then builds and publishes. The first release, `1.0.0`, goes to Flathub
   another way, as a new application under the new name ([The submission of
@@ -25,7 +25,7 @@ GX52's pipeline in M5 of the [roadmap](roadmap.md). The short version, the comma
 ## One version source
 
 The version is the root package's `[package] version` in `Cargo.toml`. `scripts/release-bump.sh`
-(`make release-bump VERSION=X.Y.Z`) writes it into exactly four files: that line, the `gst` entry
+(`make release-bump VERSION=X.Y.Z`) writes it into exactly four files: that line, the `cautes` entry
 of `Cargo.lock`, the `version:` of the `project()` call in `meson.build` and a new top
 `<release>` of the metainfo. It refuses a tree with uncommitted changes to tracked files, checks
 every input before the first write, and restores the tracked files when anything after the write
@@ -51,7 +51,7 @@ newest `vX.Y.Z` tag (type, scope and `!` removed, the first letter capitalised),
 says "Maintenance release". The first release of the rewrite and the first stable one (the first
 of major 1 or higher, which replaces 0.7.x on Flathub stable) get a fixed description instead,
 what a user of 0.7.x must know: the application is rewritten; the tests and their engines changed
-(Mlucas, OpenDCDiag and GST's own memory test) and stress-ng is gone; nothing is carried over from
+(Mlucas, OpenDCDiag and Cautes's own memory test) and stress-ng is gone; nothing is carried over from
 0.7; aarch64 is new; the permissions are fewer. A `<release>` of the rewrite whose tag does not
 exist (merged, never published) is removed by the next bump; the legacy entries, every version
 below 0.8, always stay.
@@ -59,14 +59,14 @@ below 0.8, always stay.
 ## The listing
 
 The metainfo is written for Flathub's quality guidelines before the first submission, so that
-GST does not need the follow-up release GX52 needed after its `1.0.0`:
+Cautes does not need the follow-up release GX52 needed after its `1.0.0`:
 
 - the name is shorter than 20 characters and the summary at most 35 (32 now); the
   `metainfo` meta-test checks both, the two brand colours and the captions;
-- the description says what GST does, the six tests, what a verdict means and its limit ("No test
+- the description says what Cautes does, the six tests, what a verdict means and its limit ("No test
   can prove that a machine is stable"), and the engines it runs;
 - OARS 1.1 with no attribute, stated in a comment: nothing applies;
-- `<provides>` names the binary `gst`, and `<url type="contribute">` the contributing guide;
+- `<provides>` names the binary `cautes`, and `<url type="contribute">` the contributing guide;
 - the stable and Devel icons are drawn on the 128 grid with the artwork at 7/8 of its former
   size: the content spans about 80 % of the canvas in width (103 of 128 pixels) and stays clear of
   its edges, the rule GX52 met in `df66273`; the Inkscape template, its off-canvas drafts and the
@@ -136,9 +136,9 @@ M8) and the reusable workflows of `leinardi/gh-reusable-workflows` pinned to v1.
   `vX.Y.Z` by publishing the release with them; a `0.x` release is a pre-release.
 - `release-gate.yaml` and `flathub-check.yaml`, called by both.
 
-The reusable workflows use the default branch when they are given none, and GST's default branch
+The reusable workflows use the default branch when they are given none, and Cautes's default branch
 is `master`, the legacy application, until M8: every call names `base_branch: rust-rewrite`. The
-assets are `gst-x86_64.flatpak`, `gst-aarch64.flatpak` and `flathub-payload.tar`. No workflow
+assets are `cautes-x86_64.flatpak`, `cautes-aarch64.flatpak` and `flathub-payload.tar`. No workflow
 reaches a secret or an environment. The `release_workflows` meta-test keeps all of this, each rule
 with a negative control.
 
@@ -158,19 +158,19 @@ to dispatch with `--ref rust-rewrite` or the branch of a dry run. The meta-test 
 `release-gate.yaml` builds the stable manifest the way Flathub does, on x86_64 and aarch64, in the
 container and on the runners of `ci.yaml`'s flatpak job: offline, from a `cargo-sources.json`
 generated from the tree's own `Cargo.lock`, with the engine modules. It builds a copy of the
-manifest whose `gst` module has `run-tests` on, `-Dengine_selftest=true` in its `config-opts`, and
-`--env=GST_ENGINE_SELFTEST_STRICT=1` in the test arguments, as the Devel manifest has them; the
-first two modules are file names, so the filter matches the `gst` module among the object entries
+manifest whose `cautes` module has `run-tests` on, `-Dengine_selftest=true` in its `config-opts`, and
+`--env=CAUTES_ENGINE_SELFTEST_STRICT=1` in the test arguments, as the Devel manifest has them; the
+first two modules are file names, so the filter matches the `cautes` module among the object entries
 only. `run-tests` alone would not register the self-test, so the job reads meson's
 `testlog.json` in the kept build directory and fails unless it holds exactly one
-`gst:engine-selftest`, passed. The build is uncached: a module restored from the cache is not built
+`cautes:engine-selftest`, passed. The build is uncached: a module restored from the cache is not built
 again and its tests would not run. Then `flatpak-builder-lint` checks the manifest and the
 exported repository. Off the trunk (a dry run of a branch), the metainfo's screenshot URLs are
 pointed at the commit, so its own screenshots are mirrored.
 
 The timeouts come from the first dry run (`0.99.0`, 2026-12-09). It measured the gate at 19 min
-28 s on x86_64 and 11 min 19 s on aarch64, of which `gst:cargo-test` took 366 s and 307 s and
-`gst:engine-selftest` 55 s and 23 s; the Flathub check's clean builds took 13 min 35 s and 5 min
+28 s on x86_64 and 11 min 19 s on aarch64, of which `cautes:cargo-test` took 366 s and 307 s and
+`cautes:engine-selftest` 55 s and 23 s; the Flathub check's clean builds took 13 min 35 s and 5 min
 10 s, and the whole run 21 minutes. So the gate's job has 60 minutes and the clean build 45, about
 three times the slower architecture. release-on-merge waits up to 90 minutes for CI on the merge
 commit (`ci_timeout_minutes`): the bump changes `Cargo.lock`, so the flatpak jobs of `ci.yaml` build
@@ -182,7 +182,7 @@ without their cache there, within their own 75 minutes.
 `scripts/flathub-manifest.sh`, lints its manifest, prints its difference from the Flathub branch
 (`beta`, or `master` before `beta` exists), and packs it into `flathub-payload.tar`, a
 reproducible tar. Then, on x86_64 and aarch64, it unpacks the payload into a clean directory, with
-no checkout of GST, and builds it there with `flatpak-builder`, as Flathub's builder would. The tag
+no checkout of Cautes, and builds it there with `flatpak-builder`, as Flathub's builder would. The tag
 does not exist yet, and flatpak-builder fetches a named tag even when a commit is given, so the
 build uses a test copy of the manifest whose app source is a git source without a tag: the merge
 commit on GitHub in a release, and in a dry run a temporary repository holding exactly the bumped
@@ -191,10 +191,10 @@ source, and that the published manifest names both the tag and the commit.
 
 ## The Flathub payload
 
-The Flathub repository builds from what it holds, not from GST's tree: its manifest names its
+The Flathub repository builds from what it holds, not from Cautes's tree: its manifest names its
 module files and patches by paths relative to itself, and Flathub's builder reads them there. So
 `scripts/flathub-manifest.sh` writes a payload, not only a manifest. The stable manifest's `dir`
-source of the `gst` module becomes a git source naming the tag and the commit the tag points at,
+source of the `cautes` module becomes a git source naming the tag and the commit the tag points at,
 with `disable-submodules` (a safeguard: the tree has had no submodule since M8), and nothing
 else in it changes. Then it copies, at the same relative paths, exactly the files the manifest
 refers to and, in turn, the files those refer to: the module files of the engines, their patches,
@@ -202,7 +202,7 @@ refers to and, in turn, the files those refer to: the module files of the engine
 file. It refuses a reference that is missing, absolute or leads above the manifest's directory, a
 local source left anywhere (a `dir` source, or any other source with a path: a local git repository
 or archive), a
-manifest without exactly one `gst` module with exactly one `dir` source, a malformed tag or
+manifest without exactly one `cautes` module with exactly one `dir` source, a malformed tag or
 commit, and a payload directory already in use; a refusal leaves no payload behind.
 
 `scripts/flathub-release.sh` trusts the payload no more than any other download. Before anything
@@ -217,20 +217,20 @@ refusals included.
 
 ## The Flathub pull requests
 
-`scripts/flathub-release.sh` does what the maintainer pushes to `flathub/com.leinardi.gst`, with
-their own logins: it keeps a clone in `_flathub/com.leinardi.gst` (ignored, cloned on first use;
+`scripts/flathub-release.sh` does what the maintainer pushes to `flathub/com.leinardi.Cautes`, with
+their own logins: it keeps a clone in `_flathub/com.leinardi.Cautes` (ignored, cloned on first use;
 `FLATHUB_DIR` moves it), builds a branch there, pushes it with git over SSH (`FLATHUB_URL`,
-default `git@github.com:flathub/com.leinardi.gst.git`; a clone of the same repository under its
+default `git@github.com:flathub/com.leinardi.Cautes.git`; a clone of the same repository under its
 HTTPS URL is switched to it), and opens its pull request with `gh` (or updates the one already
 open). Nothing is downloaded by hand. `VERSION` defaults to the version the tree carries, which
 after a release's merge is the released one.
 
 | Target | Does |
 | --- | --- |
-| `make flathub-pr [FLATHUB_BASE=master]` | the pull request of `VERSION` into `beta` (or `master`, or each of `"beta master"`), from `gst/vX.Y.Z-<branch>`; `make release` runs it |
+| `make flathub-pr [FLATHUB_BASE=master]` | the pull request of `VERSION` into `beta` (or `master`, or each of `"beta master"`), from `cautes/vX.Y.Z-<branch>`; `make release` runs it |
 | `make flathub-promote` | the same into `master`, for `1.0.0` or later: the promotion to stable |
-| `make flathub-merge [FLATHUB_BASE=master]` | waits for Flathub's test build of the open `gst/*` pull request (`flathub/build` passed on its head commit, no check failed), prints the test build's install command, merges that commit on confirmation; a `0.x` pull request into `master` is refused |
-| `make flathub-beta TESTED=<commit>` | once: creates `beta` at the tested head of `gst/vX.Y.Z-master`, and closes that pull request |
+| `make flathub-merge [FLATHUB_BASE=master]` | waits for Flathub's test build of the open `cautes/*` pull request (`flathub/build` passed on its head commit, no check failed), prints the test build's install command, merges that commit on confirmation; a `0.x` pull request into `master` is refused |
+| `make flathub-beta TESTED=<commit>` | once: creates `beta` at the tested head of `cautes/vX.Y.Z-master`, and closes that pull request |
 
 A `flathub-pr` branch is one commit on the base whose tree is exactly the release: the files of
 its payload, and `flathub.json` and `README.md` from `build-aux/flathub/`. Everything else goes,
@@ -255,8 +255,8 @@ so the first published release of the rewrite is `1.0.0`, submitted as one, and 
 then rebased onto it. Flathub agreed to this in
 [flathub/flathub#11461](https://github.com/flathub/flathub/issues/11461) (closed 2026-12-02), on
 condition that the submission asks only for the rewrite's permissions. The
-[first beta](#the-first-beta) below is retired and never run. M8 moves the scripts, the
-workflows and the meta-tests that name `flathub/com.leinardi.gst` to the new path. The steps are
+[first beta](#the-first-beta) below is retired and never run. The scripts, the workflows and the
+meta-tests name `flathub/com.leinardi.Cautes`, the repository the submission creates. The steps are
 the maintainer's, following Flathub's
 [submission](https://docs.flathub.org/docs/for-app-authors/submission) and
 [renaming](https://docs.flathub.org/docs/for-app-authors/maintenance) guides:
@@ -304,7 +304,7 @@ one is wanted, is that repository's own `beta` branch.
 Retired on 2026-12-16 and never run: the rename made the first release a new submission ([The
 submission of 1.0.0](#the-submission-of-100)). M8 removes this path. As it was built in M5:
 
-`flathub/com.leinardi.gst` has no `beta` branch yet, and only Flathub's bot builds what reaches
+`flathub/com.leinardi.Cautes` has no `beta` branch yet, and only Flathub's bot builds what reaches
 it, so the first one is made from a test build that passed. `0.99.0` goes this way, each step the
 maintainer's, run by hand:
 
@@ -324,7 +324,7 @@ maintainer's, run by hand:
 4. Flathub's official build of `beta` publishes it to the `flathub-beta` remote.
 5. The check of what it published, on both architectures: `scripts/smoke-test.sh --beta 0.99.0`
    on the development machine, and `gh workflow run beta-check.yaml --ref rust-rewrite -f
-   version=0.99.0` on GitHub's runners. Each installs `com.leinardi.gst//beta` from
+   version=0.99.0` on GitHub's runners. Each installs `com.leinardi.Cautes//beta` from
    `flathub-beta` into an installation of its own, requires `flatpak info` to show origin
    `flathub-beta`, branch `beta`, the architecture and the version, then launches that exact ref
    on a headless weston and quits it.
@@ -451,7 +451,7 @@ a version number is never reused for different code.
   environment and no secret.
 - **The stubs on `master`** ([Stubs on master](#stubs-on-master)), before the first dispatch.
 - **No Flathub token.** The Flathub pull requests are opened with the maintainer's own `gh` login,
-  a collaborator on `flathub/com.leinardi.gst` ([The Flathub pull
+  a collaborator on `flathub/com.leinardi.Cautes` ([The Flathub pull
   requests](#the-flathub-pull-requests)). A fine-grained personal access token cannot write to a
   public repository of an organisation its owner is not a member of, and a classic one's
   `public_repo` scope would reach every public repository the account can write to.
@@ -460,7 +460,7 @@ a version number is never reused for different code.
   `make release VERSION=1.0.0 FLATHUB_BASE=master` (or `"beta master"`) opens the pull request
   that replaces it, with the same tree as the `beta` migration; it is merged with
   `make flathub-merge FLATHUB_BASE=master`.
-- **Private vulnerability reporting** on `leinardi/gst`, which [SECURITY.md](../../SECURITY.md)
+- **Private vulnerability reporting** on `leinardi/cautes`, which [SECURITY.md](../../SECURITY.md)
   links to: enabled, and checked once.
 - **Dependabot** (`.github/dependabot.yml`): from `1.0.0` on, production Cargo dependencies are
   committed as `fix(deps)` and so trigger a patch release; dev dependencies, actions and

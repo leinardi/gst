@@ -149,7 +149,7 @@ pub(crate) const BATTERY_GOES_ON: &str =
 
 /// What the freeze leaves.
 pub(crate) const FROZEN: &str =
-    "The machine froze and was restarted. GST found the log of the unfinished run.";
+    "The machine froze and was restarted. Cautes found the log of the unfinished run.";
 
 /// The kind of the step that runs.
 fn kind(state: &RunState) -> Option<Kind> {
@@ -198,7 +198,7 @@ pub(crate) fn check(
             }
             if !machine.laptop() {
                 return Err(concat!(
-                    "Only machines B and C count throttling. On the others GST shows the clock ",
+                    "Only machines B and C count throttling. On the others Cautes shows the clock ",
                     "against its peak, and names no cause."
                 ));
             }

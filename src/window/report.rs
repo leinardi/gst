@@ -46,7 +46,7 @@ struct Open {
     save: glib::WeakRef<gtk::Button>,
     status: glib::WeakRef<gtk::Label>,
     include: glib::WeakRef<adw::SwitchRow>,
-    /// The file's name, `gst-report-<date>.tar.gz`.
+    /// The file's name, `cautes-report-<date>.tar.gz`.
     name: String,
     /// Whether the report is being made or written.
     saving: Cell<bool>,
@@ -201,7 +201,7 @@ impl Window {
         }
     }
 
-    /// Fills the subtitle of "GST and This System" with this machine's summary, read off the main
+    /// Fills the subtitle of "Cautes and This System" with this machine's summary, read off the main
     /// thread.
     fn read_system_summary(&self, row: &adw::ActionRow) {
         let Some(app) = self.application().and_downcast::<Application>() else {
@@ -446,7 +446,7 @@ fn report_page(
     always.add(&row(
         &words::hardware_title(),
         &words::hardware_subtitle(),
-        "gst-cpu-symbolic",
+        "cautes-cpu-symbolic",
     ));
     always.add(&row(
         &words::recording_title(),
@@ -532,7 +532,7 @@ fn row(title: &str, subtitle: &str, icon: &str) -> adw::ActionRow {
     row
 }
 
-/// The summary of "GST and This System" from the facts of the report's README.
+/// The summary of "Cautes and This System" from the facts of the report's README.
 fn summary_of(facts: &summary::Facts) -> String {
     // "org.gnome.Platform/x86_64/50" reads "org.gnome.Platform 50".
     let runtime = facts

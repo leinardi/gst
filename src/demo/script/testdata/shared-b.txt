@@ -1,5 +1,5 @@
 ===== Core by Core (on)
-GST 1.0.0 · Core by Core: INTERRUPTED
+Cautes 1.0.0 · Core by Core: INTERRUPTED
 The machine froze or restarted 15 min 40 s into the run, during Core by Core, Core 20 (CPUs 10 and 11), 2 min 40 s into its turn.
 Tue 1 Dec 2026, 07:15, ran 15 min 40 s on xps
 
@@ -13,7 +13,7 @@ Machine
     Controller1-ChannelA-DIMM0 serial B05E1A1F
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  29.0 °C / 29.0 °C / 29.0 °C
@@ -25,7 +25,7 @@ Sensors during the run (min / avg / max)
   Mean clock    0.53 GHz / 0.53 GHz / 0.53 GHz
 
 ===== Core by Core (off)
-GST 1.0.0 · Core by Core: INTERRUPTED
+Cautes 1.0.0 · Core by Core: INTERRUPTED
 The machine froze or restarted 15 min 40 s into the run, during Core by Core, Core 20 (CPUs 10 and 11), 2 min 40 s into its turn.
 Tue 1 Dec 2026, 07:15, ran 15 min 40 s
 
@@ -37,7 +37,7 @@ Machine
   2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  29.0 °C / 29.0 °C / 29.0 °C
@@ -49,7 +49,7 @@ Sensors during the run (min / avg / max)
   Mean clock    0.53 GHz / 0.53 GHz / 0.53 GHz
 
 ===== Memory (on)
-GST 1.0.0 · Memory: PASSED
+Cautes 1.0.0 · Memory: PASSED
 No errors in 4 min 01 s.
 Mon 30 Nov 2026, 18:30, ran 4 min 01 s on xps
 
@@ -63,7 +63,7 @@ Machine
     Controller1-ChannelA-DIMM0 serial B05E1A1F
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  29.2 °C / 67.4 °C / 74.8 °C
@@ -75,7 +75,7 @@ Sensors during the run (min / avg / max)
   Mean clock    0.53 GHz / 3.14 GHz / 3.19 GHz
 
 ===== Memory (off)
-GST 1.0.0 · Memory: PASSED
+Cautes 1.0.0 · Memory: PASSED
 No errors in 4 min 01 s.
 Mon 30 Nov 2026, 18:30, ran 4 min 01 s
 
@@ -87,7 +87,7 @@ Machine
   2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  29.2 °C / 67.4 °C / 74.8 °C
@@ -99,7 +99,7 @@ Sensors during the run (min / avg / max)
   Mean clock    0.53 GHz / 3.14 GHz / 3.19 GHz
 
 ===== Quick Check (on)
-GST 1.0.0 · Quick Check: PASSED
+Cautes 1.0.0 · Quick Check: PASSED
 No errors in 12 min 16 s over 2 steps.
 Tue 24 Nov 2026, 19:00, ran 12 min 16 s on xps
 
@@ -114,7 +114,7 @@ Machine
     Controller1-ChannelA-DIMM0 serial B05E1A1F
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  30.4 °C / 79.8 °C / 85.0 °C
@@ -126,7 +126,7 @@ Sensors during the run (min / avg / max)
   Mean clock    0.53 GHz / 3.90 GHz / 4.09 GHz
 
 ===== Quick Check (off)
-GST 1.0.0 · Quick Check: PASSED
+Cautes 1.0.0 · Quick Check: PASSED
 No errors in 12 min 16 s over 2 steps.
 Tue 24 Nov 2026, 19:00, ran 12 min 16 s
 
@@ -139,7 +139,7 @@ Machine
   2 × 32 GiB DDR5-4800 (Samsung M425R4GA3BB0-CQKOL)
   NB02 PH4PRX1_PH6PRX1, firmware American Megatrends International, LLC., N.1.10A04, 2023-07-11
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0  30.4 °C / 79.8 °C / 85.0 °C

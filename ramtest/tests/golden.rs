@@ -17,7 +17,7 @@
 
 //! The golden session: one of each event, written through the real serializer from a scripted
 //! session with nothing live in it (fixed addresses, the fake clock, the fake system source). It
-//! is the fixture the parser of `engine` reads. `GST_BLESS=1` rewrites it.
+//! is the fixture the parser of `engine` reads. `CAUTES_BLESS=1` rewrites it.
 
 #[path = "common/buffer.rs"]
 mod buffer;
@@ -200,13 +200,13 @@ fn session() -> Vec<u8> {
 #[test]
 fn the_session_matches_the_golden_file() {
     let produced = session();
-    if std::env::var_os("GST_BLESS").is_some_and(|bless| bless == "1") {
+    if std::env::var_os("CAUTES_BLESS").is_some_and(|bless| bless == "1") {
         std::fs::write(GOLDEN, &produced).expect("the golden file is written");
     }
-    let golden = std::fs::read(GOLDEN).expect("the golden file exists; GST_BLESS=1 writes it");
+    let golden = std::fs::read(GOLDEN).expect("the golden file exists; CAUTES_BLESS=1 writes it");
     assert!(
         golden == produced,
-        "the session differs from {GOLDEN}; run with GST_BLESS=1 if the change is intended:\n{}",
+        "the session differs from {GOLDEN}; run with CAUTES_BLESS=1 if the change is intended:\n{}",
         String::from_utf8_lossy(&produced)
     );
 }

@@ -15,7 +15,7 @@
 
 #![cfg(test)]
 
-//! `gst-ramtest` as the application runs it: a process with its standard input held open. The
+//! `cautes-ramtest` as the application runs it: a process with its standard input held open. The
 //! shape and order of its lines, completion, and stops within a second.
 
 #[path = "common/worker.rs"]

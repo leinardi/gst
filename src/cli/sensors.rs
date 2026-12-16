@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst sensors`: the Sensors view's groups and rows (`sensors_view_model`), with the user's
+//! `cautes sensors`: the Sensors view's groups and rows (`sensors_view_model`), with the user's
 //! names, the hidden sensors left out unless `--all`; `--watch` reads them again once a second,
 //! with the minimum, average and maximum since it started; `--json` gives the same as JSON.
 
@@ -53,7 +53,7 @@ const STOP_POLL: Duration = Duration::from_millis(200);
 /// Clears a terminal and puts the cursor at its top.
 const CLEAR_SCREEN: &str = "\x1b[H\x1b[2J";
 
-/// The options of `gst sensors`.
+/// The options of `cautes sensors`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Options {
     all: bool,
@@ -74,7 +74,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
     Ok(options)
 }
 
-/// Runs `gst sensors` with `args`; its exit status.
+/// Runs `cautes sensors` with `args`; its exit status.
 pub(crate) fn run(args: &[String]) -> u8 {
     let options = match parse(args) {
         Ok(options) => options,
@@ -148,7 +148,7 @@ pub(crate) fn run(args: &[String]) -> u8 {
 }
 
 /// The sensor settings in `path`, as the window reads them: none without the file, or with one
-/// GST does not read.
+/// Cautes does not read.
 pub(crate) fn settings_of(path: &Path) -> SensorSettings {
     match sensor_settings::load(&sensor_settings::RealDisk, path) {
         Loaded::Read(settings) => settings,

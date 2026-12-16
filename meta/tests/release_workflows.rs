@@ -43,7 +43,7 @@ const VERSION_FILES: [&str; 4] = [
     "Cargo.toml",
     "Cargo.lock",
     "meson.build",
-    "data/com.leinardi.gst.metainfo.xml.in.in",
+    "data/com.leinardi.Cautes.metainfo.xml.in.in",
 ];
 const REUSABLE: &str = "leinardi/gh-reusable-workflows/.github/workflows/";
 
@@ -165,7 +165,7 @@ fn version_problems(workflows: &Workflows) -> Vec<String> {
 }
 
 /// Every reusable workflow of gh-reusable-workflows is pinned to one commit and names the trunk as
-/// its `base_branch`: they use the default branch when none is given, and GST's default branch is
+/// its `base_branch`: they use the default branch when none is given, and Cautes's default branch is
 /// master, the legacy application, until M8. Every action is pinned to a full SHA.
 fn pin_problems(workflows: &Workflows) -> Vec<String> {
     let mut problems = Vec::new();
@@ -311,8 +311,8 @@ fn order_problems(workflows: &Workflows) -> Vec<String> {
 /// The three files the release attaches.
 const ASSETS: [&str; 3] = [
     "flathub-payload.tar",
-    "gst-aarch64.flatpak",
-    "gst-x86_64.flatpak",
+    "cautes-aarch64.flatpak",
+    "cautes-x86_64.flatpak",
 ];
 
 /// The release attaches the bundles and the Flathub payload: the merged artifact the publish job
@@ -351,7 +351,7 @@ fn asset_problems(publish: &Value, flathub: &Value) -> Vec<String> {
     if text(&job(publish, "publish")["with"]["artifact_name"]) != name || name.is_empty() {
         problems.push("the release does not attach the merged assets".to_owned());
     }
-    if text(&merge["with"]["pattern"]) != "{gst-bundle-*,flathub-files}" {
+    if text(&merge["with"]["pattern"]) != "{cautes-bundle-*,flathub-files}" {
         problems.push(format!(
             "the release assets are {:?}, not the bundles and the Flathub payload",
             merge["with"]["pattern"]
@@ -531,11 +531,11 @@ fn guard_problems(workflows: &Workflows) -> Vec<String> {
             "turn the app module's tests and the engine self-test on",
         ),
         (
-            r#"["--env=GST_ENGINE_SELFTEST_STRICT=1"]"#,
+            r#"["--env=CAUTES_ENGINE_SELFTEST_STRICT=1"]"#,
             "make the engine self-test strict",
         ),
         (
-            r#"select(.name == "gst:engine-selftest")] | length == 1 and .[0].result == "OK""#,
+            r#"select(.name == "cautes:engine-selftest")] | length == 1 and .[0].result == "OK""#,
             "check that the engine self-test ran and passed",
         ),
     ] {
@@ -549,7 +549,7 @@ fn guard_problems(workflows: &Workflows) -> Vec<String> {
         .flatten()
         .any(|step| {
             text(&step["uses"]).starts_with("flatpak/flatpak-github-actions/flatpak-builder@")
-                && text(&step["with"]["manifest-path"]) == "build-aux/com.leinardi.gst.gate.json"
+                && text(&step["with"]["manifest-path"]) == "build-aux/com.leinardi.Cautes.gate.json"
                 && step["with"]["run-tests"] == Value::Bool(true)
                 && step["with"]["keep-build-dirs"] == Value::Bool(true)
                 && step["with"]["cache"] == Value::Bool(false)
@@ -568,14 +568,14 @@ fn guard_problems(workflows: &Workflows) -> Vec<String> {
             .any(|step| {
                 text(&step["if"]) == "github.ref != 'refs/heads/rust-rewrite'"
                     && text(&step["env"]["TRUNK_URL"])
-                        == "https://raw.githubusercontent.com/leinardi/gst/rust-rewrite/"
+                        == "https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/"
             })
     {
         problems
             .push("the gate does not point the screenshots at the commit off the trunk".to_owned());
     }
     for lint in [
-        "flatpak-builder-lint manifest build-aux/com.leinardi.gst.json",
+        "flatpak-builder-lint manifest build-aux/com.leinardi.Cautes.json",
         "flatpak-builder-lint repo repo",
     ] {
         if !gate_runs.contains(lint) {
@@ -587,7 +587,7 @@ fn guard_problems(workflows: &Workflows) -> Vec<String> {
 }
 
 /// The Flathub check builds the payload on both architectures, after the payload is written, from
-/// a clean directory with no checkout of GST, through a test copy whose app source has no tag and
+/// a clean directory with no checkout of Cautes, through a test copy whose app source has no tag and
 /// is checked to be the only difference.
 fn clean_build_problems(flathub: &Value) -> Vec<String> {
     let mut problems = Vec::new();
@@ -611,7 +611,7 @@ fn clean_build_problems(flathub: &Value) -> Vec<String> {
         .iter()
         .any(|step| text(&step["uses"]).starts_with("actions/checkout@"))
     {
-        problems.push("the Flathub check's build has a checkout of GST".to_owned());
+        problems.push("the Flathub check's build has a checkout of Cautes".to_owned());
     }
     let script = runs(build);
     for (part, what) in [
@@ -777,7 +777,7 @@ fn flathub_breaks() -> Vec<Break> {
         (
             "the bundles only",
             vec!["publish", "jobs", "publish", "with", "artifact_name"],
-            "gst-bundles".into(),
+            "cautes-bundles".into(),
         ),
         (
             "the Flathub files left out",
@@ -785,7 +785,7 @@ fn flathub_breaks() -> Vec<Break> {
             parse(
                 "steps",
                 "- uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9\n  \
-                 with: {name: release-assets, pattern: gst-bundle-*}",
+                 with: {name: release-assets, pattern: cautes-bundle-*}",
             ),
         ),
         (
@@ -1020,7 +1020,7 @@ fn the_checks_catch_each_break() {
 /// dry run of a branch mirrors that branch's screenshots.
 #[test]
 fn the_screenshots_follow_the_trunk_url() {
-    let metainfo = repo::read("data/com.leinardi.gst.metainfo.xml.in.in");
+    let metainfo = repo::read("data/com.leinardi.Cautes.metainfo.xml.in.in");
     let images: Vec<&str> = metainfo
         .lines()
         .filter_map(|line| {
@@ -1030,7 +1030,7 @@ fn the_screenshots_follow_the_trunk_url() {
         })
         .collect();
     assert!(!images.is_empty(), "the metainfo lists no screenshots");
-    let trunk = "https://raw.githubusercontent.com/leinardi/gst/rust-rewrite/data/screenshots/";
+    let trunk = "https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/data/screenshots/";
     for image in images {
         assert!(image.starts_with(trunk), "{image} is not under {trunk}");
     }

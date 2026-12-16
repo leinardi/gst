@@ -13,7 +13,7 @@ template $StressSensorsView: Adw.Bin {
 
       child: Adw.StatusPage loading {
         title: _("Reading the Sensors");
-        description: _("GST is asking the kernel for every temperature, fan, voltage and power sensor.");
+        description: _("Cautes is asking the kernel for every temperature, fan, voltage and power sensor.");
 
         child: Spinner loading_spinner {
           halign: center;
@@ -46,7 +46,7 @@ template $StressSensorsView: Adw.Bin {
 
             Adw.StatusPage empty {
               visible: false;
-              icon-name: "gst-thermometer-symbolic";
+              icon-name: "cautes-thermometer-symbolic";
 
               styles [
                 "compact",

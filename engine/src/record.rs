@@ -138,23 +138,23 @@ pub const PRIVATE: &str = "private.json";
 /// The profile whose records these are: a development build keeps its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Profile {
-    /// `com.leinardi.gst`.
+    /// `com.leinardi.Cautes`.
     Default,
-    /// `com.leinardi.gst.Devel`.
+    /// `com.leinardi.Cautes.Devel`.
     Development,
 }
 
-/// The name of the application's directory under an XDG home: `gst`, or `gst-devel` for a
+/// The name of the application's directory under an XDG home: `cautes`, or `cautes-devel` for a
 /// development build, so that the two builds keep their files apart.
 #[must_use]
 pub const fn app_dir_name(profile: Profile) -> &'static str {
     match profile {
-        Profile::Default => "gst",
-        Profile::Development => "gst-devel",
+        Profile::Default => "cautes",
+        Profile::Development => "cautes-devel",
     }
 }
 
-/// `$XDG_DATA_HOME/gst/runs`, or `gst-devel` for a development build.
+/// `$XDG_DATA_HOME/cautes/runs`, or `cautes-devel` for a development build.
 #[must_use]
 pub fn runs_dir(data_home: &Path, profile: Profile) -> PathBuf {
     data_home.join(app_dir_name(profile)).join("runs")
@@ -175,7 +175,7 @@ pub struct RunInfo {
     pub first_error: FirstError,
     /// The start, in milliseconds since the Unix epoch.
     pub started_unix_ms: u64,
-    /// GST and the engines, by name.
+    /// Cautes and the engines, by name.
     pub versions: BTreeMap<String, String>,
     /// The hardware snapshot, as `machine` serialises it.
     pub snapshot: serde_json::Value,
@@ -804,7 +804,7 @@ impl Recorder {
         // writer's last write, one of the two locks is always held. A writer that cannot be spawned
         // hands the lease back with its closure, dropped after the record is withdrawn.
         let spawned = thread::Builder::new()
-            .name("gst-record".to_owned())
+            .name("cautes-record".to_owned())
             .spawn(move || write_loop(sink, lease, &messages, &finished));
         let writer = match spawned {
             Ok(writer) => writer,

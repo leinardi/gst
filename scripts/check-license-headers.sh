@@ -17,7 +17,7 @@
 #
 # License header checker.
 #
-# GST is GPL-3.0-or-later, and every source file says so in its own header. This fails on any
+# Cautes is GPL-3.0-or-later, and every source file says so in its own header. This fails on any
 # tracked source file whose first lines do not carry the GNU GPL version 3 (or later) notice with
 # Roberto Leinardi's copyright, so a header copied from another project is caught as surely as a
 # missing one.
@@ -51,7 +51,7 @@ usage() {
 	cat <<'USAGE'
 Usage: scripts/check-license-headers.sh
 
-Checks every tracked source file for the GST GPL-3.0-or-later header and lists the files that
+Checks every tracked source file for the Cautes GPL-3.0-or-later header and lists the files that
 lack it. Run from anywhere inside the repository.
 USAGE
 }
@@ -228,7 +228,7 @@ while IFS= read -r -d '' path; do
 done < <(git ls-files -z)
 
 if [[ ${#missing[@]} -gt 0 ]]; then
-	echo "These files lack the GST GPL-3.0-or-later header:" >&2
+	echo "These files lack the Cautes GPL-3.0-or-later header:" >&2
 	printf '  %s\n' "${missing[@]}" >&2
 	echo "Copy the header from any Rust or shell file (IntelliJ: the GPL-3.0-or-later copyright profile)." >&2
 	echo "A reused Rust file adds a complete provenance comment below it, never the original licence block." >&2

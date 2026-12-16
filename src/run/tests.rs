@@ -536,7 +536,7 @@ fn an_unwritable_lock_directory_is_an_alert_not_the_busy_toast() {
         let runner = Runner::Session {
             planned: Box::new(cooling_planned()),
             environment: engine::session::Environment {
-                guard: PathBuf::from("/nonexistent/gst-engine-guard"),
+                guard: PathBuf::from("/nonexistent/cautes-engine-guard"),
                 runtime: runtime.clone(),
                 runs: directory.path().join("runs"),
                 bounds: engine::supervisor::Bounds::DEFAULT,

@@ -16,7 +16,7 @@
 //! The conditions behind the warnings before a start (ui.md, "Warnings before a start"): power saver
 //! from `GPowerProfileMonitor`, battery and load from a sampler started with the application, and
 //! the free memory and another run read again every second while a start is reachable, so that a
-//! run started elsewhere after GST opened is seen.
+//! run started elsewhere after Cautes opened is seen.
 
 use std::{
     cell::Cell,
@@ -201,7 +201,7 @@ pub(crate) fn forward_observed<T: Send + 'static>(
     mut observe: impl FnMut(&T) + Send + 'static,
 ) -> io::Result<JoinHandle<()>> {
     thread::Builder::new()
-        .name("gst-conditions".to_owned())
+        .name("cautes-conditions".to_owned())
         .spawn(move || {
             for item in from {
                 observe(&item);

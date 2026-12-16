@@ -54,7 +54,7 @@
 # Environment: FLATHUB (empty: the Flathub pull requests too; none: GitHub only), ASSUME_YES=1
 # answers every prompt yes and ASSUME_YES=0 no (otherwise they are read from the terminal, and no
 # terminal is a no). For the tests: GH (default gh), FLATHUB_RELEASE (default
-# scripts/flathub-release.sh), REPOSITORY (default leinardi/gst), TRUNK (default rust-rewrite)
+# scripts/flathub-release.sh), REPOSITORY (default leinardi/cautes), TRUNK (default rust-rewrite)
 # and POLL_SECONDS (default 15).
 #
 # Adapted from GX52's scripts/release.sh at 3ff21b7 (same author and licence), with the trunk
@@ -68,7 +68,7 @@ die() {
 }
 
 GH="${GH:-gh}"
-REPOSITORY="${REPOSITORY:-leinardi/gst}"
+REPOSITORY="${REPOSITORY:-leinardi/cautes}"
 TRUNK="${TRUNK:-rust-rewrite}"
 FLATHUB="${FLATHUB:-}"
 [[ -z "${FLATHUB}" || "${FLATHUB}" == none ]] ||

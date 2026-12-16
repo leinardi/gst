@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The two calls GST makes to the desktop portal, `RequestBackground` and `Inhibit`, by the
+//! The two calls Cautes makes to the desktop portal, `RequestBackground` and `Inhibit`, by the
 //! portal's request protocol on one `zbus` connection (architecture.md, "Desktop integration").
 //!
 //! The request's path is computed before the call from the sender's unique name and a fresh
@@ -26,7 +26,7 @@
 //! since dropping a call does not cancel it. A cancellation is a state, not a call: the portal
 //! exports the request object only once its backend has answered, so an early `Close` can fail and
 //! the method still return a path with an inhibitor in force. A cancellation therefore stays
-//! pending until a `Close` succeeds, retried a second apart while GST runs, or the request is
+//! pending until a `Close` succeeds, retried a second apart while Cautes runs, or the request is
 //! known to have ended.
 
 use std::{
@@ -49,7 +49,7 @@ const DESTINATION: &str = "org.freedesktop.portal.Desktop";
 const DESKTOP: &str = "/org/freedesktop/portal/desktop";
 /// The interface of a request object.
 const REQUEST: &str = "org.freedesktop.portal.Request";
-/// GST's deadline for a background request: a prompt still open then is withdrawn (Request.Close).
+/// Cautes's deadline for a background request: a prompt still open then is withdrawn (Request.Close).
 pub(crate) const BACKGROUND_DEADLINE: Duration = Duration::from_secs(120);
 /// How long a pending cancellation waits before it tries `Close` again.
 const CLOSE_RETRY: Duration = Duration::from_secs(1);
@@ -100,11 +100,11 @@ pub(crate) enum Answer {
     Granted,
     /// The user cancelled, or the right was refused.
     Refused,
-    /// An error, or GST's deadline.
+    /// An error, or Cautes's deadline.
     Failed,
     /// The portal is not there, or has no such interface.
     Unsupported,
-    /// GST withdrew the request before any answer: nothing was answered.
+    /// Cautes withdrew the request before any answer: nothing was answered.
     Withdrawn,
 }
 
@@ -159,7 +159,7 @@ impl Portal {
         }
     }
 
-    /// The connection, for the calls GST makes outside the portal.
+    /// The connection, for the calls Cautes makes outside the portal.
     pub(crate) const fn connection(&self) -> &Connection {
         &self.connection
     }
@@ -191,7 +191,7 @@ impl Portal {
     ) -> Request {
         let token = self.tokens.get() + 1;
         self.tokens.set(token);
-        let handle_token = format!("gst{token}");
+        let handle_token = format!("cautes{token}");
         let path = format!(
             "{DESKTOP}/request/{}/{handle_token}",
             if self.sender.is_empty() {
@@ -319,7 +319,7 @@ impl Portal {
                 Event::Woken => {}
                 Event::Deadline => {
                     *deadline = None;
-                    tracing::warn!("The portal did not answer by GST's deadline");
+                    tracing::warn!("The portal did not answer by Cautes's deadline");
                     shared.answer(Answer::Failed);
                     shared.cancelling.set(true);
                 }
@@ -403,7 +403,7 @@ impl Portal {
                 }
                 Event::Deadline => {
                     *deadline = None;
-                    tracing::warn!("The portal's prompt got no answer by GST's deadline");
+                    tracing::warn!("The portal's prompt got no answer by Cautes's deadline");
                     shared.answer(Answer::Failed);
                     shared.cancelling.set(true);
                 }
@@ -460,7 +460,7 @@ impl Portal {
     }
 }
 
-/// GST's deadline of a request, until it passes.
+/// Cautes's deadline of a request, until it passes.
 type Deadline = Option<Pin<Box<dyn Future<Output = ()> + Send + 'static>>>;
 
 /// What a request's task waits for.
@@ -473,7 +473,7 @@ enum Event {
     Ended,
     /// The request was asked to stop.
     Woken,
-    /// GST's deadline passed.
+    /// Cautes's deadline passed.
     Deadline,
     /// The pause between two `Close`s.
     Tick,
@@ -548,7 +548,7 @@ fn sender_part(unique_name: &str) -> String {
     unique_name.trim_start_matches(':').replace('.', "_")
 }
 
-/// The session's portal, connected once on first use and shared by every request, so GST has one
+/// The session's portal, connected once on first use and shared by every request, so Cautes has one
 /// connection to the session bus.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct Connector(Rc<RefCell<Connecting>>);
@@ -722,7 +722,7 @@ impl Shared {
         }
     }
 
-    /// The request is over: one GST withdrew before any answer was answered nothing.
+    /// The request is over: one Cautes withdrew before any answer was answered nothing.
     fn finish(&self) {
         self.answer(if self.cancelling.get() {
             Answer::Withdrawn

@@ -16,7 +16,7 @@
 //! The records as a history: listed with a summary each, deleted, and pruned by age (rule 48).
 //! Every change to `runs/` that could meet another goes through `runs/.history.lock`: a start
 //! holds it shared while it builds its record, a deletion or a clean-up exclusive, so that two
-//! processes (the window and `gst`) take turns and none sees a record half made or half removed.
+//! processes (the window and `cautes`) take turns and none sees a record half made or half removed.
 
 use std::{
     collections::{BTreeMap, BTreeSet},

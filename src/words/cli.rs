@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The words of the command line (docs/architecture.md, "The command line"): the usage and each
-//! command's help, the refusals of the options, and what `gst run`, `gst sensors` and `gst
+//! command's help, the refusals of the options, and what `cautes run`, `cautes sensors` and `cautes
 //! history` print around the words of the views.
 
 use gettextrs::gettext;
@@ -100,11 +100,11 @@ fn help_text(
     lines.join("\n")
 }
 
-/// `gst help`: the commands.
+/// `cautes help`: the commands.
 pub(crate) fn usage() -> String {
     help_text(
-        &["gst [COMMAND] [OPTIONS]"],
-        &gettext("Without a command, GST opens its window."),
+        &["cautes [COMMAND] [OPTIONS]"],
+        &gettext("Without a command, Cautes opens its window."),
         &gettext("Commands:"),
         &[
             ("run", gettext("Run a test or a sequence in the terminal")),
@@ -124,17 +124,17 @@ pub(crate) fn usage() -> String {
             ("help", gettext("Show this help, or the help of a command")),
         ],
         Some(&gettext(
-            "“gst COMMAND --help” shows the options of a command.",
+            "“cautes COMMAND --help” shows the options of a command.",
         )),
     )
 }
 
-/// `gst run --help`, under the heading `options`.
+/// `cautes run --help`, under the heading `options`.
 fn run_help(options: &str) -> String {
     help_text(
         &[
-            "gst run TEST [OPTIONS]",
-            "gst run --sequence NAME [OPTIONS]",
+            "cautes run TEST [OPTIONS]",
+            "cautes run --sequence NAME [OPTIONS]",
         ],
         &gettext(
             "Runs a test or a sequence as the window does, with the window’s sensor settings and safety preferences, and keeps it in the history. The safety options below override a preference for this run only. Ctrl+C stops it, as the Stop button does. It is refused while another run is active.",
@@ -175,7 +175,7 @@ fn run_help(options: &str) -> String {
             ),
             (
                 "--retest RUN",
-                gettext("Core by Core on the affected cores of a run gst history lists"),
+                gettext("Core by Core on the affected cores of a run cautes history lists"),
             ),
             (
                 "--order in-sequence|alternating|random|preferred-first",
@@ -223,13 +223,13 @@ fn run_help(options: &str) -> String {
     )
 }
 
-/// `gst COMMAND --help`; `app_id` names the Flatpak data folder where a report goes by default.
+/// `cautes COMMAND --help`; `app_id` names the Flatpak data folder where a report goes by default.
 pub(crate) fn help(command: Command, app_id: &str) -> String {
     let options = gettext("Options:");
     match command {
         Command::Run => run_help(&options),
         Command::Sensors => help_text(
-            &["gst sensors [--all] [--watch] [--json]"],
+            &["cautes sensors [--all] [--watch] [--json]"],
             &gettext("Shows the sensors as the Sensors view does, with your names for them."),
             &options,
             &[
@@ -245,7 +245,7 @@ pub(crate) fn help(command: Command, app_id: &str) -> String {
             None,
         ),
         Command::Hardware => help_text(
-            &["gst hardware [--serial-numbers] [--json]"],
+            &["cautes hardware [--serial-numbers] [--json]"],
             &gettext("Shows the hardware as the Hardware view copies it."),
             &options,
             &[
@@ -262,8 +262,8 @@ pub(crate) fn help(command: Command, app_id: &str) -> String {
         ),
         Command::History => help_text(
             &[
-                "gst history [--json]",
-                "gst history ID [--serial-numbers] [--host-name] [--json]",
+                "cautes history [--json]",
+                "cautes history ID [--serial-numbers] [--host-name] [--json]",
             ],
             &gettext(
                 "Lists the past runs, newest first, each with its identifier, or shows one run as the text the Share dialog copies.",
@@ -280,9 +280,9 @@ pub(crate) fn help(command: Command, app_id: &str) -> String {
             None,
         ),
         Command::Report => help_text(
-            &["gst report [-o FILE] [--runs]"],
+            &["cautes report [-o FILE] [--runs]"],
             &gettext(
-                "Saves a support report to attach to an issue: GST’s version and the test engines found, the hardware without serial numbers, a recording of the sensors and of the hardware files GST reads, and GST’s diagnostic log. Serial numbers, the host name and the names you gave are left out, and every file is checked for private values before it is saved.",
+                "Saves a support report to attach to an issue: Cautes’s version and the test engines found, the hardware without serial numbers, a recording of the sensors and of the hardware files Cautes reads, and Cautes’s diagnostic log. Serial numbers, the host name and the names you gave are left out, and every file is checked for private values before it is saved.",
             ),
             &options,
             &[
@@ -290,9 +290,9 @@ pub(crate) fn help(command: Command, app_id: &str) -> String {
                 ("--runs", gettext("Include the last five runs")),
             ],
             Some(&gettext_f(
-                // Translators: the last paragraph of "gst report --help"; {folder} is a path such
-                // as "~/.var/app/com.leinardi.gst/data".
-                "Without -o, the report is saved as gst-report-DATE.tar.gz in the current folder, or in {folder} when GST runs as a Flatpak.",
+                // Translators: the last paragraph of "cautes report --help"; {folder} is a path such
+                // as "~/.var/app/com.leinardi.Cautes/data".
+                "Without -o, the report is saved as cautes-report-DATE.tar.gz in the current folder, or in {folder} when Cautes runs as a Flatpak.",
                 &[("folder", &format!("~/.var/app/{app_id}/data"))],
             )),
         ),
@@ -304,12 +304,12 @@ pub(crate) fn help(command: Command, app_id: &str) -> String {
 pub(crate) fn try_help(command: &str) -> String {
     gettext_f(
         // Translators: after a mistake on the command line; {command} is "run", "sensors"…
-        "Try “gst {command} --help”.",
+        "Try “cautes {command} --help”.",
         &[("command", command)],
     )
 }
 
-/// A command GST does not have.
+/// A command Cautes does not have.
 pub(crate) fn unknown_command(name: &str) -> String {
     gettext_f("There is no command “{name}”", &[("name", name)])
 }
@@ -345,7 +345,7 @@ pub(crate) fn takes_name(option: &str) -> String {
 /// `--retest` without a run's identifier.
 pub(crate) fn takes_run(option: &str) -> String {
     gettext_f(
-        "{option} takes the identifier of a run, as gst history lists it",
+        "{option} takes the identifier of a run, as cautes history lists it",
         &[("option", option)],
     )
 }
@@ -475,7 +475,7 @@ pub(crate) fn progress_line(time: &str, text: &str) -> String {
 /// The end of a run with a verdict.
 pub(crate) fn run_ended(verdict: &str, duration: &str) -> String {
     gettext_f(
-        // Translators: the last lines of "gst run", as in "Stopped after 12 s".
+        // Translators: the last lines of "cautes run", as in "Stopped after 12 s".
         "{verdict} after {duration}",
         &[("verdict", verdict), ("duration", duration)],
     )
@@ -489,7 +489,7 @@ pub(crate) fn run_without_verdict() -> String {
 /// Where the run is kept.
 pub(crate) fn run_saved(id: &str) -> String {
     gettext_f(
-        "Kept in the history as {id}: “gst history {id}” shows it",
+        "Kept in the history as {id}: “cautes history {id}” shows it",
         &[("id", id)],
     )
 }
@@ -515,7 +515,7 @@ pub(crate) fn group_heading(title: &str, caption: &str) -> String {
 /// A sensor's statistics.
 pub(crate) fn statistics(minimum: &str, average: &str, maximum: &str) -> String {
     gettext_f(
-        // Translators: a sensor's statistics in "gst sensors --watch".
+        // Translators: a sensor's statistics in "cautes sensors --watch".
         "min {minimum}  avg {average}  max {maximum}",
         &[
             ("minimum", minimum),
@@ -558,7 +558,7 @@ pub(crate) fn no_runs() -> String {
     gettext("No runs yet")
 }
 
-/// The columns of `gst history`.
+/// The columns of `cautes history`.
 pub(crate) fn history_columns() -> [String; 6] {
     [
         gettext("Date"),
@@ -577,11 +577,11 @@ mod tests {
     #[test]
     fn every_command_has_its_help() {
         for command in Command::ALL {
-            let help = help(command, "com.leinardi.gst");
-            assert!(help.starts_with("Usage: gst"), "{command:?}");
+            let help = help(command, "com.leinardi.Cautes");
+            assert!(help.starts_with("Usage: cautes"), "{command:?}");
             assert!(help.contains(command.name()), "{command:?}");
         }
-        assert_eq!(try_help("run"), "Try “gst run --help”.");
+        assert_eq!(try_help("run"), "Try “cautes run --help”.");
         assert_eq!(
             lines_dropped(2),
             "2 lines of progress were not printed: the output did not take them in time"

@@ -33,7 +33,7 @@ hmac = "0.13.0"
 # What the tests run on and watch (docs/architecture.md, "Workspace").
 machine = { path = "../machine" }
 serde = { version = "1.0.229", features = ["derive"] }
-# The report lines of Mlucas and the protocol of gst-ramtest.
+# The report lines of Mlucas and the protocol of cautes-ramtest.
 serde_json = "1"
 # The path of a key a sequence file gets wrong.
 serde_path_to_error = "0.1.20"

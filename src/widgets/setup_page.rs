@@ -76,7 +76,7 @@ mod imp {
     use crate::setup_model::Setup;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/setup-page.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/setup-page.ui")]
     pub struct SetupPage {
         #[template_child]
         pub start: TemplateChild<gtk::Button>,
@@ -697,7 +697,7 @@ impl SetupPage {
             .set_subtitle(&words::load_pattern_subtitle(cores.load));
         imp.skip
             .set_subtitle(&words::skip_subtitle(&cores.skip, setup.packages()));
-        // A retest of a record from before GST kept the machine's ID says how its cores were found.
+        // A retest of a record from before Cautes kept the machine's ID says how its cores were found.
         let note = setup
             .targets()
             .filter(|targets| targets.by_number)

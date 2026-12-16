@@ -38,7 +38,7 @@ mod imp {
     use crate::run_view_model::result::Sections;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/result-sections.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/result-sections.ui")]
     pub struct ResultSections {
         #[template_child]
         pub statistics: TemplateChild<gtk::Box>,

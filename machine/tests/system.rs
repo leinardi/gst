@@ -59,7 +59,7 @@ fn in_the_sandbox_the_distribution_is_the_hosts() {
     let tree = Tree::new();
     tree.file(
         "/.flatpak-info",
-        "[Application]\nname=com.leinardi.gst.Devel\n",
+        "[Application]\nname=com.leinardi.Cautes.Devel\n",
     )
     .file("/run/host/os-release", HOST)
     .file("/etc/os-release", RUNTIME);

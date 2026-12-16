@@ -48,7 +48,7 @@ pub(crate) enum Found {
 pub(crate) fn text(run_title: &str, found: Found) -> String {
     let what = gettext_f(
         // Translators: {title} is the title of the test or the name of the sequence.
-        "The machine froze or restarted while “{title}” was running. GST found its log when it started again.",
+        "The machine froze or restarted while “{title}” was running. Cautes found its log when it started again.",
         &[("title", run_title)],
     );
     let meaning = match found {
@@ -449,11 +449,11 @@ mod tests {
         assert_eq!(title(), "The Last Test Did Not Finish");
         assert_eq!(
             text("Core by Core", Found::Nothing),
-            "The machine froze or restarted while “Core by Core” was running. GST found its log when it started again. For someone tuning a processor, that is a result too."
+            "The machine froze or restarted while “Core by Core” was running. Cautes found its log when it started again. For someone tuning a processor, that is a result too."
         );
         assert_eq!(
             text("All Cores", Found::AnError),
-            "The machine froze or restarted while “All Cores” was running. GST found its log when it started again. It had already found an error, so the run is failed."
+            "The machine froze or restarted while “All Cores” was running. Cautes found its log when it started again. It had already found an error, so the run is failed."
         );
     }
 

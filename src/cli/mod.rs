@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The command line for users, in every build (docs/architecture.md, "The command line"): `gst
-//! run`, `gst sensors`, `gst hardware`, `gst history`, `gst report` and `gst help`, dispatched by `main`
+//! The command line for users, in every build (docs/architecture.md, "The command line"): `cautes
+//! run`, `cautes sensors`, `cautes hardware`, `cautes history`, `cautes report` and `cautes help`, dispatched by `main`
 //! before the harness, the demo and GTK. Its words are translated (`words::cli`); what it prints
 //! as JSON is not.
 
@@ -38,7 +38,7 @@ use gtk::gio;
 
 use crate::{config, settings, words::cli as words, words::format::TemperatureUnit};
 
-/// The exit statuses of the commands, and of `gst harness run`.
+/// The exit statuses of the commands, and of `cautes harness run`.
 pub(crate) mod status {
     /// Done, or the run passed.
     pub(crate) const SUCCESS: u8 = 0;
@@ -59,17 +59,17 @@ pub(crate) mod status {
 /// A command.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Command {
-    /// `gst run`.
+    /// `cautes run`.
     Run,
-    /// `gst sensors`.
+    /// `cautes sensors`.
     Sensors,
-    /// `gst hardware`.
+    /// `cautes hardware`.
     Hardware,
-    /// `gst history`.
+    /// `cautes history`.
     History,
-    /// `gst report`.
+    /// `cautes report`.
     Report,
-    /// `gst help`.
+    /// `cautes help`.
     Help,
 }
 
@@ -152,7 +152,7 @@ pub(crate) fn print(text: &str) -> u8 {
         .and_then(|()| stdout.flush());
     match written {
         Ok(()) => status::SUCCESS,
-        // A reader that left early (`gst history | head`) wanted no more.
+        // A reader that left early (`cautes history | head`) wanted no more.
         Err(error) if error.kind() == io::ErrorKind::BrokenPipe => status::ERROR,
         Err(error) => {
             tracing::error!("Standard output did not take the text: {error}");
@@ -161,9 +161,9 @@ pub(crate) fn print(text: &str) -> u8 {
     }
 }
 
-/// Writes `message` to standard error as `gst <command>: <message>`.
+/// Writes `message` to standard error as `cautes <command>: <message>`.
 pub(crate) fn complain(command: Command, message: &str) {
-    let line = format!("gst {}: {message}\n", command.name());
+    let line = format!("cautes {}: {message}\n", command.name());
     // Standard error that does not take it has nowhere else to go.
     let _unwritten = io::stderr().write_all(line.as_bytes());
 }
@@ -251,16 +251,16 @@ mod tests {
     #[test]
     fn a_command_is_taken_only_as_the_first_argument() {
         for command in Command::ALL {
-            let args = strings(&["gst", command.name(), "--json"]);
+            let args = strings(&["cautes", command.name(), "--json"]);
             assert_eq!(arguments(&args), Some((command, &args[2..])));
         }
         for args in [
-            &["gst"][..],
-            &["gst", "harness", "run"],
-            &["gst", "--demo"],
-            &["gst", "--gapplication-service"],
-            &["gst", "Run"],
-            &["gst", "--help"],
+            &["cautes"][..],
+            &["cautes", "harness", "run"],
+            &["cautes", "--demo"],
+            &["cautes", "--gapplication-service"],
+            &["cautes", "Run"],
+            &["cautes", "--help"],
         ] {
             assert_eq!(arguments(&strings(args)), None, "{args:?}");
         }

@@ -1,22 +1,22 @@
 # Contributing
 
-Bug reports, test reports from your machines, translations and pull requests are welcome. GST is
+Bug reports, test reports from your machines, translations and pull requests are welcome. Cautes is
 maintained in spare time, so reviews happen on a best-effort basis.
 
-GST is being rewritten in Rust with GTK 4 and libadwaita on the `rust-rewrite` branch, which
+Cautes is being rewritten in Rust with GTK 4 and libadwaita on the `rust-rewrite` branch, which
 replaces the legacy `0.7.x` Python application at `1.0.0`; contributions go to the rewrite.
 What is being built, and in which order, is in [docs/architecture.md](docs/architecture.md) and
 [docs/internal/roadmap.md](docs/internal/roadmap.md).
 
 ## Opening issues
 
-Use the issue templates: a bug report, a feature request or a question. For a bug, give the GST
+Use the issue templates: a bug report, a feature request or a question. For a bug, give the Cautes
 version, how it was installed (Flathub stable, Flathub beta or a source build), the machine (CPU,
 memory, motherboard and firmware, and any overclocking), the test and engine involved, and the
 terminal output with `RUST_LOG=debug`.
 
-A test that fails on an overclocked or undervolted machine is usually GST doing its job: say so in
-the report only if you believe the machine is stable and GST is wrong.
+A test that fails on an overclocked or undervolted machine is usually Cautes doing its job: say so in
+the report only if you believe the machine is stable and Cautes is wrong.
 
 Security issues go through private reporting, not a public issue: see [SECURITY.md](SECURITY.md).
 
@@ -46,7 +46,7 @@ Security issues go through private reporting, not a public issue: see [SECURITY.
 
 ## Building and running
 
-The development build has the app ID `com.leinardi.gst.Devel` and keeps its own settings; as a
+The development build has the app ID `com.leinardi.Cautes.Devel` and keeps its own settings; as a
 Flatpak it installs next to the stable application.
 
 ```bash
@@ -54,7 +54,7 @@ make meson-setup     # once: meson setup _build -Dprofile=development
 make meson-compile   # build with Meson
 make meson-run       # run uninstalled, with the compiled resources and schema
 make flatpak-install # build the Devel Flatpak with the engines, without its tests, and install it
-flatpak run com.leinardi.gst.Devel
+flatpak run com.leinardi.Cautes.Devel
 ```
 
 The Devel Flatpak build runs `meson test` inside the SDK, including a short self-test of the

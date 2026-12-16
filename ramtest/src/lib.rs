@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The memory test worker, `gst-ramtest`: maps memory, writes patterns and reads them back,
+//! The memory test worker, `cautes-ramtest`: maps memory, writes patterns and reads them back,
 //! reporting JSON lines on standard output. It depends on no GLib or GTK crate and on nothing else
 //! of the workspace (docs/architecture.md, "The memory worker").
 

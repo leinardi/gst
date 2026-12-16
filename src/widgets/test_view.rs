@@ -60,7 +60,7 @@ mod imp {
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/test-view.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/test-view.ui")]
     pub struct TestView {
         #[template_child]
         pub pages: TemplateChild<gtk::Stack>,

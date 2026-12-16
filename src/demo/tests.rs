@@ -18,7 +18,7 @@ use std::{cell::Cell, path::Path};
 use super::*;
 
 fn args(list: &[&str]) -> Vec<String> {
-    ["gst"]
+    ["cautes"]
         .iter()
         .chain(list)
         .map(|arg| (*arg).to_owned())

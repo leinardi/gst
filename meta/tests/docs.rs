@@ -143,7 +143,7 @@ fn slugs_follow_github() {
             "6. `compat.networkquality.max_upload_bytes`",
             "6-compatnetworkqualitymax_upload_bytes",
         ),
-        ("💡 What is “GST”?", "-what-is-gst"),
+        ("💡 What is “Cautes”?", "-what-is-cautes"),
     ] {
         assert_eq!(slug(heading), want, "{heading:?}");
     }

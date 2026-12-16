@@ -36,13 +36,13 @@ use machine::time::{Clock, SystemClock};
 use rustix::fs::{FlockOperation, Mode, OFlags};
 use rustix::process::{Pid, Signal};
 
-const GUARD: &str = env!("CARGO_BIN_EXE_gst-engine-guard");
+const GUARD: &str = env!("CARGO_BIN_EXE_cautes-engine-guard");
 
 /// How long a guard may take to start, and to end once asked.
 const BOUND: Duration = Duration::from_secs(20);
 
 /// The environment variable that tells the owner helper where to work.
-const OWNER_DIR: &str = "GST_TEST_OWNER_DIR";
+const OWNER_DIR: &str = "CAUTES_TEST_OWNER_DIR";
 
 /// A temporary directory with an engines lock file, and a working directory per engine.
 struct Bench {
@@ -446,7 +446,7 @@ fn a_guard_whose_owner_is_gone_starts_nothing() {
 fn a_missing_guard_starts_nothing() {
     let bench = Bench::new();
     let error = Launch::new(
-        "/nonexistent/gst-engine-guard",
+        "/nonexistent/cautes-engine-guard",
         bench.lock(),
         bench.workdir("missing"),
         "/bin/true",
@@ -525,7 +525,7 @@ fn the_report_fifo_is_read_completely() {
 }
 
 /// The bundled Mlucas writes its report lines to the FIFO. Needs the engines: in the Devel Flatpak's
-/// tests, strict (`GST_ENGINE_SELFTEST_STRICT=1`), it fails without them; elsewhere it passes
+/// tests, strict (`CAUTES_ENGINE_SELFTEST_STRICT=1`), it fails without them; elsewhere it passes
 /// without running.
 #[test]
 fn mlucas_reports_through_the_fifo() {
@@ -538,7 +538,7 @@ fn mlucas_reports_through_the_fifo() {
     let mlucas = Engine::Mlucas(build);
     if !Inventory::probe(&libexec).has(mlucas) {
         assert_ne!(
-            std::env::var("GST_ENGINE_SELFTEST_STRICT").as_deref(),
+            std::env::var("CAUTES_ENGINE_SELFTEST_STRICT").as_deref(),
             Ok("1"),
             "{} is missing from {}",
             mlucas.program(),

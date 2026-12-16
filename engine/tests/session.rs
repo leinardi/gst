@@ -58,7 +58,7 @@ impl<T> Must<T> for Option<T> {
 }
 
 const FAKE: &str = env!("CARGO_BIN_EXE_fake-engine");
-const GUARD: &str = env!("CARGO_BIN_EXE_gst-engine-guard");
+const GUARD: &str = env!("CARGO_BIN_EXE_cautes-engine-guard");
 /// The machine ID the environment of these runs gives: kept in each record's `private.json`.
 const MACHINE: &str = "0123456789abcdef0123456789abcdef";
 
@@ -231,7 +231,7 @@ fn a_sequence_runs_its_steps_into_one_record_that_replays_to_its_verdict() {
             .contains(MACHINE)
     );
     // The steps' directories are gone; the locks stay for the next run.
-    let left: Vec<_> = fs::read_dir(bench.path("runtime").join("gst"))
+    let left: Vec<_> = fs::read_dir(bench.path("runtime").join("cautes"))
         .must()
         .map(|entry| entry.must().file_name())
         .filter(|name| name.to_string_lossy().starts_with("run-"))
@@ -245,12 +245,12 @@ fn a_sequence_runs_its_steps_into_one_record_that_replays_to_its_verdict() {
 #[test]
 fn the_directories_a_killed_run_left_are_removed_and_the_next_run_runs() {
     let bench = Bench::new();
-    let gst = bench.path("runtime").join("gst");
+    let cautes = bench.path("runtime").join("cautes");
     for leftover in [
         format!("run-{}-1/mlucas-0", std::process::id()),
         "run-99999-2/mlucas-3".to_owned(),
     ] {
-        fs::create_dir_all(gst.join(leftover)).must();
+        fs::create_dir_all(cautes.join(leftover)).must();
     }
     let planned = planned(vec![Ok(
         bench.plan("run", Span::Time(Duration::from_secs(2)))
@@ -260,7 +260,7 @@ fn the_directories_a_killed_run_left_are_removed_and_the_next_run_runs() {
         ended.outcome.map(|outcome| outcome.verdict),
         Some(Verdict::Passed)
     );
-    let left: Vec<_> = fs::read_dir(&gst)
+    let left: Vec<_> = fs::read_dir(&cautes)
         .must()
         .map(|entry| entry.must().file_name())
         .filter(|name| name.to_string_lossy().starts_with("run-"))

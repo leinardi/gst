@@ -42,7 +42,7 @@ mod imp {
     use crate::run_view_model::{Header, StepPill, VerdictCard};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/run-view.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/run-view.ui")]
     pub struct RunView {
         #[template_child]
         pub header_card: TemplateChild<gtk::Box>,
@@ -580,16 +580,16 @@ pub(crate) fn set_tone(widget: &gtk::Widget, tone: Tone) {
 /// The icon of a glyph.
 pub(crate) const fn icon(glyph: Glyph) -> &'static str {
     match glyph {
-        Glyph::Clock => "gst-state-clock-symbolic",
-        Glyph::Ring => "gst-state-waiting-symbolic",
-        Glyph::Triangle => "gst-state-running-symbolic",
-        Glyph::Check => "gst-state-passed-symbolic",
-        Glyph::Cross => "gst-state-failed-symbolic",
-        Glyph::Dash => "gst-state-skipped-symbolic",
-        Glyph::Square => "gst-state-stopped-symbolic",
-        Glyph::Exclamation => "gst-state-aborted-symbolic",
-        Glyph::BrokenLine => "gst-state-interrupted-symbolic",
-        Glyph::Information => "gst-state-info-symbolic",
-        Glyph::Throttle => "gst-state-throttled-symbolic",
+        Glyph::Clock => "cautes-state-clock-symbolic",
+        Glyph::Ring => "cautes-state-waiting-symbolic",
+        Glyph::Triangle => "cautes-state-running-symbolic",
+        Glyph::Check => "cautes-state-passed-symbolic",
+        Glyph::Cross => "cautes-state-failed-symbolic",
+        Glyph::Dash => "cautes-state-skipped-symbolic",
+        Glyph::Square => "cautes-state-stopped-symbolic",
+        Glyph::Exclamation => "cautes-state-aborted-symbolic",
+        Glyph::BrokenLine => "cautes-state-interrupted-symbolic",
+        Glyph::Information => "cautes-state-info-symbolic",
+        Glyph::Throttle => "cautes-state-throttled-symbolic",
     }
 }

@@ -64,7 +64,7 @@ pub(crate) fn quick_check_text(first_start: bool, estimate: Option<Duration>) ->
     if first_start {
         text = gettext_f(
             // Translators: the first-start sentence before the quick check's text.
-            "GST loads the processor and the memory and checks every result: a wrong answer, a crash or a hang is an error. {text}",
+            "Cautes loads the processor and the memory and checks every result: a wrong answer, a crash or a hang is an error. {text}",
             &[("text", &text)],
         );
     }
@@ -142,7 +142,7 @@ pub(crate) fn not_available(reason: &Unavailable) -> String {
 }
 
 /// The quick-check card's caption when it skips steps this machine cannot run: "The quick check
-/// skips Memory. The GST memory engine is not installed.", with the reason of the first.
+/// skips Memory. The Cautes memory engine is not installed.", with the reason of the first.
 pub(crate) fn quick_check_skips(titles: &[String], reason: &Unavailable) -> String {
     gettext_f(
         // Translators: {tests} are test titles joined by " and "; {reason} is a sentence.
@@ -159,11 +159,11 @@ pub(crate) fn checking_caption() -> String {
     gettextrs::gettext("Checking this machine and its test engines…")
 }
 
-/// The description of the page "No Test Engines Installed"; {directory} is where GST looked.
+/// The description of the page "No Test Engines Installed"; {directory} is where Cautes looked.
 pub(crate) fn no_engines_description(directory: &str) -> String {
     gettext_f(
         // Translators: {directory} is a folder, as in "/app/libexec".
-        "GST runs its tests with separate engine programs, and none of them was found in {directory}. The GST Flatpak from Flathub includes them all. Sensors and Hardware work without them.",
+        "Cautes runs its tests with separate engine programs, and none of them was found in {directory}. The Cautes Flatpak from Flathub includes them all. Sensors and Hardware work without them.",
         &[("directory", directory)],
     )
 }
@@ -272,7 +272,7 @@ mod tests {
         );
         assert_eq!(
             quick_check_text(true, estimate),
-            "GST loads the processor and the memory and checks every result: a wrong answer, a crash or a hang is an error. The quick check runs every core for 10 minutes, then one round of the memory test. About 12 min, then a plain answer."
+            "Cautes loads the processor and the memory and checks every result: a wrong answer, a crash or a hang is an error. The quick check runs every core for 10 minutes, then one round of the memory test. About 12 min, then a plain answer."
         );
         assert_eq!(
             quick_check_text(false, None),
@@ -355,7 +355,7 @@ mod tests {
                 None,
                 &now()
             ),
-            "Not available on this machine. The GST memory engine is not installed."
+            "Not available on this machine. The Cautes memory engine is not installed."
         );
     }
 

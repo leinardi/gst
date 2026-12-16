@@ -301,7 +301,7 @@ pub enum StopReason {
     User,
     /// The user closed the window and chose to stop the run.
     WindowClosed,
-    /// The user quit GST during the run.
+    /// The user quit Cautes during the run.
     Quit,
     /// A safety stop.
     Safety(SafetyStop),

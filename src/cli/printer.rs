@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The printer of `gst run` and `gst harness run` (docs/architecture.md, "The command line"):
+//! The printer of `cautes run` and `cautes harness run` (docs/architecture.md, "The command line"):
 //! the only writer of standard output while a run goes on. The run's event callback hands it a
 //! line and returns at once: the lines wait in a queue of [`CAPACITY`], and past it a progress
 //! line is dropped and counted, so standard output that stalls, or is closed, never delays a stop
@@ -96,7 +96,7 @@ impl Printer {
         let shared = Arc::new(Shared::default());
         let writing = Arc::clone(&shared);
         thread::Builder::new()
-            .name("gst-printer".to_owned())
+            .name("cautes-printer".to_owned())
             .spawn(move || write_all(&writing, writer))?;
         Ok(Self { shared })
     }

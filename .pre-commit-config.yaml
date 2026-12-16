@@ -176,7 +176,7 @@ repos:
         language: system
         pass_filenames: false
         require_serial: true
-        files: '^build-aux/(com\.leinardi\.gst(\.Devel)?\.json|modules/.*\.json)$'
+        files: '^build-aux/(com\.leinardi\.Cautes(\.Devel)?\.json|modules/.*\.json)$'
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:

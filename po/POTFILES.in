@@ -1,7 +1,7 @@
 # Files with translatable strings, one per line, sorted.
-data/com.leinardi.gst.desktop.in.in
-data/com.leinardi.gst.gschema.xml.in
-data/com.leinardi.gst.metainfo.xml.in.in
+data/com.leinardi.Cautes.desktop.in.in
+data/com.leinardi.Cautes.gschema.xml.in
+data/com.leinardi.Cautes.metainfo.xml.in.in
 data/resources/ui/cooling-card.blp
 data/resources/ui/cpu-chooser.blp
 data/resources/ui/cpu-map.blp

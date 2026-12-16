@@ -65,7 +65,7 @@ pub(crate) struct SharedMachine {
     pub(crate) board: String,
     /// "Arch Linux, kernel 6.17.8-arch1-1".
     pub(crate) system: String,
-    /// "GST 1.0.0 · Mlucas … · OpenDCDiag … · GST memory engine 1.0.0".
+    /// "Cautes 1.0.0 · Mlucas … · OpenDCDiag … · Cautes memory engine 1.0.0".
     pub(crate) versions: String,
 }
 
@@ -239,11 +239,11 @@ fn full_stop(line: &str) -> String {
     }
 }
 
-/// The first line: "GST 1.0.0 · Core by Core: FAILED".
+/// The first line: "Cautes 1.0.0 · Core by Core: FAILED".
 pub(crate) fn first_line(version: &str, title: &str, verdict: &str) -> String {
     gettext_f(
         // Translators: the first line of a shared result; {verdict} is in upper case.
-        "GST {version} · {title}: {verdict}",
+        "Cautes {version} · {title}: {verdict}",
         &[
             ("version", version),
             ("title", title),
@@ -478,7 +478,7 @@ pub(crate) fn copied() -> String {
     gettextrs::gettext("Result copied as text")
 }
 
-/// The toast after "Save as JSON…": "Saved as gst-result-2026-11-30.json".
+/// The toast after "Save as JSON…": "Saved as cautes-result-2026-11-30.json".
 pub(crate) fn saved(file: &str) -> String {
     gettext_f("Saved as {file}", &[("file", file)])
 }
@@ -494,7 +494,7 @@ pub(crate) fn not_saved() -> String {
 }
 
 /// The name "Save as JSON…" suggests, with the run's local start date in `zone`, like every other
-/// date (settled in M6b): "gst-result-2026-11-30.json".
+/// date (settled in M6b): "cautes-result-2026-11-30.json".
 pub(crate) fn file_name(started_unix_ms: u64, zone: &jiff::tz::TimeZone) -> String {
     let date = i64::try_from(started_unix_ms)
         .ok()
@@ -502,7 +502,7 @@ pub(crate) fn file_name(started_unix_ms: u64, zone: &jiff::tz::TimeZone) -> Stri
         .unwrap_or(jiff::Timestamp::UNIX_EPOCH)
         .to_zoned_datetime(zone.clone())
         .date();
-    format!("gst-result-{date}.json")
+    format!("cautes-result-{date}.json")
 }
 
 /// The tooltip of "Share…" on the Test view's verdict card while the run's record is not saved.

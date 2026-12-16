@@ -50,7 +50,7 @@ mod imp {
     use crate::{run::Past, widgets::RunView, words::run::map::Value};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/result-page.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/result-page.ui")]
     pub struct ResultPage {
         #[template_child]
         pub run_view: TemplateChild<RunView>,

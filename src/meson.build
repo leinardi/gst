@@ -39,15 +39,15 @@ else
     message('Building in debug mode')
 endif
 
-# The application, the memory test worker and the engine guard in one cargo run: gst into bindir,
-# gst-ramtest and gst-engine-guard into libexecdir beside the engines (/app/libexec in the Flatpak),
+# The application, the memory test worker and the engine guard in one cargo run: cautes into bindir,
+# cautes-ramtest and cautes-engine-guard into libexecdir beside the engines (/app/libexec in the Flatpak),
 # where the application starts them.
 custom_target(
     'cargo-build',
     build_by_default: true,
     # Meson cannot see Rust dependencies: always run cargo and let it decide.
     build_always_stale: true,
-    output: [meson.project_name(), 'gst-ramtest', 'gst-engine-guard'],
+    output: [meson.project_name(), 'cautes-ramtest', 'cautes-engine-guard'],
     console: true,
     install: true,
     install_dir: [bindir, libexecdir, libexecdir],
@@ -58,7 +58,7 @@ custom_target(
         'build',
         cargo_options,
         '-p',
-        'gst',
+        'cautes',
         '-p',
         'ramtest',
         '-p',
@@ -70,11 +70,11 @@ custom_target(
         '@OUTPUT0@',
         '&&',
         'cp',
-        cargo_target_dir / rust_target / 'gst-ramtest',
+        cargo_target_dir / rust_target / 'cautes-ramtest',
         '@OUTPUT1@',
         '&&',
         'cp',
-        cargo_target_dir / rust_target / 'gst-engine-guard',
+        cargo_target_dir / rust_target / 'cautes-engine-guard',
         '@OUTPUT2@',
     ],
 )
@@ -105,7 +105,7 @@ test(
         'test',
         cargo_options,
         '-p',
-        'gst',
+        'cautes',
         '-p',
         'engine',
         '-p',

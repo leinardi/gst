@@ -73,8 +73,8 @@ jobs:
           read_runtime() {
             jq -er '[.runtime, ."runtime-version"] | if all(type == "string") then join(" ") else error("no runtime") end' "$1"
           }
-          STABLE=$(read_runtime build-aux/com.leinardi.gst.json)
-          DEVEL=$(read_runtime build-aux/com.leinardi.gst.Devel.json)
+          STABLE=$(read_runtime build-aux/com.leinardi.Cautes.json)
+          DEVEL=$(read_runtime build-aux/com.leinardi.Cautes.Devel.json)
           if [ "$STABLE" != "$DEVEL" ]; then
             echo "The manifests disagree on the runtime: '$STABLE' (stable) and '$DEVEL' (Devel)." >&2
             exit 1

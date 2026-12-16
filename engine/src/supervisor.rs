@@ -207,7 +207,7 @@ pub fn start(
     let (commands, received) = mpsc::channel();
     let (sender, events) = mpsc::channel();
     let thread = thread::Builder::new()
-        .name("gst-supervisor".to_owned())
+        .name("cautes-supervisor".to_owned())
         .spawn(move || {
             let runner = Runner::new(settings, lock, clock, samples, received, sender);
             runner.run();
@@ -602,7 +602,7 @@ impl Runner {
             silence: self.settings.bounds.worker_silence,
         };
         let seed = self.settings.seed;
-        let started = self.workdir("gst-ramtest").and_then(|directory| {
+        let started = self.workdir("cautes-ramtest").and_then(|directory| {
             Proc::memory(
                 &self.settings.guard,
                 self.lock.engines(),

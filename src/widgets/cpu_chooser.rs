@@ -50,7 +50,7 @@ mod imp {
     use crate::{cpu_choice::Chooser, cpu_map::Layout};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/cpu-chooser.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/cpu-chooser.ui")]
     pub struct CpuChooser {
         #[template_child]
         pub status: TemplateChild<gtk::Label>,
@@ -406,17 +406,17 @@ fn show_state(cell: &impl IsA<gtk::Widget>, glyph: &gtk::Image, state: CellState
     }
     let (class, icon) = match state {
         CellState::Selected | CellState::Tested => {
-            (Some("chosen"), Some("gst-state-passed-symbolic"))
+            (Some("chosen"), Some("cautes-state-passed-symbolic"))
         }
-        CellState::Skipped => (Some("skipped"), Some("gst-state-skipped-symbolic")),
+        CellState::Skipped => (Some("skipped"), Some("cautes-state-skipped-symbolic")),
         CellState::NotSelected => (None, None),
-        CellState::Unavailable => (Some("unavailable"), Some("gst-state-excluded-symbolic")),
+        CellState::Unavailable => (Some("unavailable"), Some("cautes-state-excluded-symbolic")),
     };
     if let Some(class) = class {
         cell.add_css_class(class);
     }
     // A cell with no shape keeps the room of one, so the numbers stay in line.
-    glyph.set_icon_name(Some(icon.unwrap_or("gst-state-passed-symbolic")));
+    glyph.set_icon_name(Some(icon.unwrap_or("cautes-state-passed-symbolic")));
     glyph.set_opacity(if icon.is_some() { 1.0 } else { 0.0 });
     if let Some(button) = cell.downcast_ref::<gtk::ToggleButton>() {
         button.set_active(state == CellState::Selected);

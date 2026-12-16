@@ -41,7 +41,7 @@ mod imp {
     use super::{Graph, Range};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/graph-card.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/graph-card.ui")]
     pub struct GraphCard {
         #[template_child]
         pub card: TemplateChild<gtk::Box>,

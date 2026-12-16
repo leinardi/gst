@@ -20,7 +20,7 @@
 [package]
 name = "meta"
 version = "0.0.0"
-description = "Repository meta-tests for GST"
+description = "Repository meta-tests for Cautes"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true

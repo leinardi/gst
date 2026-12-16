@@ -19,7 +19,7 @@ ifndef MK_LOCAL_MESON_INCLUDED
 MK_LOCAL_MESON_INCLUDED := 1
 
 # Local snippet (NOT part of make-common): the application as Meson builds it on the host, in the
-# Devel profile (com.leinardi.gst.Devel). Meson drives cargo for the gst package, compiles the
+# Devel profile (com.leinardi.Cautes.Devel). Meson drives cargo for the cautes package, compiles the
 # Blueprint templates, the GResource bundle and the GSettings schema, and its tests validate the
 # desktop file, the metainfo and the schema next to cargo test. The host needs the GTK 4 and
 # libadwaita development files, blueprint-compiler, desktop-file-utils and appstream
@@ -41,12 +41,12 @@ meson-compile: meson-setup ## Build the Devel application with Meson
 	$(MESON) compile -C $(MESON_BUILD_DIR)
 
 .PHONY: meson-test
-meson-test: meson-setup ## Run meson test (cargo test of gst, engine, machine, ramtest; desktop, metainfo, schema)
+meson-test: meson-setup ## Run meson test (cargo test of cautes, engine, machine, ramtest; desktop, metainfo, schema)
 	$(MESON) test -C $(MESON_BUILD_DIR) --print-errorlogs
 
 .PHONY: meson-run
 meson-run: meson-compile ## Run the Devel build uninstalled with meson devenv (build-dir resources and schema)
-	$(MESON) devenv -C $(MESON_BUILD_DIR) ./src/gst
+	$(MESON) devenv -C $(MESON_BUILD_DIR) ./src/cautes
 
 .PHONY: demo-check
 demo-check: meson-compile ## Run the demo's check on the real window, on a private headless weston

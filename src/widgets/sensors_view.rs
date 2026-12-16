@@ -134,7 +134,7 @@ mod imp {
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/sensors-view.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/sensors-view.ui")]
     pub struct SensorsView {
         #[template_child]
         pub(super) pages: TemplateChild<gtk::Stack>,
@@ -843,7 +843,7 @@ impl SensorsView {
     }
 }
 
-/// A row's pin toggle and menu, acting on its index among `targets`; none for a row GST cannot
+/// A row's pin toggle and menu, acting on its index among `targets`; none for a row Cautes cannot
 /// tell from another.
 fn actions_box(row: &RowView, targets: &mut Vec<RowView>) -> gtk::Box {
     let actions = gtk::Box::builder()

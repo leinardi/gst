@@ -151,11 +151,11 @@ fn the_archive_s_layout() {
         Arc::new(Ring::new()),
     ))
     .expect("the report is made");
-    assert_eq!(report.name, "gst-report-2026-12-01.tar.gz");
+    assert_eq!(report.name, "cautes-report-2026-12-01.tar.gz");
     assert!(report.bytes.len() <= MAX_SIZE);
     let stored = archive::unpack(&report.bytes).expect("unpacks");
     assert_eq!(
-        stored[0].0, "gst-report-2026-12-01/README.txt",
+        stored[0].0, "cautes-report-2026-12-01/README.txt",
         "README first"
     );
     let files = files(&report);
@@ -185,7 +185,7 @@ fn the_archive_s_layout() {
     }
     assert!(!files.keys().any(|path| path.ends_with(record::PRIVATE)));
     let readme = text(&files, "README.txt");
-    assert!(readme.starts_with("GST support report\n\nGST "));
+    assert!(readme.starts_with("Cautes support report\n\nCautes "));
     assert!(readme.contains("Removed:"));
     assert!(readme.contains("The rules:"));
     let hardware: Value = serde_json::from_slice(&files["hardware.json"]).expect("JSON");
@@ -416,7 +416,7 @@ fn the_recording_of_a_report_replays_to_its_snapshot_on_every_demo_machine() {
     }
 }
 
-/// A report saved by `gst report` in the Devel Flatpak on the development machine (its
+/// A report saved by `cautes report` in the Devel Flatpak on the development machine (its
 /// recording and `hardware.json`, as unpacked): the recording replays to the snapshot the report
 /// was made with, which its `hardware.json` holds with the sensors replaced.
 #[test]
@@ -442,7 +442,7 @@ fn the_log_holds_the_lines_of_the_ring_with_the_home_directory_as_a_tilde() {
         tracing_subscriber::registry().with(DiagnosticLayer::with_ring(Arc::clone(&ring))),
         || {
             crate::log::diagnostic!("printer_dropped_lines", count = 3_u64);
-            crate::log::diagnostic!("started", version = crate::log::Version::GST);
+            crate::log::diagnostic!("started", version = crate::log::Version::APP);
         },
     );
     let report = build(&request(Machine::Virtual, None, Arc::clone(&ring))).expect("made");
@@ -451,10 +451,13 @@ fn the_log_holds_the_lines_of_the_ring_with_the_home_directory_as_a_tilde() {
     assert!(text(&files, "log.txt").contains("printer_dropped_lines count=3\n"));
 
     // No diagnostic carries a path today; one that did would show the home directory as `~`.
-    ring.push_line("opened", &[("file", "/home/tester/.config/gst/x.toml")]);
+    ring.push_line("opened", &[("file", "/home/tester/.config/cautes/x.toml")]);
     let report = build(&request(Machine::Virtual, None, Arc::clone(&ring))).expect("made");
     let log = text(&self::files(&report), "log.txt");
-    assert!(log.contains("opened file=~/.config/gst/x.toml\n"), "{log}");
+    assert!(
+        log.contains("opened file=~/.config/cautes/x.toml\n"),
+        "{log}"
+    );
     assert!(!log.contains("/home/tester"), "{log}");
 }
 
@@ -491,5 +494,5 @@ fn a_default_host_name_is_no_private_value() {
     assert!(!identifies("localhost", None));
     assert!(!identifies("localhost.localdomain", None));
     assert!(identifies("threadripper", Some(fedora)));
-    assert_eq!(file_name(&now()), "gst-report-2026-12-01.tar.gz");
+    assert_eq!(file_name(&now()), "cautes-report-2026-12-01.tar.gz");
 }

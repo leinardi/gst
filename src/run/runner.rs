@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! What runs a run, behind the same messages: the engine's session on a thread "gst-run", a script
+//! What runs a run, behind the same messages: the engine's session on a thread "cautes-run", a script
 //! of events (the tests), or a player of its own (the demo's scripted runs, `crate::demo::player`),
 //! so the window cannot tell one from the other.
 
@@ -227,10 +227,10 @@ pub(crate) fn start(
     }
     let reducer_clock = Arc::clone(&clock);
     let reducing = thread::Builder::new()
-        .name("gst-run-reduce".to_owned())
+        .name("cautes-run-reduce".to_owned())
         .spawn(move || reduce::reduce(run, reducer, &received, &reducer_clock, &send))?;
     let running = thread::Builder::new()
-        .name("gst-run".to_owned())
+        .name("cautes-run".to_owned())
         .spawn(move || {
             let mut on_event = |event: &RunEvent| {
                 crate::log::run_event(event);

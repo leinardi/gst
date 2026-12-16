@@ -23,7 +23,7 @@ use std::sync::LazyLock;
 use meta::repo;
 use regex::Regex;
 
-const METAINFO: &str = "data/com.leinardi.gst.metainfo.xml.in.in";
+const METAINFO: &str = "data/com.leinardi.Cautes.metainfo.xml.in.in";
 const SCREENSHOTS: &str = "data/screenshots";
 
 /// The PNG signature.

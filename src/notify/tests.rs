@@ -185,8 +185,8 @@ fn keeps_testing_names_the_run() {
     assert_eq!(
         keeps_testing("All Cores"),
         Notification {
-            title: "GST Keeps Testing".to_owned(),
-            body: "All Cores goes on in the background. The GST icon in the top bar shows the window or stops the test."
+            title: "Cautes Keeps Testing".to_owned(),
+            body: "All Cores goes on in the background. The Cautes icon in the top bar shows the window or stops the test."
                 .to_owned(),
             stop_test: true,
         }

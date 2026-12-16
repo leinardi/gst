@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! One active run per user (docs/architecture.md, "One run at a time"): two lock files in
-//! `$XDG_RUNTIME_DIR/gst/`. The supervisor holds `active-run.lock` exclusively for the whole run;
+//! `$XDG_RUNTIME_DIR/cautes/`. The supervisor holds `active-run.lock` exclusively for the whole run;
 //! every guard holds `engines.lock` shared from before it starts its engine until it has reaped
 //! everything, through a descriptor the engine inherits. A start takes `active-run.lock` and then
 //! `engines.lock`, both exclusively and without waiting, and releases the second before it spawns
@@ -34,7 +34,7 @@ use rustix::fs::FlockOperation;
 use rustix::io::Errno;
 
 /// The directory of the locks below the runtime directory.
-pub const DIRECTORY: &str = "gst";
+pub const DIRECTORY: &str = "cautes";
 /// The lock the supervisor of the active run holds.
 pub const ACTIVE_RUN: &str = "active-run.lock";
 /// The lock the guards hold shared, through their engines.
@@ -328,7 +328,7 @@ mod tests {
         probe.join().unwrap();
         drop(during);
         let second = ActiveRun::acquire(runtime.path()).unwrap();
-        assert!(second.engines().ends_with("gst/engines.lock"));
+        assert!(second.engines().ends_with("cautes/engines.lock"));
     }
 
     #[test]

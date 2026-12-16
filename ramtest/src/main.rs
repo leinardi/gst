@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst-ramtest`, the memory test worker. Its library, `ramtest`, does the work; this reads the
+//! `cautes-ramtest`, the memory test worker. Its library, `ramtest`, does the work; this reads the
 //! command line and turns the outcome into the exit status.
 
 use std::io::{self, Write};
@@ -45,7 +45,7 @@ fn main() -> ExitCode {
     match outcome {
         Ok(status) => ExitCode::from(u8::from(status)),
         Err(message) => {
-            let _written = writeln!(io::stderr(), "gst-ramtest: {message}");
+            let _written = writeln!(io::stderr(), "cautes-ramtest: {message}");
             ExitCode::from(u8::from(Status::CouldNotStart))
         }
     }

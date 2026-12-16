@@ -4,10 +4,10 @@
   <id>@app-id@</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>GPL-3.0-or-later</project_license>
-  <name>GST</name>
+  <name>Cautes</name>
   <summary>Stress-test processor and memory</summary>
   <description>
-    <p>GST stress-tests the processor and the memory of a machine, watches its temperatures, clocks
+    <p>Cautes stress-tests the processor and the memory of a machine, watches its temperatures, clocks
       and power while the tests run, and ends each run with a verdict read from what the test
       engines report.</p>
     <p>Six tests:</p>
@@ -27,24 +27,30 @@
     <p>A run passes when its test checked every result and found no error; an error is named by
       where it happened, a core or the memory. No test can prove that a machine is stable: a pass
       says that this test found no error in the time it ran.</p>
-    <p>The processor tests are run by Mlucas and OpenDCDiag, the memory test is GST's own.</p>
+    <p>The processor tests are run by Mlucas and OpenDCDiag, the memory test is Cautes's own.</p>
   </description>
   <developer id="com.leinardi">
     <name translate="no">Roberto Leinardi</name>
   </developer>
   <launchable type="desktop-id">@app-id@.desktop</launchable>
   <translation type="gettext">@gettext-package@</translation>
-  <url type="homepage">https://github.com/leinardi/gst</url>
-  <url type="bugtracker">https://github.com/leinardi/gst/issues</url>
-  <url type="vcs-browser">https://github.com/leinardi/gst</url>
-  <url type="contribute">https://github.com/leinardi/gst/blob/rust-rewrite/CONTRIBUTING.md</url>
+  <url type="homepage">https://github.com/leinardi/cautes</url>
+  <url type="bugtracker">https://github.com/leinardi/cautes/issues</url>
+  <url type="vcs-browser">https://github.com/leinardi/cautes</url>
+  <url type="contribute">https://github.com/leinardi/cautes/blob/rust-rewrite/CONTRIBUTING.md</url>
   <update_contact>roberto@leinardi.com</update_contact>
-  <!-- OARS 1.1 with no attribute: none applies. GST shows no violence, drugs, sex, language,
+  <!-- OARS 1.1 with no attribute: none applies. Cautes shows no violence, drugs, sex, language,
        gambling or purchases, has no social or chat features, and sends nothing over the network. -->
   <content_rating type="oars-1.1" />
+  <!-- GST, com.leinardi.gst until 1.0.0, is rebased onto this ID (docs/architecture.md, "Names"):
+       software centres show this application as its successor. -->
   <provides>
-    <binary>gst</binary>
+    <binary>cautes</binary>
+    <id>com.leinardi.gst</id>
   </provides>
+  <replaces>
+    <id>com.leinardi.gst</id>
+  </replaces>
   <requires>
     <display_length compare="ge">360</display_length>
   </requires>
@@ -64,23 +70,23 @@
        release gate mirrors them before the tag exists. -->
   <screenshots>
     <screenshot type="default">
-      <image>https://raw.githubusercontent.com/leinardi/gst/rust-rewrite/data/screenshots/test.png</image>
+      <image>https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/data/screenshots/test.png</image>
       <caption>Choose a test, a sequence or the quick check</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/leinardi/gst/rust-rewrite/data/screenshots/errors.png</image>
+      <image>https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/data/screenshots/errors.png</image>
       <caption>Watch a run find errors, each named by the core it came from</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/leinardi/gst/rust-rewrite/data/screenshots/passed.png</image>
+      <image>https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/data/screenshots/passed.png</image>
       <caption>Read the temperature and the clock of a passed run over time</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/leinardi/gst/rust-rewrite/data/screenshots/cpu-map.png</image>
+      <image>https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/data/screenshots/cpu-map.png</image>
       <caption>Follow every logical CPU of a large workstation</caption>
     </screenshot>
     <screenshot>
-      <image>https://raw.githubusercontent.com/leinardi/gst/rust-rewrite/data/screenshots/setup.png</image>
+      <image>https://raw.githubusercontent.com/leinardi/cautes/rust-rewrite/data/screenshots/setup.png</image>
       <caption>Set the options of a test before it starts</caption>
     </screenshot>
   </screenshots>

@@ -43,7 +43,7 @@ assignees: []
 
 <!-- Fill in what makes sense for your question, or remove fields that don't apply. -->
 
-* GST version and where it was installed from (Flathub stable, beta, source): `?`
+* Cautes version and where it was installed from (Flathub stable, beta, source): `?`
 * Distribution, desktop environment and session type: `?`
 * CPU model and memory size: `?`
 

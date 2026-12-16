@@ -13,15 +13,15 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `fake-engine`: a scripted stand-in for Mlucas, OpenDCDiag and `gst-ramtest`, for the tests of
+//! `fake-engine`: a scripted stand-in for Mlucas, OpenDCDiag and `cautes-ramtest`, for the tests of
 //! the supervisor. Built only with the `test-util` feature, never installed.
 //!
 //! `fake-engine [--fake-driver mlucas|opendcdiag|ramtest] [--fake-script <script>] [<engine
 //! arguments>...]`
 //!
 //! Without `--fake-driver` the driver comes from the program's name (`mlucas-*`, `opendcdiag`,
-//! `gst-ramtest`, as a link in a fake libexec directory); without `--fake-script`, from
-//! `GST_FAKE_SCRIPT`. As Mlucas it writes its reports to the file after `-report`; as OpenDCDiag,
+//! `cautes-ramtest`, as a link in a fake libexec directory); without `--fake-script`, from
+//! `CAUTES_FAKE_SCRIPT`. As Mlucas it writes its reports to the file after `-report`; as OpenDCDiag,
 //! its YAML log to standard output; as the worker, protocol lines to standard output, and it reads
 //! `stop` on standard input. The valid lines are the recorded fixtures of
 //! `engine/tests/testdata/engines/`.
@@ -122,7 +122,7 @@ impl Driver {
             Some(Self::Mlucas)
         } else if name == "opendcdiag" {
             Some(Self::OpenDcDiag)
-        } else if name == "gst-ramtest" {
+        } else if name == "cautes-ramtest" {
             Some(Self::Ramtest)
         } else {
             None
@@ -243,7 +243,7 @@ fn main() -> ExitCode {
     let driver = take_option(&mut arguments, "--fake-driver")
         .map_or_else(|| Driver::of_program(&program), |name| Driver::parse(&name));
     let script = take_option(&mut arguments, "--fake-script")
-        .or_else(|| env::var("GST_FAKE_SCRIPT").ok())
+        .or_else(|| env::var("CAUTES_FAKE_SCRIPT").ok())
         .and_then(|name| Script::parse(&name));
     let report = arguments
         .iter()

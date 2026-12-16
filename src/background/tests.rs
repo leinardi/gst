@@ -370,7 +370,7 @@ fn a_close_with_no_run_waits_for_the_reply() {
         assert!(attempts.patience_over(id, idle).is_empty());
         assert_eq!(attempts.reply(id, reply, idle), [expected], "{reply:?}");
     }
-    // Without a tray GST quits and asks nothing.
+    // Without a tray Cautes quits and asks nothing.
     let mut attempts = Attempts::default();
     let bare = situation(ClosePreference::KeepTesting, false, None);
     assert_eq!(attempts.close(bare, Background::Unasked), [Effect::Quit]);

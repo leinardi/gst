@@ -17,14 +17,14 @@
 //! listing"), the rules `appstreamcli` does not check: a name shorter than 20 characters, a
 //! summary of at most 35, a light and a dark brand colour, and a caption for every screenshot,
 //! one sentence without a full stop. GX52 was asked for the summary and the colours after its
-//! `1.0.0`; GST has them before its first submission.
+//! `1.0.0`; Cautes has them before its first submission.
 
 use std::sync::LazyLock;
 
 use meta::repo;
 use regex::Regex;
 
-const METAINFO: &str = "data/com.leinardi.gst.metainfo.xml.in.in";
+const METAINFO: &str = "data/com.leinardi.Cautes.metainfo.xml.in.in";
 
 fn regex(pattern: &str) -> Regex {
     Regex::new(pattern).unwrap_or_else(|error| panic!("invalid pattern {pattern}: {error}"))
@@ -120,7 +120,7 @@ const COLORS: &str = r#"<color type="primary" scheme_preference="light">#99c1f1<
 fn the_rules_accept_a_good_listing_and_refuse_each_fault() {
     assert_eq!(
         problems(&listing(
-            "GST",
+            "Cautes",
             "Stress-test processor and memory",
             COLORS,
             &["Run a test"]
@@ -130,16 +130,21 @@ fn the_rules_accept_a_good_listing_and_refuse_each_fault() {
     for (case, metainfo) in [
         (
             "a 20-character name",
-            listing("GST GST GST GST GST.", "Short", COLORS, &["A"]),
+            listing(
+                "Cautes Cautes Cautes Cautes Cautes.",
+                "Short",
+                COLORS,
+                &["A"],
+            ),
         ),
         (
             "a 36-character summary",
-            listing("GST", &"s".repeat(36), COLORS, &["A"]),
+            listing("Cautes", &"s".repeat(36), COLORS, &["A"]),
         ),
         (
             "no dark colour",
             listing(
-                "GST",
+                "Cautes",
                 "Short",
                 r#"<color type="primary" scheme_preference="light">#99c1f1</color>"#,
                 &["A"],
@@ -147,14 +152,17 @@ fn the_rules_accept_a_good_listing_and_refuse_each_fault() {
         ),
         (
             "a full stop",
-            listing("GST", "Short", COLORS, &["Run a test."]),
+            listing("Cautes", "Short", COLORS, &["Run a test."]),
         ),
         (
             "two sentences",
-            listing("GST", "Short", COLORS, &["Run a test. Then another"]),
+            listing("Cautes", "Short", COLORS, &["Run a test. Then another"]),
         ),
-        ("an empty caption", listing("GST", "Short", COLORS, &[""])),
-        ("no screenshot", listing("GST", "Short", COLORS, &[])),
+        (
+            "an empty caption",
+            listing("Cautes", "Short", COLORS, &[""]),
+        ),
+        ("no screenshot", listing("Cautes", "Short", COLORS, &[])),
     ] {
         assert_eq!(
             problems(&metainfo).len(),

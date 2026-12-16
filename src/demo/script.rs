@@ -216,7 +216,7 @@ struct Script {
     clocking: Clocking,
     /// The label of the sensor a Cooling test settles on, where it is not the processor's.
     settles_on: Option<&'static str>,
-    /// How long each step runs, in order, where it is not GST's estimate: a seeded run's.
+    /// How long each step runs, in order, where it is not Cautes's estimate: a seeded run's.
     lengths: Vec<Duration>,
 }
 
@@ -655,7 +655,7 @@ fn workers(
 }
 
 /// The rounds of a memory step of `span` with `left` after the memory is taken, and how long
-/// each lasts: GST's estimate, or less when a shorter step (a seeded run's) fits its rounds in.
+/// each lasts: Cautes's estimate, or less when a shorter step (a seeded run's) fits its rounds in.
 fn memory_rounds(memory: &Memory, span: &Span, left: Duration) -> (u64, Duration) {
     let rounds = match span {
         Span::Rounds(rounds) => u64::from(*rounds),
@@ -976,7 +976,7 @@ fn memory_length(snapshot: &Snapshot) -> Option<Duration> {
         .and_then(estimate::estimate)
 }
 
-/// The memory test's preparation on the machine of `snapshot`, as GST estimates it.
+/// The memory test's preparation on the machine of `snapshot`, as Cautes estimates it.
 fn memory_preparation(snapshot: &Snapshot) -> Option<Duration> {
     Plan::new(&memory(), snapshot, &inventory(), &mask(snapshot))
         .ok()

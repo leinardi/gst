@@ -1,30 +1,48 @@
 {
-    "id": "com.leinardi.gst",
+    "id": "com.leinardi.Cautes.Devel",
     "runtime": "org.gnome.Platform",
     "runtime-version": "51",
     "sdk": "org.gnome.Sdk",
     "sdk-extensions": [
         "org.freedesktop.Sdk.Extension.rust-stable"
     ],
-    "command": "gst",
+    "command": "cautes",
+    "desktop-file-name-suffix": " (Devel)",
     "finish-args": [
         "--share=ipc",
         "--socket=fallback-x11",
         "--socket=wayland",
         "--device=dri",
         "--filesystem=/run/udev:ro",
-        "--talk-name=org.kde.StatusNotifierWatcher"
+        "--talk-name=org.kde.StatusNotifierWatcher",
+        "--env=RUST_LOG=cautes=debug",
+        "--env=RUST_BACKTRACE=1"
     ],
     "build-options": {
-        "append-path": "/usr/lib/sdk/rust-stable/bin"
+        "append-path": "/usr/lib/sdk/rust-stable/bin",
+        "build-args": [
+            "--share=network"
+        ],
+        "test-args": [
+            "--share=network",
+            "--env=CAUTES_ENGINE_SELFTEST_STRICT=1"
+        ],
+        "env": {
+            "RUSTFLAGS": "-C force-frame-pointers=yes"
+        }
     },
     "modules": [
         "modules/mlucas.json",
         "modules/opendcdiag.json",
         {
-            "name": "gst",
+            "name": "cautes",
             "buildsystem": "meson",
             "builddir": true,
+            "run-tests": true,
+            "config-opts": [
+                "-Dprofile=development",
+                "-Dengine_selftest=true"
+            ],
             "sources": [
                 {
                     "type": "dir",
@@ -37,13 +55,6 @@
                         "flatpak",
                         ".flatpak-builder"
                     ]
-                },
-                "cargo-sources.json",
-                {
-                    "type": "inline",
-                    "dest": ".cargo",
-                    "dest-filename": "config.toml",
-                    "contents": "[source.vendored-sources]\ndirectory = \"cargo/vendor\"\n\n[source.crates-io]\nreplace-with = \"vendored-sources\"\n"
                 }
             ]
         }

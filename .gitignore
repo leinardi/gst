@@ -47,7 +47,7 @@ build/
 # --- Flatpak ---
 .flatpak-builder/
 /_flatpak/
-# The clone of flathub/com.leinardi.gst that scripts/flathub-release.sh works in.
+# The clone of flathub/com.leinardi.Cautes that scripts/flathub-release.sh works in.
 /_flathub/
 # Generated from Cargo.lock for the offline stable build (make cargo-sources).
 /build-aux/cargo-sources.json
@@ -57,5 +57,5 @@ build/
 
 # --- gettext ---
 *.mo
-# The catalogue the gst-pot target writes into po/; generated from the sources, not kept.
-/po/gst.pot
+# The catalogue the cautes-pot target writes into po/; generated from the sources, not kept.
+/po/cautes.pot

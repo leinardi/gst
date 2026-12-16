@@ -18,7 +18,7 @@
 
 
 # One trial of the fault-injection campaign through the supervisor: the adapter between
-# scripts/campaign/inject.py and `gst harness trial`, with the interface of the spike's
+# scripts/campaign/inject.py and `cautes harness trial`, with the interface of the spike's
 # engine-patched.sh (docs/internal/research/spikes/07-engine-modules.md):
 #
 #   engine-harness.sh mlucas-<build> <cpu> <seconds> <run dir> [ignored]
@@ -29,15 +29,15 @@
 # outcome (pass, fail, crash, hang, guard_failed, or error for anything else) when the reference
 # agrees, or disagree with both.
 #
-# GST_HARNESS is the harness command (default: the installed Devel Flatpak); GST_TRIAL_ARGS adds
+# CAUTES_HARNESS is the harness command (default: the installed Devel Flatpak); CAUTES_TRIAL_ARGS adds
 # arguments to the trial (--libexec, --load-pattern, --mislabel).
 
 set -u
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 engine=$1 cpu=$2 dwell=$3 rundir=$4
-read -r -a harness <<<"${GST_HARNESS:-flatpak run --die-with-parent --command=gst com.leinardi.gst.Devel}"
-read -r -a extra <<<"${GST_TRIAL_ARGS:-}"
+read -r -a harness <<<"${CAUTES_HARNESS:-flatpak run --die-with-parent --command=cautes com.leinardi.Cautes.Devel}"
+read -r -a extra <<<"${CAUTES_TRIAL_ARGS:-}"
 # The spike's lengths by CPU; 16K and 32K reject radix sets for round-off on a healthy CPU.
 lengths=(8 64 128 256 512 16 32)
 fft=${lengths[cpu % ${#lengths[@]}]}

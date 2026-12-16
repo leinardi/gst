@@ -74,7 +74,7 @@ fn memory_and_kernel_errors_and_the_sensors_line_up() {
     assert_eq!(
         text(&run(), Privacy::default(), "1.0.0"),
         [
-            "GST 1.0.0 · Memory: ABORTED: SHORT OF MEMORY",
+            "Cautes 1.0.0 · Memory: ABORTED: SHORT OF MEMORY",
             "A sentence.",
             "Mon 30 Nov 2026, 19:49, ran 7 min 48 s",
             "",
@@ -159,16 +159,16 @@ fn the_dialog_s_words_and_the_file_name() {
     assert_eq!(no_host_name(), "Not recorded for this run");
     assert_eq!(copied(), "Result copied as text");
     assert_eq!(
-        saved("gst-result-2026-11-30.json"),
-        "Saved as gst-result-2026-11-30.json"
+        saved("cautes-result-2026-11-30.json"),
+        "Saved as cautes-result-2026-11-30.json"
     );
     // The local start date: 00:30 in Berlin on 1 December is still 30 November in UTC.
     let berlin = jiff::tz::TimeZone::get("Europe/Berlin").expect("the zone");
     let started: jiff::Timestamp = "2026-11-30T23:30Z".parse().expect("an instant");
     let millis = u64::try_from(started.as_millisecond()).expect("after 1970");
-    assert_eq!(file_name(millis, &berlin), "gst-result-2026-12-01.json");
+    assert_eq!(file_name(millis, &berlin), "cautes-result-2026-12-01.json");
     assert_eq!(
         file_name(millis, &jiff::tz::TimeZone::UTC),
-        "gst-result-2026-11-30.json"
+        "cautes-result-2026-11-30.json"
     );
 }

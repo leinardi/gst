@@ -115,7 +115,7 @@
       </choices>
       <default>"5-minutes"</default>
       <summary>Range of the pinned sensors graph</summary>
-      <description>How far back the Sensors view's graph of the pinned sensors goes. GST keeps history only while it is open.</description>
+      <description>How far back the Sensors view's graph of the pinned sensors goes. Cautes keeps history only while it is open.</description>
     </key>
   </schema>
 </schemalist>

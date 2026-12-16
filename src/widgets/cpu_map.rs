@@ -67,7 +67,7 @@ mod imp {
     use crate::run_view_model::map::{MapFrame, MapView};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/cpu-map.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/cpu-map.ui")]
     pub struct CpuMap {
         #[template_child]
         pub card: TemplateChild<gtk::Box>,
@@ -624,12 +624,12 @@ fn show_mark(label: &gtk::Label, mark: Option<RankMark>) {
 fn show_state(cell: &gtk::Widget, glyph: &gtk::Image, state: CpuState) {
     let (class, icon) = match state {
         CpuState::NotYetTested | CpuState::NotSelected => (None, None),
-        CpuState::Waiting => (Some("waiting"), Some("gst-state-waiting-symbolic")),
-        CpuState::Running => (Some("running"), Some("gst-state-running-symbolic")),
-        CpuState::Passed => (Some("passed"), Some("gst-state-passed-symbolic")),
-        CpuState::Failed => (Some("failed"), Some("gst-state-failed-symbolic")),
-        CpuState::Skipped => (Some("skipped"), Some("gst-state-skipped-symbolic")),
-        CpuState::NotPartOfTest => (Some("excluded"), Some("gst-state-excluded-symbolic")),
+        CpuState::Waiting => (Some("waiting"), Some("cautes-state-waiting-symbolic")),
+        CpuState::Running => (Some("running"), Some("cautes-state-running-symbolic")),
+        CpuState::Passed => (Some("passed"), Some("cautes-state-passed-symbolic")),
+        CpuState::Failed => (Some("failed"), Some("cautes-state-failed-symbolic")),
+        CpuState::Skipped => (Some("skipped"), Some("cautes-state-skipped-symbolic")),
+        CpuState::NotPartOfTest => (Some("excluded"), Some("cautes-state-excluded-symbolic")),
         CpuState::NoErrorsBeforeStop => (Some("plain"), None),
         CpuState::Idle => (Some("idle"), None),
     };
@@ -642,6 +642,6 @@ fn show_state(cell: &gtk::Widget, glyph: &gtk::Image, state: CpuState) {
         cell.add_css_class(class);
     }
     // A cell with no shape keeps the room of one, so the numbers stay in line.
-    glyph.set_icon_name(Some(icon.unwrap_or("gst-state-passed-symbolic")));
+    glyph.set_icon_name(Some(icon.unwrap_or("cautes-state-passed-symbolic")));
     glyph.set_opacity(if icon.is_some() { 1.0 } else { 0.0 });
 }

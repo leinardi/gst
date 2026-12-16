@@ -25,7 +25,7 @@
 # Everything temporary is removed on exit.
 #
 # With --beta VERSION it tests what Flathub's beta branch publishes instead
-# (docs/internal/release.md, "The first beta"): com.leinardi.gst//beta installed from the
+# (docs/internal/release.md, "The first beta"): com.leinardi.Cautes//beta installed from the
 # flathub-beta remote into the same fresh installation, its flatpak info required to show origin
 # flathub-beta, branch beta, this machine's architecture and VERSION, and then that exact ref
 # launched and quit as above.
@@ -34,8 +34,8 @@
 
 set -euo pipefail
 
-APP_ID=com.leinardi.gst.Devel
-BETA_APP_ID=com.leinardi.gst
+APP_ID=com.leinardi.Cautes.Devel
+BETA_APP_ID=com.leinardi.Cautes
 FLATHUB_REPO_FILE=https://dl.flathub.org/repo/flathub.flatpakrepo
 FLATHUB_BETA_REPO_FILE=https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo
 RUNTIME=org.gnome.Platform//51
@@ -135,7 +135,7 @@ else
 	echo "smoke-test: $ref $version from flathub-beta, $arch"
 fi
 
-socket=gst-smoke-$$
+socket=cautes-smoke-$$
 weston_log=$work/weston.log
 app_log=$work/app.log
 weston --no-config --backend=headless --renderer=pixman --socket="$socket" >"$weston_log" 2>&1 &
@@ -160,7 +160,7 @@ done
 [[ -S $runtime_dir/$socket ]] || { cat "$weston_log" >&2; die "weston did not create its socket"; }
 
 WAYLAND_DISPLAY=$socket flatpak run --user --die-with-parent --no-documents-portal \
-	--env=RUST_LOG=gst=debug --nosocket=x11 --nosocket=fallback-x11 "$ref" >"$app_log" 2>&1 &
+	--env=RUST_LOG=cautes=debug --nosocket=x11 --nosocket=fallback-x11 "$ref" >"$app_log" 2>&1 &
 app_pid=$!
 
 mapped=false

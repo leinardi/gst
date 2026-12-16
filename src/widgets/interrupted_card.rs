@@ -29,7 +29,7 @@ mod imp {
     use crate::words::interrupted::Card;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/interrupted-card.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/interrupted-card.ui")]
     pub struct InterruptedCard {
         #[template_child]
         pub layout: TemplateChild<gtk::Box>,

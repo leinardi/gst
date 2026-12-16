@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst history`: the History view's table as text, newest first, each run with its identifier
-//! (its record's name); `gst history <id>` prints that run's shared text, the private values only
+//! `cautes history`: the History view's table as text, newest first, each run with its identifier
+//! (its record's name); `cautes history <id>` prints that run's shared text, the private values only
 //! as `--serial-numbers` and `--host-name` allow; `--json` gives the list, or the run's export.
 //! It only reads: what "Keep Runs" removes is the window's business.
 
@@ -41,7 +41,7 @@ use crate::{
 /// The format of the JSON list.
 const FORMAT: u32 = 1;
 
-/// The options of `gst history`.
+/// The options of `cautes history`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Options {
     /// The run to print: its identifier.
@@ -72,7 +72,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
     Ok(options)
 }
 
-/// Runs `gst history` with `args`; its exit status.
+/// Runs `cautes history` with `args`; its exit status.
 pub(crate) fn run(args: &[String]) -> u8 {
     let options = match parse(args) {
         Ok(options) => options,
@@ -316,7 +316,7 @@ mod tests {
                         host_name: true,
                     },
                 ] {
-                    // `gst history --json <id>` and the shared text never hold the machine's ID,
+                    // `cautes history --json <id>` and the shared text never hold the machine's ID,
                     // which the record keeps for a retest.
                     assert_eq!(
                         record::private(&entry.directory).and_then(|kept| kept.machine),

@@ -13,10 +13,10 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst-engine-guard`: the process between the supervisor and one engine
+//! `cautes-engine-guard`: the process between the supervisor and one engine
 //! (docs/architecture.md, "Starting and ending processes").
 //!
-//! `gst-engine-guard --owner <pid> --lock <file> --control <fifo> --status <fifo> [--load-idle
+//! `cautes-engine-guard --owner <pid> --lock <file> --control <fifo> --status <fifo> [--load-idle
 //! <load ms> <idle ms> <epoch ns>] -- <program> [<argument>...]`
 //!
 //! In this order it asks for SIGHUP when its parent dies, catches SIGTERM and SIGHUP (a caught
@@ -224,7 +224,7 @@ pub fn main(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
 /// One line on standard error, which the guard shares with its engine: the supervisor keeps its
 /// tail.
 fn complain(error: &dyn std::error::Error) {
-    let _ignored = writeln!(io::stderr().lock(), "gst-engine-guard: {error}");
+    let _ignored = writeln!(io::stderr().lock(), "cautes-engine-guard: {error}");
 }
 
 /// Runs the guard to the end.

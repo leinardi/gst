@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! "Retest Affected Cores…" (docs/architecture.md, "Retesting the affected cores"): the one rule
-//! the window and `gst run core-by-core --retest` share for what a retest of a past run tests,
+//! the window and `cautes run core-by-core --retest` share for what a retest of a past run tests,
 //! with which workload, and whether the run's record belongs to this machine at all.
 //!
 //! A record names its cores as `(package, core)`, which another machine has too, so a retest asks
@@ -45,8 +45,8 @@ use crate::{
 /// Where the machine's ID is read: readable inside the Flatpak too.
 pub const MACHINE_ID: &str = "/etc/machine-id";
 
-/// The key of the app-specific ID: GST's application ID, the same for every profile.
-const APP_ID: &[u8] = b"com.leinardi.gst";
+/// The key of the app-specific ID: Cautes's application ID, the same for every profile.
+const APP_ID: &[u8] = b"com.leinardi.Cautes";
 
 /// The most of `/etc/machine-id` that is read.
 const MAX_MACHINE_ID: u64 = 64;
@@ -220,7 +220,7 @@ pub struct Retest {
 
 /// The retest of the run whose `run.json` is `info`, replayed to `state`, whose `private.json`
 /// keeps the ID `machine`, on the machine `here`: what the window's button and
-/// `gst run core-by-core --retest` both start from.
+/// `cautes run core-by-core --retest` both start from.
 ///
 /// # Errors
 ///
@@ -364,7 +364,7 @@ pub fn workload(definition: Option<&Definition>, step: Option<usize>) -> Test {
     one_round.with_options(options).unwrap_or(one_round)
 }
 
-/// The cores to skip for a retest of `targets` on a machine of `topology` whose CPUs GST may use
+/// The cores to skip for a retest of `targets` on a machine of `topology` whose CPUs Cautes may use
 /// are `mask`: every core of the machine but the targets, computed at the start so that a core
 /// that came online since is skipped, not tested.
 ///

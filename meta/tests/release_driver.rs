@@ -53,7 +53,7 @@ now() { date -u +%Y-%m-%dT%H:%M:%SZ; }
 next_id() { echo $(($(ls "$state/runs" | wc -l) + 1)); }
 add_run() { # workflow commit branch event conclusion [id]
 	local id="${6:-$(next_id)}"
-	echo "$1|$2|$3|$4|completed|$5|$(now)|https://github.com/leinardi/gst/actions/runs/$id" >"$state/runs/$id"
+	echo "$1|$2|$3|$4|completed|$5|$(now)|https://github.com/leinardi/cautes/actions/runs/$id" >"$state/runs/$id"
 	echo "$id"
 }
 line() { # a runs/N file as "id status conclusion created url"
@@ -68,7 +68,7 @@ dispatched() { # ref version id: a release.yaml run, and on the trunk the bump p
 		count=$(($(knob dispatches 0) + 1))
 		echo "$count" >"$state/dispatches"
 		[[ "$version" != - ]] || version="$(knob derived 1.1.0)"
-		echo "28 head$count https://github.com/leinardi/gst/pull/28" >"$state/pr-open"
+		echo "28 head$count https://github.com/leinardi/cautes/pull/28" >"$state/pr-open"
 		echo "release/v$version" >"$state/pr-open-branch"
 		echo "github-actions[bot]" >"$state/pr-open-author"
 		rm -f "$state/behind"
@@ -240,16 +240,16 @@ fn which_git() -> String {
 }
 
 struct Setup {
-    gst: Scratch,
+    cautes: Scratch,
     outside: tempfile::TempDir,
 }
 
 impl Setup {
     fn new() -> Self {
-        let gst = Scratch::new();
-        gst.copy_script(SCRIPT);
+        let cautes = Scratch::new();
+        cautes.copy_script(SCRIPT);
         let outside = tempfile::tempdir().unwrap_or_else(|error| panic!("temporary dir: {error}"));
-        let setup = Self { gst, outside };
+        let setup = Self { cautes, outside };
         fs::create_dir_all(setup.path("state")).unwrap_or_else(|error| panic!("state: {error}"));
         fs::create_dir_all(setup.path("bin")).unwrap_or_else(|error| panic!("bin: {error}"));
         for (name, content) in [
@@ -289,7 +289,7 @@ impl Setup {
             std::env::var("PATH").unwrap_or_default()
         );
         let real_git = which_git();
-        self.gst.run(
+        self.cautes.run(
             SCRIPT,
             args,
             &[
@@ -614,7 +614,7 @@ fn a_bump_pull_request_a_person_opened_is_never_resumed() {
     // An open release/v1.1.0 pull request from the same repository, opened by a person.
     setup.knob(
         "pr-open",
-        "29 human https://github.com/leinardi/gst/pull/29",
+        "29 human https://github.com/leinardi/cautes/pull/29",
     );
     setup.knob("pr-open-branch", "release/v1.1.0");
     setup.knob("pr-open-author", "someone");
@@ -659,7 +659,7 @@ fn the_bump_ci_is_shown_not_waited_for() {
     );
     // The prompt names the pull request, not the CI run.
     assert!(
-        output.contains("Approve and merge https://github.com/leinardi/gst/pull/28"),
+        output.contains("Approve and merge https://github.com/leinardi/cautes/pull/28"),
         "{output}"
     );
     assert_eq!(

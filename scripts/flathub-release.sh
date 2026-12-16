@@ -16,24 +16,24 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 # The maintainer's side of the Flathub repository (docs/internal/release.md, "The Flathub pull
-# requests"). It keeps a clone of flathub/com.leinardi.gst under FLATHUB_DIR, prepares a branch
+# requests"). It keeps a clone of flathub/com.leinardi.Cautes under FLATHUB_DIR, prepares a branch
 # there, pushes it with the maintainer's own git login and opens its pull request with the
 # maintainer's gh login (or updates the one already open). It never pushes to `master`, and pushes
 # `beta` only to create it.
 #
-#   pr VERSION BASE    a branch gst/vVERSION-BASE from BASE (beta or master) of one commit whose
+#   pr VERSION BASE    a branch cautes/vVERSION-BASE from BASE (beta or master) of one commit whose
 #                      tree is the release vVERSION: the files of its flathub-payload.tar asset,
 #                      build-aux/flathub/flathub.json and build-aux/flathub/README.md, and nothing
 #                      else (the first one removes the legacy Python tree and its submodules).
 #                      Against master before 1.0.0 it is the test build of the beta branch (never
 #                      merged).
-#   beta VERSION SHA   creates `beta` at SHA, the head of the open gst/vVERSION-master pull
+#   beta VERSION SHA   creates `beta` at SHA, the head of the open cautes/vVERSION-master pull
 #                      request, once Flathub's test build (BUILD_CHECK) passed on that very commit
 #                      and the branch still points at it; then closes that pull request. The push
 #                      is create-only (it fails if `beta` exists). Run again, it finishes closing
 #                      the pull request when `beta` already points at SHA, and stops when it points
 #                      elsewhere.
-#   merge BASE         waits for the open gst/* pull request into BASE to pass Flathub's test
+#   merge BASE         waits for the open cautes/* pull request into BASE to pass Flathub's test
 #                      build (the BUILD_CHECK check, on its head commit, with no other check
 #                      failing), prints the test build's install command, and merges that commit on
 #                      confirmation (ASSUME_YES=1 answers yes, ASSUME_YES=0 no). A 0.x pull request
@@ -42,7 +42,7 @@
 # The payload is downloaded from the release and checked before anything is extracted or pushed:
 # its entries are regular files and directories only (no link, no device), with relative paths
 # whose components never start with a dot (no .., no .git), each listed once; its files are
-# com.leinardi.gst.json and cargo-sources.json at the top and files under modules/ and patches/,
+# com.leinardi.Cautes.json and cargo-sources.json at the top and files under modules/ and patches/,
 # and exactly the files the manifest refers to (scripts/flathub-refs.jq), whatever it names; and
 # the manifest names the tag and the commit the tag points at. It is extracted into a fresh
 # temporary directory, never into the clone, and the tree there is checked again before it is
@@ -67,11 +67,11 @@ die() {
 	exit 1
 }
 
-APP_ID=com.leinardi.gst
+APP_ID=com.leinardi.Cautes
 FLATHUB_REPO="flathub/${APP_ID}"
 FLATHUB_URL="${FLATHUB_URL:-git@github.com:${FLATHUB_REPO}.git}"
-UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/leinardi/gst.git}"
-RELEASE_PAGES=https://github.com/leinardi/gst/releases
+UPSTREAM_URL="${UPSTREAM_URL:-https://github.com/leinardi/cautes.git}"
+RELEASE_PAGES=https://github.com/leinardi/cautes/releases
 RELEASES_URL="${RELEASES_URL:-${RELEASE_PAGES}}"
 GH="${GH:-gh}"
 POLL_SECONDS="${POLL_SECONDS:-30}"
@@ -80,7 +80,7 @@ BUILD_CHECK="${BUILD_CHECK:-flathub/build}"
 FILES_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/../build-aux/flathub" && pwd)"
 REFS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/flathub-refs.jq"
 PAYLOAD_ASSET=flathub-payload.tar
-APP_SOURCE='.modules[] | select(type == "object" and .name == "gst") | .sources[]
+APP_SOURCE='.modules[] | select(type == "object" and .name == "cautes") | .sources[]
 	| select(type == "object" and .type == "git")'
 # A path in the payload: relative, its components made of these characters and never starting
 # with a dot, so no .., no .git, no hidden file; a directory entry may end in a slash.
@@ -186,7 +186,7 @@ pr() {
 	local version="$1" base="$2"
 	check_version "${version}"
 	check_base "${base}"
-	local tag="v${version}" branch="gst/v${version}-${base}"
+	local tag="v${version}" branch="cautes/v${version}-${base}"
 	local commit
 	commit="$(tag_commit "${tag}")"
 
@@ -211,7 +211,7 @@ pr() {
 	local legacy=true
 	# The Rust manifest vendors the crates from cargo-sources.json; the legacy Python one does not.
 	if git show "origin/${base}:${APP_ID}.json" 2>/dev/null |
-		jq -e '[.modules[]? | select(type == "object" and .name == "gst") | .sources[]?
+		jq -e '[.modules[]? | select(type == "object" and .name == "cautes") | .sources[]?
 			| select(. == "cargo-sources.json")] | length > 0' >/dev/null 2>&1; then
 		legacy=false
 	fi
@@ -234,7 +234,7 @@ pr() {
 	fi
 	body="Release: ${RELEASE_PAGES}/tag/${tag}
 
-The manifest, cargo-sources.json, the module files of the engines and their patches are the release's flathub-payload.tar; flathub.json and README.md come from build-aux/flathub in leinardi/gst.
+The manifest, cargo-sources.json, the module files of the engines and their patches are the release's flathub-payload.tar; flathub.json and README.md come from build-aux/flathub in leinardi/cautes.
 
 $(cat "${FILES_DIR}/permissions.md")"
 	if [[ "${legacy}" == true ]]; then
@@ -336,7 +336,7 @@ beta() {
 	local version="$1" tested="$2"
 	check_version "${version}"
 	[[ "${tested}" =~ ^[0-9a-f]{40}$ ]] || die "the tested commit must be a full 40-hex SHA (got '${tested}')"
-	local source="gst/v${version}-master"
+	local source="cautes/v${version}-master"
 	open_clone
 	local url
 	url="$(open_pull_request "${source}" master)"
@@ -410,13 +410,13 @@ merge() {
 	check_base "${base}"
 	local found
 	found="$("${GH}" pr list --repo "${FLATHUB_REPO}" --base "${base}" --state open \
-		--json url,headRefName --jq '.[] | select(.headRefName | startswith("gst/")) | "\(.url) \(.headRefName)"')"
-	[[ -n "${found}" ]] || die "no open gst/* pull request into ${base}: run make release or make flathub-pr first"
-	[[ "$(wc -l <<<"${found}")" -eq 1 ]] || die "more than one open gst/* pull request into ${base}:
+		--json url,headRefName --jq '.[] | select(.headRefName | startswith("cautes/")) | "\(.url) \(.headRefName)"')"
+	[[ -n "${found}" ]] || die "no open cautes/* pull request into ${base}: run make release or make flathub-pr first"
+	[[ "$(wc -l <<<"${found}")" -eq 1 ]] || die "more than one open cautes/* pull request into ${base}:
 ${found}"
 	local url head
 	read -r url head <<<"${found}"
-	[[ ! ("${base}" == master && "${head}" =~ ^gst/v0\.) ]] ||
+	[[ ! ("${base}" == master && "${head}" =~ ^cautes/v0\.) ]] ||
 		die "${url} is a 0.x release into master, the test build of the beta branch: create beta with make flathub-beta instead"
 
 	# The commit the checks are read for and the merge is pinned to: a push to the branch meanwhile

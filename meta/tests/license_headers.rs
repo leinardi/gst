@@ -370,20 +370,20 @@ fn exclusion_lists_agree() {
 /// The negative control: an entry only one side has is reported, from either side.
 #[test]
 fn exclusion_lists_disagreeing_are_found() {
-    let script = "EXCLUDED_PREFIXES=(\n\t\"gst/\"\n)\nEXCLUDED_PATHS=(\n\t\"run.sh\"\n)\n";
+    let script = "EXCLUDED_PREFIXES=(\n\t\"cautes/\"\n)\nEXCLUDED_PATHS=(\n\t\"run.sh\"\n)\n";
     assert_eq!(
-        exclusion_list_problems("(?x)^(\n  gst/|\n  run\\.sh$\n)\n", script),
+        exclusion_list_problems("(?x)^(\n  cautes/|\n  run\\.sh$\n)\n", script),
         Vec::<String>::new()
     );
     assert_eq!(
-        exclusion_list_problems("(?x)^(\n  gst/|\n  build\\.sh$\n)\n", script),
+        exclusion_list_problems("(?x)^(\n  cautes/|\n  build\\.sh$\n)\n", script),
         [
             "run\\.sh$ is excluded by the checker but not by pre-commit",
             "build\\.sh$ is excluded by pre-commit but not by the checker",
         ]
     );
     assert_eq!(
-        exclusion_list_problems("(?x)^(gst/)", "EXCLUDED_PATHS=(\n)\n").len(),
+        exclusion_list_problems("(?x)^(cautes/)", "EXCLUDED_PATHS=(\n)\n").len(),
         1
     );
 }
@@ -411,7 +411,7 @@ fn header_cases_for_the_excluded_paths() {
         ),
         case(
             "a file named like an excluded tree",
-            &[("gst.sh", no_header)],
+            &[("cautes.sh", no_header)],
             false,
         ),
         case(

@@ -39,7 +39,7 @@
   "first_error": "go_on",
   "started_unix_ms": 1764000000000,
   "versions": {
-    "gst": "0.99.0"
+    "cautes": "0.99.0"
   },
   "snapshot": {
     "clocks": {

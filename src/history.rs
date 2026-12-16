@@ -17,7 +17,7 @@
 //! read off the main thread at start after retention (rule 48), then again whenever `runs/`
 //! changes. A record still live, or whose writer still holds its lease, is not listed yet: it is
 //! watched, and polled every few seconds, until it ends and is saved, so a run that ends (in this
-//! window or in `gst run`) appears with its verdict without a restart, and never as interrupted.
+//! window or in `cautes run`) appears with its verdict without a restart, and never as interrupted.
 
 use std::{
     cell::{Cell, RefCell},

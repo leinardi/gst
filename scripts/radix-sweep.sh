@@ -16,12 +16,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 
-# Measures every radix set of every FFT length GST runs, on the Mlucas build of a Devel bundle, in a
+# Measures every radix set of every FFT length Cautes runs, on the Mlucas build of a Devel bundle, in a
 # private installation (scripts/private-flatpak.sh):
 #
-# 1. sweep: one pass per length with GST's arguments and no -radset, so Mlucas tries every radix
+# 1. sweep: one pass per length with Cautes's arguments and no -radset, so Mlucas tries every radix
 #    set, judged by its report;
-# 2. loop: the same with -loop 2, the path GST takes after the first pass, where both passes must
+# 2. loop: the same with -loop 2, the path Cautes takes after the first pass, where both passes must
 #    report every radix set the sweep tried and the run must end clean;
 # 3. coverage (--coverage): All Cores at sizes Medium and Large through the harness, for two full
 #    rotations each, counting the radix sets each process verified at each length.
@@ -36,7 +36,7 @@
 
 set -euo pipefail
 
-APP_ID=com.leinardi.gst.Devel
+APP_ID=com.leinardi.Cautes.Devel
 # The lengths and iterations of engine::plan (SMALL, MEDIUM, LARGE, LONG_ITERATIONS_UP_TO_K).
 LENGTHS=(8 16 32 64 128 256 512 1024 2048)
 LONG_ITERATIONS_UP_TO_K=512
@@ -170,7 +170,7 @@ fi
 coverage_failures=0
 if $coverage; then
 	harness() {
-		flatpak run --user --die-with-parent --no-documents-portal --command=gst "$APP_ID" harness "$@"
+		flatpak run --user --die-with-parent --no-documents-portal --command=cautes "$APP_ID" harness "$@"
 	}
 	for size in medium large; do
 		seconds=$((2 * 3 * SLICE_SECONDS + 60))

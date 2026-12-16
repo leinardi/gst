@@ -1,5 +1,5 @@
 ===== Core by Core (on)
-GST 1.0.0 · Core by Core: INTERRUPTED
+Cautes 1.0.0 · Core by Core: INTERRUPTED
 The machine froze or restarted 3 min 40 s into the run, during Core by Core, Core 1 (CPUs 1 and 3), 2 min 40 s into its turn.
 Tue 1 Dec 2026, 07:15, ran 3 min 40 s on t460
 
@@ -13,7 +13,7 @@ Machine
     DIMM B serial C05E1A1F
   Dell Inc. 00F6D3, firmware Dell Inc., 1.24.1, 2021-12-15
   Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0               33.0 °C / 33.0 °C / 33.0 °C
@@ -25,7 +25,7 @@ Sensors during the run (min / avg / max)
   Mean clock                 1.50 GHz / 1.50 GHz / 1.50 GHz
 
 ===== Core by Core (off)
-GST 1.0.0 · Core by Core: INTERRUPTED
+Cautes 1.0.0 · Core by Core: INTERRUPTED
 The machine froze or restarted 3 min 40 s into the run, during Core by Core, Core 1 (CPUs 1 and 3), 2 min 40 s into its turn.
 Tue 1 Dec 2026, 07:15, ran 3 min 40 s
 
@@ -37,7 +37,7 @@ Machine
   2 × 16 GiB DDR4-2133 (04CD000080CE F4-2400C16-16GRS)
   Dell Inc. 00F6D3, firmware Dell Inc., 1.24.1, 2021-12-15
   Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0               33.0 °C / 33.0 °C / 33.0 °C
@@ -49,7 +49,7 @@ Sensors during the run (min / avg / max)
   Mean clock                 1.50 GHz / 1.50 GHz / 1.50 GHz
 
 ===== Memory (on)
-GST 1.0.0 · Memory: PASSED
+Cautes 1.0.0 · Memory: PASSED
 No errors in 4 min 25 s.
 Mon 30 Nov 2026, 18:30, ran 4 min 25 s on t460
 
@@ -63,7 +63,7 @@ Machine
     DIMM B serial C05E1A1F
   Dell Inc. 00F6D3, firmware Dell Inc., 1.24.1, 2021-12-15
   Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0               33.2 °C / 64.0 °C / 69.4 °C
@@ -75,7 +75,7 @@ Sensors during the run (min / avg / max)
   Mean clock                 1.50 GHz / 2.32 GHz / 2.33 GHz
 
 ===== Memory (off)
-GST 1.0.0 · Memory: PASSED
+Cautes 1.0.0 · Memory: PASSED
 No errors in 4 min 25 s.
 Mon 30 Nov 2026, 18:30, ran 4 min 25 s
 
@@ -87,7 +87,7 @@ Machine
   2 × 16 GiB DDR4-2133 (04CD000080CE F4-2400C16-16GRS)
   Dell Inc. 00F6D3, firmware Dell Inc., 1.24.1, 2021-12-15
   Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0               33.2 °C / 64.0 °C / 69.4 °C
@@ -99,7 +99,7 @@ Sensors during the run (min / avg / max)
   Mean clock                 1.50 GHz / 2.32 GHz / 2.33 GHz
 
 ===== Quick Check (on)
-GST 1.0.0 · Quick Check: PASSED
+Cautes 1.0.0 · Quick Check: PASSED
 No errors in 12 min 19 s over 2 steps.
 Tue 24 Nov 2026, 19:00, ran 12 min 19 s on t460
 
@@ -114,7 +114,7 @@ Machine
     DIMM B serial C05E1A1F
   Dell Inc. 00F6D3, firmware Dell Inc., 1.24.1, 2021-12-15
   Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0               34.3 °C / 79.1 °C / 85.0 °C
@@ -126,7 +126,7 @@ Sensors during the run (min / avg / max)
   Mean clock                 1.50 GHz / 3.00 GHz / 3.16 GHz
 
 ===== Quick Check (off)
-GST 1.0.0 · Quick Check: PASSED
+Cautes 1.0.0 · Quick Check: PASSED
 No errors in 12 min 19 s over 2 steps.
 Tue 24 Nov 2026, 19:00, ran 12 min 19 s
 
@@ -139,7 +139,7 @@ Machine
   2 × 16 GiB DDR4-2133 (04CD000080CE F4-2400C16-16GRS)
   Dell Inc. 00F6D3, firmware Dell Inc., 1.24.1, 2021-12-15
   Ubuntu 24.04.1 LTS, kernel 6.8.0-52-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Package id 0               34.3 °C / 79.1 °C / 85.0 °C

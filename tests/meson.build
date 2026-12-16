@@ -6,9 +6,9 @@ if get_option('engine_selftest')
         'engine-selftest',
         find_program('engine-selftest.sh'),
         args: [get_option('prefix') / get_option('libexecdir')],
-        # GST_ENGINE_SELFTEST_STRICT comes from the environment of the test run: the Devel
+        # CAUTES_ENGINE_SELFTEST_STRICT comes from the environment of the test run: the Devel
         # manifest sets it in its test-args.
-        # Above the script's own limits (300 s an engine, up to four engines and gst-ramtest on
+        # Above the script's own limits (300 s an engine, up to four engines and cautes-ramtest on
         # x86-64), so a slow engine fails with the script's message rather than meson's timeout.
         timeout: 1800,
         is_parallel: false,

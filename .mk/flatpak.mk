@@ -21,7 +21,7 @@ MK_LOCAL_FLATPAK_INCLUDED := 1
 # Local snippet (NOT part of make-common): the Flatpak builds. Every builder and linter call goes
 # through the org.flatpak.Builder Flatpak (flatpak-builder and flatpak-builder-lint at Flathub's
 # versions), which needs --disable-rofiles-fuse. Both manifests build the engine modules first
-# (build-aux/modules/). The Devel manifest builds com.leinardi.gst.Devel from the checkout with the
+# (build-aux/modules/). The Devel manifest builds com.leinardi.Cautes.Devel from the checkout with the
 # network allowed during the build (cargo fetches the crates) and runs meson test, the engine
 # self-test included; the stable manifest is the offline, Flathub-style build, whose crates come
 # from the generated build-aux/cargo-sources.json. With --ccache the Devel build keeps cargo's home
@@ -37,8 +37,8 @@ UV ?= uv
 # build does not see.
 FLATPAK_INSTALLATION ?= --user
 
-FLATPAK_DEVEL_ID := com.leinardi.gst.Devel
-FLATPAK_STABLE_ID := com.leinardi.gst
+FLATPAK_DEVEL_ID := com.leinardi.Cautes.Devel
+FLATPAK_STABLE_ID := com.leinardi.Cautes
 FLATPAK_DEVEL_MANIFEST := build-aux/$(FLATPAK_DEVEL_ID).json
 FLATPAK_STABLE_MANIFEST := build-aux/$(FLATPAK_STABLE_ID).json
 FLATPAK_MANIFESTS := $(FLATPAK_STABLE_MANIFEST) $(FLATPAK_DEVEL_MANIFEST)
@@ -72,7 +72,7 @@ flatpak-install: ## Build the Devel Flatpak and install it for the user, without
 	$(FLATPAK_BUILDER) $(FLATPAK_BUILDER_ARGS) $(FLATPAK_INSTALL_TEST_ARGS) --install $(FLATPAK_DIR)/build $(FLATPAK_DEVEL_MANIFEST)
 
 .PHONY: flatpak-bundle
-flatpak-bundle: flatpak-build ## Export the Devel build as a single-file bundle, _flatpak/com.leinardi.gst.Devel.flatpak
+flatpak-bundle: flatpak-build ## Export the Devel build as a single-file bundle, _flatpak/com.leinardi.Cautes.Devel.flatpak
 	$(FLATPAK) build-bundle $(FLATPAK_REPO) $(FLATPAK_BUNDLE) $(FLATPAK_DEVEL_ID)
 
 # The stable manifest lists cargo-sources.json, so the linter needs it to read that manifest.
@@ -112,7 +112,7 @@ HARNESS_SECONDS ?= 20
 harness-check: flatpak-bundle ## Run every test kind through the Devel bundle's harness and replay each record
 	scripts/harness-check.sh $(FLATPAK_BUNDLE) $(HARNESS_SECONDS)
 
-# Every radix set of every FFT length GST runs, on the bundle's Mlucas build (scripts/radix-sweep.sh):
+# Every radix set of every FFT length Cautes runs, on the bundle's Mlucas build (scripts/radix-sweep.sh):
 # a sweep and a two-pass loop per length; RADIX_SWEEP_OPTIONS=--coverage adds All Cores at sizes
 # Medium and Large for two rotations each. The logs and the summary go to RADIX_SWEEP_DIR.
 RADIX_SWEEP_BUILD ?= $(if $(filter aarch64,$(shell uname -m)),asimd,avx2)
@@ -120,14 +120,14 @@ RADIX_SWEEP_DIR ?= _radix-sweep
 RADIX_SWEEP_OPTIONS ?=
 
 .PHONY: radix-sweep
-radix-sweep: flatpak-bundle ## Run every Mlucas radix set of every FFT length GST uses on the Devel bundle
+radix-sweep: flatpak-bundle ## Run every Mlucas radix set of every FFT length Cautes uses on the Devel bundle
 	scripts/radix-sweep.sh $(FLATPAK_BUNDLE) $(RADIX_SWEEP_BUILD) $(RADIX_SWEEP_DIR) $(RADIX_SWEEP_OPTIONS)
 
 # The fault-injection campaign of spike 5 through the supervisor (scripts/campaign/): first the
 # comparison proved on the fake engine built from this tree, then the trials on the bundle just
 # built, each judged by the supervisor and by the reference classifier, which must agree.
 .PHONY: campaign-prove
-campaign-prove: ## Prove the campaign's comparison on the fake engine through gst harness trial
+campaign-prove: ## Prove the campaign's comparison on the fake engine through cautes harness trial
 	scripts/campaign/prove.sh
 
 .PHONY: campaign

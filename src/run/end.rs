@@ -152,7 +152,7 @@ mod tests {
         let refused = StartError::Refused(Unavailable::DiagnosticNotX86);
         assert!(matches!(of(Err(&refused), None), End::Refused(_)));
         let unwritable = StartError::Lock(AcquireError::Io {
-            path: PathBuf::from("/run/user/1000/gst"),
+            path: PathBuf::from("/run/user/1000/cautes"),
             source: io::Error::from(io::ErrorKind::PermissionDenied),
         });
         assert_eq!(

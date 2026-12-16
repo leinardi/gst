@@ -21,7 +21,7 @@
 ifndef MK_LOCAL_RUST_INCLUDED
 MK_LOCAL_RUST_INCLUDED := 1
 
-# Local snippet (NOT part of make-common): the Cargo workspace (gst, engine, machine, ramtest, meta). Every lint and
+# Local snippet (NOT part of make-common): the Cargo workspace (cautes, engine, machine, ramtest, meta). Every lint and
 # test command runs workspace-wide, so every member is held to the same lints and tests: the lint
 # set lives once in the root [workspace.lints], and a command scoped to one package would leave the
 # others unchecked. --locked everywhere: Cargo.lock is the pin, and a command that rewrote it would

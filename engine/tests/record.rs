@@ -66,7 +66,7 @@ impl<T> Must<T> for Option<T> {
 }
 
 const FAKE: &str = env!("CARGO_BIN_EXE_fake-engine");
-const GUARD: &str = env!("CARGO_BIN_EXE_gst-engine-guard");
+const GUARD: &str = env!("CARGO_BIN_EXE_cautes-engine-guard");
 
 const BOUNDS: Bounds = Bounds {
     startup: Duration::from_secs(10),
@@ -178,7 +178,7 @@ fn info(steps: Vec<StepSetup>, cpus: u32, limit: Option<Limit>) -> RunInfo {
         },
         first_error: FirstError::GoOn,
         started_unix_ms: 1_764_000_000_000,
-        versions: BTreeMap::from([("gst".to_owned(), "1.0.0".to_owned())]),
+        versions: BTreeMap::from([("cautes".to_owned(), "1.0.0".to_owned())]),
         snapshot: serde_json::json!({"kept": "as written"}),
         sensors: None,
     }

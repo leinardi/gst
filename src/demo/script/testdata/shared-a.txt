@@ -1,5 +1,5 @@
 ===== Core by Core (on)
-GST 1.0.0 · Core by Core: INTERRUPTED
+Cautes 1.0.0 · Core by Core: INTERRUPTED
 The machine froze or restarted 17 min 40 s into the run, during Core by Core, Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.
 Tue 1 Dec 2026, 07:15, ran 17 min 40 s on threadripper
 
@@ -15,7 +15,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.4 °C / 70.4 °C / 70.4 °C
@@ -28,7 +28,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 3.24 GHz / 3.24 GHz
 
 ===== Core by Core (off)
-GST 1.0.0 · Core by Core: INTERRUPTED
+Cautes 1.0.0 · Core by Core: INTERRUPTED
 The machine froze or restarted 17 min 40 s into the run, during Core by Core, Core 5 (CPUs 5 and 21), 2 min 40 s into its turn.
 Tue 1 Dec 2026, 07:15, ran 17 min 40 s
 
@@ -40,7 +40,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.4 °C / 70.4 °C / 70.4 °C
@@ -53,7 +53,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 3.24 GHz / 3.24 GHz
 
 ===== Core by Core (on)
-GST 1.0.0 · Core by Core: FAILED
+Cautes 1.0.0 · Core by Core: FAILED
 1 error on 1 core: core 5 (wrong result).
 Mon 30 Nov 2026, 19:49, ran 1 h 36 min on threadripper
 
@@ -73,7 +73,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.5 °C / 80.3 °C / 80.7 °C
@@ -86,7 +86,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 3.29 GHz / 3.34 GHz
 
 ===== Core by Core (off)
-GST 1.0.0 · Core by Core: FAILED
+Cautes 1.0.0 · Core by Core: FAILED
 1 error on 1 core: core 5 (wrong result).
 Mon 30 Nov 2026, 19:49, ran 1 h 36 min
 
@@ -102,7 +102,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.5 °C / 80.3 °C / 80.7 °C
@@ -115,7 +115,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 3.29 GHz / 3.34 GHz
 
 ===== Memory (on)
-GST 1.0.0 · Memory: PASSED
+Cautes 1.0.0 · Memory: PASSED
 No errors in 7 min 48 s.
 Sun 29 Nov 2026, 18:30, ran 7 min 48 s on threadripper
 
@@ -131,7 +131,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.4 °C / 84.3 °C / 87.5 °C
@@ -144,7 +144,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 3.99 GHz / 3.99 GHz
 
 ===== Memory (off)
-GST 1.0.0 · Memory: PASSED
+Cautes 1.0.0 · Memory: PASSED
 No errors in 7 min 48 s.
 Sun 29 Nov 2026, 18:30, ran 7 min 48 s
 
@@ -156,7 +156,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.4 °C / 84.3 °C / 87.5 °C
@@ -169,7 +169,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 3.99 GHz / 3.99 GHz
 
 ===== Cooling (on)
-GST 1.0.0 · Cooling: PASSED
+Cautes 1.0.0 · Cooling: PASSED
 No errors in 26 min.
 Sat 28 Nov 2026, 20:00, ran 26 min on threadripper
 
@@ -188,7 +188,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.5 °C / 90.9 °C / 94.9 °C
@@ -201,7 +201,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.97 GHz / 4.09 GHz / 4.73 GHz
 
 ===== Cooling (off)
-GST 1.0.0 · Cooling: PASSED
+Cautes 1.0.0 · Cooling: PASSED
 No errors in 26 min.
 Sat 28 Nov 2026, 20:00, ran 26 min
 
@@ -216,7 +216,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.5 °C / 90.9 °C / 94.9 °C
@@ -229,7 +229,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.97 GHz / 4.09 GHz / 4.73 GHz
 
 ===== Overnight (on)
-GST 1.0.0 · Overnight: INTERRUPTED
+Cautes 1.0.0 · Overnight: INTERRUPTED
 The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU 7) in round 2, 2 min 40 s into its turn.
 Thu 26 Nov 2026, 23:00, ran 2 h 12 min on threadripper
 
@@ -248,7 +248,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.6 °C / 86.9 °C / 95.0 °C
@@ -261,7 +261,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 3.94 GHz / 4.73 GHz
 
 ===== Overnight (off)
-GST 1.0.0 · Overnight: INTERRUPTED
+Cautes 1.0.0 · Overnight: INTERRUPTED
 The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU 7) in round 2, 2 min 40 s into its turn.
 Thu 26 Nov 2026, 23:00, ran 2 h 12 min
 
@@ -276,7 +276,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.6 °C / 86.9 °C / 95.0 °C
@@ -289,7 +289,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 3.94 GHz / 4.73 GHz
 
 ===== Quick Check (on)
-GST 1.0.0 · Quick Check: PASSED
+Cautes 1.0.0 · Quick Check: PASSED
 No errors in 12 min 11 s over 2 steps.
 Tue 24 Nov 2026, 19:00, ran 12 min 11 s on threadripper
 
@@ -306,7 +306,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.6 °C / 90.6 °C / 95.0 °C
@@ -319,7 +319,7 @@ Sensors during the run (min / avg / max)
   Mean clock           3.24 GHz / 4.59 GHz / 4.73 GHz
 
 ===== Quick Check (off)
-GST 1.0.0 · Quick Check: PASSED
+Cautes 1.0.0 · Quick Check: PASSED
 No errors in 12 min 11 s over 2 steps.
 Tue 24 Nov 2026, 19:00, ran 12 min 11 s
 
@@ -332,7 +332,7 @@ Machine
   4 × 16 GiB DDR4-3600 (Crucial Technology BLM16G40C18U4B.M8FB1)
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03
   Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with Cautes’s patches) · OpenDCDiag (snapshot bb5eb89) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl                 70.6 °C / 90.6 °C / 95.0 °C

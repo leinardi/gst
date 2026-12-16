@@ -146,7 +146,7 @@ impl Queue {
             before_write,
         };
         thread::Builder::new()
-            .name("gst-sequences".to_owned())
+            .name("cautes-sequences".to_owned())
             .spawn(move || worker.run())?;
         Ok(Self { jobs, outstanding })
     }

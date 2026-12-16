@@ -372,7 +372,7 @@ fn the_derived_column_follows_the_pair_and_a_pinned_voltage_has_its_own() {
     let mut lines = csv.lines();
     let header: Vec<&str> = lines.next().unwrap().split(',').collect();
     let column = |name: &str| header.iter().position(|column| *column == name).unwrap();
-    let derived = column("gst/derived/power1");
+    let derived = column("cautes/derived/power1");
     let voltage = column("nct6798//sys/devices/platform/nct6775.656/in0");
     let rows: Vec<Vec<&str>> = lines.map(|line| line.split(',').collect()).collect();
     // Second 1 is the second sample (10 A), second 2 the first (9 A), and so on.

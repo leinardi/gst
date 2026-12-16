@@ -288,7 +288,7 @@ fn then_sentence(then: &Then, ended: Duration, facts: &Facts<'_>) -> String {
                 &[("duration", &format::duration(*after))],
             ),
             StopReason::Quit => gettext_f(
-                " Then stopped after {duration}: GST was quit.",
+                " Then stopped after {duration}: Cautes was quit.",
                 &[("duration", &format::duration(*after))],
             ),
             StopReason::Safety(stop) => aborted(&safety_sentence(*stop, *after, facts.unit)),
@@ -708,7 +708,7 @@ mod tests {
             ),
             (
                 StopReason::Quit,
-                " Then stopped after 50 min: GST was quit.",
+                " Then stopped after 50 min: Cautes was quit.",
             ),
             (
                 StopReason::FirstError,

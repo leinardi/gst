@@ -46,7 +46,7 @@ impl MachineReads {
         snapshot
     }
 
-    /// The facts of `source`: its snapshot, the engines installed and the CPUs GST may use, read
+    /// The facts of `source`: its snapshot, the engines installed and the CPUs Cautes may use, read
     /// the first time they are asked for. It blocks.
     pub(crate) fn facts(&self, source: &Arc<MachineSource>) -> Arc<Facts> {
         let mut read = self.facts.lock().unwrap_or_else(PoisonError::into_inner);

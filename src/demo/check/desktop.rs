@@ -83,7 +83,8 @@ fn responses(alert: &adw::AlertDialog) -> Vec<&'static str> {
 #[test]
 #[ignore = "needs a display, the schema and the resources of _build: scripts/demo-check.sh runs it"]
 fn the_window_the_tray_and_the_notifications_follow_the_desktop() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
     let args = Args {
         machine: Machine::Desktop,
@@ -156,7 +157,7 @@ fn preferences_follow_the_desktop(app: &Application, window: &Window) {
     window.close_dialog();
 }
 
-/// With no run, "Close the Window" hides it into the tray, whose "Show GST" brings it back.
+/// With no run, "Close the Window" hides it into the tray, whose "Show Cautes" brings it back.
 fn an_idle_close_hides_into_the_tray(app: &Application, window: &Window) {
     assert!(close_enabled(app));
     app.activate_action("demo-close-window", None);
@@ -176,8 +177,8 @@ fn an_idle_close_hides_into_the_tray(app: &Application, window: &Window) {
     assert!(close_enabled(app));
 }
 
-/// State 16: All Cores at 20 min, the window hidden, "GST Keeps Testing" with "Stop Test", and the
-/// tray's "Show GST", running icon and status (ui.md, state 16).
+/// State 16: All Cores at 20 min, the window hidden, "Cautes Keeps Testing" with "Stop Test", and the
+/// tray's "Show Cautes", running icon and status (ui.md, state 16).
 fn state_16_keeps_testing_in_the_background(app: &Application, window: &Window) {
     apply(app, State::WINDOW_CLOSED.number());
     until(Duration::from_secs(30), "the window hidden", || {
@@ -185,16 +186,16 @@ fn state_16_keeps_testing_in_the_background(app: &Application, window: &Window) 
     });
     let keeps = app
         .recorded_notification(Kind::KeepsTesting)
-        .expect("GST Keeps Testing");
-    assert_eq!(keeps.notification.title, "GST Keeps Testing");
+        .expect("Cautes Keeps Testing");
+    assert_eq!(keeps.notification.title, "Cautes Keeps Testing");
     assert_eq!(
         keeps.notification.body,
-        "All Cores goes on in the background. The GST icon in the top bar shows the window or stops the test."
+        "All Cores goes on in the background. The Cautes icon in the top bar shows the window or stops the test."
     );
     assert!(keeps.notification.stop_test, "with “Stop Test”");
     let model = tray(app);
     assert!(!model.window_shown);
-    assert_eq!(words::tray::toggle(model.window_shown), "Show GST");
+    assert_eq!(words::tray::toggle(model.window_shown), "Show Cautes");
     assert_eq!(model.icon, TrayIcon::Running);
     assert_eq!(model.control, RunControl::Stop);
     assert!(
@@ -207,7 +208,7 @@ fn state_16_keeps_testing_in_the_background(app: &Application, window: &Window) 
     assert!(!close_enabled(app));
 }
 
-/// The tray's "Show GST" withdraws "GST Keeps Testing", "Hide GST" hides again and sends it again,
+/// The tray's "Show Cautes" withdraws "Cautes Keeps Testing", "Hide Cautes" hides again and sends it again,
 /// and its "Stop Test" shows the window with "Stop the Test?".
 fn the_tray_hides_shows_and_stops(app: &Application, window: &Window) {
     app.click_demo_tray(TrayAction::ToggleWindow);
@@ -215,7 +216,7 @@ fn the_tray_hides_shows_and_stops(app: &Application, window: &Window) {
         window.is_visible()
     });
     assert!(app.recorded_notification(Kind::KeepsTesting).is_none());
-    assert_eq!(words::tray::toggle(tray(app).window_shown), "Hide GST");
+    assert_eq!(words::tray::toggle(tray(app).window_shown), "Hide Cautes");
     let sent = app.recorded_sends(Kind::KeepsTesting);
     app.click_demo_tray(TrayAction::ToggleWindow);
     until(Duration::from_secs(10), "the window hidden", || {
@@ -239,7 +240,7 @@ fn the_tray_hides_shows_and_stops(app: &Application, window: &Window) {
     assert_eq!(app.stress_run().lifecycle(), Lifecycle::Live, "kept");
 }
 
-/// "Stop Test" of "GST Keeps Testing" shows the window and asks; the run then stops, and the tray
+/// "Stop Test" of "Cautes Keeps Testing" shows the window and asks; the run then stops, and the tray
 /// says "Stopping…" until it ended.
 fn a_notification_stops_the_test(app: &Application, window: &Window) {
     app.activate_action("demo-close-window", None);
@@ -248,7 +249,7 @@ fn a_notification_stops_the_test(app: &Application, window: &Window) {
     });
     let target = app
         .recorded_notification(Kind::KeepsTesting)
-        .expect("GST Keeps Testing")
+        .expect("Cautes Keeps Testing")
         .target;
     app.activate_action("stop-test", Some(&target.to_string().to_variant()));
     until(
@@ -392,7 +393,7 @@ fn state_17_asks_with_no_tray(app: &Application, window: &Window) {
     answer(&alert, "keep");
 }
 
-/// The preference "Stop the test": a close stops the run as "the window was closed" and GST quits
+/// The preference "Stop the test": a close stops the run as "the window was closed" and Cautes quits
 /// once it has ended.
 fn the_preference_stop_ends_the_run_and_quits(app: &Application, window: &Window) {
     apply(app, State::RUNNING.number());

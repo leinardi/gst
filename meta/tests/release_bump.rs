@@ -31,7 +31,7 @@ use meta::scratch::{Run, Scratch};
 use regex::Regex;
 
 const SCRIPT: &str = "scripts/release-bump.sh";
-const METAINFO: &str = "data/com.leinardi.gst.metainfo.xml.in.in";
+const METAINFO: &str = "data/com.leinardi.Cautes.metainfo.xml.in.in";
 
 /// 2023-11-14 in UTC: the date every bump here writes.
 const EPOCH: &str = "1700000000";
@@ -48,7 +48,7 @@ members = [".", "engine"]
 resolver = "3"
 
 [package]
-name = "gst"
+name = "cautes"
 # The release workflow sets the version.
 version = "0.0.0"
 edition = "2024"
@@ -227,7 +227,7 @@ fn bump_ok(scratch: &Scratch, version: &str) {
             .contains(&format!("\n    version: '{version}',\n")),
         "meson.build is not at {version}"
     );
-    assert_eq!(locked(scratch, "gst"), version, "Cargo.lock gst");
+    assert_eq!(locked(scratch, "cautes"), version, "Cargo.lock cautes");
     assert_eq!(
         locked(scratch, "engine"),
         "0.0.0",
@@ -261,9 +261,15 @@ fn the_first_release_gets_the_fixed_description() {
     let first = items(&metainfo, "0.99.0");
     assert_eq!(first.len(), 5, "{first:#?}");
     assert!(
-        first[0].contains("rewritten in Rust"),
+        first[0].contains("GST is renamed Cautes and rewritten in Rust"),
         "the first item: {}",
         first[0]
+    );
+    // 0.7 was GST's: no Cautes 0.7 ever existed.
+    assert!(
+        first[2].contains("from GST 0.7"),
+        "the third item: {}",
+        first[2]
     );
     assert!(
         metainfo.contains(&format!(
@@ -502,7 +508,7 @@ fn an_unrelated_change_is_refused_before_and_after_the_write() {
 }
 
 #[test]
-fn a_lock_that_moves_more_than_gst_is_refused() {
+fn a_lock_that_moves_more_than_cautes_is_refused() {
     // Cargo.lock says engine is 0.0.1, its manifest 0.0.0: the resolve rewrites both entries.
     let scratch = workspace(true);
     let lock = scratch.read("Cargo.lock");
