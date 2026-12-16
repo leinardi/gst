@@ -1279,21 +1279,83 @@ out by the maintainer for this milestone. The pattern's behaviour on real hardwa
 
 ## M8: `1.0.0`
 
-- The documentation site and the pages for users, the command line included.
-- The README and the screenshots.
-- Removal of the Python tree, the `flatpak` submodule (completely), `.gitlab` and `.pycharm`.
-- `CHANGELOG.md`, the legacy one until then, retired: a release's notes are its GitHub release and
-  the metainfo's `<release>` (docs/internal/release.md).
-- The branch renamed to `main` and made the default; `master` deleted.
-- The rename to Cautes (architecture.md, "Names"): every reference, the application ID
-  `com.leinardi.Cautes` included, the repository renamed to `leinardi/cautes`, and its issues
-  turned on, since About and the support report point there. The icons for the new name are made
-  by the maintainer before M8 is planned.
-- The release pipeline moved to the new ID: the first release is a new submission, later ones go
-  to `flathub/com.leinardi.Cautes` (release.md, "The submission of 1.0.0").
-- `1.0.0`, submitted to Flathub as `com.leinardi.Cautes`, with `com.leinardi.gst` in its
-  metainfo's `provides` and `replaces`; once it is published, the end-of-life rebase of
-  `com.leinardi.gst` onto it.
+M8 ships the rewrite as `1.0.0` under the new name Cautes and the new ID `com.leinardi.Cautes`
+([architecture.md, "Names"](../architecture.md#names)), as a new Flathub submission agreed in
+flathub/flathub#11461, followed by the end-of-life rebase of `com.leinardi.gst`
+([release.md, "The submission of 1.0.0"](release.md#the-submission-of-100)). No `0.99` beta was
+published, so M5's beta path is removed rather than run.
+
+The audit of 2026-12-16 found what M8 absorbs besides its own work: issues are off on the
+repository while About, the support report and the issue template point there; checks by hand of
+M2, M3, M4a, M7 and M7.5 were skipped with no milestone to land in; the upstream index is stale
+and the Mlucas pin is 56 commits behind upstream `main`; Ctrl+. acts over a dialog against the
+text of ui.md's rule 7; ui.md has open "Still differs" entries; and parts of AGENTS.md,
+architecture.md, this roadmap and the research index describe an older state.
+
+The tasks:
+
+1. **The repository and gh-leinardi-iac**, first. The repository is renamed `leinardi/cautes`
+   on the web; the iac pull request that imports it imports `cautes` directly, with issues on,
+   `ci-result` required on `rust-rewrite` and Actions allowed to open the bump pull request; the
+   local remote follows; the GitLab mirror, if it still pushes to GitHub, is turned off.
+2. **(code) The legacy trees removed**: the Python tree and its files, `.pycharm/`, `.gitlab/`,
+   the `flatpak` submodule completely, and `CHANGELOG.md` (a release's notes are its GitHub
+   release and the metainfo's `<release>`). The lists that skip them shrink together. DW, plus
+   `cargo test --locked -p meta` and `make check` over the whole tree.
+3. **(code) The rename in code**, total but for the `Stress` GObject prefix: the IDs and their
+   files, the resource path, the binary `cautes` and its helpers, the commands, the gettext
+   domain, the data and configuration directories, the environment variables, the CSS and icon
+   prefixes, every user-visible "GST", the URLs, and `com.leinardi.gst` in the metainfo's
+   `provides` and `replaces`. A meta-test `old_names` fails on what is left outside an
+   allowlist. 0.7's directories, moved into the new ID's by the rebase, are ignored by
+   construction, and a test proves nothing is read or written there. DW, plus `make meson-test`,
+   the Flatpak builds, `make smoke-test`, `make demo-check`, `make harness-check` and
+   `make demo-capture` twice, byte-identical.
+4. **(code) The release pipeline on the new ID**: `flathub-release.sh` without the beta, the
+   payload's manifest `com.leinardi.Cautes.json`, an explicit first-submission marker that lets
+   `flathub-check.yaml` skip only the diff while `flathub/com.leinardi.Cautes` does not exist,
+   the gate's screenshot rewrite on the new metainfo, repository and trunk `main`,
+   `beta-check.yaml` replaced by `stable-check.yaml` (a fresh install from the public remote,
+   launched, on both architectures), and the fixed notes of `1.0.0`. DW, plus the release
+   meta-tests and `make release-dry-run VERSION=1.0.0`, green with the marker.
+5. **(code) The upstream pins**: every report of the research index read again against upstream,
+   the Mlucas pin moved to upstream `main` if patches 0001 to 0003 still apply and every check
+   passes, OpenDCDiag's checked the same way. Done when `make flatpak-build`, `make radix-sweep
+   RADIX_SWEEP_OPTIONS=--coverage`, a CI dispatch with `radix-sweep` for aarch64,
+   `make flatpak-build-stable` and `make smoke-test` pass.
+6. **What the audit left**: ui.md's rule 7 gains the exception for Ctrl+.; each open entry of
+   ui.md checked in the demo and closed, by the text or by a fix; the zigzag tray shape for an
+   interrupted run dropped; the stale wording made true; M4b's Result written. Done when the
+   `docs` meta-test and `make check` pass, plus `make demo-check` and `make demo-capture` twice
+   if a view changed.
+7. **The documentation site, the README and the screenshots**: a Zensical site as GX52 has it,
+   published on GitHub Pages from `main`, with pages for users (getting started, the tests, the
+   command line, building, the architecture) and a "Coming from GST" section; the README and the
+   community files on the new name; the store shots saying Cautes. Done when the `docs`,
+   `metainfo` and `screenshots` meta-tests, `make check` and a strict site build pass.
+8. **The checks by hand**, before the merge, on the installed Devel Flatpak and then the stable
+   build: M7.5's "Done when" and "By hand"; M7's idle delay and KDE Plasma; M4a's switching from
+   the menu; M3's watchdog and M2's default memory size on laptop 2; 0.7's data rehearsed in a
+   disposable local user (0.7.7 installed, its directory copied where the rebase puts it, the
+   candidate run, the legacy files unchanged); the Raspberry Pi 3 below if the board is at hand,
+   or else the run moved to "After `1.0.0`" as an accepted gap. Each result goes into the Result
+   of the milestone it was owed to, or below; a check not made is written as an accepted gap.
+9. **The merge and the cutover**: the M8 pull request merged; `main` protected in gh-leinardi-iac
+   before it exists; `rust-rewrite` renamed `main` and made the default, checked, then the
+   named rulesets folded into the default one, the Pages site turned on, `master` deleted (its
+   SHA kept), the site published; GitLab left a tombstone commit, its `0.7.7` tag kept (the
+   rebase rebuilds from it), the project archived.
+10. **`1.0.0`, the submission and the rebase**: the release without a Flathub pull request, the
+    submission "Add com.leinardi.Cautes" from its payload, the gate below on its test build,
+    the invite and the DNS record, then the publication checkpoint (`stable-check.yaml` on both
+    architectures and `scripts/smoke-test.sh --stable` on the development machine), the marker
+    deleted, and only then the end-of-life rebase of `com.leinardi.gst`. After the rebase, a
+    machine with 0.7.7 installed is offered the move, and the moved 0.7 data is ignored as in the
+    rehearsal of task 8.
+
+Every step that acts outside the repository (the web rename, an apply of gh-leinardi-iac,
+`master`, GitLab, Flathub, the DNS record, the test machines) waits for the maintainer's
+confirmation.
 
 **By hand**: one complete run of the Flatpak on a Raspberry Pi 3. It has 1 GiB of memory and a small
 GPU, so the size of the memory test (the reserve of the spike would leave nothing) and the renderer
@@ -1319,3 +1381,7 @@ are the things to watch.
 - Matching unlabelled memory sensors to slots through the serial number in the SPD.
 - What cannot be validated today for lack of hardware: the AVX-512 build at run time, memory with
   real errors, a core that fails.
+- The small Mlucas self-tests (`-s s`) on ARM, not measured again since the fix that the longer
+  ones were measured after ([research index](research/README.md)).
+- DDR5 SPD decoding checked on a real module: so far only published images are decoded.
+- Distributions outside the Debian family, on which no run has been made.
