@@ -1,0 +1,20 @@
+/* Cautes brand colours, from the metainfo <branding>: the dark one on the light scheme, the light one
+ * on slate. Checked with: docstool contrast #153f7a --slate #99c1f1 */
+
+:root > * {
+  --md-primary-fg-color: #153f7a;
+  --md-primary-fg-color--light: #153f7a;
+  --md-primary-fg-color--dark: #153f7a;
+  --md-accent-fg-color: #153f7a;
+  --md-typeset-a-color: #153f7a;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #99c1f1;
+  --md-primary-fg-color--light: #99c1f1;
+  --md-primary-fg-color--dark: #99c1f1;
+  --md-primary-bg-color: #0b0c0f;
+  --md-accent-fg-color: #99c1f1;
+  --md-accent-bg-color: #0b0c0f;
+  --md-typeset-a-color: #99c1f1;
+}

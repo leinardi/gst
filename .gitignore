@@ -59,3 +59,8 @@ build/
 *.mo
 # The catalogue the cautes-pot target writes into po/; generated from the sources, not kept.
 /po/cautes.pot
+
+# Zensical docs site: build output and the uv environment of tools/docs
+/site/
+.cache/
+tools/docs/.venv/

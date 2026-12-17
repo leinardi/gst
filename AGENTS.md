@@ -105,8 +105,9 @@ the Makefile's `MK_LOCAL_FILES`; never add recipes to the Makefile itself.
 
 ### Generated or vendored: never hand-edit
 
-- `.mk/{help,pre-commit}.mk` and `scripts/bootstrap-mk-common.sh`: fetched from make-common (under
-  its MIT license) and refreshed with `make mk-common-update`; a change is ported upstream.
+- `.mk/{help,pre-commit,zensical}.mk` and `scripts/bootstrap-mk-common.sh`: fetched from
+  make-common (under its MIT license) and refreshed with `make mk-common-update`; a change is
+  ported upstream.
 
 ## Conventions worth knowing
 
@@ -199,6 +200,7 @@ Run before considering an edit done. `make check` applies to every row.
 | `.markdownlint-cli2.yaml`, `.yamllint.yaml`, `.prettierrc.json`, `.prettierignore`, `checkmake.ini`, `.editorconfig` | `make check` |
 | `.claude/settings.json` | `make check` (check-json); run its hook once by editing a `.rs` file in Claude Code |
 | `scripts/hooks/rustfmt-on-edit.sh` | shellcheck (in `make check`); run it once by editing a `.rs` file in Claude Code |
+| `zensical.toml`, `tools/docs/**`, `overrides/**`, `docs/stylesheets/**`, `docs/assets/**`, `.github/workflows/docs.yaml`, a page of `docs/` outside `docs/internal/` | `make docs-build` (the strict site build into the ignored `site/`), and the Markdown row |
 | `docs/**/*.md`, other Markdown | `cargo test --locked -p meta --test docs` (the `docs-links` hook); prose wraps at 100 columns (markdownlint in `make check`) |
 | `.agents/skills/**` | the Markdown row |
 
