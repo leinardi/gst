@@ -107,8 +107,7 @@ pub fn offer(sensors: &Sensors, power: &Power) -> Offer {
     let supplies = power
         .supplies
         .value()
-        .map(Vec::as_slice)
-        .unwrap_or_default();
+        .map_or_else(Default::default, Vec::as_slice);
     // A supply's current and voltage (a battery's, a charger's) give the supply's power, never
     // the processor's.
     let supply_paths: Vec<&str> = supplies

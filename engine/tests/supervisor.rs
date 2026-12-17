@@ -897,7 +897,13 @@ fn an_error_restarts_the_cpu_and_the_rotation_moves_on() {
         )) >= 3
     );
     assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Passed));
-    assert!(errors(&events).is_empty());
+    assert_eq!(
+        errors(&events),
+        [] as [(
+            engine::supervisor::ErrorKind,
+            engine::supervisor::ErrorDetail
+        ); 0]
+    );
 }
 
 #[test]
@@ -939,7 +945,13 @@ fn a_mlucas_that_verifies_nothing_is_ended_within_the_watchdog() {
         result(&events, Unit::Cpu(0)),
         Some(UnitResult::NothingVerified)
     );
-    assert!(errors(&events).is_empty());
+    assert_eq!(
+        errors(&events),
+        [] as [(
+            engine::supervisor::ErrorKind,
+            engine::supervisor::ErrorDetail
+        ); 0]
+    );
 }
 
 #[test]
@@ -1302,7 +1314,10 @@ fn a_cooling_test_that_does_not_settle_passes_at_its_maximum() {
             .unwrap();
     }
     let events = collect(handle);
-    assert!(settled(&events).is_empty());
+    assert_eq!(
+        settled(&events),
+        [] as [(usize, engine::cooling::Settled); 0]
+    );
     assert_eq!(result(&events, Unit::Cpu(0)), Some(UnitResult::Passed));
 }
 

@@ -355,8 +355,7 @@ impl TestView {
                 let window = view.window();
                 let pages = window
                     .as_ref()
-                    .map(|window| window.forget_sequence(&file))
-                    .unwrap_or_default();
+                    .map_or_else(Default::default, |window| window.forget_sequence(&file));
                 let failed = match queue.delete(file.clone()).recv().await {
                     Ok(Ok(())) => {
                         view.refresh();

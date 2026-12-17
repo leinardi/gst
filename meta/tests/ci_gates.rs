@@ -249,14 +249,13 @@ fn skip_problems(jobs: &BTreeMap<String, Job>, hooks: &str) -> Vec<String> {
 fn command_problems(jobs: &BTreeMap<String, Job>) -> Vec<String> {
     let skipped: Vec<&str> = jobs
         .get(PRE_COMMIT_JOB)
-        .map(|job| {
+        .map_or_else(Default::default, |job| {
             job.skips
                 .iter()
                 .flat_map(|skip| skip.split(','))
                 .map(str::trim)
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     SKIPPED_HOOK_COMMANDS
         .iter()
         .filter(|(hook, _, _)| skipped.contains(hook))
@@ -298,13 +297,12 @@ fn meson_tested_packages(meson_tests: &str) -> BTreeSet<String> {
     MESON_CARGO_TEST
         .captures(meson_tests)
         .and_then(|captures| captures.get(1))
-        .map(|arguments| {
+        .map_or_else(Default::default, |arguments| {
             MESON_PACKAGE
                 .captures_iter(arguments.as_str())
                 .map(|captures| captures[1].to_owned())
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// What is wrong with the split of cargo-test between the flatpak job's meson test, whose
@@ -415,8 +413,7 @@ fn skipped_hooks_run_their_commands() {
     assert!(problems.is_empty(), "{}", problems.join("\n"));
     let skipped = jobs
         .get(PRE_COMMIT_JOB)
-        .map(|job| job.skips.join(","))
-        .unwrap_or_default();
+        .map_or_else(Default::default, |job| job.skips.join(","));
     for hook in skipped
         .split(',')
         .map(str::trim)

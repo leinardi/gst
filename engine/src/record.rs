@@ -974,13 +974,12 @@ impl Recorder {
             .clocks
             .value()
             .and_then(|clocks| clocks.cpus.value())
-            .map(|cpus| {
+            .map_or_else(Default::default, |cpus| {
                 cpus.iter()
                     .filter(|clock| turn.as_ref().is_none_or(|turn| turn.contains(&clock.id)))
                     .filter_map(|clock| clock.current.value().map(|current| current.khz))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         let clock_khz = u64::try_from(clocks.len())
             .ok()
             .filter(|count| *count > 0)
@@ -1001,9 +1000,7 @@ impl Recorder {
                 })
                 .and_then(|channel| channel.value.value().copied())
         });
-        let pinned = sensors
-            .map(|sensors| self.pinned_values(sensors))
-            .unwrap_or_default();
+        let pinned = sensors.map_or_else(Default::default, |sensors| self.pinned_values(sensors));
         Checkpoint {
             at,
             temperature,
@@ -1093,8 +1090,7 @@ impl Recorder {
         let channels = sample
             .sensors
             .value()
-            .map(|sensors| sensors.by_id())
-            .unwrap_or_default();
+            .map_or_else(Default::default, |sensors| sensors.by_id());
         if self.columns.is_none() {
             let columns = self.columns_of(&channels);
             let mut header = String::from(SAMPLES_HEADER);
@@ -1115,7 +1111,8 @@ impl Recorder {
         }
         let row = self.reader.read(sample);
         let seq = self.next_seq();
-        let cell = |value: Option<u64>| value.map(|value| value.to_string()).unwrap_or_default();
+        let cell =
+            |value: Option<u64>| value.map_or_else(Default::default, |value| value.to_string());
         let mut line = format!(
             "{},{},{},{seq},{},{},{},{},{}",
             at.saturating_sub(started).as_secs(),

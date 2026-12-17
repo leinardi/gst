@@ -134,10 +134,9 @@ fn parse_action_steps(file: &str, content: &str) -> Vec<ActionStep> {
                     let action = uses
                         .split_once('@')
                         .map_or(uses.as_str(), |(action, _)| action);
-                    let with = mapping
-                        .get("with")
-                        .and_then(Value::as_mapping)
-                        .map(|inputs| {
+                    let with = mapping.get("with").and_then(Value::as_mapping).map_or_else(
+                        Default::default,
+                        |inputs| {
                             inputs
                                 .iter()
                                 .filter_map(|(key, value)| {
@@ -153,8 +152,8 @@ fn parse_action_steps(file: &str, content: &str) -> Vec<ActionStep> {
                                     Some((key.as_str()?.to_owned(), value))
                                 })
                                 .collect()
-                        })
-                        .unwrap_or_default();
+                        },
+                    );
                     steps.push(ActionStep {
                         file: file.to_owned(),
                         action: action.to_owned(),
@@ -256,14 +255,13 @@ fn job_runs(workflow: &str, job: &str) -> Vec<String> {
         .and_then(|jobs| jobs.get(job))
         .and_then(|job| job.get("steps"))
         .and_then(Value::as_sequence)
-        .map(|steps| {
+        .map_or_else(Default::default, |steps| {
             steps
                 .iter()
                 .filter_map(|step| step.get("run")?.as_str())
                 .map(str::to_owned)
                 .collect()
         })
-        .unwrap_or_default()
 }
 
 /// Whether the sdk-checks job of `workflow` compares the extension's `rustc --version` with the

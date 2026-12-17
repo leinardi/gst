@@ -79,7 +79,7 @@ fn only_the_macro_writes_the_diagnostic_target() {
 #[test]
 fn the_target_elsewhere_is_refused() {
     let log = repo::read(OWNER);
-    assert!(offenders([(OWNER, log.as_str())]).is_empty());
+    assert_eq!(offenders([(OWNER, log.as_str())]), [] as [String; 0]);
     assert_eq!(
         offenders([("src/cli/run.rs", log.as_str())]),
         ["src/cli/run.rs"]

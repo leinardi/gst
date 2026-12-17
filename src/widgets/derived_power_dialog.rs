@@ -35,11 +35,6 @@ use crate::{
 
 /// An item of the dialog's lists: its text, which changes with its value.
 mod choice {
-    // The derive of glib::Properties names its generated values with one letter.
-    #[expect(
-        clippy::min_ident_chars,
-        reason = "glib::Properties generates single-letter bindings that no attribute here can rename"
-    )]
     mod imp {
         use std::cell::RefCell;
 
@@ -344,8 +339,7 @@ impl DerivedPowerDialog {
         self.imp()
             .now
             .subtitle()
-            .map(|text| text.to_string())
-            .unwrap_or_default()
+            .map_or_else(Default::default, |text| text.to_string())
     }
 
     /// Whether "Turn Off" is shown, for the checks and the demo's capture.

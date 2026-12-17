@@ -140,8 +140,7 @@ impl Portal {
         let connection = Connection::session().await?;
         let sender = connection
             .unique_name()
-            .map(|name| sender_part(name.as_str()))
-            .unwrap_or_default();
+            .map_or_else(Default::default, |name| sender_part(name.as_str()));
         Ok(Self::on(connection, sender, Some(DESTINATION)))
     }
 

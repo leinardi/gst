@@ -356,7 +356,7 @@ fn a_runs_life_sends_and_withdraws_by_stable_id() {
     assert_eq!(shown(&recording), [Kind::FirstError]);
     // The next run withdraws what is left.
     notifications.run_started();
-    assert!(shown(&recording).is_empty());
+    assert_eq!(shown(&recording), [] as [crate::notify::Kind; 0]);
 }
 
 #[test]

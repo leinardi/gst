@@ -796,7 +796,7 @@ mod tests {
             kinds("enx0123456789ab").contains(&Shape::AlphanumericRun)
                 || !kinds("enx0123456789ab").is_empty()
         );
-        assert!(kinds("enp0s31f6").is_empty());
+        assert_eq!(kinds("enp0s31f6"), [] as [crate::validate::Shape; 0]);
     }
 
     #[test]

@@ -165,8 +165,7 @@ impl Topology {
         let online = read_online(root);
         let ids: Vec<u32> = online
             .value()
-            .map(|list| list.iter().collect())
-            .unwrap_or_default();
+            .map_or_else(Default::default, |list| list.iter().collect());
         let cpus: Vec<LogicalCpu> = ids.iter().map(|id| LogicalCpu::read(root, *id)).collect();
         let (caches, kinds) = match &online {
             Reading::Value(_) => (read_caches(root, &ids), core_kinds(root, &cpus)),

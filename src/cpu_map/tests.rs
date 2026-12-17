@@ -30,10 +30,9 @@ fn groups(machine: Machine) -> Vec<String> {
                 .map(|core| {
                     let cpus: Vec<String> =
                         core.cells.iter().map(|cell| cell.cpu.to_string()).collect();
-                    let badge = core
-                        .kind
-                        .map(|kind| format!(" {}", words::kind_badge(kind)))
-                        .unwrap_or_default();
+                    let badge = core.kind.map_or_else(Default::default, |kind| {
+                        format!(" {}", words::kind_badge(kind))
+                    });
                     format!("{}{badge} [{}]", words::core(core.core), cpus.join(" "))
                 })
                 .collect();

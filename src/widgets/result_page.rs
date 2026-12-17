@@ -224,8 +224,7 @@ impl ResultPage {
         let unit = imp
             .settings
             .get()
-            .map(settings::temperature_unit)
-            .unwrap_or_default();
+            .map_or_else(Default::default, settings::temperature_unit);
         let names = self
             .app()
             .and_then(|app| app.sensor_settings())

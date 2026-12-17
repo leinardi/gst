@@ -269,8 +269,9 @@ impl SensorFeed {
             return self
                 .derived
                 .as_ref()
-                .map(|derived| derived.ring.iter().copied().collect())
-                .unwrap_or_default();
+                .map_or_else(Default::default, |derived| {
+                    derived.ring.iter().copied().collect()
+                });
         }
         self.statistics
             .samples()
@@ -286,13 +287,11 @@ impl SensorFeed {
             return self
                 .derived
                 .as_ref()
-                .map(|derived| derived.spans.points(filling))
-                .unwrap_or_default();
+                .map_or_else(Default::default, |derived| derived.spans.points(filling));
         }
         self.spans
             .get(id)
-            .map(|spans| spans.points(filling))
-            .unwrap_or_default()
+            .map_or_else(Default::default, |spans| spans.points(filling))
     }
 }
 

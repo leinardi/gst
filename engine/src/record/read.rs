@@ -656,7 +656,14 @@ mod tests {
         assert_eq!(seconds, [0, 1, 2]);
         assert_eq!(full.rows[2].row.clock.mean, Some(4_100_000));
         assert_eq!(full.rows[1].row.channels[0].2, 46_000);
-        assert!(full.rows[2].row.channels.is_empty());
+        assert_eq!(
+            full.rows[2].row.channels,
+            [] as [(
+                machine::sensors::ChannelKind,
+                machine::sensors::SensorId,
+                i64
+            ); 0]
+        );
         for cut in 0..whole.len() {
             let samples = parse_samples(&whole[..cut], &own());
             let complete = whole[..cut].split(|byte| *byte == b'\n').count() - 1;
@@ -678,12 +685,15 @@ mod tests {
         assert_eq!(samples.rows.len(), 1);
         assert_eq!(samples.ignored_lines, 2);
         let samples = parse_samples(b"seconds,clock_mean_khz,a/b/temp1\n5,1,x\n", &own());
-        assert!(samples.rows.is_empty());
+        assert_eq!(samples.rows, [] as [crate::record::read::SampleRow; 0]);
         let numbered = format!("{SAMPLES_HEADER}\n0,,1000,4,,,,,\n1,,2000,4,,,,,\n");
         let samples = parse_samples(numbered.as_bytes(), &own());
         assert_eq!(samples.rows.len(), 1, "a number again ends it");
         let half = format!("{SAMPLES_HEADER}\n0,,1000,4,,,,7,\n");
-        assert!(parse_samples(half.as_bytes(), &own()).rows.is_empty());
+        assert_eq!(
+            parse_samples(half.as_bytes(), &own()).rows,
+            [] as [crate::record::read::SampleRow; 0]
+        );
     }
 
     #[test]

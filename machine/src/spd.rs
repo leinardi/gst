@@ -1218,7 +1218,7 @@ mod tests {
             jedec: None,
             ..ddr4
         };
-        assert!(without.standard_profiles(3).is_empty());
+        assert_eq!(without.standard_profiles(3), [] as [crate::spd::Profile; 0]);
     }
 
     /// An image of `length` bytes of the memory type `kind`, the rest arbitrary.

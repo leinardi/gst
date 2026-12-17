@@ -47,7 +47,7 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
           components: clippy, rustfmt
 
       - name: Cache the Rust build
@@ -101,7 +101,7 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
 
       - name: Cache the Rust build
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
@@ -469,7 +469,7 @@ jobs:
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8 # master
         with:
-          toolchain: 1.98.0
+          toolchain: 1.100.1
 
       # An artifact may not hold a file name with a colon (`+dmi:id`, the PCI and ACPI device
       # names), so the capture travels as one tar file.

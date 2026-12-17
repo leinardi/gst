@@ -1237,12 +1237,11 @@ impl Samples {
             .load
             .cpus
             .value()
-            .map(|cpus| {
+            .map_or_else(Default::default, |cpus| {
                 cpus.iter()
                     .filter_map(|(cpu, times)| times.value().map(|times| (*cpu, *times)))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         Self {
             base: Sample {
                 tick: 0,

@@ -486,7 +486,9 @@ fn clipboard_text(window: &Window) -> String {
         async move {
             let text = clipboard.read_text_future().await;
             read.replace(Some(
-                text.ok().flatten().map(String::from).unwrap_or_default(),
+                text.ok()
+                    .flatten()
+                    .map_or_else(Default::default, String::from),
             ));
         }
     ));

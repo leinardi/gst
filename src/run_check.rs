@@ -603,5 +603,5 @@ fn a_failed_run_notifies(check: &Check) {
     check.lock_free();
     // The next check starts from a quit, as after the one before.
     app.quit_now();
-    assert!(app.windows().is_empty());
+    assert_eq!(app.windows(), [] as [gtk::Window; 0]);
 }

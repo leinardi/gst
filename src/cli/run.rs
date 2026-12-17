@@ -221,8 +221,7 @@ fn end_lines(
     let id = ended
         .directory
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_else(Default::default, |name| name.to_string_lossy().into_owned());
     match output {
         Output::Json => {
             let mut lines = Vec::new();

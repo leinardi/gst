@@ -514,8 +514,7 @@ impl Setup {
     /// "Computation Size".
     pub(crate) fn size(&self) -> ComputationSize {
         self.processor()
-            .map(|processor| processor.size)
-            .unwrap_or_default()
+            .map_or_else(Default::default, |processor| processor.size)
     }
 
     /// Sets "Computation Size".
@@ -585,8 +584,7 @@ impl Setup {
     /// "Instruction Set".
     pub(crate) fn instruction_set(&self) -> InstructionSet {
         self.processor()
-            .map(|processor| processor.instruction_set)
-            .unwrap_or_default()
+            .map_or_else(Default::default, |processor| processor.instruction_set)
     }
 
     /// Sets "Instruction Set".
@@ -607,8 +605,7 @@ impl Setup {
     /// "Logical CPUs".
     pub(crate) fn cpus(&self) -> CpuChoice {
         self.processor()
-            .map(|processor| processor.cpus)
-            .unwrap_or_default()
+            .map_or_else(Default::default, |processor| processor.cpus)
     }
 
     /// Sets "Logical CPUs".

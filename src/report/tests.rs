@@ -201,7 +201,7 @@ fn the_archive_s_layout() {
     // Nor the machine's ID, which only a retest reads.
     needles.extend(private.machine.clone());
     assert!(private.machine.is_some());
-    assert!(!needles.is_empty());
+    assert_ne!(needles, [] as [String; 0]);
     holds_none(
         &files,
         &needles.iter().map(String::as_str).collect::<Vec<_>>(),

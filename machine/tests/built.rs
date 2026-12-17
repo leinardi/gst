@@ -253,8 +253,8 @@ fn the_virtual_machine_knows_almost_nothing() {
         .as_array()
         .unwrap();
     assert_eq!(flags.len(), 41);
-    assert!(snapshot.sensors.devices.value().unwrap().is_empty());
-    assert!(snapshot.memory.slots.value().unwrap().is_empty());
+    assert_eq!(snapshot.sensors.devices.value().unwrap().as_slice(), []);
+    assert_eq!(snapshot.memory.slots.value().unwrap().as_slice(), []);
     assert!(
         snapshot
             .clocks

@@ -191,7 +191,7 @@ impl EventsSection {
         let button = imp
             .more
             .is_visible()
-            .then(|| imp.more.label().map(String::from).unwrap_or_default());
+            .then(|| imp.more.label().map_or_else(Default::default, String::from));
         (lines, button)
     }
 

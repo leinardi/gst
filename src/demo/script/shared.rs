@@ -187,8 +187,7 @@ fn a_failed_run_on_a_reads_as_the_brief_s_example_is_laid_out() {
 fn block<'text>(text: &'text str, heading: &str) -> Vec<&'text str> {
     text.split("\n\n")
         .find(|block| block.starts_with(heading))
-        .map(|block| block.lines().collect())
-        .unwrap_or_default()
+        .map_or_else(Default::default, |block| block.lines().collect())
 }
 
 #[test]

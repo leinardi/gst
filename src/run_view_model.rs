@@ -142,9 +142,7 @@ pub(crate) fn header(
             outlined.map_or("", |step| step.title.as_str()),
         )
     } else {
-        outlined
-            .map(|step| step.summary.clone())
-            .unwrap_or_default()
+        outlined.map_or_else(Default::default, |step| step.summary.clone())
     };
     let (remaining, fraction) = progress(outline, outlined, elapsed);
     let (glyph, tone) = status.look();
@@ -227,8 +225,7 @@ pub(crate) fn verdict_card(
         outline
             .steps
             .first()
-            .map(|step| step.summary.clone())
-            .unwrap_or_default()
+            .map_or_else(Default::default, |step| step.summary.clone())
     };
     let started = i64::try_from(outline.started_unix_ms)
         .ok()
@@ -293,8 +290,9 @@ pub(crate) fn step_pills(state: &RunState, outline: &Outline) -> Vec<StepPill> {
                         .setup()
                         .steps
                         .get(index)
-                        .map(|step| crate::words::kinds::title(step.kind))
-                        .unwrap_or_default()
+                        .map_or_else(Default::default, |step| {
+                            crate::words::kinds::title(step.kind)
+                        })
                 },
                 |step| step.title.clone(),
             );
@@ -313,8 +311,7 @@ pub(crate) fn step_pills(state: &RunState, outline: &Outline) -> Vec<StepPill> {
                     outline
                         .steps
                         .get(index)
-                        .map(|step| step.summary.clone())
-                        .unwrap_or_default()
+                        .map_or_else(Default::default, |step| step.summary.clone())
                 },
                 look,
                 skipped,

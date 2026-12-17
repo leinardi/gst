@@ -178,8 +178,7 @@ impl ShareDialog {
         let unit = imp
             .settings
             .get()
-            .map(settings::temperature_unit)
-            .unwrap_or_default();
+            .map_or_else(Default::default, settings::temperature_unit);
         let names = imp
             .app
             .upgrade()
@@ -196,8 +195,9 @@ impl ShareDialog {
             .shared
             .borrow()
             .as_ref()
-            .map(|run| words::text(run, self.privacy(), config::VERSION))
-            .unwrap_or_default()
+            .map_or_else(Default::default, |run| {
+                words::text(run, self.privacy(), config::VERSION)
+            })
     }
 
     /// Shows the text in the preview.

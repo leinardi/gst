@@ -332,7 +332,7 @@ hidden = true
 "#;
     let settings = from_toml(text).expect("parses");
     assert!(settings.is_hidden(&id("temp7")));
-    assert!(settings.pins().is_empty());
+    assert_eq!(settings.pins(), []);
 }
 
 #[test]

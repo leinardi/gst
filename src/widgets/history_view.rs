@@ -707,8 +707,7 @@ impl HistoryView {
         let keep = imp
             .settings
             .get()
-            .map(settings::keep_runs)
-            .unwrap_or_default();
+            .map_or_else(Default::default, settings::keep_runs);
         imp.caption.set_label(&model::caption_of(rows.len(), keep));
         let empty = rows.is_empty();
         if let Some(store) = imp.store.get() {

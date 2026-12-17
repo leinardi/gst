@@ -108,8 +108,8 @@ mod tests {
         );
         assert_eq!(channels(Machine::HybridLaptop), ["nvme temp1"]);
         assert_eq!(channels(Machine::OlderLaptop), ["dell_smm fan1"]);
-        assert!(channels(Machine::Workstation).is_empty());
-        assert!(channels(Machine::Virtual).is_empty());
+        assert_eq!(channels(Machine::Workstation), [] as [String; 0]);
+        assert_eq!(channels(Machine::Virtual), [] as [String; 0]);
     }
 
     #[test]

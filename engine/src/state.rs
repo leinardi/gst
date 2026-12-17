@@ -700,19 +700,17 @@ impl RunState {
     /// ([`EventKind::SelfTests`]).
     #[must_use]
     pub fn self_tests_of_step(&self) -> Vec<CpuSelfTests> {
-        self.track()
-            .map(|track| {
-                track
-                    .self_tests
-                    .iter()
-                    .map(|(cpu, tests)| CpuSelfTests {
-                        cpu: *cpu,
-                        count: tests.count,
-                        last: tests.last,
-                    })
-                    .collect()
-            })
-            .unwrap_or_default()
+        self.track().map_or_else(Default::default, |track| {
+            track
+                .self_tests
+                .iter()
+                .map(|(cpu, tests)| CpuSelfTests {
+                    cpu: *cpu,
+                    count: tests.count,
+                    last: tests.last,
+                })
+                .collect()
+        })
     }
 
     /// Under a load pattern, in the step that runs or last ran, the pattern and the pauses of each

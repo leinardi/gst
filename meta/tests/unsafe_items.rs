@@ -211,7 +211,10 @@ fn an_exception_outside_ramtest_is_refused() {
         .unwrap_or_else(|| {
             panic!("{ALLOWED} has no unsafe_code exception to copy: the control is vacuous")
         });
-    assert!(exceptions([(origin.as_str(), text.as_str())]).is_empty());
+    assert_eq!(
+        exceptions([(origin.as_str(), text.as_str())]),
+        [] as [String; 0]
+    );
     let copied = exceptions([("engine/src/scratch.rs", text.as_str())]);
     assert!(
         !copied.is_empty(),
@@ -252,7 +255,7 @@ fn only_set_locale_lifts_unsafe_code_in_the_application() {
         ALLOWED_ITEM.1
     );
     let item = "#[expect(\n    unsafe_code,\n    reason = \"x\"\n)]\nfn set_locale() {}\n";
-    assert!(exceptions([("src/main.rs", item)]).is_empty());
+    assert_eq!(exceptions([("src/main.rs", item)]), [] as [String; 0]);
     assert_eq!(exceptions([("src/cli/mod.rs", item)]), ["src/cli/mod.rs:1"]);
     let other = "#[expect(unsafe_code, reason = \"x\")]\nfn set_locale_too() {}\n";
     assert_eq!(exceptions([("src/main.rs", other)]), ["src/main.rs:1"]);

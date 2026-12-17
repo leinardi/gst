@@ -610,7 +610,7 @@ const STATES: [&str; 8] = [
 /// Shows a core's rank mark, "★" in the accent colour or "●" dimmed, or hides it.
 fn show_mark(label: &gtk::Label, mark: Option<RankMark>) {
     label.set_visible(mark.is_some());
-    label.set_label(mark.map(words::rank_glyph).unwrap_or_default());
+    label.set_label(mark.map_or_else(Default::default, words::rank_glyph));
     for (class, of) in [("best", RankMark::Best), ("second", RankMark::Second)] {
         if mark == Some(of) {
             label.add_css_class(class);

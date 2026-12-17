@@ -928,16 +928,13 @@ impl Shot {
         };
         let result = self
             .result
-            .map(|run| format!("-result-{}", run.id()))
-            .unwrap_or_default();
+            .map_or_else(Default::default, |run| format!("-result-{}", run.id()));
         let dialog = self
             .dialog
-            .map(|dialog| format!("-{}", dialog.id()))
-            .unwrap_or_default();
+            .map_or_else(Default::default, |dialog| format!("-{}", dialog.id()));
         let scenario = self
             .scenario
-            .map(|scenario| format!("-{scenario}"))
-            .unwrap_or_default();
+            .map_or_else(Default::default, |scenario| format!("-{scenario}"));
         format!(
             "{:02}{view}{result}{dialog}{scenario}-{}-{}-{}",
             self.state.number(),
@@ -999,15 +996,16 @@ impl fmt::Display for ManifestError {
                 formatter,
                 "the {} view{}{}{} in “{}” on {} is not in the demo's table",
                 page.view.id(),
-                page.result
-                    .map(|run| format!(" with the result {}", run.id()))
-                    .unwrap_or_default(),
-                page.dialog
-                    .map(|dialog| format!(" with the dialog {}", dialog.id()))
-                    .unwrap_or_default(),
+                page.result.map_or_else(Default::default, |run| format!(
+                    " with the result {}",
+                    run.id()
+                )),
+                page.dialog.map_or_else(Default::default, |dialog| format!(
+                    " with the dialog {}",
+                    dialog.id()
+                )),
                 page.scenario
-                    .map(|scenario| format!(" ({scenario})"))
-                    .unwrap_or_default(),
+                    .map_or_else(Default::default, |scenario| format!(" ({scenario})")),
                 page.state.title(),
                 machine.title()
             ),
@@ -1015,9 +1013,7 @@ impl fmt::Display for ManifestError {
                 formatter,
                 "“{}”{} on {} is listed twice",
                 state.title(),
-                scenario
-                    .map(|scenario| format!(" ({scenario})"))
-                    .unwrap_or_default(),
+                scenario.map_or_else(Default::default, |scenario| format!(" ({scenario})")),
                 machine.title()
             ),
         }

@@ -203,7 +203,7 @@ fn path(value: Option<OsString>, option: &'static str) -> Result<PathBuf, Comman
 }
 
 /// The guard's `main`: `arguments` is the whole command line, program name first.
-#[must_use]
+#[must_use = "the exit code is the guard's report to the supervisor"]
 pub fn main(arguments: impl IntoIterator<Item = OsString>) -> ExitCode {
     let arguments = match CommandLine::parse(arguments.into_iter().skip(1)) {
         Ok(arguments) => arguments,

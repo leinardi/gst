@@ -247,8 +247,11 @@ fn without_the_online_list_nothing_is_claimed() {
     assert_eq!(topology.online, Reading::NoValue(Reason::NoSuchFile));
     assert_eq!(topology.kinds, Reading::NoValue(Reason::NoSuchFile));
     assert_eq!(topology.caches, Reading::NoValue(Reason::NoSuchFile));
-    assert!(topology.cpus.is_empty());
-    assert!(topology.cache_groups().is_empty());
+    assert_eq!(topology.cpus, [] as [machine::topology::LogicalCpu; 0]);
+    assert_eq!(
+        topology.cache_groups(),
+        [] as [machine::cpulist::CpuList; 0]
+    );
 }
 
 #[test]
@@ -257,7 +260,7 @@ fn an_implausible_online_list_is_not_expanded() {
     tree.file("/sys/devices/system/cpu/online", "0-4294967295\n");
     let topology = Topology::read(&Root::live(tree.path()));
     assert_eq!(topology.online, Reading::NoValue(Reason::Implausible));
-    assert!(topology.cpus.is_empty());
+    assert_eq!(topology.cpus, [] as [machine::topology::LogicalCpu; 0]);
     assert_eq!(topology.kinds, Reading::NoValue(Reason::Implausible));
 }
 

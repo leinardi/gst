@@ -112,11 +112,6 @@ pub(crate) const PROPERTIES: [&str; 12] = [
     "style",
 ];
 
-// The derive of glib::Properties names its generated values with one letter.
-#[expect(
-    clippy::min_ident_chars,
-    reason = "glib::Properties generates single-letter bindings that no attribute here can rename"
-)]
 mod imp {
     use std::{
         cell::{Cell, OnceCell, RefCell},

@@ -210,8 +210,7 @@ impl TestView {
         let unit = imp
             .settings
             .get()
-            .map(settings::temperature_unit)
-            .unwrap_or_default();
+            .map_or_else(Default::default, settings::temperature_unit);
         let saved = match run.end() {
             Some(End::Finished { not_saved, .. }) => not_saved,
             Some(End::Refused(_) | End::Failed(_) | End::Lost | End::Frozen { .. }) | None => None,
@@ -273,8 +272,7 @@ impl TestView {
         let unit = imp
             .settings
             .get()
-            .map(settings::temperature_unit)
-            .unwrap_or_default();
+            .map_or_else(Default::default, settings::temperature_unit);
         let chosen = imp.map_value.get();
         let map = run.with_outline(|outline| {
             let frame = outline.map.as_ref()?;
@@ -362,8 +360,7 @@ impl TestView {
         let unit = imp
             .settings
             .get()
-            .map(settings::temperature_unit)
-            .unwrap_or_default();
+            .map_or_else(Default::default, settings::temperature_unit);
         // The user's names, as they are now (rule 5).
         let names = self
             .app()

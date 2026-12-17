@@ -626,14 +626,13 @@ impl TestView {
             .shown
             .borrow()
             .as_ref()
-            .map(|(model, _)| {
+            .map_or_else(Default::default, |(model, _)| {
                 model
                     .sequences
                     .iter()
                     .map(|row| (row.name.clone(), row.id.to_target()))
                     .collect()
             })
-            .unwrap_or_default()
     }
 
     /// The row of the sequence shown with `id`.

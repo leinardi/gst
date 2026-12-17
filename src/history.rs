@@ -793,7 +793,7 @@ mod tests {
         open(&gate);
         until(|| !record::is_writing(&directory));
         let published = scan(runs.path());
-        assert!(published.pending.is_empty());
+        assert_eq!(published.pending, [] as [crate::history::Pending; 0]);
         let [entry] = published.listed.as_slice() else {
             panic!("{:?}", published.listed);
         };

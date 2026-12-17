@@ -98,8 +98,7 @@ fn differences_of(
         .outline
         .map
         .as_ref()
-        .map(|map| map.efficiency())
-        .unwrap_or_default();
+        .map_or_else(Default::default, |map| map.efficiency());
     let mut live = Reducer::new(
         info.setup.clone(),
         LastStepCooling::of(&scenario.planned, limit),
@@ -380,5 +379,5 @@ fn the_result_variant_tells_the_run_as_its_record_kept_it() {
     let virtual_machine = page(State::PASSED, Machine::Virtual);
     let sections = virtual_machine.sections.expect("its sections");
     assert_eq!(sections.statistics, None);
-    assert!(!sections.parameters.is_empty());
+    assert_ne!(sections.parameters, [] as [(String, String); 0]);
 }

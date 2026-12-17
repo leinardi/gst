@@ -152,15 +152,13 @@ impl TestView {
         let asked_on = std::sync::Arc::clone(&source);
         let sampled = app
             .conditions()
-            .map(crate::conditions::Conditions::sampled)
-            .unwrap_or_default();
+            .map_or_else(Default::default, crate::conditions::Conditions::sampled);
         let preferences = settings::preferences(&gio::Settings::new(config::APP_ID));
         // The pins and the derived pair the run starts with; a pair set up later applies to the
         // next run.
         let sensors = app
             .sensor_settings()
-            .map(|settings| settings.choice())
-            .unwrap_or_default();
+            .map_or_else(Default::default, |settings| settings.choice());
         let started_unix_ms = u64::try_from(time::now().as_millisecond()).unwrap_or_default();
         let Some(reads) = self.reads() else {
             self.imp().starting.set(false);
