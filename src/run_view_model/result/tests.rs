@@ -655,7 +655,7 @@ fn a_laptop_held_by_its_power_limits() {
         )
     );
     assert_eq!(card.rows[2].value, "Not measured. The limit is 45 W");
-    assert!(!card.rows[2].placeholder);
+    assert!(card.rows[2].placeholder);
     let (frame, cards) = frames(Machine::OlderLaptop, Kind::Cooling);
     let package = line(&frame, "Package id 0", "Processor");
     let mut snapshot = cooling_snapshot(power(Limit::Power), &[(package.clone(), 77_000)], 120);

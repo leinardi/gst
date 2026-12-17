@@ -398,7 +398,8 @@ pub(super) fn glyph() -> gtk::Image {
 }
 
 /// Shows `state` on a cell or a legend's shape: its style, its glyph, and for a toggle button
-/// whether it is pressed (only "Selected" counts as pressed) and whether it can be clicked.
+/// whether it is pressed (a CPU that takes part: "Selected", or "Tested" in "Cores to Skip") and
+/// whether it can be clicked.
 fn show_state(cell: &impl IsA<gtk::Widget>, glyph: &gtk::Image, state: CellState) {
     let cell = cell.as_ref();
     for class in ["chosen", "skipped", "unavailable"] {
@@ -419,7 +420,7 @@ fn show_state(cell: &impl IsA<gtk::Widget>, glyph: &gtk::Image, state: CellState
     glyph.set_icon_name(Some(icon.unwrap_or("cautes-state-passed-symbolic")));
     glyph.set_opacity(if icon.is_some() { 1.0 } else { 0.0 });
     if let Some(button) = cell.downcast_ref::<gtk::ToggleButton>() {
-        button.set_active(state == CellState::Selected);
+        button.set_active(matches!(state, CellState::Selected | CellState::Tested));
         button.set_sensitive(state != CellState::Unavailable);
     }
 }

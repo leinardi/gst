@@ -207,8 +207,7 @@ pub(crate) fn narrow_line(range: Option<(&str, &str)>, limit: Option<&str>) -> S
             &[("range", &range), ("limit", limit)],
         ),
         (Some(range), None) => range,
-        // The prototype keeps the leading separator.
-        (None, Some(limit)) => gettext_f(" · limit {limit}", &[("limit", limit)]),
+        (None, Some(limit)) => gettext_f("Limit {limit}", &[("limit", limit)]),
         (None, None) => String::new(),
     }
 }
@@ -688,11 +687,6 @@ pub(crate) fn derived_choice(input: &str, value: &str) -> String {
     gettext_f("{input} · {value}", &[("input", input), ("value", value)])
 }
 
-/// What the Derived Power dialog shows for a value it lacks.
-pub(crate) fn no_value_dash() -> String {
-    "—".to_owned()
-}
-
 /// "Derived power now": "12.3 W  =  8.9 A × 1.387 V".
 pub(crate) fn derived_now(power: &str, current: &str, voltage: &str) -> String {
     gettext_f(
@@ -743,7 +737,7 @@ mod tests {
             narrow_line(Some(("43.8 °C", "44.2 °C")), Some("105.0 °C")),
             "Min 43.8 °C · max 44.2 °C · limit 105.0 °C"
         );
-        assert_eq!(narrow_line(None, Some("105.0 °C")), " · limit 105.0 °C");
+        assert_eq!(narrow_line(None, Some("105.0 °C")), "Limit 105.0 °C");
         assert_eq!(narrow_line(None, None), "");
         assert_eq!(fans_at_zero(1), "1 fan input reads 0 RPM");
         assert_eq!(fans_at_zero(6), "6 fan inputs read 0 RPM");

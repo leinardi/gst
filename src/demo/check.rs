@@ -1132,8 +1132,14 @@ fn skipping_a_core_skips_both_its_threads(app: &Application, window: &Window) {
     );
     assert!(
         !first.is_active(),
-        "no cell counts as pressed when skipping"
+        "a skipped CPU does not count as pressed"
     );
+    let tested = dialog.cell(33).expect("the cell of CPU 33");
+    assert_eq!(
+        tested.tooltip_text().as_deref(),
+        Some("CPU 33 · Core 1, first thread · Tested")
+    );
+    assert!(tested.is_active(), "a tested CPU counts as pressed");
     assert_eq!(
         dialog.status(),
         "Click a core to skip it, or to test it again. 1 skipped."

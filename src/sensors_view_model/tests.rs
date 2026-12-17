@@ -728,5 +728,5 @@ fn a_row_without_statistics_shows_only_its_value_now() {
     );
     assert_eq!(now.label, "41.0 °C");
     assert!(minimum.is_empty() && average.is_empty() && maximum.is_empty());
-    assert_eq!(narrow, " · limit 105.0 °C");
+    assert_eq!(narrow, "Limit 105.0 °C");
 }

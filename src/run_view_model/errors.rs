@@ -367,7 +367,7 @@ fn kernel_row(entry: &ErrorEntry, counter: &str, by: u64) -> ErrorRow {
 pub(crate) fn short(entry: &ErrorEntry, state: &RunState) -> String {
     match &entry.error.detail {
         ErrorDetail::Memory(error) => words::memory_short(1, error.test),
-        ErrorDetail::Kernel { counter, .. } => words::kernel_short(KernelKind::of(counter)),
+        ErrorDetail::Kernel { counter, by } => words::kernel_short(*by, KernelKind::of(counter)),
         ErrorDetail::None
         | ErrorDetail::Code(_)
         | ErrorDetail::Signal(_)

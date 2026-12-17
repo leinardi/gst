@@ -48,6 +48,10 @@ fn verdict_of(end: End, loaded: &record::Loaded) -> bool {
             loaded.status == Status::WithoutResult
                 && outcome.is_some_and(|outcome| matches!(outcome.verdict, Verdict::Interrupted(_)))
         }
+        End::FrozenAfterError(_) => {
+            loaded.status == Status::WithoutResult
+                && outcome.is_some_and(|outcome| outcome.verdict == Verdict::Failed)
+        }
     }
 }
 
