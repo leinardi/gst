@@ -3,8 +3,8 @@
 Bug reports, test reports from your machines, translations and pull requests are welcome. Cautes is
 maintained in spare time, so reviews happen on a best-effort basis.
 
-Cautes is being rewritten in Rust with GTK 4 and libadwaita on the `rust-rewrite` branch, which
-replaces the legacy `0.7.x` Python application at `1.0.0`; contributions go to the rewrite.
+Cautes is written in Rust with GTK 4 and libadwaita; from `1.0.0` it replaces the legacy `0.7.x`
+Python application, which the `0.7.x` tags keep.
 What is being built, and in which order, is in [docs/architecture.md](docs/architecture.md) and
 [docs/internal/roadmap.md](docs/internal/roadmap.md).
 
@@ -89,7 +89,7 @@ A few rules the tools do not enforce:
 
 ## Branches and pull requests
 
-Until `1.0.0`, open pull requests against `rust-rewrite`. Name branches
+Open pull requests against `main`. Name branches
 `<type>/<short-description>` (`fix/sensor-scaling`); milestone branches are named after the
 milestone (`m0/project-setup`). Keep a pull request to one logical change, and make sure CI passes.
 

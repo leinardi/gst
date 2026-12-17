@@ -9,7 +9,7 @@ Any HTML comment will be stripped when the markdown is rendered, so you don't ne
 
 ## Pull request checklist
 
-- [ ] I am targeting the branch `CONTRIBUTING.md` names (`rust-rewrite` until `1.0.0`)
+- [ ] I am targeting `main`, the branch `CONTRIBUTING.md` names
 - [ ] I have **rebased** this branch on top of the destination branch
 - [ ] I have executed `make check` locally *before creating the commit* and it has run successfully
 - [ ] Each commit type matches whether the change ships: `fix`/`feat` for anything users should

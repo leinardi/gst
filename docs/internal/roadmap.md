@@ -1418,6 +1418,15 @@ replaces itself. The maintainer tested the Devel Flatpak of `fa8f442` by hand on
 the development machine; both went well. The results of M2, M3, M4a, M4b, M7 and M7.5 are in their
 milestones.
 
+**Result** of task 9 on 2026-12-17. The M8 pull request (#22) merged as `638ff0b`. In
+gh-leinardi-iac, #107 protected `main` before it existed; `rust-rewrite` was then renamed `main`
+and made the default branch; #108 folded `ci-result` into the default-branch ruleset, dropped the
+named rulesets and turned on Pages (from GitHub Actions, homepage
+<https://leinardi.github.io/cautes/>); #109 and #110 brought the `github-pages` environment, its
+one policy `main`, into the state. `master` is deleted; its last commit was
+`9802da7193fd2ec989d208c446bbee06b077d4b0` (0.7's tree, also on GitLab and under the `0.7.x`
+tags). The site is published by this pull request's merge into `main`.
+
 ### Gate for `1.0.0`
 
 - Every state of the brief is shown in the demo mode and has been looked at.
