@@ -8,9 +8,9 @@ verdict. It is distributed through Flathub as `com.leinardi.Cautes`. Until `1.0.
 `com.leinardi.gst`, which is rebased onto the new ID ([architecture.md,
 "Names"](docs/architecture.md#names)).
 
-The application is being rewritten from Python + GTK 3 to Rust + gtk4-rs + libadwaita on the
-`rust-rewrite` branch, which becomes the trunk at `1.0.0`; M8 removed the legacy `0.7.x` Python
-sources, which `master` and the `0.7.x` tags keep. What to build is in
+The application was rewritten from Python + GTK 3 to Rust + gtk4-rs + libadwaita on the
+`rust-rewrite` branch, renamed `main` at M8 and now the trunk and default branch; M8 removed the
+legacy `0.7.x` Python sources, which the `0.7.x` tags and GitLab keep. What to build is in
 [`docs/architecture.md`](docs/architecture.md) and the interface specification
 [`docs/internal/ui.md`](docs/internal/ui.md); the order of the work, task by task, is in
 [`docs/internal/roadmap.md`](docs/internal/roadmap.md); why is in the research
@@ -216,5 +216,5 @@ before `:` or a `BREAKING CHANGE:` footer. Examples: `build(tooling): copy the t
 From `1.0.0` on, release versions are derived from the commits since the last tag, as in GX52, so
 a wrong type ships a wrong version: `feat` is a minor, `fix` a patch, `!` a major, and every other
 type bumps nothing. Pick the type by whether the change should ship, not by what kind of change it
-is. Milestones land in `rust-rewrite` as merge commits, so every commit counts, not just the pull
+is. Milestones land in `main` as merge commits, so every commit counts, not just the pull
 request title.

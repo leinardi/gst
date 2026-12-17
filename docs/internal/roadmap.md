@@ -33,8 +33,8 @@ A task marked **(code)** touches code, build files or CI. For each one:
   nothing of ours (formatters, linters, licence headers, commit messages); the hook that checks the
   links of the documents comes with `meta` in task 2; the version test across Cargo, Meson and the
   metainfo with the scaffold in task 3; the workflow tests with `ci.yaml` in task 5.
-- Milestones are pull requests into `rust-rewrite`, merged with merge commits. Commits follow
-  Conventional Commits with a scope.
+- Milestones are pull requests into `main` (`rust-rewrite` until M8's cutover), merged with merge
+  commits. Commits follow Conventional Commits with a scope.
 - Something that needs a person (a machine, a desktop, a decision) is listed under "By hand" in its
   milestone, so that it can be done in one sitting.
 - **Words without GTK.** From M4a on, what the interface says in words (verdict sentences,
@@ -1417,6 +1417,15 @@ one file gone was flatpak's own loader cache in the new directory (`.ld.so`), wh
 replaces itself. The maintainer tested the Devel Flatpak of `fa8f442` by hand on laptop 2 and on
 the development machine; both went well. The results of M2, M3, M4a, M4b, M7 and M7.5 are in their
 milestones.
+
+**Result** of task 9 on 2026-12-17. The M8 pull request (#22) merged as `638ff0b`. In
+gh-leinardi-iac, #107 protected `main` before it existed; `rust-rewrite` was then renamed `main`
+and made the default branch; #108 folded `ci-result` into the default-branch ruleset, dropped the
+named rulesets and turned on Pages (from GitHub Actions, homepage
+<https://leinardi.github.io/cautes/>); #109 and #110 brought the `github-pages` environment, its
+one policy `main`, into the state. `master` is deleted; its last commit was
+`9802da7193fd2ec989d208c446bbee06b077d4b0` (0.7's tree, also on GitLab and under the `0.7.x`
+tags). The site is published by this pull request's merge into `main`.
 
 ### Gate for `1.0.0`
 

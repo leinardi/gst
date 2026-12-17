@@ -149,16 +149,17 @@ negative control.
 
 ## Stubs on master
 
-GitHub dispatches a workflow only when the default branch has a file of that name, and then runs
-the file of the ref it is given. Until the cutover of M8, when `rust-rewrite` becomes `main` and
-the default branch, `master` (the legacy application) carries, besides the stubs of
-`scheduled-scan.yaml` and `pre-commit-warmup.yaml`, a stub of `release.yaml` with the same
-inputs (`version`, a string, empty by default; `dry_run`, a boolean, `true` by default) and one
-of `ci.yaml` with its input `radix-sweep` (a boolean, `false` by default), which
-version-bump-pr dispatches on the bump branch. A stub's job only fails, saying to dispatch with the
-branch of a dry run. The meta-test cannot read `master`; it checks that the inputs on the trunk
-are the ones listed here. `master` is deleted at the cutover, and with it the stubs: from then on
-the default branch is the trunk, whose own files GitHub dispatches and schedules.
+GitHub dispatches a workflow only when the default branch has a file of that name, and then runs the
+file of the ref it is given. Since the cutover of M8 (2026-12-17) `main` is the default branch and
+holds the real workflows, and the stubs went with `master`. Until then, when `rust-rewrite` becomes
+`main` and the default branch, `master` (the legacy application) carries, besides the stubs of
+`scheduled-scan.yaml` and `pre-commit-warmup.yaml`, a stub of `release.yaml` with the same inputs
+(`version`, a string, empty by default; `dry_run`, a boolean, `true` by default) and one of
+`ci.yaml` with its input `radix-sweep` (a boolean, `false` by default), which version-bump-pr
+dispatches on the bump branch. A stub's job only fails, saying to dispatch with the branch of a dry
+run. The meta-test cannot read `master`; it checks that the inputs on the trunk are the ones listed
+here. `master` is deleted at the cutover, and with it the stubs: from then on the default branch is
+the trunk, whose own files GitHub dispatches and schedules.
 
 ## The gate
 
@@ -435,9 +436,8 @@ a version number is never reused for different code.
   pushes to the protected trunk; tags are created by publishing the release with `GITHUB_TOKEN`.
 - **Repository settings**, in `gh-leinardi-iac`, before the first release: GitHub Actions may
   create pull requests (the bump PR); the default branch's ruleset (pull request, review, no
-  deletion or force-push) with `ci-result` required, on `rust-rewrite` until the cutover and on
-  `main` after it; the "Immutable tags" ruleset. No environment and no secret.
-- **The stubs on `master`** ([Stubs on master](#stubs-on-master)), until the cutover deletes it.
+  deletion or force-push) with `ci-result` required, on `main` (on `rust-rewrite` until the
+  cutover of 2026-12-17); the "Immutable tags" ruleset. No environment and no secret.
 - **No Flathub token.** The Flathub pull requests are opened with the maintainer's own `gh` login,
   a collaborator on `flathub/com.leinardi.Cautes` ([The Flathub pull
   requests](#the-flathub-pull-requests)). A fine-grained personal access token cannot write to a
