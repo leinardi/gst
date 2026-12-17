@@ -260,14 +260,18 @@ jobs:
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --noninteractive flathub org.freedesktop.Sdk.Extension.rust-stable//26.08
 
+      # An exact hit is never saved again, so the prefix changed when the job started running the
+      # tests: a cache saved before holds no test-profile build and would be restored as it is until
+      # Cargo.lock changed.
       - name: Cache the Rust build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             target
             .cargo-home
-          key: sdk-checks|${{ runner.arch }}|${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: sdk-checks-tests|${{ runner.arch }}|${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
+            sdk-checks-tests|${{ runner.arch }}|
             sdk-checks|${{ runner.arch }}|
 
       - name: Run the SDK checks
