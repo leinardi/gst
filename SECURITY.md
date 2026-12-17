@@ -2,9 +2,8 @@
 
 ## Supported versions
 
-Only the latest release on Flathub receives fixes. The legacy `0.7.x` Python application is
-being replaced by the Rust rewrite and receives no more changes; once the `0.99.x` development
-builds reach Flathub beta, they and the stable release that follows are what is supported.
+Only the latest release on Flathub receives fixes. The legacy `0.7.x` Python application, GST,
+is replaced by Cautes at `1.0.0` and receives no more changes.
 
 ## Reporting a vulnerability
 
@@ -34,7 +33,8 @@ projects (Mlucas, OpenDCDiag), and those in the GNOME runtime to Flathub, which 
   [docs/architecture.md](docs/architecture.md#sandbox-modules-and-architectures)):
   - the display sockets (`wayland`, `fallback-x11`, `ipc`);
   - `--device=dri`, so that GTK draws with the GPU and not with the processor under test;
-  - `--filesystem=/run/udev:ro`, to read the names and properties of the memory modules.
+  - `--filesystem=/run/udev:ro`, to read the names and properties of the memory modules;
+  - `--talk-name=org.kde.StatusNotifierWatcher`, for the tray icon.
 - No network access, and no host filesystem access beyond its own configuration and data
   directories and the read-only `/run/udev` above.
 - The test engines (Mlucas, OpenDCDiag and Cautes's own memory test) are bundled with the

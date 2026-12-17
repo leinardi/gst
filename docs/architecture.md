@@ -2,9 +2,9 @@
 
 How the Rust rewrite of Cautes is put together: the crates, the processes and threads, where state
 lives, what is stored, and how it is tested. It follows GX52 where the two applications are alike;
-[the reference note](internal/research/02-gx52-reference.md) says what is copied and what differs.
+[the reference note][gx52-reference] says what is copied and what differs.
 The facts about engines, sensors and the sandbox come from the
-[research](internal/research/README.md); the interface comes from the [prototype](../art/prototype).
+[research][research]; the interface comes from the [prototype][prototype].
 
 A task that changes what this document says changes the document in the same commit.
 
@@ -68,7 +68,7 @@ keep `0.0.0`: none is published, and the version shown for `cautes-ramtest` (the
 run's result) is the application's, the worker being built with it.
 
 Mlucas and OpenDCDiag are not Cargo members. They are modules of the Flatpak manifest, built from
-pinned commits ([spike 5](internal/research/spikes/07-engine-modules.md)).
+pinned commits ([spike 5][spike-7]).
 
 ## Names
 
@@ -199,7 +199,7 @@ preferred cores first, on a CPU with two kinds of cores" is a unit test. A plan 
 test cannot run, and why: the diagnostic without AVX2, the cooling test without a CPU temperature
 sensor.
 
-- **Options are values.** Each option of [ui.md](internal/ui.md#setup-page-of-a-test) is a type
+- **Options are values.** Each option of [ui.md][ui-setup-page-of-a-test] is a type
   that checks its range when it is made (`engine::test`), so a test with an out-of-range option
   cannot exist. Rounds exist for Core by Core and Memory only; Cooling has its maximum time
   instead of a length.
@@ -211,13 +211,13 @@ sensor.
   is left out of Core by Core, and the memory test's default threads count only the cores with
   one.
 - **Computation sizes**, the FFT lengths a Mlucas process runs: Small 8K, 16K and 32K, which stay
-  in the cache and were the hottest of [spike 3](internal/research/spikes/05-cpu-heat.md); Medium
+  in the cache and were the hottest of [spike 3][spike-5]; Medium
   64K, 128K and 256K; Large 512K, 1024K and 2048K, the validation engine's set of [spike
-  1a](internal/research/spikes/01-cpu-engines-baseline.md). "All sizes, in turn" goes through the
+  1a][spike-1]. "All sizes, in turn" goes through the
   nine. Each self-test runs 1000 iterations up to 512K and 100 above, because Mlucas has reference
   residues for 100, 1000 and 10000 iterations only. A process runs one length with `-loop 0` and
   is replaced by the next length of its size after `ROTATION_SLICE`, 60 s: a start costs about
-  0.14 s ([spike 5](internal/research/spikes/07-engine-modules.md#the-loop): 20 passes at 64K
+  0.14 s ([spike 5][spike-7-the-loop]: 20 passes at 64K
   took 30.9 s as 20 starts and 28.2 s in one loop).
 - **The Mlucas build**: "Automatic" is the build `machine` chooses, capped at AVX2 (an AVX-512
   processor gets `mlucas-avx2`); SSE2, AVX2 and AVX-512 can be chosen where the processor has
@@ -245,7 +245,7 @@ sensor.
   rounds is a preparation (the 2 s baseline and one pass that fills) plus the rounds, each the
   traffic of its pattern tests (counted in passes over the memory, a pass that reads and writes
   each word as two) at 14.5 GiB/s plus the 10 s of the hold test. That rate is the lowest of
-  [spike 2](internal/research/spikes/04-ram-engine.md), the second laptop with four threads, so
+  [spike 2][spike-4], the second laptop with four threads, so
   the estimate is on the long side; M6b can refine it from the machine's history. Cooling is
   estimated at its maximum time, the most it can take: when it settles depends on the cooling,
   from minutes on a laptop to most of an hour on a water loop. A sequence sums
@@ -358,7 +358,7 @@ i7-6600U) was deferred on 2026-12-04 to a later task, which may raise it.
 
 | Bound | Value | Source |
 | --- | --- | --- |
-| Mlucas watchdog, rotation up to 32K | 12 s | slowest radix set under an all-core load 1.3 s (32 processes of `mlucas-sse2` at 32K, 5950X, Devel Flatpak), times 4, at least the 12 s of [spike 5](internal/research/spikes/07-engine-modules.md) |
+| Mlucas watchdog, rotation up to 32K | 12 s | slowest radix set under an all-core load 1.3 s (32 processes of `mlucas-sse2` at 32K, 5950X, Devel Flatpak), times 4, at least the 12 s of [spike 5][spike-7] |
 | Mlucas watchdog, up to 256K | 30 s | 7.6 s at 256K, the same way, times 4 |
 | Mlucas watchdog, above | 35 s | 8.3 s at 2048K (100 iterations), the same way, times 4 |
 | OpenDCDiag deadline | its `-T` plus 60 s | it ran past `-T` by up to 12.4 s (`-T 10s` on one CPU, three runs) and by 3.5 s (`-T 20s` on 32 CPUs) |
@@ -687,7 +687,7 @@ Battery", the processor's temperature sensors) is settled before the start and g
   2 ms apart, so a probe never refuses a start. The user's "Stop At" is not range-checked here: the
   settings keep it within ui.md's 50 to 110 °C. Naming the busiest programs needs a reading of
   `/proc` that `machine` does not have; the warning gives the share alone, an accepted gap of
-  `1.0.0` ([roadmap](internal/roadmap.md#after-100)).
+  `1.0.0` ([roadmap][roadmap-after-100]).
 
 ### The cooling result
 
@@ -702,7 +702,7 @@ which every channel it follows is steady. Each curve flattened where its two win
 window before it became steady: that is when the test "settled after", named with the channel that
 became steady last, the slowest. The supervisor then sends `Settled` (a journal line) and ends the
 test as scheduled. When the maximum time comes first the test ends there, passes when it found no
-errors, and did not settle (rule 23 of [ui.md](internal/ui.md)). Nothing settles within the first
+errors, and did not settle (rule 23 of [ui.md][ui]). Nothing settles within the first
 two windows, ten minutes.
 
 **The limit.** `classify` reads the series of the package temperature and the mean clock of the CPUs
@@ -715,7 +715,7 @@ sustained clock is at least the clock share of the mean highest clock (`cpuinfo_
 highest mean clock seen when that is higher, since `acpi-cpufreq` reports the base clock): clock.
 Anything else holds the clock below its highest at a temperature below the limit: power. Measured
 power takes no part: most machines have no power sensor without root ([spike
-3](internal/research/spikes/05-cpu-heat.md), finding 6). `Analysis` follows the events of a run and
+3][spike-5], finding 6). `Analysis` follows the events of a run and
 gives the result of a Cooling test that ended as scheduled, settled or at its maximum; a run stopped
 or aborted has none (ui.md, "Cooling result card"). `session::LastStepCooling` feeds it the events
 of a run's last step when that step is a Cooling test that can run here (the generation of the last
@@ -731,7 +731,7 @@ test on its own; the harness prints it, and the window shows it on its card.
 | Spread | 1 °C | the 5950X's 90th percentile is within 0.4 °C of its median, though it dips to 86 °C when Mlucas changes its length |
 | Margin | 5 °C | not measured: no recorded machine came within 20 °C of a reported limit |
 
-The recordings of [spike 3](internal/research/spikes/05-cpu-heat.md)
+The recordings of [spike 3][spike-5]
 (`engine/tests/testdata/series`) are classified as the spike found them: the desktop limited by
 temperature, inferred, the laptops by power, the two servers by clock. Full-length Cooling
 recordings taken with the harness (`engine/tests/testdata/cooling`) settle where the curves read:
@@ -999,7 +999,7 @@ builds it off its main thread and moves it to the thread that runs the session.
 
 ## The memory worker
 
-`cautes-ramtest` grows out of the prototype of [spike 2](internal/research/spikes/04-ram-engine.md):
+`cautes-ramtest` grows out of the prototype of [spike 2][spike-4]:
 one anonymous mapping, eight pattern tests in short rounds.
 
 - **Size**: by default `MemAvailable` less a reserve of a tenth of `MemTotal`, at least the
@@ -1007,7 +1007,7 @@ one anonymous mapping, eight pattern tests in short rounds.
   1 GiB); below, the floor shrinks with the memory. An explicit size is accepted up to
   `MemAvailable` less the headroom, and refused above it with status 2; the worker keeps the
   headroom in every case. **Threads**: one per core by default, as the spike concluded; the
-  prototype's cap at 16 is dropped ([ui.md](internal/ui.md#tests-and-sequences)).
+  prototype's cap at 16 is dropped ([ui.md][ui-tests-and-sequences]).
 - A separate process, so that it is what the kernel kills first when memory runs out
   (`oom_score_adj` at its highest), and so that the application can kill it.
 - It takes its memory in steps and lets memory pressure pace the filling; then it samples swap and
@@ -1274,7 +1274,7 @@ on the Test page, and `win.stop-test`, enabled while the run is preparing or run
 Again" starts the request's test or sequence again through the warnings; a sequence of the user's
 is rebuilt from the request's steps, its repeats folded back.
 
-The complete specification of every view is [internal/ui.md](internal/ui.md).
+The complete specification of every view is [internal/ui.md][ui].
 
 ## Persistence
 
@@ -1950,7 +1950,7 @@ included.
 - `replay <directory>` loads a record and prints its status, the verdict of `result.json` and the
   verdict its journal replays to, with the steps and the counts.
 - `trial --build <b> --cpu <n> --fft <K> --dwell <s>` runs what one trial of the fault-injection
-  campaign of [spike 5](internal/research/spikes/07-engine-modules.md#validation-by-fault-injection)
+  campaign of [spike 5][spike-7-validation-by-fault-injection]
   ran, one Mlucas on one CPU at one length for the dwell (`engine::trial`), through the real
   supervisor, driver and watchdog, with no rotation (the slice is twice the dwell) and no restart
   after a failure (the run stops at its first error). It holds the machine's active-run lock
@@ -2330,3 +2330,17 @@ Left open on purpose, each settled by the first task that needs it:
   host and the background right, the tray is the published model and the notifications the
   recording. States 16 and 17 close the window themselves once their run stands at its moment, so
   "Cautes Keeps Testing" offers "Stop Test" as ui.md shows it.
+
+[gx52-reference]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/02-gx52-reference.md
+[research]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/README.md
+[prototype]: https://github.com/leinardi/cautes/tree/main/art/prototype
+[spike-7]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/07-engine-modules.md
+[ui-setup-page-of-a-test]: https://github.com/leinardi/cautes/blob/main/docs/internal/ui.md#setup-page-of-a-test
+[spike-5]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/05-cpu-heat.md
+[spike-1]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/01-cpu-engines-baseline.md
+[spike-7-the-loop]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/07-engine-modules.md#the-loop
+[spike-4]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/04-ram-engine.md
+[roadmap-after-100]: https://github.com/leinardi/cautes/blob/main/docs/internal/roadmap.md#after-100
+[ui]: https://github.com/leinardi/cautes/blob/main/docs/internal/ui.md
+[ui-tests-and-sequences]: https://github.com/leinardi/cautes/blob/main/docs/internal/ui.md#tests-and-sequences
+[spike-7-validation-by-fault-injection]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/07-engine-modules.md#validation-by-fault-injection

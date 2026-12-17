@@ -51,7 +51,7 @@ assignees: []
 
 ### Support report
 
-<!-- Attach a support report: in Cautes, open the main menu and choose "Save a Support Report…"
+<!-- Attach a support report: in Cautes, open the main menu and choose "Save Support Report…"
      (About › Troubleshooting shows its summary), or run
      flatpak run com.leinardi.Cautes report
      which saves it in ~/.var/app/com.leinardi.Cautes/data and prints its path. It holds no

@@ -53,6 +53,7 @@ enum Allowed {
 const ALLOWED: &[Allowed] = &[
     Allowed::Section("AGENTS.md", "## What this is"),
     Allowed::Section("docs/architecture.md", "## Names"),
+    Allowed::Section("docs/getting-started.md", "## Coming from GST"),
     Allowed::Section("docs/internal/release.md", "## The submission of 1.0.0"),
     Allowed::Section("docs/internal/roadmap.md", "## M8: `1.0.0`"),
     Allowed::Section("RELEASING.md", "## `1.0.0`, the first release (once)"),
