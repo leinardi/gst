@@ -38,8 +38,9 @@ A release is higher than every earlier one: the `vX.Y.Z` tags, the legacy tags `
 without `v`, and never below `0.7.7`, the last release of the Python application, even without
 its tags. `scripts/release-policy.sh` checks the version asked for before anything is resolved.
 Until a `vX.Y.Z` tag of 1.0.0 or higher exists, the version is given explicitly and is a `0.99.x`
-development build or `1.0.0` itself: on a `0.x` history svu would turn a `feat` into `0.100.0`
-and a breaking change into `1.0.0`. From the first `v1.0.0` on, an omitted version is derived by
+development build or a `1.0.x`: `1.0.0` itself, or the patch that replaces a `1.0.0` whose
+publication failed before its tag. On a `0.x` history svu would turn a `feat` into `0.100.0` and
+a breaking change into `1.0.0`. From the first `v1.0.0` on, an omitted version is derived by
 svu from the Conventional Commits since the last tag.
 
 ## Release notes

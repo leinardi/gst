@@ -21,7 +21,8 @@
 # while no `vX.Y.Z` tag is 1.0.0 or higher:
 #
 #   - an empty input fails ("give the version explicitly before 1.0.0");
-#   - an explicit version must be a 0.99.x development build, or 1.0.0 itself.
+#   - an explicit version must be a 0.99.x development build, or a 1.0.x: 1.0.0 itself, or the
+#     patch that replaces a 1.0.0 whose publication failed before its tag.
 #
 # From the first `v1.0.0` (or higher) tag on, an empty input is allowed (svu derives the version)
 # and an explicit one is left to the resolver, which requires it higher than every release.
@@ -56,7 +57,7 @@ fi
 if [[ -z "${INPUT}" ]]; then
 	die "give the version explicitly before 1.0.0: svu would turn a feat into 0.100.0 and a breaking change into 1.0.0"
 fi
-if [[ ! "${VERSION}" =~ ^0\.99\.(0|[1-9][0-9]*)$ && "${VERSION}" != 1.0.0 ]]; then
-	die "before 1.0.0 a release is a 0.99.x development build or 1.0.0 itself (got ${VERSION})"
+if [[ ! "${VERSION}" =~ ^(0\.99|1\.0)\.(0|[1-9][0-9]*)$ ]]; then
+	die "before 1.0.0 a release is a 0.99.x development build or a 1.0.x (got ${VERSION})"
 fi
 echo "release-policy: ${VERSION} is allowed before 1.0.0"

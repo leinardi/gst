@@ -15,7 +15,7 @@
 
 //! Drives scripts/release-policy.sh, the Release workflow's first job, on scratch repositories:
 //! before a `v1.0.0` tag an omitted version is refused whatever the commits since the last tag
-//! would make svu derive, and an explicit one must be `0.99.x` or `1.0.0`; from `v1.0.0` on an
+//! would make svu derive, and an explicit one must be `0.99.x` or `1.0.x`; from `v1.0.0` on an
 //! omitted version is allowed. Every refusal has an accepted case next to it.
 
 use meta::scratch::Scratch;
@@ -55,7 +55,7 @@ fn check(scratch: &Scratch, case: &str, version: Option<&str>, want: Result<(), 
 }
 
 const EXPLICIT: &str = "give the version explicitly before 1.0.0";
-const NOT_DEVELOPMENT: &str = "a 0.99.x development build or 1.0.0 itself";
+const NOT_DEVELOPMENT: &str = "a 0.99.x development build or a 1.0.x";
 
 #[test]
 fn before_one_zero_the_version_is_explicit() {
@@ -71,7 +71,9 @@ fn before_one_zero_the_version_is_explicit() {
         Err(EXPLICIT),
     );
 
-    for version in ["0.99.1", "v0.99.1", "0.99.10", "1.0.0", "v1.0.0"] {
+    for version in [
+        "0.99.1", "v0.99.1", "0.99.10", "1.0.0", "v1.0.0", "1.0.1", "v1.0.12",
+    ] {
         check(&scratch, version, Some(version), Ok(()));
     }
     for version in [
