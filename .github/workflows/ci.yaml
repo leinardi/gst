@@ -231,9 +231,11 @@ jobs:
 
   # The checks that need the GNOME SDK, run in it directly: the runner's GTK is older than the
   # runtime, and the image ships the SDK but not the Rust extension, the one thing installed here.
-  # Each command is the one of a hook pre-commit-all skips (cargo-clippy, blueprint-format,
-  # meson-format), plus the rustdoc gate of make verify; the tests of cautes, engine, machine and
-  # ramtest run in the flatpak job's meson test. First, the extension's Rust must still be the
+  # Each command is the one of a hook pre-commit-all skips (cargo-clippy, cargo-test for cautes,
+  # engine, machine and ramtest, blueprint-format, meson-format), plus the rustdoc gate of make
+  # verify. The tests run here rather than in the flatpak job's meson test, which the Devel
+  # manifest turns off (cargo_tests): this job's target directory is cached, a Flatpak build's is
+  # not reused once the source changes. GSETTINGS_BACKEND=memory as in src/meson.build's cargo-test. First, the extension's Rust must still be the
   # release of rust-toolchain.toml: Flathub moves the extension to new Rust releases within its
   # branch, and the Flatpak builds and these checks would then drift from the hooks unnoticed
   # (meta/tests/toolchain.rs requires the check). Cargo's target directory and home are in the
@@ -258,14 +260,18 @@ jobs:
           flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
           flatpak install --noninteractive flathub org.freedesktop.Sdk.Extension.rust-stable//26.08
 
+      # An exact hit is never saved again, so the prefix changed when the job started running the
+      # tests: a cache saved before holds no test-profile build and would be restored as it is until
+      # Cargo.lock changed.
       - name: Cache the Rust build
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             target
             .cargo-home
-          key: sdk-checks|${{ runner.arch }}|${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
+          key: sdk-checks-tests|${{ runner.arch }}|${{ hashFiles('Cargo.lock', 'rust-toolchain.toml') }}
           restore-keys: |
+            sdk-checks-tests|${{ runner.arch }}|
             sdk-checks|${{ runner.arch }}|
 
       - name: Run the SDK checks
@@ -287,6 +293,7 @@ jobs:
             exit 1
           fi
           cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+          GSETTINGS_BACKEND=memory cargo test --locked -p cautes -p engine -p machine -p ramtest
           make rust-doc
           blueprint-compiler format data
           meson format --check-diff meson.options $(find . -name meson.build -not -path './_*' -not -path './.*' -not -path './target/*')

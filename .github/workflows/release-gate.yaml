@@ -97,18 +97,20 @@ jobs:
       # Flathub runs the tests of the app module; the stable manifest leaves them off for a plain
       # local build, so the gate builds a copy that turns them on, with the engine self-test, which
       # meson registers only with engine_selftest, strict as in the Devel manifest: an engine that
-      # cannot run fails it rather than skipping. The first modules are file names (strings), so
+      # cannot run fails it rather than skipping. cargo_tests is off, as in the Devel manifest: CI has run
+      # cargo test on the commit gated, and its release-profile build would be most of the gate's time. The first modules are file names (strings), so
       # only the object entries are matched by name.
       - name: Write the gate manifest
         run: |
           set -euo pipefail
           jq '.modules |= map(if type == "object" and .name == "cautes"
-                then . + {"run-tests": true, "config-opts": ((."config-opts" // []) + ["-Dengine_selftest=true"])}
+                then . + {"run-tests": true, "config-opts": ((."config-opts" // []) + ["-Dengine_selftest=true", "-Dcargo_tests=false"])}
                 else . end)
               | ."build-options"."test-args" = ((."build-options"."test-args" // []) + ["--env=CAUTES_ENGINE_SELFTEST_STRICT=1"])' \
             build-aux/com.leinardi.Cautes.json >build-aux/com.leinardi.Cautes.gate.json
           jq -e '([.modules[] | select(type == "object" and .name == "cautes" and ."run-tests" == true
-                    and (."config-opts" | index("-Dengine_selftest=true")))] | length == 1)
+                    and (."config-opts" | index("-Dengine_selftest=true"))
+                    and (."config-opts" | index("-Dcargo_tests=false")))] | length == 1)
                  and (."build-options"."test-args" | index("--env=CAUTES_ENGINE_SELFTEST_STRICT=1"))' \
             build-aux/com.leinardi.Cautes.gate.json >/dev/null
 
@@ -131,7 +133,7 @@ jobs:
 
       # meson test passing is not enough: without engine_selftest it would pass with no self-test
       # at all. Its log must hold exactly one cautes:engine-selftest (meson names a test by its
-      # project), passed.
+      # project), passed, and no cautes:cargo-test, which cargo_tests=false leaves out.
       - name: Check that the engine self-test ran and passed
         run: |
           set -euo pipefail
@@ -140,9 +142,10 @@ jobs:
             printf 'Expected one meson test log of the cautes module, found %d: %s\n' "${#logs[@]}" "${logs[*]:-none}" >&2
             exit 1
           fi
-          jq -s -e '[.[] | select(.name == "cautes:engine-selftest")] | length == 1 and .[0].result == "OK"' \
+          jq -s -e '([.[] | select(.name == "cautes:engine-selftest")] | length == 1 and .[0].result == "OK")
+                    and ([.[] | select(.name == "cautes:cargo-test")] | length == 0)' \
             "${logs[0]}" >/dev/null || {
-            echo "The engine self-test did not run, or did not pass:" >&2
+            echo "The engine self-test did not run or did not pass, or cargo-test ran:" >&2
             jq -s -c '.[] | {name, result}' "${logs[0]}" >&2
             exit 1
           }
