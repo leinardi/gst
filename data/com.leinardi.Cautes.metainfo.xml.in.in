@@ -94,7 +94,7 @@
        (scripts/release-bump.sh); the 0.7.x and older entries are the legacy Python application's
        history. -->
   <releases>
-    <release version="1.0.0" date="2026-12-17">
+    <release version="1.0.1" date="2026-12-17">
       <description translate="no">
         <ul>
           <li>GST is renamed Cautes and rewritten in Rust with GTK 4 and libadwaita</li>
