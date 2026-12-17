@@ -44,6 +44,14 @@ static HTML_TAG: LazyLock<Regex> = LazyLock::new(|| regex(r"<[^>]+>"));
 static EDGE_UNDERLINE: LazyLock<Regex> =
     LazyLock::new(|| regex(r"(^|[^\p{L}\p{N}])_+|_+([^\p{L}\p{N}]|$)"));
 static URI_SCHEME: LazyLock<Regex> = LazyLock::new(|| regex(r"^[a-zA-Z][a-zA-Z0-9+.-]*:"));
+/// The absolute URLs of this repository's trunk, which the published pages use where a relative
+/// link would leave the site (into `docs/internal/`, the screenshots). They are checked against the
+/// tree as links from its root.
+const TRUNK_URLS: [&str; 3] = [
+    "https://github.com/leinardi/cautes/blob/main/",
+    "https://github.com/leinardi/cautes/tree/main/",
+    "https://raw.githubusercontent.com/leinardi/cautes/main/",
+];
 /// The characters a GitHub heading slug keeps, besides the space it turns into a hyphen: letters,
 /// marks, numbers, connector punctuation and hyphens.
 static SLUG_KEPT: LazyLock<Regex> = LazyLock::new(|| regex(r"^[\p{L}\p{M}\p{N}\p{Pc}\-]$"));
@@ -188,7 +196,7 @@ impl Checker {
     }
 
     /// Checks every relative link in the Markdown file at `relative`, a slash-separated path
-    /// relative to the root. Paths are resolved logically, against the file's own directory, and
+    /// relative to the root, and every absolute link into the trunk of this repository. Paths are resolved logically, against the file's own directory, and
     /// then followed through any symlink on disk.
     ///
     /// # Errors
@@ -212,11 +220,16 @@ impl Checker {
     }
 
     fn check_target(&mut self, relative: &str, target: &str) -> Option<String> {
-        if URI_SCHEME.is_match(target) || target.starts_with("//") {
+        let trunk = TRUNK_URLS
+            .iter()
+            .find_map(|prefix| target.strip_prefix(prefix))
+            .map(|path| format!("/{path}"));
+        let local = trunk.as_deref().unwrap_or(target);
+        if URI_SCHEME.is_match(local) || local.starts_with("//") {
             return None;
         }
 
-        let (file, fragment) = target.split_once('#').unwrap_or((target, ""));
+        let (file, fragment) = local.split_once('#').unwrap_or((local, ""));
         let mut resolved = relative.to_owned();
         if !file.is_empty() {
             resolved = match file.strip_prefix('/') {
