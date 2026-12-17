@@ -204,7 +204,7 @@ fn check_expectations(name: &str, snapshot: &Value) {
         .join(format!("{name}.json"));
     let expectations: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
     let items = expectations["items"].as_array().unwrap();
-    assert!(!items.is_empty());
+    assert_ne!(items.as_slice(), [] as [Value; 0]);
     let mut failures = Vec::new();
     for item in items {
         let label = item["item"].as_str().unwrap();

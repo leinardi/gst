@@ -325,7 +325,7 @@ mod tests {
         let host = snapshot(2, &value(1), "7.0");
         let comparison = triple(&host, &snapshot(2, &missing("no_value_now"), "7.0"), &host);
         assert_eq!(comparison.outcome, Outcome::Suspect, "{comparison:?}");
-        assert!(comparison.differences.is_empty());
+        assert_eq!(comparison.differences, [] as [crate::compare::Mismatch; 0]);
         assert!(comparison.suspects.iter().any(|mismatch| {
             mismatch.field == "/clocks/cpus/no_value/reason"
                 && mismatch.sandbox.as_deref() == Some("\"no_value_now\"")
@@ -341,7 +341,7 @@ mod tests {
             &snapshot(2, &missing("no_value_now"), "7.0"),
         );
         assert_eq!(comparison.outcome, Outcome::StateChange, "{comparison:?}");
-        assert!(comparison.suspects.is_empty());
+        assert_eq!(comparison.suspects, [] as [crate::compare::Mismatch; 0]);
     }
 
     #[test]
@@ -413,10 +413,16 @@ mod tests {
             missing("no_value_now");
         let other = triple(&host, &elsewhere, &host);
         let equal = triple(&host, &host, &host);
-        assert!(recurring(&[suspect.clone(), equal.clone()]).is_empty());
-        assert!(recurring(&[suspect.clone(), other]).is_empty());
+        assert_eq!(
+            recurring(&[suspect.clone(), equal.clone()]),
+            [] as [crate::compare::Mismatch; 0]
+        );
+        assert_eq!(
+            recurring(&[suspect.clone(), other]),
+            [] as [crate::compare::Mismatch; 0]
+        );
         let recurring = recurring(&[suspect.clone(), equal, suspect]);
-        assert!(!recurring.is_empty());
+        assert_ne!(recurring, [] as [crate::compare::Mismatch; 0]);
         assert!(
             recurring
                 .iter()

@@ -763,7 +763,7 @@ fn the_rows_follow_the_documented_examples() {
 fn the_structure_shows_the_ranks_and_no_state() {
     let view = view_of(Machine::Desktop);
     assert!(view.structure.switch.is_none());
-    assert!(view.structure.legend.is_empty());
+    assert_eq!(view.structure.legend, [] as [engine::state::CpuState; 0]);
     assert!(
         view.structure
             .cells

@@ -91,11 +91,6 @@ impl Lifecycle {
     }
 }
 
-// The derive of glib::Properties names its generated values with one letter.
-#[expect(
-    clippy::min_ident_chars,
-    reason = "glib::Properties generates single-letter bindings that no attribute here can rename"
-)]
 mod imp {
     use std::{
         cell::{Cell, OnceCell, RefCell},
@@ -349,8 +344,7 @@ impl StressRun {
         let efficiency = outline
             .map
             .as_deref()
-            .map(MapFrame::efficiency)
-            .unwrap_or_default();
+            .map_or_else(Default::default, MapFrame::efficiency);
         let sensors = outline.sensors.clone();
         imp.outline.replace(outline);
         imp.titles.replace(

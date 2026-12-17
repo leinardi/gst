@@ -523,17 +523,13 @@ impl Application {
         let path = self.paths().sensors.clone();
         // The demo's machines start with their default pins, read from their recordings; a real
         // machine starts with none.
-        let recordings: Vec<(Machine, std::path::PathBuf)> = self
-            .imp()
-            .demo
-            .get()
-            .map(|demo| {
+        let recordings: Vec<(Machine, std::path::PathBuf)> =
+            self.imp().demo.get().map_or_else(Default::default, |demo| {
                 Machine::ALL
                     .into_iter()
                     .map(|machine| (machine, demo.session.recording(machine)))
                     .collect()
-            })
-            .unwrap_or_default();
+            });
         glib::spawn_future_local(clone!(
             #[weak(rename_to = app)]
             self,

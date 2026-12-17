@@ -1382,7 +1382,7 @@ fn a_record_whose_machine_does_not_read_back_shows_its_parameters() {
     let sections = page.sections.expect("its sections");
     assert_eq!(sections.parameters.len(), 3);
     assert_eq!(sections.parameters[0].0, "All Cores");
-    assert!(sections.hardware.is_empty());
+    assert_eq!(sections.hardware, [] as [(String, String); 0]);
     assert_eq!(sections.statistics, None);
 }
 

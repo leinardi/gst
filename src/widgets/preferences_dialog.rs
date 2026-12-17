@@ -209,8 +209,7 @@ impl PreferencesDialog {
 
     fn unit(&self) -> TemperatureUnit {
         self.settings()
-            .map(settings::temperature_unit)
-            .unwrap_or_default()
+            .map_or_else(Default::default, settings::temperature_unit)
     }
 
     /// Writes each row's key when the user changes it.
@@ -504,8 +503,7 @@ impl PreferencesDialog {
         self.imp()
             .close_during_test
             .subtitle()
-            .map(String::from)
-            .unwrap_or_default()
+            .map_or_else(Default::default, String::from)
     }
 
     /// The subtitle of "Closing the Window During a Test", from the desktop (ui.md 4174 to 4178).

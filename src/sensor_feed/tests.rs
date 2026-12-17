@@ -156,7 +156,7 @@ fn each_pair_keeps_its_own_values_and_the_physical_sensors_run_on() {
     // Pair B: 9 A × 12 V. A 12 V input's maximum never shows under pair A, nor A's under B.
     feed.set_pair(Some(&pair("in1")));
     assert_eq!(feed.summary(&derived), None);
-    assert!(feed.series(&derived).is_empty());
+    assert_eq!(feed.series(&derived), [] as [std::option::Option<i64>; 0]);
     push(&mut feed);
     assert_eq!(feed.series(&derived), [Some(108_000_000)]);
     assert_eq!(
@@ -169,7 +169,7 @@ fn each_pair_keeps_its_own_values_and_the_physical_sensors_run_on() {
     assert_eq!(feed.current(&derived), None);
     push(&mut feed);
     feed.set_pair(Some(&pair("in0")));
-    assert!(feed.series(&derived).is_empty());
+    assert_eq!(feed.series(&derived), [] as [std::option::Option<i64>; 0]);
     push(&mut feed);
     assert_eq!(feed.series(&derived), [Some(10_800_000)]);
     // The physical sensors saw every sample.

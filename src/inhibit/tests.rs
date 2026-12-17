@@ -236,7 +236,7 @@ impl FakeLogin {
     ) -> fdo::Result<zvariant::OwnedFd> {
         assert_eq!((what.as_str(), mode.as_str()), ("sleep:idle", "block"));
         assert_eq!(who, "Cautes");
-        assert!(!why.is_empty());
+        assert_ne!(why, "");
         let gate = self.0.lock().expect("the state").gate.clone();
         if let Some(gate) = gate {
             gate.recv().await.ok();
@@ -253,7 +253,7 @@ struct FakeScreenSaver(HostShared);
 impl FakeScreenSaver {
     async fn inhibit(&self, application: String, reason: String) -> u32 {
         assert_eq!(application, "Cautes");
-        assert!(!reason.is_empty());
+        assert_ne!(reason, "");
         let gate = self.0.lock().expect("the state").gate.clone();
         if let Some(gate) = gate {
             gate.recv().await.ok();

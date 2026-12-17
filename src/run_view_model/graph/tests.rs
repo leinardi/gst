@@ -74,7 +74,10 @@ fn the_reduction_keeps_every_extreme() {
             .iter()
             .all(Option::is_none)
     );
-    assert!(reduce(&Series::default(), secs(0), secs(10), 0).is_empty());
+    assert_eq!(
+        reduce(&Series::default(), secs(0), secs(10), 0),
+        [] as [std::option::Option<(i64, i64)>; 0]
+    );
 }
 
 #[test]

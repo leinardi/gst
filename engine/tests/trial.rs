@@ -169,7 +169,10 @@ fn the_four_scripts_give_the_four_outcomes_with_their_own_evidence() {
     // A signal nobody asked for.
     let crash = trial("crash");
     assert_eq!(crash.outcome, Outcome::Crash);
-    assert!(requests(&crash).is_empty());
+    assert_eq!(
+        requests(&crash),
+        [] as [engine::supervisor::evidence::Request; 0]
+    );
     assert_eq!(
         termination(&crash),
         Some(Termination::Signalled {

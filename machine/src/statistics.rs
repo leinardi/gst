@@ -127,7 +127,7 @@ impl Statistics {
     }
 
     /// The last samples, oldest first.
-    #[must_use]
+    #[must_use = "the iterator borrows the samples and reads nothing until it is consumed"]
     pub fn samples(&self) -> impl ExactSizeIterator<Item = &Sample> {
         self.ring.iter()
     }

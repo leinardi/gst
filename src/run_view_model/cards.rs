@@ -764,8 +764,7 @@ pub(crate) fn memory_card(frame: &CardsFrame, input: &CardsInput<'_>) -> Option<
             crate::words::format::size(size),
             frame
                 .free_bytes
-                .map(words::free_when_started)
-                .unwrap_or_default(),
+                .map_or_else(Default::default, words::free_when_started),
         ),
         None => Part::placeholder(label(MemoryValue::UnderTest), missing(), String::new()),
     };
@@ -841,9 +840,7 @@ fn pattern_part(
         (Some(test), Some(position)) => Part::value(
             label,
             words::pattern_test(position + 1, patterns.len(), test),
-            round
-                .map(|round| words::round(round + 1, rounds))
-                .unwrap_or_default(),
+            round.map_or_else(Default::default, |round| words::round(round + 1, rounds)),
         ),
         (None, _) | (Some(_), None) => Part::placeholder(label, missing.to_owned(), String::new()),
     }

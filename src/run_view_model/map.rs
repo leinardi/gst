@@ -69,12 +69,10 @@ impl MapFrame {
             layout: cpu_map::Layout::new(snapshot),
             core_temperatures: core_temperatures(&snapshot.sensors),
             has_clock,
-            efficiency: snapshot
-                .topology
-                .kinds
-                .value()
-                .map(machine::topology::CoreKinds::efficiency_cpus)
-                .unwrap_or_default(),
+            efficiency: snapshot.topology.kinds.value().map_or_else(
+                Default::default,
+                machine::topology::CoreKinds::efficiency_cpus,
+            ),
         }
     }
 
@@ -353,8 +351,7 @@ fn core_views(
 ) -> BTreeMap<CoreRef, CoreView> {
     let marks = input
         .ranks
-        .map(|ranks| layout.rank_marks(ranks))
-        .unwrap_or_default();
+        .map_or_else(Default::default, |ranks| layout.rank_marks(ranks));
     let pauses = input.state.pauses();
     layout
         .cores()

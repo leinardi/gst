@@ -481,7 +481,7 @@ fn result(
         steps_ran: outcome.steps_ran,
         steps_skipped: outcome.steps_skipped,
         steps,
-        counts: file.map(|file| file.counts).unwrap_or_default(),
+        counts: file.map_or_else(Default::default, |file| file.counts),
         dropped: file.and_then(|file| file.dropped),
         cooling: file.and_then(|file| file.cooling.as_ref()).map(|cooling| {
             let (settled_after_ms, settled_sensor, not_settled_within_ms) = match &cooling.settle {
@@ -624,17 +624,16 @@ pub(crate) fn extract(
         Some(record::Origin::BuiltIn(built_in)) => Title::BuiltIn(built_in),
         Some(record::Origin::Sequence) | None => Title::Placeholder(placeholders.next()),
     };
-    let definition: Vec<TestExtract> = info
-        .definition
-        .as_ref()
-        .map(|definition| {
-            definition
-                .tests
-                .iter()
-                .map(|test| TestExtract::of(test, remap))
-                .collect()
-        })
-        .unwrap_or_default();
+    let definition: Vec<TestExtract> =
+        info.definition
+            .as_ref()
+            .map_or_else(Default::default, |definition| {
+                definition
+                    .tests
+                    .iter()
+                    .map(|test| TestExtract::of(test, remap))
+                    .collect()
+            });
     let safety = SafetyExtract {
         limit: info.safety.limit,
         stop_on_battery: info.safety.stop_on_battery,

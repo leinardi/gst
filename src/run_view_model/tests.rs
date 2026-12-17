@@ -265,7 +265,10 @@ fn a_sequence_names_its_step_and_shows_the_strip() {
 #[test]
 fn a_run_of_one_step_has_no_strip() {
     let running = state(&[Kind::AllCores], &[event(1, secs(0), EventKind::Started)]);
-    assert!(step_pills(&running, &outline(&[("All Cores", Some(secs(60)))])).is_empty());
+    assert_eq!(
+        step_pills(&running, &outline(&[("All Cores", Some(secs(60)))])),
+        [] as [crate::run_view_model::StepPill; 0]
+    );
 }
 
 const GIB: u64 = 1 << 30;

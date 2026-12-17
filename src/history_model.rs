@@ -125,8 +125,7 @@ fn caption(entry: &Entry) -> String {
     info.definition
         .as_ref()
         .and_then(|definition| definition.tests.first())
-        .map(|test| sequences::step_summary(test, None))
-        .unwrap_or_default()
+        .map_or_else(Default::default, |test| sequences::step_summary(test, None))
 }
 
 /// The caption above the table.

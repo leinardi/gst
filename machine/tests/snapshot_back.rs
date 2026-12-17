@@ -62,7 +62,7 @@ fn a_private_value_comes_back_absent() {
         assert_eq!(module.serial.expose(), &None);
     }
     for image in back.memory.images.value().unwrap() {
-        assert!(image.bytes.expose().is_empty());
+        assert_eq!(image.bytes.expose().as_slice(), [] as [u8; 0]);
     }
 }
 

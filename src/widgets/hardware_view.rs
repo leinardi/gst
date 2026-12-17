@@ -452,8 +452,7 @@ impl HardwareView {
             .imp()
             .settings
             .get()
-            .map(settings::temperature_unit)
-            .unwrap_or_default();
+            .map_or_else(Default::default, settings::temperature_unit);
         let gathered = conditions.gathered();
         let feed = conditions.sensor_feed();
         let feed = feed.lock().unwrap_or_else(PoisonError::into_inner);

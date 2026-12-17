@@ -402,7 +402,10 @@ fn a_writer_stalled_past_the_save_bound_holds_off_deletion_until_its_late_result
 fn a_writer_held_up_before_its_first_write_holds_off_deletion_until_its_last_line() {
     let runs = tempfile::tempdir().must();
     let (directory, writer, gate) = stalled(runs.path(), Held::Start);
-    assert!(fs::read(directory.join(record::JOURNAL)).must().is_empty());
+    assert_eq!(
+        fs::read(directory.join(record::JOURNAL)).must(),
+        [] as [u8; 0]
+    );
     let error = record::delete(runs.path(), &name(&directory)).unwrap_err();
     assert!(matches!(error, DeleteError::Writing), "{error:?}");
     open(&gate);
@@ -560,7 +563,10 @@ fn retain_keeps_the_newest_finished_run_of_a_kind_while_a_newer_one_is_live() {
         assert!(kept.is_dir(), "{}", kept.display());
     }
     assert!(old_live.directory().is_dir(), "a live run is never deleted");
-    assert!(record::retain(runs.path(), Keep::Forever, now).is_empty());
+    assert_eq!(
+        record::retain(runs.path(), Keep::Forever, now),
+        [] as [String; 0]
+    );
     drop(old_live);
 }
 
@@ -899,7 +905,10 @@ fn retain_protects_a_record_whose_writer_holds_its_lease_and_does_not_count_it_a
     let older = ended(runs.path(), &info("All Cores", None, 500));
     // Newer, of the same key, its live lock released and its writer still holding the lease.
     let (stalled, writer, gate) = stalled(runs.path(), Held::Result);
-    assert!(record::retain(runs.path(), Keep::Month, now).is_empty());
+    assert_eq!(
+        record::retain(runs.path(), Keep::Month, now),
+        [] as [String; 0]
+    );
     assert!(older.is_dir(), "the newest settled run of its key");
     assert!(
         stalled.is_dir(),

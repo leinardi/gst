@@ -375,17 +375,19 @@ fn kinds_of_cores(map: &MapFrame) -> String {
 
 /// A row "Clock range, {kind}" per kind of core, or one "Clock range" that says why there is none.
 fn clock_ranges(input: &Input<'_>) -> Vec<Row> {
-    let clocks: BTreeMap<u32, (u64, u64)> = input
-        .snapshot
-        .clocks
-        .cpus
-        .value()
-        .map(|cpus| {
-            cpus.iter()
-                .filter_map(|cpu| Some((cpu.id, (*cpu.min_khz.value()?, *cpu.max_khz.value()?))))
-                .collect()
-        })
-        .unwrap_or_default();
+    let clocks: BTreeMap<u32, (u64, u64)> =
+        input
+            .snapshot
+            .clocks
+            .cpus
+            .value()
+            .map_or_else(Default::default, |cpus| {
+                cpus.iter()
+                    .filter_map(|cpu| {
+                        Some((cpu.id, (*cpu.min_khz.value()?, *cpu.max_khz.value()?)))
+                    })
+                    .collect()
+            });
     let range = |kind: Option<CoreKind>| {
         let ranges: Vec<(u64, u64)> = input
             .map
@@ -508,8 +510,7 @@ fn structure(input: &Input<'_>) -> MapView {
     let ranks = core_ranks(&input.snapshot.topology).filter(|ranks| !ranks.is_empty());
     let marks = ranks
         .as_ref()
-        .map(|ranks| layout.rank_marks(ranks))
-        .unwrap_or_default();
+        .map_or_else(Default::default, |ranks| layout.rank_marks(ranks));
     let cells = layout
         .cells()
         .map(|(core, cell)| {
@@ -566,9 +567,7 @@ fn structure(input: &Input<'_>) -> MapView {
 /// The group "Instruction Sets".
 fn instruction_sets(snapshot: &Snapshot, cpu: Option<&X86Cpu>) -> InstructionSets {
     let has = |flag: &str| cpu.is_some_and(|cpu| cpu.flags.contains(flag));
-    let flags = cpu
-        .map(|cpu| cpu.flags_in_order.clone())
-        .unwrap_or_default();
+    let flags = cpu.map_or_else(Default::default, |cpu| cpu.flags_in_order.clone());
     InstructionSets {
         sets: SETS
             .iter()
@@ -701,8 +700,7 @@ fn module_type(module: &Module) -> String {
 fn module_size(module: &Module) -> String {
     module
         .size_bytes
-        .map(words::module_size)
-        .unwrap_or_default()
+        .map_or_else(Default::default, words::module_size)
 }
 
 /// The form factor: "SO-DIMM" for the firmware's "SODIMM", "RDIMM" for a registered DIMM.
@@ -1128,22 +1126,23 @@ fn machine(input: &Input<'_>) -> Vec<Row> {
         .system
         .graphics
         .value()
-        .map(|cards| cards.iter().filter_map(graphics_card).collect())
-        .unwrap_or_default();
+        .map_or_else(Default::default, |cards| {
+            cards.iter().filter_map(graphics_card).collect()
+        });
     if !graphics.is_empty() {
         rows.push(Row::new(Label::Graphics, Value::of(graphics.join(", "))));
     }
-    let drives: Vec<String> = snapshot
-        .system
-        .drives
-        .value()
-        .map(|drives| {
-            drives
-                .iter()
-                .filter_map(|drive| drive.model.value().cloned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let drives: Vec<String> =
+        snapshot
+            .system
+            .drives
+            .value()
+            .map_or_else(Default::default, |drives| {
+                drives
+                    .iter()
+                    .filter_map(|drive| drive.model.value().cloned())
+                    .collect()
+            });
     if !drives.is_empty() {
         rows.push(Row::new(Label::Drives, Value::of(drives.join(", "))));
     }

@@ -210,12 +210,12 @@ impl ResultFrame {
             })
             .collect();
         Self {
-            sensors: snapshot.map(sensors).unwrap_or_default(),
+            sensors: snapshot.map_or_else(Default::default, sensors),
             steps,
             stop_at_first: info.first_error == FirstError::Stop,
-            hardware: snapshot
-                .map(|snapshot| hardware(snapshot, packages, &versions))
-                .unwrap_or_default(),
+            hardware: snapshot.map_or_else(Default::default, |snapshot| {
+                hardware(snapshot, packages, &versions)
+            }),
             packages,
             stop: info.safety.limit,
             shared_steps,
@@ -470,8 +470,7 @@ fn shared_machine(
     let value = |index: usize| {
         hardware
             .get(index)
-            .map(|(_, value)| value.clone())
-            .unwrap_or_default()
+            .map_or_else(Default::default, |(_, value)| value.clone())
     };
     SharedMachine {
         processor: share_words::processor_line(&name, packages, cores, cpus.len()),

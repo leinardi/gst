@@ -343,8 +343,7 @@ impl SetupPage {
         self.imp()
             .skip
             .subtitle()
-            .map(|subtitle| subtitle.to_string())
-            .unwrap_or_default()
+            .map_or_else(Default::default, |subtitle| subtitle.to_string())
     }
 
     /// Whether "Start" can be pressed, for the demo's check.
@@ -726,8 +725,7 @@ impl SetupPage {
             .setup
             .borrow()
             .as_ref()
-            .map(|setup| setup.patterns().to_vec())
-            .unwrap_or_default();
+            .map_or_else(Default::default, |setup| setup.patterns().to_vec());
         if imp.pattern_rows.borrow().len() != patterns.len() {
             self.build_pattern_rows(patterns.len());
         }

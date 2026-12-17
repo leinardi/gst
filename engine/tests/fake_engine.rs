@@ -123,13 +123,11 @@ impl Run {
     /// What it wrote: the report for Mlucas, standard output otherwise; once it has ended.
     fn written(&mut self) -> (Vec<u8>, Vec<u8>) {
         let join = |handle: Option<thread::JoinHandle<Vec<u8>>>| {
-            handle
-                .map(|handle| {
-                    handle
-                        .join()
-                        .unwrap_or_else(|_panic| panic!("a stream reader panicked"))
-                })
-                .unwrap_or_default()
+            handle.map_or_else(Default::default, |handle| {
+                handle
+                    .join()
+                    .unwrap_or_else(|_panic| panic!("a stream reader panicked"))
+            })
         };
         let output = join(self.output.take());
         let stderr = join(self.stderr.take());

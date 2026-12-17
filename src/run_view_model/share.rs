@@ -54,8 +54,7 @@ pub(crate) fn shared(
     });
     let (verdict, sentence) = shown
         .verdict
-        .map(|card| (card.title, card.sentence))
-        .unwrap_or_default();
+        .map_or_else(Default::default, |card| (card.title, card.sentence));
     let errors = match shown.errors {
         Errors::Rows(rows) => rows
             .into_iter()
@@ -71,23 +70,21 @@ pub(crate) fn shared(
     let machine = frame
         .and_then(|frame| frame.machine.clone())
         .map(|mut machine| {
-            machine.serials = private
-                .map(|private| {
-                    private
-                        .modules
-                        .iter()
-                        .enumerate()
-                        .filter_map(|(index, module)| {
-                            let serial = module.serial.as_deref()?;
-                            let slot = module
-                                .slot
-                                .clone()
-                                .unwrap_or_else(|| words::unnamed_slot(index + 1));
-                            Some(words::serial_line(&slot, serial))
-                        })
-                        .collect()
-                })
-                .unwrap_or_default();
+            machine.serials = private.map_or_else(Default::default, |private| {
+                private
+                    .modules
+                    .iter()
+                    .enumerate()
+                    .filter_map(|(index, module)| {
+                        let serial = module.serial.as_deref()?;
+                        let slot = module
+                            .slot
+                            .clone()
+                            .unwrap_or_else(|| words::unnamed_slot(index + 1));
+                        Some(words::serial_line(&slot, serial))
+                    })
+                    .collect()
+            });
             machine
         });
     let sensors = shown
@@ -111,12 +108,9 @@ pub(crate) fn shared(
         ran: past
             .state
             .outcome()
-            .map(|outcome| outcome.duration)
-            .unwrap_or_default(),
+            .map_or_else(Default::default, |outcome| outcome.duration),
         host_name: private.and_then(|private| private.host_name.clone()),
-        steps: frame
-            .map(|frame| frame.shared_steps.clone())
-            .unwrap_or_default(),
+        steps: frame.map_or_else(Default::default, |frame| frame.shared_steps.clone()),
         errors,
         cooling: shown.cooling.map(|card| card.shared),
         machine,

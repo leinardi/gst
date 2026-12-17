@@ -128,8 +128,7 @@ pub(crate) fn list_text(listed: &[Entry], now: &ZonedDateTime) -> String {
         let id = listed
             .iter()
             .find(|entry| entry.directory == row.directory)
-            .map(|entry| entry.name.clone())
-            .unwrap_or_default();
+            .map_or_else(Default::default, |entry| entry.name.clone());
         [
             row.date.clone(),
             row.title.clone(),

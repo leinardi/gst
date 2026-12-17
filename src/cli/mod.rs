@@ -196,9 +196,9 @@ pub(crate) fn app_settings() -> Option<gio::Settings> {
 
 /// The temperature unit of Preferences.
 pub(crate) fn temperature_unit() -> TemperatureUnit {
-    app_settings()
-        .map(|settings| settings::temperature_unit(&settings))
-        .unwrap_or_default()
+    app_settings().map_or_else(Default::default, |settings| {
+        settings::temperature_unit(&settings)
+    })
 }
 
 /// Why the record of `ended` was not saved: a bound passed or a write failed. A run that ended

@@ -929,12 +929,11 @@ fn map_view(input: &Input<'_>, sensors: &Sensors) -> MapView {
         Some(Reading::NoValue(_)) | None => Some(&input.snapshot.clocks),
     }
     .and_then(|clocks| clocks.cpus.value())
-    .map(|cpus| {
+    .map_or_else(Default::default, |cpus| {
         cpus.iter()
             .filter_map(|cpu| Some((cpu.id, cpu.current.value()?.khz)))
             .collect()
-    })
-    .unwrap_or_default();
+    });
     let two_kinds = !frame.efficiency().is_empty();
     let cells = layout
         .cells()

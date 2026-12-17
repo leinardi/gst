@@ -112,7 +112,10 @@ fn a_shows_its_devices_with_their_captions() {
     let view = view_of(Machine::Desktop);
     assert!(view.has_sensors);
     assert!(view.hint, "nothing is pinned");
-    assert!(view.pinned.is_empty());
+    assert_eq!(
+        view.pinned,
+        [] as [crate::sensors_view_model::PinnedPanel; 0]
+    );
     assert!(view.processor.offer_derived, "A has no power sensor");
     assert_eq!(
         view.statistics,
@@ -287,7 +290,7 @@ fn d_numbers_its_processors_and_measures_its_power() {
     );
     // The small form of the map: the clock in the cell's tooltip.
     let (_, cell) = view.processor.map.cells.iter().next().expect("a cell");
-    assert!(cell.value.is_empty());
+    assert_eq!(cell.value, "");
     assert!(cell.tooltip.ends_with(" GHz"), "{}", cell.tooltip);
 }
 

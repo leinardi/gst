@@ -586,8 +586,7 @@ impl SensorsView {
         let unit = imp
             .settings
             .get()
-            .map(settings::temperature_unit)
-            .unwrap_or_default();
+            .map_or_else(Default::default, settings::temperature_unit);
         let gathered = conditions.gathered();
         let open_fans = imp.open_fans.borrow().clone();
         let feed = conditions.sensor_feed();

@@ -275,19 +275,28 @@ fn a_late_grant_after_the_attempt_ended_only_updates_the_cached_state() {
         attempts.respond(alerted, Response::KeepWindowOpen, now),
         [Effect::Withdraw(id), Effect::CloseAlert]
     );
-    assert!(attempts.reply(id, Background::Allowed, now).is_empty());
+    assert_eq!(
+        attempts.reply(id, Background::Allowed, now),
+        [] as [crate::background::Effect; 0]
+    );
     assert_eq!(attempts.cached(), Background::Allowed);
     // After the run ended.
     let mut attempts = Attempts::default();
     let id = requested(&attempts.close(now, Background::Unasked));
     assert_eq!(attempts.run_ended(LIVE), [Effect::Withdraw(id)]);
     let idle = situation(ClosePreference::KeepTesting, true, None);
-    assert!(attempts.reply(id, Background::Allowed, idle).is_empty());
+    assert_eq!(
+        attempts.reply(id, Background::Allowed, idle),
+        [] as [crate::background::Effect; 0]
+    );
     // After a quit.
     let mut attempts = Attempts::default();
     let id = requested(&attempts.close(now, Background::Unasked));
     assert_eq!(attempts.cancel(), [Effect::Withdraw(id)]);
-    assert!(attempts.reply(id, Background::Allowed, now).is_empty());
+    assert_eq!(
+        attempts.reply(id, Background::Allowed, now),
+        [] as [crate::background::Effect; 0]
+    );
 }
 
 #[test]
@@ -367,7 +376,10 @@ fn a_close_with_no_run_waits_for_the_reply() {
         let effects = attempts.close(idle, Background::Unasked);
         let id = requested(&effects);
         assert_eq!(effects, [Effect::Request(id)], "no patience without a run");
-        assert!(attempts.patience_over(id, idle).is_empty());
+        assert_eq!(
+            attempts.patience_over(id, idle),
+            [] as [crate::background::Effect; 0]
+        );
         assert_eq!(attempts.reply(id, reply, idle), [expected], "{reply:?}");
     }
     // Without a tray Cautes quits and asks nothing.
@@ -460,7 +472,10 @@ fn a_newer_close_cancels_the_attempt_before_it() {
     let effects = attempts.close(idle, Background::Unasked);
     assert_eq!(effects.first(), Some(&Effect::Withdraw(first)));
     let second = requested(&effects);
-    assert!(attempts.reply(first, Background::Allowed, idle).is_empty());
+    assert_eq!(
+        attempts.reply(first, Background::Allowed, idle),
+        [] as [crate::background::Effect; 0]
+    );
     assert_eq!(
         attempts.reply(second, Background::Allowed, idle),
         [Effect::HideIdle]

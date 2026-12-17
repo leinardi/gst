@@ -96,7 +96,7 @@ jobs:
       - name: Check the release assets
         run: |
           set -euo pipefail
-          want=$(printf '%s\n' flathub-payload.tar cautes-aarch64.flatpak cautes-x86_64.flatpak)
+          want=$(printf '%s\n' flathub-payload.tar cautes-aarch64.flatpak cautes-x86_64.flatpak | sort)
           have=$(find release-assets -mindepth 1 -printf '%P\n' | sort)
           if [ "$have" != "$want" ]; then
             printf 'The release assets are:\n%s\nwant:\n%s\n' "$have" "$want" >&2

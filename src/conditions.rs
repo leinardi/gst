@@ -629,8 +629,7 @@ impl Conditions {
         };
         let sampled = self.sampled();
         self.source()
-            .map(|source| source.gather(polled, &sampled))
-            .unwrap_or_default()
+            .map_or_else(Default::default, |source| source.gather(polled, &sampled))
     }
 
     /// The power profile, and the load and power of the last 10 s of samples: what a start reads
