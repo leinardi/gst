@@ -64,7 +64,7 @@ gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
 
 The first extraction found about 120 places where the prototype was silent, inconsistent or showed a
 slip. The rules below settled them, and the prototype was then revised to show them; the parts
-describe the revised prototype. Each part ends with "Still differs from the decisions", where the
+describe the revised prototype. A part may end with "Still differs from the decisions", where the
 prototype could not or did not follow a rule, and "Open in the prototype", for slips found in the
 revision. **Where a part and a rule disagree, the rule applies.** A gap not covered here is settled
 by the task that builds it, and this document is updated in the same commit. The list of the
@@ -91,7 +91,8 @@ original gaps is in the history of this file (commit 9e6e0d4).
 6. **Axes** of fans, currents and power start at zero and never go below it.
 7. **Keyboard shortcuts** listed in the shortcuts dialog all work: Ctrl+Return starts the quick
    check through the same warnings dialog as the button; Ctrl+period opens "Stop the Test?".
-   Shortcuts do not act while a dialog is open.
+   Shortcuts do not act while a dialog is open, except Ctrl+period, which opens "Stop the Test?"
+   over any dialog so a run can always be stopped.
 8. **High contrast** comes from libadwaita; custom drawing uses the theme's colours and the state
    shapes, so it follows without extra work.
 9. **Narrow layout** below 600 sp of width, with an `AdwBreakpoint`. In narrow mode tables become
@@ -305,7 +306,7 @@ The main page has an AdwHeaderBar with three parts. (Main 2391-2407)
     hardware information and shows the toast "Hardware information copied".
   - History, at every width: a GtkMenuButton with the tooltip "Sort", disabled while the machine has
     no run in the history. Its icon is view-sort-descending while the order is descending and
-    view-sort-ascending while it is ascending (see "Open in the prototype"). Its menu has two
+    view-sort-ascending while it is ascending, as the application does. Its menu has two
     sections of radio items: the columns "Date", "Test or Sequence", "Duration", "Verdict" and
     "Errors", with the current sort column checked; then "Ascending" and "Descending", with the
     current direction checked. Choosing the current column keeps the direction; choosing another
@@ -540,7 +541,9 @@ inside. Only a failure is drawn with the cross: each verdict of a finished run h
 | Finished | a check mark | the finished run still shown in the Test view passed |
 | Stopped | a small filled square | the finished run still shown in the Test view was stopped |
 | Aborted | an exclamation mark (a short bar over a dot) | the finished run still shown in the Test view was aborted by a safety stop |
-| Interrupted | a zigzag line | the finished run still shown in the Test view was interrupted; no path of the prototype reaches it (see "Open in the prototype") |
+
+The tray never shows an interrupted run: it is found only in its record at the next start, and
+shown as the card "The Last Test Did Not Finish", never as the run of the Test view.
 
 After the user dismisses a finished run with "Done", the icon is the idle one again.
 
@@ -761,8 +764,8 @@ review controls; the width at which the application changes is not defined. What
 - **Sensor tables** of the Sensors view (gst.css 293-296; Main 104-112, 124-131, 1953): only three
   columns remain, the sensor, "Now" and the row's buttons. The columns "Minimum", "Average",
   "Maximum" and "Limit" are hidden. A third line appears under the name: "Min <value> · max <value>"
-  and, when the sensor reports a limit, " · limit <value>"; a sensor with no value shows only the
-  limit part. The rows of fan inputs that read 0 RPM, when they are shown, get the same line.
+  and, when the sensor reports a limit, " · limit <value>"; a sensor with no value shows only
+  "Limit <value>". The rows of fan inputs that read 0 RPM, when they are shown, get the same line.
 - **History table** (gst.css 297; Main 207-216, 2042-2054): only two columns remain, "Test or
   Sequence" and "Verdict". The columns "Date", "Duration" and "Errors" and their headers are hidden,
   so the headers sort only by the two that remain; the sort menu of the header bar still offers
@@ -1036,19 +1039,6 @@ aborted when it is reached. (Main 2161-2163)
   continues and offers "Stop Test"; only "Stop at the first error" gives "The test stops." without
   "Stop Test". (Main 2284-2286)
 
-#### Open in the prototype
-
-- The designer reported that the sort menu of the History view always shows the descending icon,
-  but the script picks view-sort-ascending while the order is ascending. Which of the two is meant
-  is not settled. (Main 2049)
-- The tray shape for Interrupted (a zigzag line) is unreachable: an interrupted run is never the run
-  of the Test view ("Freeze the Machine" and the state "13 · Start after an interrupted run" show it
-  only as the card "The Last Test Did Not Finish"). (Main 2135, 2308-2309, 2430)
-- Rule 3 names a short form of durations ("12 min"), but the prototype now has only one format
-  (fmtDurShort is fmtDur), so the banner, the tray status line and the dashed box show seconds below
-  an hour ("All Cores is running, 47 min 10 s: 2 errors found") and change every second. Where the
-  short form applies is not shown. (Main 639, 2408, 2432, 2456)
-
 ## The Test view and setting up tests
 
 ### Test view when no test runs
@@ -1078,7 +1068,8 @@ prototype's state "13 · Start after an interrupted run", which makes a fresh in
 machine shown: Core by Core on A, B and C, All Cores on D and E. It is a card whose accessible label
 is its title. (Main 35-48, 1830-1834, 2133-2137)
 
-1. A round badge with the shape for "Interrupted": a broken line.
+1. A round badge with the shape for "Interrupted": a broken line; for a run that had already found
+   an error, which is Failed, the cross of "Failed" in the error colour (rule 47).
 2. The title "The Last Test Did Not Finish".
 3. The text "The machine froze or restarted while “{title of the run}” was running. Cautes found its
    log when it started again. " followed by "For someone tuning a processor, that is a result too."
@@ -1584,8 +1575,8 @@ The two modes:
 
 In the mode "Logical CPUs", selecting every CPU again brings the subtitle of the row back to "All
 {n}"; only "Selected" counts as pressed. In the mode "Cores to Skip", all cells of a skipped core
-show "Skipped" and the others "Tested"; no cell counts as pressed, since the prototype marks only
-"Selected" as pressed. Closing the dialog in any other way does the same as "Done". (Main
+show "Skipped" and the others "Tested"; a "Tested" cell counts as pressed, as a "Selected" one does
+in "Logical CPUs". Closing the dialog in any other way does the same as "Done". (Main
 2212-2213, 1903-1909, 1276)
 
 The map has one cell per logical CPU. Cells are grouped in a box per core, the boxes in a group per
@@ -1733,10 +1724,6 @@ the setup page of Cooling in its unavailable form. (Main 2058-2064, 2100-2145)
 
 #### Open in the prototype
 
-- The card for an interrupted run keeps the badge shape for "Interrupted" when the run had already
-  found an error and counts as "Failed" (Main 37, 1832, 1758).
-- In the dialog "Cores to Skip" no cell counts as pressed, because only the state "Selected" is
-  marked as pressed and the tested cells now read "Tested" (Main 1276, 1904).
 - When a run ends through "Stop the sequence", its sentence says "The run stopped at the first
   error", the wording of the preference "Stop at the first error", which may be off (Main 1249,
   2286).
@@ -2415,7 +2402,8 @@ machine check was corrected, so the prototype's "Machine check, corrected" is no
 M4b).
 
 The short texts used in the event log, the graph marks and notifications are "CPU {n} (core {N}):
-{kind}", "Memory: {n} error(s) in “{pattern}”" and "Kernel: {kind in lower case}".
+{kind}", "Memory: {n} error(s) in “{pattern}”" and "Kernel: {n} {kind in lower case}" ("Kernel: 1
+machine check"), counted as rule 34 asks.
 
 #### Bit histogram
 
@@ -2587,7 +2575,10 @@ settled at" "72.4 °C", "temp1 (ACPI thermal zone) settled at" "70.1 °C"; on D:
 (Motherboard) settled at" "2,100 RPM", "CPUTIN (Motherboard) settled at" "52.0 °C", "Tctl
 (Processor 1) settled at" "69.6 °C". Not settled in time on A, the first reads "Water In
 (Motherboard) at the end" "40.1 °C". Example with derived power on A: "162 W, derived: CPU VRM
-Output Current (curr1) × CPU Core Voltage (in0)".
+Output Current (curr1) × CPU Core Voltage (in0)". The rows name the sensors as the user named them
+(rule 5): renamed module sensors read "Memory modules ({name} × 4) settled at", and modules renamed
+to different names get a row each. Every "Not measured" text of "Power" is drawn as a placeholder,
+the limits of B and C included (rule 41).
 
 Settled in M4b, where the prototype listed a few sensors per machine: the other rows are every
 temperature and fan with a value at the end, in the machine's order, but the package sensor's
@@ -2696,15 +2687,6 @@ The review panel simulates what a real machine would do. (Main 560-581, 2058-206
 - Rule 22: after "Stop at the first error" in Core by Core, the cores that had finished all their
   turns read "Passed" and those that had no turn yet "Not yet tested"; only cores part way through
   their rounds, and the CPUs of the other tests, read "No errors before the stop". (Main 1129-1140)
-- Rule 34: the notification for an error reported by the kernel names no count: its body is "Kernel:
-  {kind in lower case}. The test continues." (Main 2284, 1177)
-- Rule 7: Ctrl+period opens "Stop the Test?" also while another dialog is open; the handler checks
-  only that a run is live and not stopping. (Main 2383)
-- Rule 41: in the cooling result the "Power" texts of B and C ("Not measured. The limit is 45 W",
-  "Not measured. Limits 25 W, then 15 W") are drawn as values, not as placeholders. (Main 791, 823,
-  1593-1598)
-- Rule 5: the row "Memory modules (temp1 × 4) settled at" of A's cooling result is fixed text; it
-  does not follow the user's names for the module sensors. (Main 755, 1597)
 
 #### Open in the prototype
 
@@ -3007,8 +2989,8 @@ sensor is not shown. Each group has the title of its device as accessible label.
 - Narrow window: only "Sensor", "Now" and the actions remain as columns. A third caption line under
   the name carries the rest: "Min {minimum} · max {maximum}" plus " · limit {limit}" when the sensor
   has a limit that was not discarded, for example "Min 43.8 °C · max 44.2 °C · limit 105.0 °C". For
-  a sensor without a value the line is empty, or, when it has a limit, only " · limit {limit}" (the
-  prototype keeps the leading separator; no simulated sensor is in that state).
+  a sensor without a value the line is empty, or, when it has a limit, only "Limit {limit}"; its
+  "Minimum", "Average" and "Maximum" stay empty, the "Now" cell saying why.
 
 (Main 105-117, 1938-1958; gst.css 255-256, 272-273, 289-296)
 
@@ -3221,7 +3203,8 @@ order:
      (in0) · 1.387 V" and "CPU Core Voltage (in11) · 1.376 V".
    - A read-only property row "Derived power now" with a numeric value: "{product, one decimal} W =
      {current, one decimal} A × {voltage, three decimals} V" (two spaces on each side of the equals
-     sign), for example "12.3 W = 8.9 A × 1.387 V". It is "—" when either value is missing. The
+     sign), for example "12.3 W = 8.9 A × 1.387 V". It is "No value right now" when either value is
+     missing, as is the value of an item without one (rule 41). The
      items and this row follow the sensors, once a second.
 3. A dimmed note with the icon dialog-information: "Check the value against what you expect: a wrong
    pair still gives a number that looks plausible."
@@ -3644,24 +3627,6 @@ With serial numbers on, a module's row reads "Serial number: E1A4C3F2".
 
 (Main 194, 1716-1730, 2186, 2371, 2393, 2401)
 
-#### Still differs from the decisions
-
-- Rule 3: the prototype has one duration format only. The banner ("All Cores is running, 12 min 05
-  s, …") and the "… ago" captions use it, with seconds below one hour, where the rule asks for a
-  short form without seconds ("12 min") besides the long one. (Main 631-639, 1989, 2408)
-- Rule 41: some values that cannot be read are still not written as a phrase. For a sensor without a
-  value the cells "Minimum", "Average" and "Maximum" are empty and so is the third line in a narrow
-  window, and the row "Derived power now" of the Derived Power dialog reads "—" when an input has no
-  value. (Main 1949-1953, 2001)
-
-#### Open in the prototype
-
-- "Undo" after hiding a pinned sensor pins it again at the end of the pinned list, not at its former
-  place, so the order of the pinned graph and of the panels in the graph of a run can change. (Main
-  2356-2362)
-- A missing value has two wordings: "No value" in the readout of a graph, "No value right now" in a
-  sensor row and in the "Pinned Sensors" card of a run. (Main 1348, 1949, 1607)
-
 ## History, sharing and the dialogs
 
 ### History, past results, sharing and the dialogs
@@ -3858,13 +3823,14 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   aborted run "Aborted: <reason>", for example "Aborted: Temperature Limit"), the verdict sentence,
   a dimmed note, and the pill buttons "Run Again", "Retest Affected Cores…" (when the run has
   affected cores, see "Retest Affected Cores") and "Share…".
-- "Run Again" clears a finished run from the Test view and starts a new run with the same
-  definition, through the same warnings as every start: when something may spoil the result, an
+- "Run Again" starts a new run with the same definition, which takes the finished run's place in the
+  Test view, through the same warnings as every start: when something may spoil the result, an
   AdwAlertDialog with the heading "Start “<test or sequence name>”?" ("Start the Quick Check?" for
   the
   quick check), the body "Something may spoil the result:" with the list of warnings, and the
   responses "Cancel" and "Start Anyway" (suggested, default); without warnings it starts at once.
-  The new run shows in the Test view. While another test runs, "Run Again" only shows the toast "A
+  The new run shows in the Test view; while the warnings are open the finished run stays, and
+  "Cancel" leaves it shown. While another test runs, "Run Again" only shows the toast "A
   test is already running". (Main 2241-2246, 2260) The definition comes from the run's record and is
   planned again on the machine as it is now; a run recorded before Cautes kept its settings cannot
   be run again with the same options, so its "Run Again" is insensitive, with the tooltip "This run
@@ -3962,7 +3928,8 @@ with "Ended: failed". "Run Again", sharing and deleting work as for any result. 
 **At the next start.** The card concerns only the run that was interrupted last, which is the most
 recent run. The Test view, when no run is shown, puts it above the quick check card (Main 35-48,
 1830-1834, 2133-2137). The accessible label of the card is its heading. In order: the
-warning-coloured badge with the broken line; the heading "The Last Test Did Not Finish"; the text
+warning-coloured badge with the broken line (the error-coloured cross of "Failed" for a run that had
+errors, rule 47); the heading "The Last Test Did Not Finish"; the text
 "The machine froze or restarted while “<run title>” was running. Cautes found its log when it
 started again. For someone tuning a processor, that is a result too." (for a run that had errors,
 the last sentence is "It had already found an error, so the run is failed."); a two-column list of
@@ -4402,21 +4369,10 @@ An AdwAboutDialog, opened with "About Cautes" (Main 478, 2488-2493):
 
 #### Still differs from the decisions
 
-- Rule 3: the prototype has one duration style only; `fmtDurShort` is `fmtDur`, so the banner and
-  the
-  estimates show seconds ("Core by Core is running, 28 min 15 s, no errors so far") instead of a
-  short form such as "28 min" (Main 639, 2408).
+- Rule 3: `fmtDurShort` is `fmtDur`, so the prototype's estimates keep their seconds, where the
+  rule rounds an estimate to whole minutes; the banner's seconds below an hour ("Core by Core is
+  running, 28 min 15 s, no errors so far") are the one format the rule asks for (Main 639, 2408).
 - Rule 7: the keys are handled on the window wrapper with no check for an open dialog, so the
   shortcuts also act while a dialog is open (Main 23, 2374-2384).
 - Rule 48: "Keep Runs" changes only the caption of the History view; no run is deleted at start or
   at any other time (Main 2055, 2481).
-
-#### Open in the prototype
-
-- The designer reported that the history sort menu always uses the descending icon, but the
-  prototype switches to `view-sort-ascending` while the order is ascending (Main 2049). The text
-  above follows the prototype.
-- The card for an interrupted run that had errors still shows the warning-coloured badge with the
-  broken line, while its text, the list and the result say Failed (Main 37, 1832).
-- "Run Again" on the verdict card of the Test view clears the finished run before the warnings
-  dialog opens, so "Cancel" in that dialog leaves the Test view without the result (Main 2260).

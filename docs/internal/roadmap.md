@@ -5,10 +5,9 @@ The order of the work from the project setup to `1.0.0`. What to build is in
 [prototype](../../art/prototype); why is in the [research](research/README.md); how GX52 did the
 same is in the [reference note](research/02-gx52-reference.md).
 
-This document holds the order of the work and, for the milestones planned so far, their tasks.
-M0 to M3 and M6a are planned as ordered tasks, each with its own "done when"; M4a, M4b and M5 got
-theirs when the milestone before them ended (those of M4a and M4b from [ui.md](ui.md)), and M6b to
-M8 are still at the level of milestones and get their tasks when the milestone before them ends.
+This document holds the order of the work and, for each milestone, its tasks. M0 to M3 and M6a
+were planned as ordered tasks, each with its own "done when"; the others got theirs when the
+milestone before them ended (those of M4a and M4b from [ui.md](ui.md)).
 Dated results are appended to a task as it finishes, as in GX52.
 
 ## Rules for every code task
@@ -301,8 +300,7 @@ and no difference; with neither it is **inconclusive** (3), which does not pass.
 **Result** on 2026-12-04: equal on the first triple on the development machine, laptop 1 (13700H)
 and laptop 2 (6600U), the only field apart the expected os-release path. On the laptops the Devel
 bundle was installed for the run and removed after it; laptop 2 got the GNOME 51 runtime for it.
-**Open**:
-CI green on the pull request.
+CI was green on the pull request, merged as `8de8618`.
 
 **By hand**: the five machines are captured (task 9). No machine exposes a DDR5 SPD image, so the
 DDR5 decoder is tested with the published images only.
@@ -523,8 +521,8 @@ maintainer's choice.
    rules 17 (a failed step ending a sequence that stops, going on, the first-error override, skipped
    steps), 22, 24, 25 and 33, the moment of an error, throttling, Preparing, a run interrupted after
    an error, and a property test over random event sequences that a failed run, step or CPU never
-   changes back; the supervisor's Core by Core test feeds its real events to a `RunState`. Open: the
-   memory worker's rounds are not logged, as the supervisor does not report them yet.
+   changes back; the supervisor's Core by Core test feeds its real events to a `RunState`. The memory
+   worker's rounds, open then, are logged since M4b (`EventKind::MemoryRound`, `47cc805`).
 7. **(code) Safety stops and warnings before the start**, as pure functions over samples. Done when:
    DW, plus each stop fires at the right sample of a recorded series and none fires on the
    recordings of [spike 3](research/spikes/05-cpu-heat.md); and cases for the worker's status 3
@@ -543,8 +541,8 @@ maintainer's choice.
    no stop on any recording at 95 °C or the reported 100 °C, the reported limit on the captures, the
    battery and the warnings; `engine/tests/supervisor.rs` stops a memory run while it prepares by
    each path of the limit, and turns status 3 into Aborted, Short of Memory, or Failed "then
-   aborted" after an error. Open: the warning does not name the busiest programs, which needs a
-   reading of `/proc` that `machine` lacks.
+   aborted" after an error. The warning does not name the busiest programs, which needs a reading
+   of `/proc` that `machine` lacks: an accepted gap of `1.0.0` (see "After `1.0.0`").
 8. **(code) Run record**: the writer with its flush policy, versioned formats, replay, and
    `result.json` published by an atomic replace. A record whose `result.json` is missing or cannot
    be parsed, and whose directory no live run holds (by a lock the supervisor takes), ended without
@@ -932,6 +930,19 @@ a run (a value missing, a limit that is unknown, a result inferred and not measu
 in the demo mode on each of the five machines, wide and narrow, light and dark, and captured; and a
 real test can be started, watched, stopped and read on the development machine. State 15, the
 window closed during a run, is M7's.
+
+**Result** on 2026-12-08, written from its pull request (#14, merged as `75d758d`): the bridge
+`StressRun` from the engine's session to the window, with view models without GTK
+(`src/run_view_model/`) and every word of a run in `src/words/run/`, checked against ui.md by unit
+tests; the run view (header, verdict, steps strip, a CPU map with a widget per cell, the package,
+memory and pinned sensors cards, the graph over time, the errors with the bit histogram, the events,
+and once the run is done "Sensors During the Run", "Parameters", "Hardware and Versions" and the
+cooling result); the engine telling the window why a run stopped, its memory rounds and
+self-tests; the demo's scripted runs, captured in 488 shots, byte-identical on two runs. `make
+verify`, `make check`, `make demo-check`, `make smoke-test`, `make harness-check`, `make
+campaign-prove` and `make flatpak-build-stable` passed. Left by hand at the merge: a review of the
+captures, Orca on the run view, frame timings under load, and real runs in the installed Devel
+Flatpak; all four are part of M8's checks by hand (task 8 and the gate).
 
 ## M5: the release pipeline and a beta on Flathub
 
@@ -1336,7 +1347,8 @@ The tasks:
    `metainfo` and `screenshots` meta-tests, `make check` and a strict site build pass.
 8. **The checks by hand**, before the merge, on the installed Devel Flatpak and then the stable
    build: M7.5's "Done when" and "By hand"; M7's idle delay and KDE Plasma; M4a's switching from
-   the menu; M3's watchdog and M2's default memory size on laptop 2; 0.7's data rehearsed in a
+   the menu; M4b's Orca on the run view and frame timings under load; M3's watchdog and M2's
+   default memory size on laptop 2; 0.7's data rehearsed in a
    disposable local user (0.7.7 installed, its directory copied where the rebase puts it, the
    candidate run, the legacy files unchanged); the Raspberry Pi 3 below if the board is at hand,
    or else the run moved to "After `1.0.0`" as an accepted gap. Each result goes into the Result
@@ -1386,3 +1398,5 @@ are the things to watch.
   ones were measured after ([research index](research/README.md)).
 - DDR5 SPD decoding checked on a real module: so far only published images are decoded.
 - Distributions outside the Debian family, on which no run has been made.
+- The warning of a busy processor naming the busiest programs, which needs a reading of `/proc`
+  that `machine` lacks ([architecture.md](../architecture.md#safety-stops-and-warnings)).

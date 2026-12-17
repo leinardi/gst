@@ -21,12 +21,13 @@ root package `cautes` in `src/` is the application; `engine/` runs the tests and
 engines report into verdicts; `machine/` reads the machine; `ramtest/` is the memory test worker
 `cautes-ramtest`; `meta/` holds the repository meta-tests (`meta/tests/`). The application is built
 by Meson following the GNOME Rust app layout (`meson.build`, `data/`, `po/`), with Blueprint
-templates, a GResource bundle, a GSettings schema and gettext; so far it shows the Test, Sensors,
-Hardware and History views, a past run's result page, the share dialog, Preferences, Keyboard
-Shortcuts and About, and has a command line for users (`cautes run`, `cautes sensors`, `cautes
-hardware`, `cautes history`, in `src/cli/`).
-`engine` is being built in M3; its engine guard `cautes-engine-guard` and `ramtest` are installed
-into `libexec`. The Flatpak
+templates, a GResource bundle, a GSettings schema and gettext. It shows the Test, Sensors, Hardware
+and History views, sequences, a past run's result page, the share and support report dialogs,
+Preferences, Keyboard Shortcuts and About; it keeps running in the background with a tray icon,
+sends notifications and asks before a running test is closed. Its command line for users is
+`cautes run`, `cautes sensors`, `cautes hardware`, `cautes history` and `cautes report` (in
+`src/cli/`); Devel builds add the demo mode, `cautes demo` (`src/demo/`). The engine guard
+`cautes-engine-guard` and `cautes-ramtest` are installed into `libexec`. The Flatpak
 manifests are in `build-aux/`: the Devel and the stable one, both with the engine modules
 (`build-aux/modules/`, Mlucas with the patches in `build-aux/patches/mlucas/`, OpenDCDiag on
 x86-64), which install into `/app/libexec`.

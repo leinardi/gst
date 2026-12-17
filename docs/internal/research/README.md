@@ -254,4 +254,5 @@ Pull request 389 had failing CI jobs on 2026-12-02 (the new script on ARM, a net
 
 ## Next
 
-1. Task 1 of M1 in the [roadmap](../roadmap.md#m1-the-machine-crate): root and recording.
+The research is done; what is left is in the [roadmap](../roadmap.md): M8, the release of
+`1.0.0`, and the items of "After `1.0.0`".

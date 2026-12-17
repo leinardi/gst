@@ -686,7 +686,8 @@ Battery", the processor's temperature sensors) is settled before the start and g
   another run holds the active-run lock shared for an instant, and a start tries the lock five times
   2 ms apart, so a probe never refuses a start. The user's "Stop At" is not range-checked here: the
   settings keep it within ui.md's 50 to 110 °C. Naming the busiest programs needs a reading of
-  `/proc` that `machine` does not have yet; the warning gives the share alone.
+  `/proc` that `machine` does not have; the warning gives the share alone, an accepted gap of
+  `1.0.0` ([roadmap](internal/roadmap.md#after-100)).
 
 ### The cooling result
 
@@ -2261,9 +2262,9 @@ Left open on purpose, each settled by the first task that needs it:
 - **A graphics card's name** (M6a). Cautes carries no list of PCI devices, so "Graphics" names a
   card by the maker of its vendor id and its driver, "AMD graphics (amdgpu)", or "Graphics
   ({driver})" for another maker, rather than the marketing names of the prototype.
-- **The dialogs of the primary menu** (M6a). Preferences has, for now, the groups whose settings
-  exist: "Units", "Safety Stops" and "Errors" on "General", "Sensors" on "Data"; "History" and
-  "Sharing Results" come with M6b, "Background" and "Notifications" with M7. Its temperature stop
+- **The dialogs of the primary menu** (M6a). Preferences has the groups "Units", "Safety Stops"
+  and "Errors" on "General" and "Sensors" on "Data" since M6a, "History" and "Sharing Results"
+  since M6b, and "Background" and "Notifications" since M7. Its temperature stop
   follows the same rule as the setup page's (`preferences_model::stop_form`), and the setup page
   and the Test view follow every preference at once (rule 16). "Copy Hardware Information" is a
   window action (`win.copy-hardware`): the text is the machine of that window, with the serial
