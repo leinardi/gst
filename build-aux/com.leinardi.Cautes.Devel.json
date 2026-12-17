@@ -41,7 +41,8 @@
             "run-tests": true,
             "config-opts": [
                 "-Dprofile=development",
-                "-Dengine_selftest=true"
+                "-Dengine_selftest=true",
+                "-Dcargo_tests=false"
             ],
             "sources": [
                 {

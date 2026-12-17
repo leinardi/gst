@@ -96,8 +96,9 @@ run_target(
     ],
 )
 
-# The release gate turns it off: CI has run the same tests on the commit it gates, and building
-# them with the release profile is most of the gate's time (docs/internal/release.md, "The gate").
+# The Devel manifest and the release gate turn it off: CI runs the same tests in its sdk-checks job,
+# whose target directory is cached, while a Flatpak build compiles them again from scratch
+# (docs/internal/release.md, "The gate"). A host build (make meson-test) keeps it.
 if get_option('cargo_tests')
     test(
         'cargo-test',

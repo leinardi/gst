@@ -57,9 +57,10 @@ make flatpak-install # build the Devel Flatpak with the engines, without its tes
 flatpak run com.leinardi.Cautes.Devel
 ```
 
-The Devel Flatpak build runs `meson test` inside the SDK, including a short self-test of the
-bundled engines on the first CPU of the build's affinity mask; `make smoke-test` launches the
-bundle on a headless weston and quits it.
+The Devel Flatpak build runs `meson test` inside the SDK: the desktop, metainfo and schema checks
+and a short self-test of the bundled engines on the first CPU of the build's affinity mask, but
+not `cargo test`, which `make verify` runs on the host and CI in its `sdk-checks`
+job; `make smoke-test` launches the bundle on a headless weston and quits it.
 
 `make help` lists every target. The workspace is described in
 [docs/architecture.md](docs/architecture.md).

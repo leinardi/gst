@@ -22,10 +22,8 @@
 //! every workspace member.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::LazyLock;
 
 use meta::repo;
-use regex::Regex;
 use serde_yaml_ng::Value;
 
 const CI_WORKFLOW: &str = ".github/workflows/ci.yaml";
@@ -34,32 +32,22 @@ const PRE_COMMIT_JOB: &str = "pre-commit-all";
 const SDK_JOB: &str = "sdk-checks";
 const META_JOB: &str = "meta";
 const FLATPAK_JOB: &str = "flatpak";
-const FLATPAK_BUILDER_ACTION: &str = "flatpak/flatpak-github-actions/flatpak-builder";
-const MESON_TESTS: &str = "src/meson.build";
-
-/// The `test('cargo-test', ...)` call of src/meson.build, up to its closing parenthesis.
-static MESON_CARGO_TEST: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)\btest\(\s*'cargo-test',(.*?)\n[ \t]*\)")
-        .unwrap_or_else(|error| panic!("invalid pattern: {error}"))
-});
-/// A `'-p', '<package>'` pair of a Meson argument list.
-static MESON_PACKAGE: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"'(?:-p|--package)',\s*'([^']+)'")
-        .unwrap_or_else(|error| panic!("invalid pattern: {error}"))
-});
+/// The jobs that share the cargo-test hook: sdk-checks tests the packages that need the GNOME SDK,
+/// meta the meta-tests, which read the git checkout.
+const CARGO_TEST_JOBS: [&str; 2] = [SDK_JOB, META_JOB];
 
 /// For each hook `pre-commit-all` may skip, the ci.yaml jobs that run it instead. A skip is only
 /// safe when every one of those jobs exists and `ci-result` needs it.
 ///
 /// cargo-test runs `cargo test --workspace` locally, but CI cannot run it in one place: cautes needs
 /// GTK 4 and libadwaita, which only the GNOME SDK has, so it is tested with engine, machine and
-/// ramtest by the meson test of the flatpak job (src/meson.build's cargo-test); the meta-tests read the git checkout,
-/// which a Flatpak build lacks, so they run in the meta job on the bare runner.
+/// ramtest in the sdk-checks job, which runs in the SDK with its target directory cached; the
+/// meta-tests need the meta job's tools on the bare runner.
 /// `cargo_test_jobs_cover_the_workspace` checks that the packages the two test are, together,
 /// every workspace member.
 const SKIPPED_HOOK_RUNNERS: &[(&str, &[&str])] = &[
     ("cargo-clippy", &[SDK_JOB]),
-    ("cargo-test", &[FLATPAK_JOB, META_JOB]),
+    ("cargo-test", &CARGO_TEST_JOBS),
     ("cargo-deny", &["deny"]),
     ("blueprint-format", &[SDK_JOB]),
     ("meson-format", &[SDK_JOB]),
@@ -103,7 +91,7 @@ const ANNOTATE_ONLY_JOBS: [&str; 5] = [
 ];
 
 /// One job of the workflow: the jobs it needs, the `SKIP` value of each of its steps, the shell
-/// its steps run, and whether a flatpak-builder step runs the manifest's tests.
+/// its steps run and the actions they use.
 #[derive(Debug, Default)]
 struct Job {
     needs: Vec<String>,
@@ -113,7 +101,6 @@ struct Job {
     runs: Vec<String>,
     /// The actions the steps use, without their `@ref`.
     uses: Vec<String>,
-    runs_flatpak_tests: bool,
 }
 
 /// The part of ci.yaml these checks read, by job name.
@@ -160,12 +147,6 @@ fn parse_ci(content: &str) -> BTreeMap<String, Job> {
                 .filter_map(|step| step.get("uses")?.as_str()?.split('@').next())
                 .map(str::to_owned)
                 .collect();
-            let runs_flatpak_tests = steps.iter().any(|step| {
-                let action = step.get("uses").and_then(Value::as_str).unwrap_or_default();
-                let run_tests = step.get("with").and_then(|with| with.get("run-tests"));
-                action.split('@').next() == Some(FLATPAK_BUILDER_ACTION)
-                    && matches!(run_tests, Some(Value::Bool(true)))
-            });
             let condition = job.get("if").and_then(Value::as_str).map(str::to_owned);
             Some((
                 name.as_str()?.to_owned(),
@@ -175,7 +156,6 @@ fn parse_ci(content: &str) -> BTreeMap<String, Job> {
                     skips,
                     runs,
                     uses,
-                    runs_flatpak_tests,
                 },
             ))
         })
@@ -292,54 +272,25 @@ fn tested_packages(job: &Job) -> BTreeSet<String> {
     packages
 }
 
-/// The packages the cargo-test of src/meson.build (`meson_tests`) names with `-p`.
-fn meson_tested_packages(meson_tests: &str) -> BTreeSet<String> {
-    MESON_CARGO_TEST
-        .captures(meson_tests)
-        .and_then(|captures| captures.get(1))
-        .map_or_else(Default::default, |arguments| {
-            MESON_PACKAGE
-                .captures_iter(arguments.as_str())
-                .map(|captures| captures[1].to_owned())
-                .collect()
-        })
-}
-
-/// What is wrong with the split of cargo-test between the flatpak job's meson test, whose
-/// cargo-test is in `meson_tests`, and the meta job: together they must test exactly `members`.
+/// What is wrong with the split of cargo-test between `CARGO_TEST_JOBS`: each runs `cargo test`
+/// with `-p`, and together they test exactly `members`.
 fn cargo_test_split_problems(
     jobs: &BTreeMap<String, Job>,
-    meson_tests: &str,
     members: &BTreeSet<String>,
 ) -> Vec<String> {
     let mut tested = BTreeSet::new();
     let mut problems = Vec::new();
-    match jobs.get(FLATPAK_JOB) {
-        Some(job) if job.runs_flatpak_tests => {
-            let packages = meson_tested_packages(meson_tests);
-            if packages.is_empty() {
-                problems.push(format!(
-                    "{MESON_TESTS} has no cargo-test naming its packages with -p"
-                ));
+    for runner in CARGO_TEST_JOBS {
+        match jobs.get(runner) {
+            Some(job) => {
+                let packages = tested_packages(job);
+                if packages.is_empty() {
+                    problems.push(format!("the {runner} job runs no cargo test -p <package>"));
+                }
+                tested.extend(packages);
             }
-            tested.extend(packages);
+            None => problems.push(format!("the CI workflow has no {runner} job")),
         }
-        Some(_) => problems.push(format!(
-            "the {FLATPAK_JOB} job has no {FLATPAK_BUILDER_ACTION} step with run-tests: true"
-        )),
-        None => problems.push(format!("the CI workflow has no {FLATPAK_JOB} job")),
-    }
-    match jobs.get(META_JOB) {
-        Some(job) => {
-            let packages = tested_packages(job);
-            if packages.is_empty() {
-                problems.push(format!(
-                    "the {META_JOB} job runs no cargo test -p <package>"
-                ));
-            }
-            tested.extend(packages);
-        }
-        None => problems.push(format!("the CI workflow has no {META_JOB} job")),
     }
     for missing in members.difference(&tested) {
         problems.push(format!(
@@ -453,11 +404,7 @@ fn cargo_test_jobs_cover_the_workspace() {
         members.len() >= 3,
         "the workspace members were not read: {members:?}"
     );
-    let problems = cargo_test_split_problems(
-        &parse_ci(&repo::read(CI_WORKFLOW)),
-        &repo::read(MESON_TESTS),
-        &members,
-    );
+    let problems = cargo_test_split_problems(&parse_ci(&repo::read(CI_WORKFLOW)), &members);
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
 
@@ -541,88 +488,58 @@ fn ci_structure_rules() {
     );
 }
 
-/// The negative control of the cargo-test split: ramtest dropped from src/meson.build is tested by
-/// neither job, a package that is no member is refused, and so are a flatpak job that skips the
-/// tests and a meta job that runs none.
+/// The negative control of the cargo-test split: ramtest dropped from sdk-checks is tested by
+/// neither job, a package that is no member is refused, and so are a missing job and a job that
+/// runs no `cargo test -p`.
 #[test]
 fn cargo_test_split_rules() {
-    let jobs = parse_ci(
-        "jobs:
-  flatpak:
-    steps:
-      - uses: flatpak/flatpak-github-actions/flatpak-builder@0123456789abcdef0123456789abcdef01234567
-        with:
-          run-tests: true
-  meta:
-    steps:
-      - run: cargo test --locked -p meta
-",
-    );
+    let ci = |sdk: &str, meta: &str| {
+        parse_ci(&format!(
+            "jobs:\n  sdk-checks:\n    steps:\n      - run: |\n          {sdk}\n  meta:\n    steps:\n      \
+             - run: {meta}\n"
+        ))
+    };
+    let sdk =
+        "GSETTINGS_BACKEND=memory cargo test --locked -p cautes -p engine -p machine -p ramtest";
+    let meta = "cargo test --locked -p meta";
     let members: BTreeSet<String> = ["engine", "cautes", "machine", "meta", "ramtest"]
         .map(str::to_owned)
         .into();
-    let meson_tests = repo::read(MESON_TESTS);
     assert_eq!(
-        meson_tested_packages(&meson_tests),
-        ["engine", "cautes", "machine", "ramtest"]
-            .map(str::to_owned)
-            .into(),
-        "{MESON_TESTS}'s cargo-test was not read"
-    );
-    assert_eq!(
-        cargo_test_split_problems(&jobs, &meson_tests, &members),
+        cargo_test_split_problems(&ci(sdk, meta), &members),
         Vec::<String>::new()
     );
-    // Edits inside the cargo-test block only: the cargo-build target above it names ramtest too.
-    let in_cargo_test = |from: &str, to: &str| {
-        let at = meson_tests
-            .find("'cargo-test'")
-            .expect("src/meson.build has a cargo-test");
-        let (head, tail) = meson_tests.split_at(at);
-        format!("{head}{}", tail.replacen(from, to, 1))
+    let only = |jobs: &BTreeMap<String, Job>, needle: &str| {
+        let problems = cargo_test_split_problems(jobs, &members);
+        assert!(
+            problems.len() == 1 && problems[0].contains(needle),
+            "{needle}: {problems:#?}"
+        );
     };
-    let without_ramtest = in_cargo_test("            '-p',\n            'ramtest',\n", "");
-    assert_ne!(
-        without_ramtest, meson_tests,
-        "the sample is the file itself"
-    );
-    let problems = cargo_test_split_problems(&jobs, &without_ramtest, &members);
-    assert!(
-        problems.len() == 1 && problems[0].contains("ramtest"),
-        "{problems:#?}"
-    );
-    let ghost = in_cargo_test(
-        "            'ramtest',\n",
-        "            'ramtest',\n            '-p',\n            'ghost',\n",
-    );
-    assert_ne!(ghost, meson_tests, "the sample is the file itself");
-    let problems = cargo_test_split_problems(&jobs, &ghost, &members);
-    assert!(
-        problems.len() == 1 && problems[0].contains("ghost"),
-        "{problems:#?}"
-    );
-    let no_tests = parse_ci(
-        "jobs:\n  flatpak:\n    steps:\n      - uses: \
-         flatpak/flatpak-github-actions/flatpak-builder@v6\n  meta:\n    steps:\n      - run: \
-         cargo test -p meta\n",
-    );
-    let problems = cargo_test_split_problems(&no_tests, &meson_tests, &members);
+    only(&ci(&sdk.replace(" -p ramtest", ""), meta), "ramtest");
+    only(&ci(&format!("{sdk} -p ghost"), meta), "ghost");
+    let no_tests = ci("cargo build --locked", meta);
+    let problems = cargo_test_split_problems(&no_tests, &members);
     assert!(
         problems
             .iter()
-            .any(|problem| problem.contains("run-tests: true")),
+            .any(|problem| problem.contains("the sdk-checks job runs no cargo test")),
         "{problems:#?}"
     );
-    let empty_meta = parse_ci(
-        "jobs:\n  flatpak:\n    steps:\n      - uses: \
-         flatpak/flatpak-github-actions/flatpak-builder@v6\n        with:\n          run-tests: \
-         true\n  meta:\n    steps:\n      - run: cargo build\n",
-    );
-    let problems = cargo_test_split_problems(&empty_meta, &meson_tests, &members);
+    let problems = cargo_test_split_problems(&ci(sdk, "cargo build"), &members);
     assert!(
         problems
             .iter()
             .any(|problem| problem.contains("the meta job runs no cargo test")),
+        "{problems:#?}"
+    );
+    let mut no_sdk = ci(sdk, meta);
+    no_sdk.remove(SDK_JOB);
+    let problems = cargo_test_split_problems(&no_sdk, &members);
+    assert!(
+        problems
+            .iter()
+            .any(|problem| problem.contains("has no sdk-checks job")),
         "{problems:#?}"
     );
 }

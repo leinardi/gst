@@ -9,7 +9,7 @@ option(
     'cargo_tests',
     type: 'boolean',
     value: true,
-    description: 'Register cargo test of the application, engine, machine and ramtest with meson test. The release gate turns it off: CI has run them on the commit it gates.',
+    description: 'Register cargo test of the application, engine, machine and ramtest with meson test. The Flatpak builds of the Devel manifest and the release gate turn it off: CI runs the same tests in its sdk-checks job.',
 )
 option(
     'engine_selftest',
