@@ -39,7 +39,7 @@ const MESON_TESTS: &str = "src/meson.build";
 
 /// The `test('cargo-test', ...)` call of src/meson.build, up to its closing parenthesis.
 static MESON_CARGO_TEST: LazyLock<Regex> = LazyLock::new(|| {
-    Regex::new(r"(?s)\btest\(\s*'cargo-test',(.*?)\n\)")
+    Regex::new(r"(?s)\btest\(\s*'cargo-test',(.*?)\n[ \t]*\)")
         .unwrap_or_else(|error| panic!("invalid pattern: {error}"))
 });
 /// A `'-p', '<package>'` pair of a Meson argument list.
@@ -581,7 +581,7 @@ fn cargo_test_split_rules() {
         let (head, tail) = meson_tests.split_at(at);
         format!("{head}{}", tail.replacen(from, to, 1))
     };
-    let without_ramtest = in_cargo_test("        '-p',\n        'ramtest',\n", "");
+    let without_ramtest = in_cargo_test("            '-p',\n            'ramtest',\n", "");
     assert_ne!(
         without_ramtest, meson_tests,
         "the sample is the file itself"
@@ -592,8 +592,8 @@ fn cargo_test_split_rules() {
         "{problems:#?}"
     );
     let ghost = in_cargo_test(
-        "        'ramtest',\n",
-        "        'ramtest',\n        '-p',\n        'ghost',\n",
+        "            'ramtest',\n",
+        "            'ramtest',\n            '-p',\n            'ghost',\n",
     );
     assert_ne!(ghost, meson_tests, "the sample is the file itself");
     let problems = cargo_test_split_problems(&jobs, &ghost, &members);

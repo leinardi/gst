@@ -96,33 +96,37 @@ run_target(
     ],
 )
 
-test(
-    'cargo-test',
-    cargo,
-    # The application, engine, machine and ramtest. Not meta: its tests read the git checkout, which
-    # a Flatpak build does not have; they run with cargo test on the host.
-    args: [
-        'test',
-        cargo_options,
-        '-p',
-        'cautes',
-        '-p',
-        'engine',
-        '-p',
-        'machine',
-        '-p',
-        'ramtest',
-    ],
-    # Tests use the build-dir schema and never touch the user's real settings.
-    env: cargo_vars + {
-        'GSETTINGS_SCHEMA_DIR': meson.project_build_root() / 'data',
-        'GSETTINGS_BACKEND': 'memory',
-    },
-    # Building the test binaries counts towards it: from 450 to more than 600 seconds on GitHub's
-    # runners, the tests themselves under a minute.
-    timeout: 1800,
-    is_parallel: false,
-)
+# The release gate turns it off: CI has run the same tests on the commit it gates, and building
+# them with the release profile is most of the gate's time (docs/internal/release.md, "The gate").
+if get_option('cargo_tests')
+    test(
+        'cargo-test',
+        cargo,
+        # The application, engine, machine and ramtest. Not meta: its tests read the git checkout, which
+        # a Flatpak build does not have; they run with cargo test on the host.
+        args: [
+            'test',
+            cargo_options,
+            '-p',
+            'cautes',
+            '-p',
+            'engine',
+            '-p',
+            'machine',
+            '-p',
+            'ramtest',
+        ],
+        # Tests use the build-dir schema and never touch the user's real settings.
+        env: cargo_vars + {
+            'GSETTINGS_SCHEMA_DIR': meson.project_build_root() / 'data',
+            'GSETTINGS_BACKEND': 'memory',
+        },
+        # Building the test binaries counts towards it: from 450 to more than 600 seconds on GitHub's
+        # runners, the tests themselves under a minute.
+        timeout: 1800,
+        is_parallel: false,
+    )
+endif
 
 # `meson devenv -C _build` exports the same environment, so plain cargo runs share the caches.
 meson.add_devenv(cargo_env)

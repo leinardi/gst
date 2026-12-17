@@ -529,8 +529,8 @@ fn guard_problems(workflows: &Workflows) -> Vec<String> {
     let gate_runs = runs(build);
     for (part, what) in [
         (
-            r#". + {"run-tests": true, "config-opts": ((."config-opts" // []) + ["-Dengine_selftest=true"])}"#,
-            "turn the app module's tests and the engine self-test on",
+            r#". + {"run-tests": true, "config-opts": ((."config-opts" // []) + ["-Dengine_selftest=true", "-Dcargo_tests=false"])}"#,
+            "turn the app module's tests and the engine self-test on, and cargo test off",
         ),
         (
             r#"["--env=CAUTES_ENGINE_SELFTEST_STRICT=1"]"#,

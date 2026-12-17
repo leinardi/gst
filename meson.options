@@ -6,6 +6,12 @@ option(
     description: 'The build profile. "development" adds a .Devel app id suffix and builds in debug mode.',
 )
 option(
+    'cargo_tests',
+    type: 'boolean',
+    value: true,
+    description: 'Register cargo test of the application, engine, machine and ramtest with meson test. The release gate turns it off: CI has run them on the commit it gates.',
+)
+option(
     'engine_selftest',
     type: 'boolean',
     value: false,
