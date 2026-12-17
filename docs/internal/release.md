@@ -99,6 +99,11 @@ backs the choice where hue alone would not:
 The pins and the flame sit inside the board and never touch the banner; the board's red edge is
 what meets it, and both blues stand apart from it by hue.
 
+The documentation site (`docs/stylesheets/brand.css`) takes the icon's red instead, as its accent
+on a white or near-black page, where no banner sits behind the icon: `#c01c28` (Red 4) on the light
+scheme and `#f66151` (Red 1) on the dark one, where Red 4 is too dark to read. Both pass the
+contrast check of the zensical-site skill (6.11:1 and 6.28:1 against the page).
+
 ## Screenshots
 
 `make screenshots` regenerates the five images of the listing into `data/screenshots/` with the

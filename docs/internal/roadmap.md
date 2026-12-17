@@ -402,6 +402,17 @@ the Devel Flatpak build ran its new round of 64 MiB on x86-64 (aarch64 in CI on 
 By hand, the default size passed on laptop 1 in the page-cache run; laptop 2 was not run, by the
 maintainer's choice.
 
+On laptop 2 in M8 (2026-12-17, i7-6600U, 30 GiB, the Devel Flatpak in a private installation), the
+same script with a 5 GiB scratch file (19.3 GiB free, 8.8 GiB cached, 25.8 GiB selected) filled the
+memory in 45 s and backed off with `pressure` 97 s into the test, exit status 3, no errors; the
+journal shows `update-notifier` unresponsive at that moment. Not reproduced: one round at the
+default size without the scratch file ran 10.6 min of the test with the stall rate at 0, and the
+page-cache run again (7 GiB scratch, 25.8 GiB selected) 11.8 min with the stall rate at most 0.1 %,
+both stopped by hand before the round ended. So the check did not pass on laptop 2: the first
+attempt backed off, and no round at the default size completed there. The back-off did what it is
+for (another program stalled); whether the default size leaves enough for such a desktop is an
+accepted gap, moved to "After `1.0.0`".
+
 ## M3: the `engine` crate
 
 1. **(code) Tests, sequences, plans**: the six kinds with their options as [ui.md](ui.md) defines
@@ -641,7 +652,10 @@ Cooling recordings of task 10 on the desktop and laptop 1, and the safety stop o
 run, unplugged 89 s in, stopped as "Aborted, safety: battery" with its 20 engines ended within
 40 ms and its record replaying to that verdict. The watchdog measurements on laptop 2 stay open:
 the laptop waits for replacement parts, and the user chose on 2026-12-05 to close M3 without
-them.
+them. Made in M8 (2026-12-17): All Cores at each size for 420 s through the harness on laptop 2
+(i7-6600U, 4 logical CPUs, `mlucas-avx2`), all three passed. The longest wait between two verified
+outputs of one process, the first pass's radix-set search included, was 0.82 s up to 32K (bound
+12 s), 5.48 s up to 256K (bound 30 s) and 10.93 s above, at 512K (bound 35 s).
 
 ## M4a: the window and the Test view
 
@@ -745,7 +759,9 @@ The tasks of the plan of M4a, with their results:
    window on a private headless weston: the "Demo" section leads the primary menu, two quick
    machine choices end on the second with its history alone (the reseeding jobs run one at a
    time, the superseded one touching nothing), state 1 empties the history, and the narrow window
-   and the style change the window and libadwaita. Switching from the menu by hand is still to do.
+   and the style change the window and libadwaita. Switching from the menu by hand is still to do;
+in M8 it was not made apart from the maintainer's short smoke test, an accepted gap moved to
+"After `1.0.0`".
 6. **Capture of the demo.** **Done** on 2026-12-05: `cautes demo --capture <dir>`
    (`src/demo/capture/`) with GX52's pure driver, its readiness by named conditions and
    `save_png` taken over; one manifest lists each state with the machines it applies to, and
@@ -942,7 +958,10 @@ self-tests; the demo's scripted runs, captured in 488 shots, byte-identical on t
 verify`, `make check`, `make demo-check`, `make smoke-test`, `make harness-check`, `make
 campaign-prove` and `make flatpak-build-stable` passed. Left by hand at the merge: a review of the
 captures, Orca on the run view, frame timings under load, and real runs in the installed Devel
-Flatpak; all four are part of M8's checks by hand (task 8 and the gate).
+Flatpak; all four are part of M8's checks by hand (task 8 and the gate). In M8 real runs were made
+in the installed Devel Flatpak (M8's Result, M7.5); the review of the captures is the first item of
+the gate for `1.0.0`; Orca on the run view and the frame timings under load were not made, an
+accepted gap moved to "After `1.0.0`".
 
 ## M5: the release pipeline and a beta on Flathub
 
@@ -1196,6 +1215,8 @@ Not done:
   development machine.
 - **KDE Plasma:** left out by the maintainer for this milestone.
 
+In M8 neither was made: both are accepted gaps, moved to "After `1.0.0`".
+
 ## M7.5: undervolt testing
 
 Comparable tools (CoreCycler, linux-corecycler, Thread Stepper) do three things for people who tune
@@ -1289,6 +1310,14 @@ Not done: the checks by hand in the installed Devel Flatpak, "Done when" and "By
 out by the maintainer for this milestone. The pattern's behaviour on real hardware rests on spike
 1b's measurements and on the trial mode's fake engines, not on a run of the product.
 
+Made in M8 (2026-12-17), on the Devel Flatpak of `fa8f442` in a private installation on the 5950X:
+`flatpak kill` 40 s into Core by Core (180 s per core shortened to 30) left it Interrupted on
+core 1; `cautes history --json` of that run, 158 KB, does not contain the machine ID; and
+`cautes run core-by-core --retest <id>` ran core 1 alone and passed. The maintainer ran a short
+smoke test of the installed Devel Flatpak. Still not made, accepted gaps moved to "After `1.0.0`":
+Load and Idle and Rapid watched, stopping during a pause, "Undervolt Check" end to end, the
+`scaling_cur_freq` and Tccd watch and the guard's slip.
+
 ## M8: `1.0.0`
 
 M8 ships the rewrite as `1.0.0` under the new name Cautes and the new ID `com.leinardi.Cautes`
@@ -1372,7 +1401,20 @@ confirmation.
 
 **By hand**: one complete run of the Flatpak on a Raspberry Pi 3. It has 1 GiB of memory and a small
 GPU, so the size of the memory test (the reserve of the spike would leave nothing) and the renderer
-are the things to watch.
+are the things to watch. The board was not at hand in M8: an accepted gap, moved to "After `1.0.0`".
+
+**Result** of task 8 on 2026-12-17. 0.7's data, rehearsed without a new user or sudo: a private
+installation and home (`scripts/private-flatpak.sh`) got `com.leinardi.gst` 0.7.7 from Flathub,
+started once on a headless weston (78 files, `config/gst/gst.db` among them); its directory was
+copied into the new ID's, as the rebase does; the candidate was the Devel bundle of `fa8f442`
+(`flatpak info` showed its commit). The Devel ID, and so its directory and `cautes-devel`, stood in
+for the stable ones: the rehearsal with the stable build under `com.leinardi.Cautes` is an accepted
+gap, checked instead after publication by task 10's acceptance (a machine with 0.7.7 rebased, its
+moved data ignored). A one-minute All Cores from the command line passed and
+the window mapped and quit with status 0. After them every one of the 78 files was unchanged in
+both directories, History listed only the new run, and the run was under `data/cautes-devel`. The
+one file gone was flatpak's own loader cache in the new directory (`.ld.so`), which flatpak
+replaces itself. The results of M2, M3, M4a, M4b, M7 and M7.5 are in their milestones.
 
 ### Gate for `1.0.0`
 
@@ -1400,3 +1442,8 @@ are the things to watch.
 - Distributions outside the Debian family, on which no run has been made.
 - The warning of a busy processor naming the busiest programs, which needs a reading of `/proc`
   that `machine` lacks ([architecture.md](../architecture.md#safety-stops-and-warnings)).
+- The checks by hand that M8 left as accepted gaps: one complete run on a Raspberry Pi 3; M7.5's
+  Load and Idle and Rapid watched, stopping during a pause, "Undervolt Check" end to end, the
+  `scaling_cur_freq` and Tccd watch and the guard's slip; M7's screen past the idle delay and
+  KDE Plasma; M4b's Orca on the run view and frame timings under load; M4a's switching views from
+  the menu; M2's default memory size on laptop 2, whose first attempt backed off with `pressure`.
