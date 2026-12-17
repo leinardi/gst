@@ -1393,7 +1393,8 @@ The tasks:
     architectures and `scripts/smoke-test.sh --stable` on the development machine), the marker
     deleted, and only then the end-of-life rebase of `com.leinardi.gst`. After the rebase, a
     machine with 0.7.7 installed is offered the move, and the moved 0.7 data is ignored as in the
-    rehearsal of task 8.
+    rehearsal of task 8. Then GitLab's tombstone commit and the archive of the project, moved here
+    from task 9.
 
 Every step that acts outside the repository (the web rename, an apply of gh-leinardi-iac,
 `master`, GitLab, Flathub, the DNS record, the test machines) waits for the maintainer's
@@ -1425,7 +1426,9 @@ named rulesets and turned on Pages (from GitHub Actions, homepage
 <https://leinardi.github.io/cautes/>); #109 and #110 brought the `github-pages` environment, its
 one policy `main`, into the state. `master` is deleted; its last commit was
 `9802da7193fd2ec989d208c446bbee06b077d4b0` (0.7's tree, also on GitLab and under the `0.7.x`
-tags). The site is published by this pull request's merge into `main`.
+tags). The site is published by this pull request's merge into `main`. GitLab's tombstone commit
+and the archive of the project wait, by the maintainer's choice, until the rebase of
+`com.leinardi.gst` has happened (task 10); the `0.7.7` tag the rebase rebuilds from stays either way.
 
 ### Gate for `1.0.0`
 
