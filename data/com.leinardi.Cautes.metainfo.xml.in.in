@@ -94,6 +94,19 @@
        (scripts/release-bump.sh); the 0.7.x and older entries are the legacy Python application's
        history. -->
   <releases>
+    <release version="1.0.0" date="2026-12-17">
+      <description translate="no">
+        <ul>
+          <li>GST is renamed Cautes and rewritten in Rust with GTK 4 and libadwaita</li>
+          <li>Its application ID is now com.leinardi.Cautes: the update moves GST and its data folder to it</li>
+          <li>New tests on new engines: Mlucas and OpenDCDiag load the processor and Cautes's own memory test checks the memory; stress-ng is no longer used</li>
+          <li>Nothing is carried over from GST 0.7: its settings start from their defaults, and its old files are left unread</li>
+          <li>Not kept from GST 0.7: the benchmarks and the check for updates</li>
+          <li>Cautes now runs on 64-bit ARM (aarch64) as well as on x86-64</li>
+          <li>Fewer permissions: no network access and no commands run on the host</li>
+        </ul>
+      </description>
+    </release>
     <release version="0.7.7" date="2024-11-23">
       <description translate="no">
         <ul>

@@ -67,7 +67,7 @@ disallowed_methods = "deny"
 [package]
 name = "cautes"
 # Set by the release workflow (scripts/release-bump.sh); the members keep 0.0.0.
-version = "0.0.0"
+version = "1.0.0"
 description = "Stress-test the processor and the memory, and watch the machine meanwhile"
 edition.workspace = true
 rust-version.workspace = true
