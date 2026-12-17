@@ -26,7 +26,8 @@ This skill routes to the domain skills rather than replacing them: they own the 
 
 When invoked directly: review the scope the user gives (`gh pr view <n>` for intent, then `gh pr
 diff <n>`); with none, the uncommitted work (`git diff HEAD` plus untracked files, which no diff
-shows); on a clean tree, `git diff main...HEAD` (`main` is the trunk, `AGENTS.md`). Never review
+shows); on a clean tree, `git fetch origin` then `git diff origin/main...HEAD` (`main` is the trunk,
+`AGENTS.md`; a clone made before M8 may still have a local `rust-rewrite` and no `main`). Never review
 from memory or from the user's description of the change.
 
 Read the stated **intent** (`git log --oneline` for the range, any linked issue or PR body, the

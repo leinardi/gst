@@ -33,8 +33,8 @@ A task marked **(code)** touches code, build files or CI. For each one:
   nothing of ours (formatters, linters, licence headers, commit messages); the hook that checks the
   links of the documents comes with `meta` in task 2; the version test across Cargo, Meson and the
   metainfo with the scaffold in task 3; the workflow tests with `ci.yaml` in task 5.
-- Milestones are pull requests into `rust-rewrite`, merged with merge commits. Commits follow
-  Conventional Commits with a scope.
+- Milestones are pull requests into `main` (`rust-rewrite` until M8's cutover), merged with merge
+  commits. Commits follow Conventional Commits with a scope.
 - Something that needs a person (a machine, a desktop, a decision) is listed under "By hand" in its
   milestone, so that it can be done in one sitting.
 - **Words without GTK.** From M4a on, what the interface says in words (verdict sentences,
