@@ -196,6 +196,19 @@ fn alert(window: &Window) -> adw::AlertDialog {
         .expect("the alert \"Start with warnings\"")
 }
 
+/// Closes the alert of the start `line`: a warning on this machine (memory short while other
+/// programs hold it, say) makes the start ask first, in an alert that comes a turn of the main loop
+/// after the start was prepared.
+fn close_start_alert(window: &Window, line: &Value) {
+    if line["prepared"]["warnings"]
+        .as_array()
+        .is_some_and(|warnings| !warnings.is_empty())
+    {
+        alert(window);
+    }
+    close_alert(window);
+}
+
 /// Closes the alert on the window, if one is open.
 fn close_alert(window: &Window) {
     if let Some(dialog) = window.visible_dialog() {
@@ -306,7 +319,7 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
     WidgetExt::activate_action(&window, "win.start-quick-check", None).expect("Ctrl+Return");
     WidgetExt::activate_action(&window, "win.start-quick-check", None).expect("Ctrl+Return");
     let quick = window_start(&window);
-    close_alert(&window);
+    close_start_alert(&window, &quick);
     run_for(Duration::from_millis(500));
     assert!(window.visible_dialog().is_none(), "a second alert");
     let cli = dry_run(&harness, &quick_check, safety(&quick));
