@@ -13,22 +13,20 @@ A task that changes what this document says changes the document in the same com
 Cautes runs test engines as child processes, watches the machine while they run, and turns what they
 report into a verdict.
 
-```text
-                     +--------------------------------------------+
-                     |  cautes (GTK 4, libadwaita)                   |
-                     |  views, tray, notifications, settings      |
-                     +------^----------------------+--------------+
-                 events     |                      |  commands
-                     +------+----------------------v--------------+
-                     |  engine: plan, supervisor, verdict,        |
-                     |  safety stops, run record                  |
-                     +---^-----------^-------------^--------------+
-            samples      |           | pipes       | pipes
-   +---------------------+--+   +----+--------+  +-+-------------+  +-------------+
-   | machine: topology,     |   | mlucas-*    |  | cautes-ramtest   |  | opendcdiag  |
-   | sensors, counters,     |   | one per     |  | one process,  |  | one process |
-   | memory modules         |   | logical CPU |  | many threads  |  |             |
-   +------------------------+   +-------------+  +---------------+  +-------------+
+```mermaid
+flowchart BT
+    app["<b>cautes</b> (GTK 4, libadwaita)<br>views, tray, notifications, settings"]
+    engine["<b>engine</b>: plan, supervisor, verdict,<br>safety stops, run record"]
+    machine["<b>machine</b>: topology, sensors,<br>counters, memory modules"]
+    mlucas["<b>mlucas-*</b><br>one per logical CPU"]
+    ramtest["<b>cautes-ramtest</b><br>one process, many threads"]
+    opendcdiag["<b>opendcdiag</b><br>one process"]
+    engine -- events --> app
+    app -- commands --> engine
+    machine -- samples --> engine
+    mlucas -- pipes --> engine
+    ramtest -- pipes --> engine
+    opendcdiag -- pipes --> engine
 ```
 
 Everything below the top box has no GTK in it and runs a complete test without a window.
