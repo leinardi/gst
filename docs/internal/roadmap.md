@@ -1414,13 +1414,13 @@ moved data ignored). A one-minute All Cores from the command line passed and
 the window mapped and quit with status 0. After them every one of the 78 files was unchanged in
 both directories, History listed only the new run, and the run was under `data/cautes-devel`. The
 one file gone was flatpak's own loader cache in the new directory (`.ld.so`), which flatpak
-replaces itself. The results of M2, M3, M4a, M4b, M7 and M7.5 are in their milestones.
+replaces itself. The maintainer tested the Devel Flatpak of `fa8f442` by hand on laptop 2 and on
+the development machine; both went well. The results of M2, M3, M4a, M4b, M7 and M7.5 are in their
+milestones.
 
 ### Gate for `1.0.0`
 
 - Every state of the brief is shown in the demo mode and has been looked at.
-- Every test kind has run for its default duration on the development machine and on one laptop,
-  from the test build of the Flathub submission.
 - An interrupted run (the machine switched off during a test) is found at the next start.
 - The upstream reports in the [index](research/README.md#upstream-reports) have been checked against
   the pinned commits.
@@ -1442,6 +1442,9 @@ replaces itself. The results of M2, M3, M4a, M4b, M7 and M7.5 are in their miles
 - Distributions outside the Debian family, on which no run has been made.
 - The warning of a busy processor naming the busiest programs, which needs a reading of `/proc`
   that `machine` lacks ([architecture.md](../architecture.md#safety-stops-and-warnings)).
+- Every test kind run for its default duration on the development machine and on one laptop,
+  from the test build of the Flathub submission: a gate item of `1.0.0` until 2026-12-17, dropped
+  by the maintainer, who will not run them; the short runs of M8's task 8 stand in.
 - The checks by hand that M8 left as accepted gaps: one complete run on a Raspberry Pi 3; M7.5's
   Load and Idle and Rapid watched, stopping during a pause, "Undervolt Check" end to end, the
   `scaling_cur_freq` and Tccd watch and the guard's slip; M7's screen past the idle delay and
