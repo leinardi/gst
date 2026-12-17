@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The run options of `gst run` and `gst harness run`, one parser for both (docs/architecture.md,
+//! The run options of `cautes run` and `cautes harness run`, one parser for both (docs/architecture.md,
 //! "The command line"): the Test view's options, the safety settings and where the run's files go.
 //! The harness alone takes `--built-in`, `--seconds`, `--libexec`, `--runs` and `--sensors`
 //! ([`Caller::Harness`]), and adds `--dry-run`, `--demo` and `--condition` of its own through
@@ -75,19 +75,19 @@ pub(crate) enum What {
     #[default]
     Nothing,
     Test(Kind),
-    /// One of the user's sequences: its file, or for `gst run` its name until
+    /// One of the user's sequences: its file, or for `cautes run` its name until
     /// [`RunArgs::resolve_sequence`].
     Sequence(PathBuf),
     /// A built-in sequence.
     BuiltIn(BuiltIn),
 }
 
-/// Who parses the run options: `gst run`, or the harness, which takes options of its own.
+/// Who parses the run options: `cautes run`, or the harness, which takes options of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Caller {
-    /// `gst run`.
+    /// `cautes run`.
     User,
-    /// `gst harness run`.
+    /// `cautes harness run`.
     Harness,
 }
 
@@ -341,7 +341,7 @@ impl RunArgs {
                     parsed.length = Some(Length::Rounds(rounds));
                 }
                 "--until-stopped" => parsed.length = Some(Length::UntilStopped),
-                // Only `gst run` resolves a retest against the records of the window.
+                // Only `cautes run` resolves a retest against the records of the window.
                 "--retest" if caller == Caller::User => {
                     let id = value(args.next(), || words::takes_run(option))?;
                     parsed.retest = Some(id.to_owned());
@@ -433,8 +433,8 @@ impl RunArgs {
     }
 
     /// The options only the harness takes: a built-in sequence by its slug, a span for every
-    /// step, and the directories and the sensor file of its checks. `gst run` takes none of them:
-    /// it starts only the engines installed with GST, keeps its records where the window reads
+    /// step, and the directories and the sensor file of its checks. `cautes run` takes none of them:
+    /// it starts only the engines installed with Cautes, keeps its records where the window reads
     /// them and runs every step for its own length. Whether `option` is one of them.
     fn parse_harness_option(
         &mut self,
@@ -463,7 +463,7 @@ impl RunArgs {
         Ok(())
     }
 
-    /// For `gst run`: `--sequence` names a sequence, the built-in ones by their name or slug
+    /// For `cautes run`: `--sequence` names a sequence, the built-in ones by their name or slug
     /// and the user's in `directory` by their name, else a sequence file.
     ///
     /// # Errors
@@ -784,7 +784,7 @@ impl RunArgs {
         Ok(self.input(base)?.request(now_unix_ms()))
     }
 
-    /// `--libexec`, else `GST_LIBEXEC_DIR`, else where Meson installed the engines.
+    /// `--libexec`, else `CAUTES_LIBEXEC_DIR`, else where Meson installed the engines.
     pub(crate) fn libexec_dir(&self) -> PathBuf {
         self.libexec
             .clone()

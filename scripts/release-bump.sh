@@ -76,7 +76,7 @@ LEGACY_FLOOR=0.7.7
 CARGO_MANIFEST=Cargo.toml
 CARGO_LOCK=Cargo.lock
 MESON_BUILD=meson.build
-METAINFO=data/com.leinardi.gst.metainfo.xml.in.in
+METAINFO=data/com.leinardi.Cautes.metainfo.xml.in.in
 FILES=("${CARGO_LOCK}" "${CARGO_MANIFEST}" "${METAINFO}" "${MESON_BUILD}")
 
 [[ $# -eq 1 ]] || die "usage: release-bump.sh X.Y.Z"
@@ -134,10 +134,12 @@ xml_escape() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g' -e 's/"/\
 # The rewrite in a few lines: the notes of the first release, and of the first stable one, which
 # is what the users of the legacy 0.7.x see when it replaces it on Flathub stable.
 REWRITE=(
-	"GST is rewritten in Rust with GTK 4 and libadwaita"
-	"New tests on new engines: Mlucas and OpenDCDiag load the processor and GST's own memory test checks the memory; stress-ng is no longer used"
-	"Nothing is carried over from GST 0.7: its settings start from their defaults"
-	"GST now runs on 64-bit ARM (aarch64) as well as on x86-64"
+	"GST is renamed Cautes and rewritten in Rust with GTK 4 and libadwaita"
+	"Its application ID is now com.leinardi.Cautes: the update moves GST and its data folder to it"
+	"New tests on new engines: Mlucas and OpenDCDiag load the processor and Cautes's own memory test checks the memory; stress-ng is no longer used"
+	"Nothing is carried over from GST 0.7: its settings start from their defaults, and its old files are left unread"
+	"Not kept from GST 0.7: the benchmarks and the check for updates"
+	"Cautes now runs on 64-bit ARM (aarch64) as well as on x86-64"
 	"Fewer permissions: no network access and no commands run on the host"
 )
 # The first stable release: no `v` tag of major 1 or higher yet.
@@ -234,11 +236,11 @@ changed="$(git diff --name-only | sort)"
 lock_added="$(git diff -U0 "${CARGO_LOCK}" | sed -n '/^+[^+]/p')"
 [[ "${lock_added}" == "+version = \"${VERSION}\"" ]] ||
 	die "the resolve changed more than the root package's version in ${CARGO_LOCK}: ${lock_added//$'\n'/ }"
-# That one line is gst's: the second, --locked, resolve proved the lock matches the manifests,
-# and only gst's manifest changed.
+# That one line is cautes's: the second, --locked, resolve proved the lock matches the manifests,
+# and only cautes's manifest changed.
 
 if [[ "${#DROPPED[@]}" -gt 0 ]]; then
 	echo "release-bump: removed the unpublished <release> entries ${DROPPED[*]}"
 fi
 git diff --stat
-echo "release-bump: gst is at ${VERSION}"
+echo "release-bump: cautes is at ${VERSION}"

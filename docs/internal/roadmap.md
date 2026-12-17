@@ -5,10 +5,9 @@ The order of the work from the project setup to `1.0.0`. What to build is in
 [prototype](../../art/prototype); why is in the [research](research/README.md); how GX52 did the
 same is in the [reference note](research/02-gx52-reference.md).
 
-This document holds the order of the work and, for the milestones planned so far, their tasks.
-M0 to M3 and M6a are planned as ordered tasks, each with its own "done when"; M4a, M4b and M5 got
-theirs when the milestone before them ended (those of M4a and M4b from [ui.md](ui.md)), and M6b to
-M8 are still at the level of milestones and get their tasks when the milestone before them ends.
+This document holds the order of the work and, for each milestone, its tasks. M0 to M3 and M6a
+were planned as ordered tasks, each with its own "done when"; the others got theirs when the
+milestone before them ended (those of M4a and M4b from [ui.md](ui.md)).
 Dated results are appended to a task as it finishes, as in GX52.
 
 ## Rules for every code task
@@ -38,10 +37,10 @@ A task marked **(code)** touches code, build files or CI. For each one:
   Conventional Commits with a scope.
 - Something that needs a person (a machine, a desktop, a decision) is listed under "By hand" in its
   milestone, so that it can be done in one sitting.
-- **Words without GTK.** From M4a on, what the interface says in words (verdict sentences, durations,
-  error lines, the text of the hardware and of the sensors) is produced by code that uses no GTK
-  type, so that the window, the text export and the command line of M6b say the same thing from one
-  source, translated once.
+- **Words without GTK.** From M4a on, what the interface says in words (verdict sentences,
+  durations, error lines, the text of the hardware and of the sensors) is produced by code that uses
+  no GTK type, so that the window, the text export and the command line of M6b say the same thing
+  from one source, translated once.
 
 ## The order, and why
 
@@ -77,19 +76,19 @@ The skeleton that becomes `0.99.0`.
    `clippy.toml`, `rustfmt.toml`, `deny.toml`, and `rust-toolchain.toml` pinned to the Rust of the
    GNOME 51 SDK extension; Dependabot, `CODEOWNERS`, the GitHub issue
    and pull request templates; `AGENTS.md` with its validation matrix; the `adversarial-review`
-   skill with GST's trust boundaries (engine output, configuration files, SPD, sysfs);
+   skill with Cautes's trust boundaries (engine output, configuration files, SPD, sysfs);
    `CONTRIBUTING.md` rewritten, `SECURITY.md`. The Python tree is excluded from the hooks until
    M8. Done when: the bootstrap checks of this task pass, and `make help` lists the targets.
    **Done** on 2026-12-03: `pre-commit run --all-files` passes, `make help` lists the six targets,
    and the commit-msg hook accepts `build(tooling): ...` and refuses a message without a scope or
    type. markdownlint's fixes renumbered the cross-section rules of [ui.md](ui.md), so that file
    disables those rules instead.
-2. **(code) Workspace**: the five members (`gst`, `engine`, `machine`, `ramtest`, `meta`) as stubs,
-   edition 2024, with `[workspace.lints]` (which needs the workspace); `unsafe_code` denied for the
-   whole workspace. Cargo cannot combine `[lints] workspace = true` with a member's own lint table,
-   so `ramtest` is exempted item by item: M2 task 1 adds `#[expect(unsafe_code, reason = ...)]` on
-   the items that need it (an unused `expect` fails, so the stub carries none), and task 3 of M3
-   adds the one other exception. The `meta` tests: one Rust release across the pins, licence
+2. **(code) Workspace**: the five members (`cautes`, `engine`, `machine`, `ramtest`, `meta`) as
+   stubs, edition 2024, with `[workspace.lints]` (which needs the workspace); `unsafe_code` denied
+   for the whole workspace. Cargo cannot combine `[lints] workspace = true` with a member's own lint
+   table, so `ramtest` is exempted item by item: M2 task 1 adds `#[expect(unsafe_code, reason =
+   ...)]` on the items that need it (an unused `expect` fails, so the stub carries none), and task 3
+   of M3 adds the one other exception. The `meta` tests: one Rust release across the pins, licence
    headers, every member opts into the workspace lints, the links of the documents, and the hook
    that runs that last test; the version and workflow tests wait for tasks 3 and 5. Done when: the
    bootstrap checks of this task pass, and a member without `[lints] workspace = true` fails `meta`.
@@ -101,10 +100,10 @@ The skeleton that becomes `0.99.0`.
    Cargo, Meson and the metainfo, whose three inputs first exist here. It **replaces** the Python
    build files: the root, `data/` and `bin/` Meson files, `build.sh`, `run.sh`, `scripts/*.py`, the
    old files of `data/` and the `.glade` files. From here on `0.7.7` builds only from its tag; the
-   Python sources stay, unbuilt, until M8. App ID `com.leinardi.gst` with the Devel profile,
+   Python sources stay, unbuilt, until M8. App ID `com.leinardi.Cautes` with the Devel profile,
    `config.rs` from `option_env!`, the desktop file, the metainfo with the `0.7.x` release history,
    GSettings with the keys of the window state, GResource, the three icons, `po/` with the domain
-   `gst`, an empty `AdwApplicationWindow` from Blueprint. Done when: DW, plus `meson setup`,
+   `cautes`, an empty `AdwApplicationWindow` from Blueprint. Done when: DW, plus `meson setup`,
    `meson compile` and `meson test` pass on the host, the data files validate, and the empty window
    is shown. **Done** on 2026-12-03: `make verify` and `make check` pass, `meson test` validates the
    desktop file, the metainfo and the schema, and `make meson-run` on a headless weston logs
@@ -171,7 +170,7 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
    text file, a serial field of the udev database and the serial bytes of an SPD image. The real
    captures wait for task 9: they need the readers of tasks 2 to 7. **Done** on 2026-12-03:
    `machine::Root` (live, recording, replay), `recording`, `redact`, `validate`, `Private`, an
-   empty `Snapshot`, the `capture` example and `gst harness machine`; the integration tests
+   empty `Snapshot`, the `capture` example and `cautes harness machine`; the integration tests
    `machine/tests/recording.rs` and `machine/tests/capture.rs` cover the list above, with `ENODATA`
    injected through the `test-util` feature, since a directory of files cannot produce it.
 2. **(code) Topology and features**: CPUs, cores, packages, caches, core kinds (`cpu_core` and
@@ -288,7 +287,7 @@ comes up. **Done** on 2026-12-03 (2ed9c4c): the stubs dispatch the files of the 
 [the table of spike 4](research/spikes/06-data-coverage-table.md) for each captured machine pass
 (`machine/tests/expectations/`). Also, the Devel Flatpak and the host agree:
 `scripts/compare-machine.sh <capture>` reads a triple, the host (`capture --snapshot`), the
-sandbox (`gst harness machine`) and the host again, and `capture --compare`
+sandbox (`cautes harness machine`) and the host again, and `capture --compare`
 (`machine::compare::triple`) tells **equal** (0); **difference** (1), a stable field (topology,
 features, sensor identities and limits, memory modules, system) the sandbox reads otherwise than
 both host reads, beyond the os-release path spike 4 expects; **suspect** (4), a live field (clocks,
@@ -301,8 +300,7 @@ and no difference; with neither it is **inconclusive** (3), which does not pass.
 **Result** on 2026-12-04: equal on the first triple on the development machine, laptop 1 (13700H)
 and laptop 2 (6600U), the only field apart the expected os-release path. On the laptops the Devel
 bundle was installed for the run and removed after it; laptop 2 got the GNOME 51 runtime for it.
-**Open**:
-CI green on the pull request.
+CI was green on the pull request, merged as `8de8618`.
 
 **By hand**: the five machines are captured (task 9). No machine exposes a DDR5 SPD image, so the
 DDR5 decoder is tested with the published images only.
@@ -313,13 +311,13 @@ DDR5 decoder is tested with the published images only.
    2](research/spikes/04-ram-engine.md), rounds, checkpoints, the error record; every `unsafe` block
    with its safety argument. Done when: DW, plus the 208 checkpoint flips of the spike are all
    reported, in debug and release builds. **Done** on 2026-12-04: `ramtest` is a library with the
-   `gst-ramtest` binary (modules `cli`, `clock`, `output`, `patterns`, `protocol`, `record`,
+   `cautes-ramtest` binary (modules `cli`, `clock`, `output`, `patterns`, `protocol`, `record`,
    `region`, `run`, `system`), the mapping through `rustix` and the pattern loops through
    volatile reads and writes, each `unsafe` item with its `#[expect]` and safety argument; the
    spike's `crate` backend, its comparison code and its signal handler are not carried. The 52
    checkpoints of round 3, four flips each, give 208 flips, all reported with the right bit and
    address (a copied flip also with the flipped word as its source), with `cargo test` and
-   `cargo test --release`. Meson installs `gst-ramtest` into `libexecdir`, and
+   `cargo test --release`. Meson installs `cautes-ramtest` into `libexecdir`, and
    `scripts/check-flatpak-app.sh` checks it is in `/app/libexec`.
 2. **(code) Protocol**: the lines `started`, `progress`, `error` and `done`, the commands on
    standard input, the exit statuses 0, 1, 2 and 3, details for the first few hundred errors and
@@ -327,10 +325,10 @@ DDR5 decoder is tested with the published images only.
    few MiB. The protocol is written in [architecture.md](../architecture.md); a golden file produced
    by a `ramtest` test is the fixture that the parser of `engine` reads (there is no shared crate).
    Done when: DW, plus a stop sent at random points is obeyed within a second. **Done** on
-   2026-12-04: the protocol of [architecture.md](../architecture.md#the-workers-protocol), version 1,
-   with `preparing`, `notice` and the per-thread `sweeps` beside the four lines named here; the
-   golden file `ramtest/tests/golden/session.jsonl` (`GST_BLESS=1` rewrites it); a stop checked
-   after every 4 MiB chunk of a pass and of the fill. `ramtest/tests/live.rs` runs `gst-ramtest`
+   2026-12-04: the protocol of [architecture.md](../architecture.md#the-workers-protocol), version
+   1, with `preparing`, `notice` and the per-thread `sweeps` beside the four lines named here; the
+   golden file `ramtest/tests/golden/session.jsonl` (`CAUTES_BLESS=1` rewrites it); a stop checked
+   after every 4 MiB chunk of a pass and of the fill. `ramtest/tests/live.rs` runs `cautes-ramtest`
    with standard input held open: a completed run has the documented shape, ends `complete` with
    one round, no errors and status 0; `stop` at random points (`proptest`, 64 MiB to 1 GiB) and
    `stop` or the end of input during the hold test end it within a second with `stopped`.
@@ -359,15 +357,15 @@ DDR5 decoder is tested with the published images only.
    beside the running test ended it after 2.4 GiB with `pressure` and status 3, while the session
    read back 5.5 MiB from swap and had 277 MiB of cold pages written out.
 4. **(code) Locking and huge pages**: lock what the limit allows, ask for huge pages, report both.
-   Done when: DW, plus the reported values match `VmLck` and `AnonHugePages` of the process. **Done**
-   on 2026-12-04: each fill step just made resident is locked while the soft `RLIMIT_MEMLOCK`, less
-   what was locked before, allows; `started` gives `locked_bytes` and `lock_limit_bytes`, `done`
-   the huge pages read before the mapping is dropped. `ramtest/tests/locking.rs` compares the
-   reported values with `/proc/<pid>/status` and `smaps_rollup` while the worker runs. By hand,
-   with the release build: on the development machine (8 MiB limit), 1 GiB with 8 MiB locked,
-   equal to `VmLck`; on laptop 2 (limit 4 GiB, an eighth of its 32 GiB), 6 GiB with 3.9 GiB
-   locked, equal to `VmLck` and to the limit, and 6 GiB in huge pages, equal to `AnonHugePages`
-   at every fresh reading.
+   Done when: DW, plus the reported values match `VmLck` and `AnonHugePages` of the process.
+   **Done** on 2026-12-04: each fill step just made resident is locked while the soft
+   `RLIMIT_MEMLOCK`, less what was locked before, allows; `started` gives `locked_bytes` and
+   `lock_limit_bytes`, `done` the huge pages read before the mapping is dropped.
+   `ramtest/tests/locking.rs` compares the reported values with `/proc/<pid>/status` and
+   `smaps_rollup` while the worker runs. By hand, with the release build: on the development machine
+   (8 MiB limit), 1 GiB with 8 MiB locked, equal to `VmLck`; on laptop 2 (limit 4 GiB, an eighth of
+   its 32 GiB), 6 GiB with 3.9 GiB locked, equal to `VmLck` and to the limit, and 6 GiB in huge
+   pages, equal to `AnonHugePages` at every fresh reading.
 5. **(code) Verify, then write the next value**, for Block Sequential and Walking Bits. Done when:
    the checkpoint flips of task 1 are still all reported, and the injector's detection rate of a
    transient flip in these two tests, one test per run, is above their rate on the worker before
@@ -375,9 +373,9 @@ DDR5 decoder is tested with the published images only.
    49 %, came from mixed rounds and are no fair baseline for single-test runs); the other six are
    no worse; and every stuck bit is reported. **Done** on 2026-12-04: one sweep reads each word,
    checks it and writes the next value; the checkpoints sit between the sweeps and still give 208
-   flips, all reported. `ramtest/examples/inject.rs`, 2 GiB with 8 threads, 100 flips per test at fixed
-   times, seed 7: Block Sequential 45 % before and 95 % after, Walking Bits 51 % and 97 %. The six
-   unchanged tests, pooled over 500 trials each (seeds 7 and 11 added at 200 flips): Own Address
+   flips, all reported. `ramtest/examples/inject.rs`, 2 GiB with 8 threads, 100 flips per test at
+   fixed times, seed 7: Block Sequential 45 % before and 95 % after, Walking Bits 51 % and 97 %. The
+   six unchanged tests, pooled over 500 trials each (seeds 7 and 11 added at 200 flips): Own Address
    48 % and 48 %, Mirror Copy 44 % and 46 %, Random 50 % and 50 %, Jump 51 % and 55 %; Moving
    Inversions 70 % and 75 %, Hold 100 % and 100 % at 100 flips. Every reported error matched a flip.
    One chained Mirror Copy run (seed 11) saw its worker end after 172 of 200 flips and failed, as
@@ -399,10 +397,21 @@ size exceeds `MemFree` by a quarter of itself, then runs one round at the defaul
 development machine (15.1 GiB free, 25.6 GiB cached, 36.9 GiB selected) and on laptop 1 (a 17 GiB
 scratch file; 39.4 GiB free, 19.3 GiB cached, 52.6 GiB selected) the round ended `complete` with
 no errors and exit status 0 on the first attempt. One round of 2 GiB in the Devel Flatpak, through
-`flatpak run --command=/app/libexec/gst-ramtest`, ended the same way, and the engine self-test of
+`flatpak run --command=/app/libexec/cautes-ramtest`, ended the same way, and the engine self-test of
 the Devel Flatpak build ran its new round of 64 MiB on x86-64 (aarch64 in CI on the pull request).
 By hand, the default size passed on laptop 1 in the page-cache run; laptop 2 was not run, by the
 maintainer's choice.
+
+On laptop 2 in M8 (2026-12-17, i7-6600U, 30 GiB, the Devel Flatpak in a private installation), the
+same script with a 5 GiB scratch file (19.3 GiB free, 8.8 GiB cached, 25.8 GiB selected) filled the
+memory in 45 s and backed off with `pressure` 97 s into the test, exit status 3, no errors; the
+journal shows `update-notifier` unresponsive at that moment. Not reproduced: one round at the
+default size without the scratch file ran 10.6 min of the test with the stall rate at 0, and the
+page-cache run again (7 GiB scratch, 25.8 GiB selected) 11.8 min with the stall rate at most 0.1 %,
+both stopped by hand before the round ended. So the check did not pass on laptop 2: the first
+attempt backed off, and no round at the default size completed there. The back-off did what it is
+for (another program stalled); whether the default size leaves enough for such a desktop is an
+accepted gap, moved to "After `1.0.0`".
 
 ## M3: the `engine` crate
 
@@ -426,7 +435,7 @@ maintainer's choice.
    (both 236); the test checks the rule. `engine/tests/sequence_file.rs`: round trips, keys
    with their path, oversized, binary, newer and malformed files.
 2. **(code) Parsers**: the report lines of Mlucas, the YAML log of OpenDCDiag read while it is
-   written (the parser is settled here), the lines of `gst-ramtest` from the golden file of M2.
+   written (the parser is settled here), the lines of `cautes-ramtest` from the golden file of M2.
    Unknown lines are counted, sizes are capped, nothing panics. The fixtures are recorded from the
    engines in the Devel Flatpak. Done when: DW, plus fixtures for a pass, a failure, a round-off
    error, truncated output and garbage each map to the expected events, and no input makes a parser
@@ -444,19 +453,19 @@ maintainer's choice.
    cut are a prefix of the whole; a cut log has no `exit`); a failure after 30 MB of healthy
    output is reported by both line parsers. A last line without its newline is counted as cut and
    not parsed, so a log cut at `result: pa` gives no result.
-3. **(code) Processes**: every engine runs under a guard, `gst-engine-guard` (a binary of `engine`,
-   installed in `libexec`), in a new process group of its own and a working directory below the
-   run's temporary directory; the guard alone ends its engine (SIGTERM, the grace, SIGKILL, through
-   pidfds), sweeps and reaps what the engine left, holds a shared lease on the engines lock for as
-   long as any of its processes lives, and reports the engine's end on a status FIFO. The engines
-   come from `libexec` with an override by environment variable; the report channel of Mlucas is a
-   FIFO (settled here). No item of `engine` is `unsafe`: the workspace's deny stays in force
-   everywhere but `ramtest`, and `meta` checks it. Done when: DW, plus the report FIFO carries
-   Mlucas's reports in the Devel Flatpak, and outside Flatpak an engine and its grandchildren (one
-   in its group, one after `setsid`) are gone after the thread that started the guard ends and after
-   the test process is killed with SIGKILL, with the guard's failures, a stop while it starts and
-   the engines lock covered as the plan of M3 lists. **Done** on 2026-12-04: `engine::process`
-   (`Launch`, `Guarded`, `Report`, the status protocol and the `/proc` sweep) and
+3. **(code) Processes**: every engine runs under a guard, `cautes-engine-guard` (a binary of
+   `engine`, installed in `libexec`), in a new process group of its own and a working directory
+   below the run's temporary directory; the guard alone ends its engine (SIGTERM, the grace,
+   SIGKILL, through pidfds), sweeps and reaps what the engine left, holds a shared lease on the
+   engines lock for as long as any of its processes lives, and reports the engine's end on a status
+   FIFO. The engines come from `libexec` with an override by environment variable; the report
+   channel of Mlucas is a FIFO (settled here). No item of `engine` is `unsafe`: the workspace's deny
+   stays in force everywhere but `ramtest`, and `meta` checks it. Done when: DW, plus the report
+   FIFO carries Mlucas's reports in the Devel Flatpak, and outside Flatpak an engine and its
+   grandchildren (one in its group, one after `setsid`) are gone after the thread that started the
+   guard ends and after the test process is killed with SIGKILL, with the guard's failures, a stop
+   while it starts and the engines lock covered as the plan of M3 lists. **Done** on 2026-12-04:
+   `engine::process` (`Launch`, `Guarded`, `Report`, the status protocol and the `/proc` sweep) and
    `engine::process::guard`, written into
    [architecture.md](../architecture.md#starting-and-ending-processes) with the startup bound of 10
    s; `nix` (the signal mask) and `signal-hook` (caught SIGTERM and SIGHUP) beside `rustix`.
@@ -472,23 +481,23 @@ maintainer's choice.
    The `meta` test `unsafe_items` refuses a real exception of `ramtest` copied into `engine`.
 4. **(code) Fake engines**: a test binary that follows a script: pass, fail, exit, crash, hang,
    ignore a stop, garbage, flood, "hung but chattering" (no valid report, endless malformed lines),
-   and for `gst-ramtest` "valid `done`, then killed by a signal" and "valid `done`, then exit 2",
+   and for `cautes-ramtest` "valid `done`, then killed by a signal" and "valid `done`, then exit 2",
    neither of which is a completion. Done when: DW, plus each script behaves as written under a test
    that drives it directly. **Done** on 2026-12-04: `engine/src/bin/fake-engine.rs`, built only with
    the `test-util` feature (so never by Meson), speaks for each driver with the recorded fixtures
    and runs the scripts of the plan of M3 plus `run` (valid progress until stopped) and `exit-2`;
    the driver comes from the program's name, as a link in a fake `libexec`, and the script from
-   `GST_FAKE_SCRIPT`. `engine/tests/fake_engine.rs` drives every script under every driver it fits
-   and reads the output back through the parsers: passes, failures (one written just before exit),
-   an exit or a crash without an end, progress until a stop and a flood of more than 1000 units in
-   half a second, silence, a stop and SIGTERM ignored, garbage and chatter with no valid event, a
-   child left in the group and one outside it, a report FIFO opened two seconds late or never, all
-   tests skipped, a valid `done` then SIGKILL, and `swap`.
+   `CAUTES_FAKE_SCRIPT`. `engine/tests/fake_engine.rs` drives every script under every driver it
+   fits and reads the output back through the parsers: passes, failures (one written just before
+   exit), an exit or a crash without an end, progress until a stop and a flood of more than 1000
+   units in half a second, silence, a stop and SIGTERM ignored, garbage and chatter with no valid
+   event, a child left in the group and one outside it, a report FIFO opened two seconds late or
+   never, all tests skipped, a valid `done` then SIGKILL, and `swap`.
 5. **(code) Supervisor**: one thread waiting on all pipes and children through `async-io` (settled
    here), the bound of the watchdog per computation size (settled here), the three drivers (Mlucas,
-   OpenDCDiag, `gst-ramtest`), a restart after an error unless the run stops at the first error, the
-   stopping state, a fake clock, the sampler's input, the generation of a run, `RunEvent` out and
-   commands in. Done when: DW, plus the matrix of scripts gives the expected events; "hung but
+   OpenDCDiag, `cautes-ramtest`), a restart after an error unless the run stops at the first error,
+   the stopping state, a fake clock, the sampler's input, the generation of a run, `RunEvent` out
+   and commands in. Done when: DW, plus the matrix of scripts gives the expected events; "hung but
    chattering" ends as a hang, since malformed lines never feed the watchdog; "error, then stop, no
    answer within the bound, SIGKILL" ends Failed; 256 fake engines run and stop within the stop
    bound; and with the supervisor's process killed with SIGKILL (outside Flatpak), no fake engine is
@@ -496,9 +505,9 @@ maintainer's choice.
    with `poll(2)` on every pipe, FIFO, status channel and guard, settled instead of `async-io`; at
    most 64 KiB per stream per turn), `supervisor::judge` (the termination table of the plan of M3,
    for the three drivers), `supervisor::event` (`RunEvent`, tagged with the generation and the run's
-   clock) and `engine::lock` (`active-run.lock` and `engines.lock` in `$XDG_RUNTIME_DIR/gst/`). The
-   bounds are in [architecture.md](../architecture.md#the-supervisor) with their measurements: the
-   Mlucas watchdog of 12, 30 and 35 s from the slowest radix set under an all-core load on the
+   clock) and `engine::lock` (`active-run.lock` and `engines.lock` in `$XDG_RUNTIME_DIR/cautes/`).
+   The bounds are in [architecture.md](../architecture.md#the-supervisor) with their measurements:
+   the Mlucas watchdog of 12, 30 and 35 s from the slowest radix set under an all-core load on the
    development machine, times 4 (laptop 2 deferred by the user to a later task), the OpenDCDiag
    deadline `-T` plus 60 s and 360 s without a new test, 5 s of worker silence, a grace of 5 s.
    `engine/tests/supervisor.rs` runs the matrix of fake scripts under the three drivers, stops
@@ -523,8 +532,8 @@ maintainer's choice.
    rules 17 (a failed step ending a sequence that stops, going on, the first-error override, skipped
    steps), 22, 24, 25 and 33, the moment of an error, throttling, Preparing, a run interrupted after
    an error, and a property test over random event sequences that a failed run, step or CPU never
-   changes back; the supervisor's Core by Core test feeds its real events to a `RunState`. Open: the
-   memory worker's rounds are not logged, as the supervisor does not report them yet.
+   changes back; the supervisor's Core by Core test feeds its real events to a `RunState`. The memory
+   worker's rounds, open then, are logged since M4b (`EventKind::MemoryRound`, `47cc805`).
 7. **(code) Safety stops and warnings before the start**, as pure functions over samples. Done when:
    DW, plus each stop fires at the right sample of a recorded series and none fires on the
    recordings of [spike 3](research/spikes/05-cpu-heat.md); and cases for the worker's status 3
@@ -543,8 +552,8 @@ maintainer's choice.
    no stop on any recording at 95 °C or the reported 100 °C, the reported limit on the captures, the
    battery and the warnings; `engine/tests/supervisor.rs` stops a memory run while it prepares by
    each path of the limit, and turns status 3 into Aborted, Short of Memory, or Failed "then
-   aborted" after an error. Open: the warning does not name the busiest programs, which needs a
-   reading of `/proc` that `machine` lacks.
+   aborted" after an error. The warning does not name the busiest programs, which needs a reading
+   of `/proc` that `machine` lacks: an accepted gap of `1.0.0` (see "After `1.0.0`").
 8. **(code) Run record**: the writer with its flush policy, versioned formats, replay, and
    `result.json` published by an atomic replace. A record whose `result.json` is missing or cannot
    be parsed, and whose directory no live run holds (by a lock the supervisor takes), ended without
@@ -577,7 +586,7 @@ maintainer's choice.
    record is written. Done when: DW, plus on each architecture, every test kind the machine supports
    except Cooling runs from the harness in the Devel Flatpak, and its record replays to the same
    verdict; on aarch64 the Processor Diagnostic is refused with its reason. Until task 10, Cooling
-   runs for a fixed duration. **Done** on 2026-12-05: `gst harness run` (a kind or `--sequence`),
+   runs for a fixed duration. **Done** on 2026-12-05: `cautes harness run` (a kind or `--sequence`),
    `replay` and `machine` ([architecture.md](../architecture.md#the-harness)), over
    `engine::session`, which plans the steps, runs each start of the supervisor with the live sampler
    into one record and is what the application will use ([A run](../architecture.md#a-run)).
@@ -611,10 +620,11 @@ maintainer's choice.
     the result, which the harness prints, and `--seconds` is Cooling's maximum there. The series of
     spike 3 classify as the spike found them, the desktop's from behaviour alone; the recordings of
     "By hand" (`engine/tests/testdata/cooling`) settle where their curves read, laptop 1 after 15.6
-    min and the desktop after 40.2 min, and cut before that they do not; `engine/tests/supervisor.rs`
-    checks that a settled test ends by itself and passes, and one that does not settle passes at its
-    maximum. Both machines ended Cooling by themselves through the harness. Automatic leaves out the
-    temperatures of graphics cards, which follow the card's own load.
+    min and the desktop after 40.2 min, and cut before that they do not;
+    `engine/tests/supervisor.rs` checks that a settled test ends by itself and passes, and one that
+    does not settle passes at its maximum. Both machines ended Cooling by themselves through the
+    harness. Automatic leaves out the temperatures of graphics cards, which follow the card's own
+    load.
 
 **Done when** every test kind the machine supports runs from the harness in the Devel Flatpak and
 leaves a record that replays to the same verdict (on aarch64 the Processor Diagnostic is refused
@@ -632,7 +642,7 @@ recordings become the test data of task 10. A safety stop by unplugging a laptop
 verdict (`make harness-check` on the 5950X, CI run 47508321064 on both architectures, Processor
 Diagnostic refused on aarch64); 256 fake engines run and stop within the bound
 (`engine/tests/supervisor.rs`); a cut record loads as Interrupted, or Failed "then interrupted"
-(`engine/tests/record.rs`). Fault injection through the supervisor: `gst harness trial` runs a
+(`engine/tests/record.rs`). Fault injection through the supervisor: `cautes harness trial` runs a
 trial of spike 5 through the real supervisor and prints the raw evidence beside its outcome, and
 the campaign (`scripts/campaign/`, [architecture.md](../architecture.md#the-harness)) judges each
 trial again with a reference classifier written apart; `make campaign-prove` shows the
@@ -642,7 +652,10 @@ Cooling recordings of task 10 on the desktop and laptop 1, and the safety stop o
 run, unplugged 89 s in, stopped as "Aborted, safety: battery" with its 20 engines ended within
 40 ms and its record replaying to that verdict. The watchdog measurements on laptop 2 stay open:
 the laptop waits for replacement parts, and the user chose on 2026-12-05 to close M3 without
-them.
+them. Made in M8 (2026-12-17): All Cores at each size for 420 s through the harness on laptop 2
+(i7-6600U, 4 logical CPUs, `mlucas-avx2`), all three passed. The longest wait between two verified
+outputs of one process, the first pass's radix-set search included, was 0.82 s up to 32K (bound
+12 s), 5.48 s up to 256K (bound 30 s) and 10.93 s above, at 512K (bound 35 s).
 
 ## M4a: the window and the Test view
 
@@ -723,13 +736,13 @@ The tasks of the plan of M4a, with their results:
    and no AVX, 4.0 GiB with 2.9 free, and no sensors, clocks, caches or module information. The
    `built` test publishes them through the capture tool, validation included, to
    `machine/tests/testdata/built/{workstation,virtual-machine}/` and fails when the committed copy
-   differs (`GST_BLESS=1` rewrites it); their replays give those values, and `Plan::new` refuses
+   differs (`CAUTES_BLESS=1` rewrites it); their replays give those values, and `Plan::new` refuses
    the Processor Diagnostic ("This one has SSE2 only.") and Cooling ("Needs a processor temperature
    sensor, and this machine has none.") on E and plans every test on D. The validation now knows a
    microcode revision in `/proc/cpuinfo` and the snapshot as public: it refused D's, which is a real
    EPYC 7543's, and would have refused a capture of one. Settled here: ui.md is followed where the
    plan said "two cache groups per package" for D; the brief's machine has four.
-5. **The demo mode.** **Done** on 2026-12-05: `gst demo [--machine a|b|c|d|e] [--state <n>]`
+5. **The demo mode.** **Done** on 2026-12-05: `cautes demo [--machine a|b|c|d|e] [--state <n>]`
    (`src/demo/`), refused by a release build and without `GSETTINGS_BACKEND=memory`, runs the
    window on the machine's recording with a fixed time, a temporary root and `NON_UNIQUE`; the
    recordings are installed for the Devel profile only and the stable check refuses them. The
@@ -746,8 +759,10 @@ The tasks of the plan of M4a, with their results:
    window on a private headless weston: the "Demo" section leads the primary menu, two quick
    machine choices end on the second with its history alone (the reseeding jobs run one at a
    time, the superseded one touching nothing), state 1 empties the history, and the narrow window
-   and the style change the window and libadwaita. Switching from the menu by hand is still to do.
-6. **Capture of the demo.** **Done** on 2026-12-05: `gst demo --capture <dir>`
+   and the style change the window and libadwaita. Switching from the menu by hand is still to do;
+in M8 it was not made apart from the maintainer's short smoke test, an accepted gap moved to
+"After `1.0.0`".
+6. **Capture of the demo.** **Done** on 2026-12-05: `cautes demo --capture <dir>`
    (`src/demo/capture/`) with GX52's pure driver, its readiness by named conditions and
    `save_png` taken over; one manifest lists each state with the machines it applies to, and
    checking it rejects a machine the state never shows on, a state of a later milestone and a
@@ -794,7 +809,7 @@ The tasks of the plan of M4a, with their results:
    packages, in the small form from 24 cores, with the legend. A click takes effect at once,
    updates the status, announces it and emits `changed`. What may be chosen comes from the
    process's affinity mask (`src/cpu_choice.rs`), and the counts, the reset and the limits count
-   only that. Settled in ui.md: a CPU outside the mask reads "Outside the CPUs GST may use". A
+   only that. Settled in ui.md: a CPU outside the mask reads "Outside the CPUs Cautes may use". A
    saved choice that leaves nothing to test opens as "All" or "None skipped". D's caption follows
    A's rule. The grouping on the five machines is tested: A's two core complexes, B's performance
    cores and two efficiency clusters with "P" and "E" and their numbers 0, 4, 8 …, C's one group,
@@ -805,8 +820,8 @@ The tasks of the plan of M4a, with their results:
    and both, after every click without `NoCpus`, on A, B and D and on A restricted to CPU 3.
    `make demo-check` opens the real dialog on D: a key press and a click switch a CPU, the reset
    brings every CPU back, a click skips core 0 of package 1, and "Done" closes it. Its shots
-   (`GST_CHECK_SHOTS`) were checked by hand on A, B, D and E, light and dark, wide and narrow. The
-   setup page of task 9 opens the dialog; until then its modules carry an `expect(dead_code)`.
+   (`CAUTES_CHECK_SHOTS`) were checked by hand on A, B, D and E, light and dark, wide and narrow.
+   The setup page of task 9 opens the dialog; until then its modules carry an `expect(dead_code)`.
    Orca reading a cell on D is the maintainer's hands-on check.
 9. **The setup page of a test.** **Done** on 2026-12-06: `SetupPage`, an `AdwNavigationPage` with
    its own template, over a model without GTK, `Setup` in `src/setup_model.rs`, next to
@@ -834,7 +849,7 @@ The tasks of the plan of M4a, with their results:
    Processor Diagnostic unavailable on E. It now shows its window, because a key press reaches
    only a realized widget, with `GSK_RENDERER=cairo` as the capture has, since Vulkan warned at
    the window's end on the headless compositor. The rows were checked by hand on A, B and E in its
-   shots (`GST_CHECK_SHOTS`). The low findings of task 8's review are fixed here: a replaced
+   shots (`CAUTES_CHECK_SHOTS`). The low findings of task 8's review are fixed here: a replaced
    choice is reported, a list of every CPU reads "All", and the legend is a group. The engine's
    option ranges are public now, and the spin rows take theirs from `Setup`, tested against
    them. A setup page opens only for the last request, while the main page is still shown, and
@@ -927,10 +942,26 @@ The tasks of the plan of M4a, with their results:
   with hundreds of CPUs, or the map draws itself, is settled here, on machine D.
 
 **Done when** the states 5 to 12 of section 13 of the brief, and the cases of its data that concern
-a run (a value missing, a limit that is unknown, a result inferred and not measured), can be shown in
-the demo mode on each of the five machines, wide and narrow, light and dark, and captured; and a
+a run (a value missing, a limit that is unknown, a result inferred and not measured), can be shown
+in the demo mode on each of the five machines, wide and narrow, light and dark, and captured; and a
 real test can be started, watched, stopped and read on the development machine. State 15, the
 window closed during a run, is M7's.
+
+**Result** on 2026-12-08, written from its pull request (#14, merged as `75d758d`): the bridge
+`StressRun` from the engine's session to the window, with view models without GTK
+(`src/run_view_model/`) and every word of a run in `src/words/run/`, checked against ui.md by unit
+tests; the run view (header, verdict, steps strip, a CPU map with a widget per cell, the package,
+memory and pinned sensors cards, the graph over time, the errors with the bit histogram, the events,
+and once the run is done "Sensors During the Run", "Parameters", "Hardware and Versions" and the
+cooling result); the engine telling the window why a run stopped, its memory rounds and
+self-tests; the demo's scripted runs, captured in 488 shots, byte-identical on two runs. `make
+verify`, `make check`, `make demo-check`, `make smoke-test`, `make harness-check`, `make
+campaign-prove` and `make flatpak-build-stable` passed. Left by hand at the merge: a review of the
+captures, Orca on the run view, frame timings under load, and real runs in the installed Devel
+Flatpak; all four are part of M8's checks by hand (task 8 and the gate). In M8 real runs were made
+in the installed Devel Flatpak (M8's Result, M7.5); the review of the captures is the first item of
+the gate for `1.0.0`; Orca on the run view and the frame timings under load were not made, an
+accepted gap moved to "After `1.0.0`".
 
 ## M5: the release pipeline and a beta on Flathub
 
@@ -967,7 +998,7 @@ The tasks, each **(code)**:
 
 1. **The sensor settings.** `sensors.toml` (format 1: names, hidden sensors, pins, the derived
    pair) read with a size cap and written in order by one writer thread that holds the
-   application while a write is pending; a file GST cannot read or does not understand is kept
+   application while a write is pending; a file Cautes cannot read or does not understand is kept
    untouched.
 2. **Derived power and pins in `machine` and the run record.** `machine::derived` (the pair's
    value, what is offered on a machine, the one eligibility rule for the processor's power
@@ -990,7 +1021,7 @@ The tasks, each **(code)**:
    as ui.md gives it.
 7. **The primary menu, Preferences, Shortcuts, About.** Preferences has the groups "Units",
    "Safety Stops", "Errors" and "Sensors"; the groups whose effects come later arrive with them.
-8. **The demo and its shots.** A view and a dialog dimension for `gst demo` and the capture
+8. **The demo and its shots.** A view and a dialog dimension for `cautes demo` and the capture
    manifest, the scenarios `derived`, `hidden` and `fans`, and every combination of view,
    dialog and machine that exists, the others refused.
 
@@ -1034,12 +1065,12 @@ a missing engine (ui.md, "Loading" and "No test engine").
 - Export as text and JSON. Preferences' "History" and "Sharing Results" groups. The share dialog,
   with the button "Share…" of the verdict card, which M4b's card leaves out.
 - The command line for users, in every build, handled before GTK starts as the harness is:
-  `gst run` (a test or a sequence, with the options of the Test view, progress on the terminal,
-  Ctrl+C as the Stop button), `gst sensors` (once, or `--watch` with the statistics),
-  `gst hardware` and `gst history`. It runs through `engine::session` and `machine` like the
+  `cautes run` (a test or a sequence, with the options of the Test view, progress on the terminal,
+  Ctrl+C as the Stop button), `cautes sensors` (once, or `--watch` with the statistics),
+  `cautes hardware` and `cautes history`. It runs through `engine::session` and `machine` like the
   window, so its runs share the active-run lock and appear in History; it prints the text the views
   copy, or `--json` with a version, and its exit statuses are documented. The commands that exist
-  only to develop GST (`trial`, `replay`, `--mislabel`) stay in the harness, in the Devel
+  only to develop Cautes (`trial`, `replay`, `--mislabel`) stay in the harness, in the Devel
   build.
 - The report for support: one archive the user saves and attaches to an issue by hand (nothing is
   sent; the application only offers the link to the issue tracker). It holds a `README.txt` that
@@ -1051,8 +1082,8 @@ a missing engine (ui.md, "Loading" and "No test engine").
   through the redaction and the validation of the capture tool, and its recording replays as a
   test fixture, so a report can become a test. It is reached from the Troubleshooting section of
   the About dialog, which M6b adds (with the short summary as its debugging information), from the
-  states that point at a problem (no sensors, an engine that could not start, an Aborted run), and as
-  `gst report` on the command line. The issue template asks for it.
+  states that point at a problem (no sensors, an engine that could not start, an Aborted run), and
+  as `cautes report` on the command line. The issue template asks for it.
 
 The specification is ui.md: rules 3 to 5, 9 and 46 to 51, "Shared formats", "History view",
 "Result page", "Interrupted runs", "Share dialog" and its text format, Preferences' "Data" and
@@ -1078,7 +1109,7 @@ The tasks, each **(code)**:
 4. **The shared text, the JSON export and the share dialog.** ui.md's text format, the versioned
    JSON, the share dialog with its switches, "Share…" on the verdict card and Preferences'
    "Sharing Results" group.
-5. **The in-memory log and the command line.** The log ring beside standard error; `gst run`,
+5. **The in-memory log and the command line.** The log ring beside standard error; `cautes run`,
    `sensors`, `hardware`, `history` and `report`, parsed by hand with one run-option parser
    shared with the harness, with documented exit statuses.
 6. **The support report.** The `.tar.gz` archive through the capture tool's redaction and
@@ -1090,35 +1121,35 @@ The tasks, each **(code)**:
 
 **Done when** the remaining states of section 13 of the brief can be shown in the demo mode, and a
 run recorded by M3's harness opens in the History view. Also, in the installed Flatpak, each command
-agrees with its view: `gst hardware` prints the text the Hardware view copies, `gst sensors` the
-values of the Sensors view, `gst history` its list, and a test started with `gst run` is stopped
-with Ctrl+C, refused while the window runs one, and opens in the History view. And a report saved
-on the development machine and on a laptop holds none of their serial numbers, and its recording
-replays to the snapshot it was taken with.
+agrees with its view: `cautes hardware` prints the text the Hardware view copies, `cautes sensors`
+the values of the Sensors view, `cautes history` its list, and a test started with `cautes run` is
+stopped with Ctrl+C, refused while the window runs one, and opens in the History view. And a report
+saved on the development machine and on a laptop holds none of their serial numbers, and its
+recording replays to the snapshot it was taken with.
 
 **Result** on 2026-12-13: the seven tasks are in pull request #19, green in CI on both
 architectures. The demo shows the History view, a past run's page and its dialogs, and its capture
 is byte-identical on two runs; the record written by M3's harness is a fixture that opens in the
 History view and on its result page. In the installed Devel Flatpak on the development machine
-`gst hardware`, `gst sensors` and `gst history` agreed with their views, and `gst run` was
-stopped by Ctrl+C with status 3, kept in History, refused while the window ran a test, and made the
-window refuse Start in turn. Two faults found by hand were fixed in the pull request: `flatpak run`
-returned the prompt at the first Ctrl+C while the run was still stopping, since its wrapper dies on
-SIGINT, so `gst run` now reads Ctrl+C as a key on a terminal (`make harness-check` types it on a
-pseudo-terminal); and a run started after a killed one aborted, because the sandbox gives GST the
-same process ID every time and the killed run's step directories were still there, so a step now
-removes them first. A report saved over SSH on both laptops (i7-13700H and i7-6600U) held no serial
-number, product UUID, machine identifier, MAC address or host name, and each recording replayed to
-the `hardware.json` it was taken with; the bundle and its data were removed after. CI on aarch64
-also found that a past run's "Versions" row named OpenDCDiag by the build's architecture; it now
-follows the run's processor.
+`cautes hardware`, `cautes sensors` and `cautes history` agreed with their views, and `cautes run`
+was stopped by Ctrl+C with status 3, kept in History, refused while the window ran a test, and made
+the window refuse Start in turn. Two faults found by hand were fixed in the pull request: `flatpak
+run` returned the prompt at the first Ctrl+C while the run was still stopping, since its wrapper
+dies on SIGINT, so `cautes run` now reads Ctrl+C as a key on a terminal (`make harness-check` types
+it on a pseudo-terminal); and a run started after a killed one aborted, because the sandbox gives
+Cautes the same process ID every time and the killed run's step directories were still there, so a
+step now removes them first. A report saved over SSH on both laptops (i7-13700H and i7-6600U) held
+no serial number, product UUID, machine identifier, MAC address or host name, and each recording
+replayed to the `hardware.json` it was taken with; the bundle and its data were removed after. CI on
+aarch64 also found that a past run's "Versions" row named OpenDCDiag by the build's architecture; it
+now follows the run's processor.
 
 ## M7: background, tray, notifications
 
 - Holding and inhibiting during a run; the Background portal; what closing the window does.
 - Preferences' "Background" and "Notifications" groups, which M6a leaves out because their effects
   are this milestone's; ui.md describes them already.
-- The tray from GX52, with GST's menu and state icons, and its permission,
+- The tray from GX52, with Cautes's menu and state icons, and its permission,
   `--talk-name=org.kde.StatusNotifierWatcher`, added back to both manifests (M5 left it out of
   `0.99.0`, whose code has no tray, so that Flathub's review sees only what is used).
 - Notifications with their actions.
@@ -1139,12 +1170,12 @@ The tasks, the first four **(code)**:
    Preferences' "Background" group. The Background and Inhibit portals through one `zbus`, with
    the request path known before the call, so a prompt can be withdrawn at a deadline and an
    inhibitor granted late is released; suspend and idle inhibited from `Starting` to `Ended`.
-2. **The tray.** GX52's `ksni` tray with its lifecycle and launch workarounds, GST's menu
-   ("Hide GST" or "Show GST", the status and temperature lines, "Stop Test" or "Start", "Quit")
-   and its seven state icons, the talk-name in both manifests with its justification.
-3. **Notifications.** "GST Keeps Testing", the first error, the end of a run and a safety stop,
+2. **The tray.** GX52's `ksni` tray with its lifecycle and launch workarounds, Cautes's menu
+   ("Hide Cautes" or "Show Cautes", the status and temperature lines, "Stop Test" or "Start",
+   "Quit") and its seven state icons, the talk-name in both manifests with its justification.
+3. **Notifications.** "Cautes Keeps Testing", the first error, the end of a run and a safety stop,
    with their actions `app.show` and `app.stop-test` bound to the run that sent them;
-   Preferences' "Notifications" group; D-Bus activation, so "Show" starts GST after it has quit.
+   Preferences' "Notifications" group; D-Bus activation, so "Show" starts Cautes after it has quit.
 4. **The demo and its shots.** The switches "Tray Available" and "Background Allowed", "Close the
    Window", states 16 and 17, the dialogs `close-running` and `quit-running`, a recording tray
    and notifier, the new shots, and the actions of `make demo-check`.
@@ -1161,22 +1192,22 @@ and "Quit and Stop the Test?", follows its desktop in `make demo-check`, and its
 byte-identical on two runs. In the installed Devel Flatpak on GNOME 50.1 on the development machine,
 with the AppIndicator extension:
 
-- All Cores went on with the window closed, under "GST Keeps Testing", and the tray's icon, status
-  and temperature followed the run;
+- All Cores went on with the window closed, under "Cautes Keeps Testing", and the tray's icon,
+  status and temperature followed the run;
 - with the preference "Ask" the close asked first, with no desktop prompt;
 - with the background permission at "ask", each close brought exactly one prompt, and a prompt left
   unanswered was withdrawn at the 120 s deadline with the "could not find out" alert;
 - with the permission at "no", the alert named the permission; allowed again in Settings › Apps,
   the next close in the same process hid the window;
 - "Stop Test and Close" opened the next start on the run's result;
-- the session listed GST's inhibitor ("suspend, idle") during a run, and it was gone after
+- the session listed Cautes's inhibitor ("suspend, idle") during a run, and it was gone after
   `flatpak kill`, which left no engine running; the next start showed the card of the
   interrupted run.
 
-With the extension disabled, GST saw the host go while running, the close opened the no-tray alert,
-and "Stop Test and Close" ended the run as Stopped, the next start opening on its result. One fault,
-found by the demo's new check, was fixed: "Hide GST" closed an open "Stop the Test?" unanswered,
-and every later "Stop Test" then asked nothing.
+With the extension disabled, Cautes saw the host go while running, the close opened the no-tray
+alert, and "Stop Test and Close" ended the run as Stopped, the next start opening on its result. One
+fault, found by the demo's new check, was fixed: "Hide Cautes" closed an open "Stop the Test?"
+unanswered, and every later "Stop Test" then asked nothing.
 
 Not done:
 
@@ -1184,10 +1215,12 @@ Not done:
   development machine.
 - **KDE Plasma:** left out by the maintainer for this milestone.
 
+In M8 neither was made: both are accepted gaps, moved to "After `1.0.0`".
+
 ## M7.5: undervolt testing
 
 Comparable tools (CoreCycler, linux-corecycler, Thread Stepper) do three things for people who tune
-a curve by hand that GST does not; the maintainer decided on 2026-12-14 to add them before
+a curve by hand that Cautes does not; the maintainer decided on 2026-12-14 to add them before
 `1.0.0`:
 
 - Retesting the affected cores from a result, to iterate faster while tuning.
@@ -1224,8 +1257,8 @@ The tasks, all **(code)**:
    machine ID in the record's private file, never exported, with the processor model and the
    topology as the fallback for older records); the button on the result page, the verdict card
    and the interrupted card, which opens the Core by Core setup with the other cores skipped; and
-   `gst run core-by-core --retest <run-id>`. DW, plus the GUI and the command line build the same
-   `Test` from one record, the machine ID is absent from `gst history --json`, the share and the
+   `cautes run core-by-core --retest <run-id>`. DW, plus the GUI and the command line build the same
+   `Test` from one record, the machine ID is absent from `cautes history --json`, the share and the
    report, and a `make demo-check` step clicks "Retest Affected Cores…" and finds the setup page
    with its skip subtitle.
 3. **The load pattern in the engine.** `LoadPattern` in Core by Core's options, one schedule per
@@ -1238,7 +1271,7 @@ The tasks, all **(code)**:
    the pattern among a result's parameters, in the report and in a step's summary, and
    `--load-pattern`. DW, plus the demo's shots of the row and of a result with the pattern.
 5. **The built-in "Undervolt Check", then the documents and the result.** The third built-in in
-   the chooser, the sequence list, the tray and `gst run`; ui.md and architecture.md made true;
+   the chooser, the sequence list, the tray and `cautes run`; ui.md and architecture.md made true;
    the result below, dated, after the checks by hand. DW, plus the built-in in the tests of the
    Test view's model, the tray, the sequence model and the engine's plan, and the demo's shots of
    the chooser, the sequence list and the tray menu.
@@ -1254,8 +1287,8 @@ Every task also runs `make demo-check`, and `make demo-capture` twice with byte-
 - "Undervolt Check" runs its three steps end to end;
 - after `flatpak kill` during its Core by Core step, the interrupted card offers "Retest Affected
   Cores…", which opens Core by Core with every other core skipped, and
-  `gst run core-by-core --retest <id>` starts the same selection;
-- `gst history --json <id>` of that run does not contain the machine ID.
+  `cautes run core-by-core --retest <id>` starts the same selection;
+- `cautes history --json <id>` of that run does not contain the machine ID.
 
 **By hand**:
 
@@ -1265,9 +1298,9 @@ Every task also runs `make demo-check`, and `make demo-capture` twice with byte-
   `spikes/cpu-engine-validation`, its distribution written into the result.
 
 **Result** on 2026-12-15: the five tasks are on `m7.5/undervolt`. The retest of the affected cores
-works from the result page, the verdict card, the interrupted card and `gst run --retest`; the
+works from the result page, the verdict card, the interrupted card and `cautes run --retest`; the
 load pattern runs in the guard, with every switch confirmed and each core's pauses counted in the
-record; the setup page, the step summaries, the CPU map and `gst run --load-pattern` show it; and
+record; the setup page, the step summaries, the CPU map and `cautes run --load-pattern` show it; and
 "Undervolt Check" is the third built-in. `make verify`, `make demo-check` and
 `make harness-check` pass, `make demo-capture` gives the same 748 shots on two runs, and
 `make campaign-prove` and `make campaign` agree on every case, the patterned ones included (a
@@ -1276,6 +1309,14 @@ missed resume, a failed stop, an engine that exits at a switch).
 Not done: the checks by hand in the installed Devel Flatpak, "Done when" and "By hand" above, left
 out by the maintainer for this milestone. The pattern's behaviour on real hardware rests on spike
 1b's measurements and on the trial mode's fake engines, not on a run of the product.
+
+Made in M8 (2026-12-17), on the Devel Flatpak of `fa8f442` in a private installation on the 5950X:
+`flatpak kill` 40 s into Core by Core (180 s per core shortened to 30) left it Interrupted on
+core 1; `cautes history --json` of that run, 158 KB, does not contain the machine ID; and
+`cautes run core-by-core --retest <id>` ran core 1 alone and passed. The maintainer ran a short
+smoke test of the installed Devel Flatpak. Still not made, accepted gaps moved to "After `1.0.0`":
+Load and Idle and Rapid watched, stopping during a pause, "Undervolt Check" end to end, the
+`scaling_cur_freq` and Tccd watch and the guard's slip.
 
 ## M8: `1.0.0`
 
@@ -1335,7 +1376,8 @@ The tasks:
    `metainfo` and `screenshots` meta-tests, `make check` and a strict site build pass.
 8. **The checks by hand**, before the merge, on the installed Devel Flatpak and then the stable
    build: M7.5's "Done when" and "By hand"; M7's idle delay and KDE Plasma; M4a's switching from
-   the menu; M3's watchdog and M2's default memory size on laptop 2; 0.7's data rehearsed in a
+   the menu; M4b's Orca on the run view and frame timings under load; M3's watchdog and M2's
+   default memory size on laptop 2; 0.7's data rehearsed in a
    disposable local user (0.7.7 installed, its directory copied where the rebase puts it, the
    candidate run, the legacy files unchanged); the Raspberry Pi 3 below if the board is at hand,
    or else the run moved to "After `1.0.0`" as an accepted gap. Each result goes into the Result
@@ -1359,13 +1401,26 @@ confirmation.
 
 **By hand**: one complete run of the Flatpak on a Raspberry Pi 3. It has 1 GiB of memory and a small
 GPU, so the size of the memory test (the reserve of the spike would leave nothing) and the renderer
-are the things to watch.
+are the things to watch. The board was not at hand in M8: an accepted gap, moved to "After `1.0.0`".
+
+**Result** of task 8 on 2026-12-17. 0.7's data, rehearsed without a new user or sudo: a private
+installation and home (`scripts/private-flatpak.sh`) got `com.leinardi.gst` 0.7.7 from Flathub,
+started once on a headless weston (78 files, `config/gst/gst.db` among them); its directory was
+copied into the new ID's, as the rebase does; the candidate was the Devel bundle of `fa8f442`
+(`flatpak info` showed its commit). The Devel ID, and so its directory and `cautes-devel`, stood in
+for the stable ones: the rehearsal with the stable build under `com.leinardi.Cautes` is an accepted
+gap, checked instead after publication by task 10's acceptance (a machine with 0.7.7 rebased, its
+moved data ignored). A one-minute All Cores from the command line passed and
+the window mapped and quit with status 0. After them every one of the 78 files was unchanged in
+both directories, History listed only the new run, and the run was under `data/cautes-devel`. The
+one file gone was flatpak's own loader cache in the new directory (`.ld.so`), which flatpak
+replaces itself. The maintainer tested the Devel Flatpak of `fa8f442` by hand on laptop 2 and on
+the development machine; both went well. The results of M2, M3, M4a, M4b, M7 and M7.5 are in their
+milestones.
 
 ### Gate for `1.0.0`
 
 - Every state of the brief is shown in the demo mode and has been looked at.
-- Every test kind has run for its default duration on the development machine and on one laptop,
-  from the test build of the Flathub submission.
 - An interrupted run (the machine switched off during a test) is found at the next start.
 - The upstream reports in the [index](research/README.md#upstream-reports) have been checked against
   the pinned commits.
@@ -1385,3 +1440,13 @@ are the things to watch.
   ones were measured after ([research index](research/README.md)).
 - DDR5 SPD decoding checked on a real module: so far only published images are decoded.
 - Distributions outside the Debian family, on which no run has been made.
+- The warning of a busy processor naming the busiest programs, which needs a reading of `/proc`
+  that `machine` lacks ([architecture.md](../architecture.md#safety-stops-and-warnings)).
+- Every test kind run for its default duration on the development machine and on one laptop,
+  from the test build of the Flathub submission: a gate item of `1.0.0` until 2026-12-17, dropped
+  by the maintainer, who will not run them; the short runs of M8's task 8 stand in.
+- The checks by hand that M8 left as accepted gaps: one complete run on a Raspberry Pi 3; M7.5's
+  Load and Idle and Rapid watched, stopping during a pause, "Undervolt Check" end to end, the
+  `scaling_cur_freq` and Tccd watch and the guard's slip; M7's screen past the idle delay and
+  KDE Plasma; M4b's Orca on the run view and frame timings under load; M4a's switching views from
+  the menu; M2's default memory size on laptop 2, whose first attempt backed off with `pressure`.

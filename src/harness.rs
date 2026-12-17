@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The development harness: commands run from the command line before GTK starts, in the Devel
-//! profile only (`gst harness <command>`). Its output is for developers and scripts, not
+//! profile only (`cautes harness <command>`). Its output is for developers and scripts, not
 //! translated (docs/architecture.md, "The harness").
 
 use std::{
@@ -56,11 +56,11 @@ use crate::{
 /// The first argument that selects the harness.
 pub const ARGUMENT: &str = "harness";
 
-const USAGE: &str = "usage: gst harness machine
-       gst harness run <kind> [options]
-       gst harness run --sequence <file> | --built-in <quick-check|overnight|undervolt-check> [options]
-       gst harness replay <record directory>
-       gst harness trial --build <sse2|avx2|avx512|asimd> --cpu <n> --fft <K> --dwell <seconds>
+const USAGE: &str = "usage: cautes harness machine
+       cautes harness run <kind> [options]
+       cautes harness run --sequence <file> | --built-in <quick-check|overnight|undervolt-check> [options]
+       cautes harness replay <record directory>
+       cautes harness trial --build <sse2|avx2|avx512|asimd> --cpu <n> --fft <K> --dwell <seconds>
                          [--load-pattern <steady|load-and-idle|rapid>] [--libexec <dir>]
                          [--mislabel <outcome>]
 
@@ -184,7 +184,7 @@ const SAFETY: SafetySettings = SafetySettings {
     first_error: FirstError::GoOn,
 };
 
-/// The arguments of `run`: the run options of `gst run`, and the dry run of the harness's own.
+/// The arguments of `run`: the run options of `cautes run`, and the dry run of the harness's own.
 #[derive(Debug, Default, PartialEq)]
 struct HarnessRun {
     args: RunArgs,
@@ -274,7 +274,7 @@ fn dry_run(args: &HarnessRun) -> Result<u8, String> {
 }
 
 /// Runs a test or a sequence, printing each event as a JSON line and the end as a last line,
-/// through the printer of `gst run`: standard output that stalls or closes delays neither the stop
+/// through the printer of `cautes run`: standard output that stalls or closes delays neither the stop
 /// nor the save.
 fn run_test(harness_args: &HarnessRun) -> Result<u8, String> {
     if harness_args.dry_run {
@@ -296,7 +296,7 @@ fn run_test(harness_args: &HarnessRun) -> Result<u8, String> {
         return Ok(REFUSED);
     }
     let environment = Environment {
-        guard: libexec.join("gst-engine-guard"),
+        guard: libexec.join("cautes-engine-guard"),
         runtime,
         runs: args.runs_dir(),
         bounds: Bounds::DEFAULT,
@@ -461,7 +461,7 @@ fn run_trial(args: &TrialArgs) -> Result<u8, String> {
     }
     let ran = args.trial.run(
         &Inventory::probe(&libexec),
-        &libexec.join("gst-engine-guard"),
+        &libexec.join("cautes-engine-guard"),
         &runtime,
         Bounds::DEFAULT,
         Arc::new(SystemClock::new()),
@@ -539,11 +539,11 @@ mod tests {
 
     #[test]
     fn only_a_development_build_takes_the_harness() {
-        let args = strings(&["gst", "harness", "machine"]);
+        let args = strings(&["cautes", "harness", "machine"]);
         assert_eq!(arguments(&args, true), Some(&args[2..]));
         assert_eq!(arguments(&args, false), None);
-        assert_eq!(arguments(&strings(&["gst", "machine"]), true), None);
-        assert_eq!(arguments(&strings(&["gst"]), true), None);
+        assert_eq!(arguments(&strings(&["cautes", "machine"]), true), None);
+        assert_eq!(arguments(&strings(&["cautes"]), true), None);
     }
 
     #[test]
@@ -880,7 +880,7 @@ mod tests {
     #[test]
     fn the_window_gives_the_dry_runs_of_the_harness_check() {
         // scripts/harness-check.sh runs these dry runs through the binary and compares them with
-        // the same files; GST_BLESS=1 writes them anew.
+        // the same files; CAUTES_BLESS=1 writes them anew.
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/prepared");
         let on = start::Preferences {
             stop: crate::settings::TemperatureStop::On,
@@ -888,7 +888,7 @@ mod tests {
             stop_on_battery: false,
             first_error: FirstError::GoOn,
         };
-        if std::env::var_os("GST_BLESS").is_some() {
+        if std::env::var_os("CAUTES_BLESS").is_some() {
             let tuning = demo::seed::curve_tuning().expect("a valid sequence");
             sequence_file::save(&dir.join("curve-tuning.toml"), &tuning).expect("saved");
         }
@@ -929,7 +929,7 @@ mod tests {
             );
             let line = comparable(&window_prepared(&source, &facts, what, &on));
             let path = dir.join(name);
-            if std::env::var_os("GST_BLESS").is_some() {
+            if std::env::var_os("CAUTES_BLESS").is_some() {
                 let text = serde_json::to_string_pretty(&line).expect("serialised");
                 std::fs::write(&path, format!("{text}\n")).expect("written");
             }

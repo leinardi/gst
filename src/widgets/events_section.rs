@@ -35,7 +35,7 @@ mod imp {
     use crate::run_view_model::events::Events;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/events-section.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/events-section.ui")]
     pub struct EventsSection {
         #[template_child]
         pub heading: TemplateChild<gtk::Label>,

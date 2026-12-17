@@ -144,13 +144,13 @@ impl FakeBackground {
         parent_window: String,
         options: HashMap<String, zvariant::OwnedValue>,
     ) -> fdo::Result<zvariant::OwnedObjectPath> {
-        assert_eq!(parent_window, "", "GST names no window");
+        assert_eq!(parent_window, "", "Cautes names no window");
         assert_eq!(
             options
                 .get("autostart")
                 .and_then(|autostart| bool::try_from(autostart).ok()),
             Some(false),
-            "GST never asks to autostart"
+            "Cautes never asks to autostart"
         );
         let path = received(&self.0, server, connection, &options, Call::Background).await?;
         // A background answer ends the request.
@@ -173,7 +173,7 @@ impl FakeInhibit {
         flags: u32,
         options: HashMap<String, zvariant::OwnedValue>,
     ) -> fdo::Result<zvariant::OwnedObjectPath> {
-        assert_eq!(window, "", "GST names no window");
+        assert_eq!(window, "", "Cautes names no window");
         assert_eq!(flags, SUSPEND_AND_IDLE, "suspend and idle");
         received(&self.0, server, connection, &options, Call::Inhibit).await
     }
@@ -314,7 +314,7 @@ pub(crate) async fn pair(
     let (server, client) = future::zip(server, client).await;
     (
         server.expect("the fake connects"),
-        client.expect("GST connects"),
+        client.expect("Cautes connects"),
     )
 }
 

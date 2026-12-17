@@ -393,7 +393,7 @@ pub(crate) fn stop_at(unit: TemperatureUnit) -> String {
 pub(crate) const MEMORY_DRIVERS: [&str; 3] = ["spd5118", "jc42", "ee1004"];
 
 /// The title of the device a sensor belongs to, by its driver: "Processor", "Motherboard",
-/// "Memory modules" (ui.md, "Sensors of each machine"); a driver GST does not know is named as it
+/// "Memory modules" (ui.md, "Sensors of each machine"); a driver Cautes does not know is named as it
 /// is.
 pub(crate) fn device_title(driver: &str) -> String {
     match driver {

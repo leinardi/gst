@@ -56,10 +56,10 @@ fn the_items_name_each_input_with_its_value() {
         items[11].starts_with("CPU Core Voltage (in11) · "),
         "{items:?}"
     );
-    // Without a value: "—".
+    // Without a value, the phrase that says so (rule 41).
     assert_eq!(
         item(&sensors, None, &settings, &voltages[0]),
-        "CPU Core Voltage (in0) · —"
+        "CPU Core Voltage (in0) · No value right now"
     );
 }
 
@@ -86,7 +86,7 @@ fn derived_power_now_is_the_product_or_a_dash() {
         product.contains(" A × ") && product.ends_with(" V"),
         "{now}"
     );
-    assert_eq!(super::now(None, &pair), "—");
+    assert_eq!(super::now(None, &pair), "No value right now");
     let missing = Pair {
         current: currents[0].clone(),
         voltage: SensorId {
@@ -95,5 +95,5 @@ fn derived_power_now_is_the_product_or_a_dash() {
             channel: "in0".to_owned(),
         },
     };
-    assert_eq!(super::now(Some(&sensors), &missing), "—");
+    assert_eq!(super::now(Some(&sensors), &missing), "No value right now");
 }

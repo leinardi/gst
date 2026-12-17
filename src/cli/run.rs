@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst run`: a test or a sequence from the command line, with the Test view's options
+//! `cautes run`: a test or a sequence from the command line, with the Test view's options
 //! (`run_args`), the window's `sensors.toml` and records, so the run appears in History and in
 //! "Last run". The progress goes through the printer: a line per event that matters, and on a
 //! terminal a status line once a second with the banner's words; with `--json`, JSON lines.
@@ -77,7 +77,7 @@ enum Output {
     Json,
 }
 
-/// Runs `gst run` with `args`; its exit status.
+/// Runs `cautes run` with `args`; its exit status.
 pub(crate) fn run(args: &[String]) -> u8 {
     let mut json = false;
     let parsed = RunArgs::parse_with(args, Caller::User, |option, _| {
@@ -126,7 +126,7 @@ pub(crate) fn run(args: &[String]) -> u8 {
         Err(error) => return super::error(Command::Run, &error.to_string()),
     };
     let environment = Environment {
-        guard: libexec.join("gst-engine-guard"),
+        guard: libexec.join("cautes-engine-guard"),
         runtime,
         runs: parsed.runs_dir(),
         bounds: Bounds::DEFAULT,

@@ -1,7 +1,7 @@
 name: Flathub check
 
 # The Flathub side of a release, checked here and pushed nowhere (docs/internal/release.md, "The
-# Flathub check"). The pull request on flathub/com.leinardi.gst is opened from the release by the
+# Flathub check"). The pull request on flathub/com.leinardi.Cautes is opened from the release by the
 # maintainer, with their own login (docs/internal/release.md, "The Flathub pull requests"), so this
 # repository holds no token for Flathub and this workflow writes nothing outside its own run.
 #
@@ -12,7 +12,7 @@ name: Flathub check
 #            relative paths), packed into flathub-payload.tar, which the release attaches.
 #            flatpak-builder-lint checks the manifest, and its diff against the Flathub branch is
 #            printed.
-#   build    on x86_64 and aarch64, the payload unpacked into a clean directory, with no GST
+#   build    on x86_64 and aarch64, the payload unpacked into a clean directory, with no Cautes
 #            checkout, and built there by flatpak-builder as Flathub's builder would, from a test
 #            copy of the manifest. The tag does not exist yet (the release creates it once this
 #            passes) and flatpak-builder fetches a named tag even when a commit is given, so the
@@ -39,8 +39,8 @@ on:
 permissions: {}
 
 env:
-  FLATHUB_REPO: flathub/com.leinardi.gst
-  APP_ID: com.leinardi.gst
+  FLATHUB_REPO: flathub/com.leinardi.Cautes
+  APP_ID: com.leinardi.Cautes
   # Relative to the workspace, inside _flatpak (ignored, and skipped by the stable manifest's dir
   # source).
   PAYLOAD: _flatpak/flathub-payload
@@ -118,26 +118,28 @@ jobs:
       - name: Lint the Flathub manifest
         run: flatpak-builder-lint manifest "$PAYLOAD/$APP_ID.json"
 
-      # What the Flathub pull request of this release changes on the Flathub branch, for review:
-      # beta until 1.0.0; before the beta branch exists, master's legacy manifest (the Python
-      # application, whose whole tree the first pull request replaces). Any change beyond the tag
-      # and the commit of the app source (a runtime bump, new finish-args, a module) is named in
-      # the summary, so it is looked at before the pull request is merged.
+      # What the Flathub pull request of this release changes on master, Flathub's stable branch,
+      # for review. Any change beyond the tag and the commit of the app source (a runtime bump, new
+      # finish-args, a module) is named in the summary, so it is looked at before the pull request
+      # is merged. While build-aux/flathub/first-submission is committed, the Flathub repository
+      # does not exist yet (1.0.0 is a new submission, docs/internal/release.md "The submission of
+      # 1.0.0"): only this diff is skipped, with a notice, and the payload is still written, linted
+      # and built. Without the marker an unreachable repository fails the check. A file and not an
+      # input, because the publish run that release-on-merge starts carries no input.
       - name: Diff against the Flathub branch
         env:
           TAG: ${{ inputs.tag }}
           BRANCH_DIR: _flatpak/flathub-branch
+          MARKER: build-aux/flathub/first-submission
         run: |
           set -euo pipefail
+          if [ -f "$MARKER" ]; then
+            echo "::notice::$MARKER is committed: $FLATHUB_REPO does not exist before the first submission, so the diff is skipped; the payload is written, linted and built as always."
+            echo "First submission ($MARKER): no Flathub branch to diff against." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           url="https://github.com/$FLATHUB_REPO.git"
-          branch=beta
-          if [[ "$TAG" != v0.* ]]; then
-            branch=master
-          fi
-          if ! git ls-remote --exit-code --heads "$url" "refs/heads/$branch" >/dev/null; then
-            echo "::notice::$FLATHUB_REPO has no $branch branch yet: the diff is against master."
-            branch=master
-          fi
+          branch=master
           git clone --quiet --depth 1 --branch "$branch" "$url" "$BRANCH_DIR"
           # git diff --no-index exits 1 when the files differ, which is expected; above 1 is an error.
           review_diff() {
@@ -146,7 +148,7 @@ jobs:
             [ "$status" -le 1 ]
           }
           # The files the pull request's one commit leaves: the payload, flathub.json and the README
-          # (scripts/flathub-release.sh); the first one removes the legacy tree.
+          # (scripts/flathub-release.sh).
           echo "The files of $FLATHUB_REPO $branch (<) against the payload's (>):"
           diff_status=0
           diff <(git -C "$BRANCH_DIR" ls-files | LC_ALL=C sort) \
@@ -156,7 +158,7 @@ jobs:
           review_diff -- "$BRANCH_DIR/$APP_ID.json" "$PAYLOAD/$APP_ID.json"
           # Both manifests without the app source's tag and commit, which every release moves. A
           # manifest jq cannot read (none on the branch) counts as a difference.
-          strip='del(.modules[]? | select(type == "object" and .name == "gst")
+          strip='del(.modules[]? | select(type == "object" and .name == "cautes")
             | .sources[]? | select(type == "object" and .type == "git") | (.tag, .commit))'
           if cmp -s <(jq -S "$strip" "$BRANCH_DIR/$APP_ID.json" 2>/dev/null) \
             <(jq -S "$strip" "$PAYLOAD/$APP_ID.json"); then
@@ -188,7 +190,7 @@ jobs:
             GIT_COMMITTER_NAME=release GIT_COMMITTER_EMAIL=release@invalid \
             git commit-tree "$tree" -m "The bumped tree of a release dry run")
           git update-ref refs/heads/flathub-test "$commit"
-          git bundle create "$TEST_SOURCE/gst.bundle" refs/heads/flathub-test
+          git bundle create "$TEST_SOURCE/cautes.bundle" refs/heads/flathub-test
           echo "$commit" >"$TEST_SOURCE/commit"
 
       - name: Upload the test source
@@ -235,7 +237,7 @@ jobs:
           name: flathub-test-source
           path: _flatpak/flathub-test-source
 
-      # Nothing of a GST checkout is here: the directory holds the payload and the test copy only.
+      # Nothing of a Cautes checkout is here: the directory holds the payload and the test copy only.
       - name: Write the test copy in a clean directory
         env:
           DRY_RUN: ${{ inputs.patch_artifact != '' }}
@@ -245,19 +247,19 @@ jobs:
           mkdir "$clean"
           tar --extract --file=_flatpak/flathub-files/flathub-payload.tar --directory="$clean"
           if [ "$DRY_RUN" = true ]; then
-            git clone --quiet --bare _flatpak/flathub-test-source/gst.bundle "$GITHUB_WORKSPACE/_flatpak/gst-source.git"
-            url="file://$GITHUB_WORKSPACE/_flatpak/gst-source.git"
+            git clone --quiet --bare _flatpak/flathub-test-source/cautes.bundle "$GITHUB_WORKSPACE/_flatpak/cautes-source.git"
+            url="file://$GITHUB_WORKSPACE/_flatpak/cautes-source.git"
             commit=$(cat _flatpak/flathub-test-source/commit)
           else
-            url="https://github.com/leinardi/gst.git"
+            url="https://github.com/leinardi/cautes.git"
             commit="$GITHUB_SHA"
           fi
           jq --indent 4 --arg url "$url" --arg commit "$commit" '
-            .modules |= map(if type == "object" and .name == "gst" then
+            .modules |= map(if type == "object" and .name == "cautes" then
               .sources |= map(if type == "object" and .type == "git" then del(.tag) + {url: $url, commit: $commit} else . end)
             else . end)' "$clean/$APP_ID.json" >"$clean/$APP_ID.test.json"
           # The two manifests agree but for the app's git source, which has no tag in the copy.
-          app_source='.modules[] | select(type == "object" and .name == "gst") | .sources[] | select(type == "object" and .type == "git")'
+          app_source='.modules[] | select(type == "object" and .name == "cautes") | .sources[] | select(type == "object" and .type == "git")'
           strip="del($app_source)"
           cmp -s <(jq -S "$strip" "$clean/$APP_ID.json") <(jq -S "$strip" "$clean/$APP_ID.test.json")
           jq -e "[$app_source] | length == 1 and (.[0] | has(\"tag\") | not) and .[0].commit == \"$commit\"" \

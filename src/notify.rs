@@ -37,7 +37,7 @@ use crate::{
 /// The kinds of notification, each with its stable ID.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub(crate) enum Kind {
-    /// "GST Keeps Testing".
+    /// "Cautes Keeps Testing".
     KeepsTesting,
     /// The run's first error.
     FirstError,
@@ -321,7 +321,7 @@ impl Notifications {
     }
 }
 
-/// "GST Keeps Testing" for the run titled `title`.
+/// "Cautes Keeps Testing" for the run titled `title`.
 pub(crate) fn keeps_testing(title: &str) -> Notification {
     Notification {
         title: words::keeps_testing_title(),

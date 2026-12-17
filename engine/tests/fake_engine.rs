@@ -546,10 +546,10 @@ fn the_driver_only_scripts() {
 #[test]
 fn a_link_named_after_an_engine_is_that_engine() {
     let directory = tempfile::tempdir().unwrap();
-    let link = directory.path().join("gst-ramtest");
+    let link = directory.path().join("cautes-ramtest");
     std::os::unix::fs::symlink(FAKE, &link).unwrap();
     let mut child = Command::new(&link)
-        .env("GST_FAKE_SCRIPT", "pass")
+        .env("CAUTES_FAKE_SCRIPT", "pass")
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()

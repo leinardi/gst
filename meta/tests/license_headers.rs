@@ -319,8 +319,10 @@ fn script_list(script: &str, name: &str) -> Vec<String> {
 fn exclusion_list_problems(pattern: &str, script: &str) -> Vec<String> {
     let prefixes = script_list(script, "EXCLUDED_PREFIXES");
     let paths = script_list(script, "EXCLUDED_PATHS");
-    if prefixes.is_empty() || paths.is_empty() {
-        return vec!["the checker has no EXCLUDED_PREFIXES or EXCLUDED_PATHS list".to_owned()];
+    // EXCLUDED_PATHS may be empty (no single file is excluded today); EXCLUDED_PREFIXES may not,
+    // or a parse that found nothing would compare two empty sets.
+    if prefixes.is_empty() {
+        return vec!["the checker has no EXCLUDED_PREFIXES list".to_owned()];
     }
     let from_script: BTreeSet<String> = prefixes
         .iter()
@@ -368,25 +370,25 @@ fn exclusion_lists_agree() {
 /// The negative control: an entry only one side has is reported, from either side.
 #[test]
 fn exclusion_lists_disagreeing_are_found() {
-    let script = "EXCLUDED_PREFIXES=(\n\t\"gst/\"\n)\nEXCLUDED_PATHS=(\n\t\"run.sh\"\n)\n";
+    let script = "EXCLUDED_PREFIXES=(\n\t\"cautes/\"\n)\nEXCLUDED_PATHS=(\n\t\"run.sh\"\n)\n";
     assert_eq!(
-        exclusion_list_problems("(?x)^(\n  gst/|\n  run\\.sh$\n)\n", script),
+        exclusion_list_problems("(?x)^(\n  cautes/|\n  run\\.sh$\n)\n", script),
         Vec::<String>::new()
     );
     assert_eq!(
-        exclusion_list_problems("(?x)^(\n  gst/|\n  build\\.sh$\n)\n", script),
+        exclusion_list_problems("(?x)^(\n  cautes/|\n  build\\.sh$\n)\n", script),
         [
             "run\\.sh$ is excluded by the checker but not by pre-commit",
             "build\\.sh$ is excluded by pre-commit but not by the checker",
         ]
     );
     assert_eq!(
-        exclusion_list_problems("(?x)^(gst/)", "EXCLUDED_PATHS=(\n)\n").len(),
+        exclusion_list_problems("(?x)^(cautes/)", "EXCLUDED_PATHS=(\n)\n").len(),
         1
     );
 }
 
-/// The legacy and record trees the checker excludes (`EXCLUDED_PREFIXES`, `EXCLUDED_PATHS`) are skipped,
+/// The record trees the checker excludes (`EXCLUDED_PREFIXES`, `EXCLUDED_PATHS`) are skipped,
 /// and nothing else is: a path that only starts like an excluded one, or an excluded tree below
 /// another directory, is still governed.
 #[test]
@@ -398,7 +400,6 @@ fn header_cases_for_the_excluded_paths() {
             &[
                 ("spikes/ram-engine/measure.sh", no_header),
                 ("spikes/ram-engine/src/main.rs", "fn main() {}\n"),
-                ("gst/x.sh", no_header),
                 ("art/prototype/x.sh", no_header),
             ],
             true,
@@ -410,7 +411,7 @@ fn header_cases_for_the_excluded_paths() {
         ),
         case(
             "a file named like an excluded tree",
-            &[("gst.sh", no_header)],
+            &[("cautes.sh", no_header)],
             false,
         ),
         case(

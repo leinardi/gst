@@ -76,7 +76,9 @@ pub(super) fn play_at(scenario: Scenario, machine: Machine, at: Duration) -> Pla
 }
 
 /// Plays `scenario` on `machine` on `clock`; once it is quiet, sends `commands` one by one,
-/// each time until it is quiet again, then `last`.
+/// each time until it is quiet again, then `last`. Quiet is half a second with no event while the
+/// clock is settled: on a paused clock the player must be waiting on it, since on a busy machine
+/// (two CPUs, the tests in parallel) half a second can pass in the middle of a run.
 pub(super) fn play(
     scenario: Scenario,
     machine: Machine,
@@ -106,6 +108,9 @@ pub(super) fn play(
         match received.recv_timeout(Duration::from_millis(500)) {
             Ok(event) => events.push(event),
             Err(mpsc::RecvTimeoutError::Timeout) => {
+                if !control.clock().settled() {
+                    continue;
+                }
                 if let Some(command) = commands.next() {
                     control.send(command);
                 }
@@ -113,7 +118,12 @@ pub(super) fn play(
             Err(mpsc::RecvTimeoutError::Disconnected) => break,
         }
     }
-    let returned = playing.join().unwrap();
+    let mut returned = playing.join().unwrap();
+    // The record is read back by the tests: its writer may still be flushing it when the run
+    // returns (the save bound passed on a busy machine), so it is waited for here.
+    if let Returned::Session(Ok(ended)) = &mut returned {
+        std::mem::take(&mut ended.writer).wait();
+    }
     Played {
         scenario,
         events,

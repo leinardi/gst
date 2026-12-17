@@ -17,7 +17,7 @@
 #
 # License header checker.
 #
-# GST is GPL-3.0-or-later, and every source file says so in its own header. This fails on any
+# Cautes is GPL-3.0-or-later, and every source file says so in its own header. This fails on any
 # tracked source file whose first lines do not carry the GNU GPL version 3 (or later) notice with
 # Roberto Leinardi's copyright, so a header copied from another project is caught as surely as a
 # missing one.
@@ -26,9 +26,9 @@
 # .rs file of every Cargo package: src, tests, build scripts, the meta member. Exempt: the
 # make-common files the bootstrap fetches (upstream, under make-common's MIT license: the snippets
 # named in the Makefile's MK_COMMON_FILES, and the bootstrap script itself), Rust files under a
-# testdata/ directory, which are fixtures, and the legacy and record trees listed in
-# EXCLUDED_PREFIXES and EXCLUDED_PATHS below. YAML, JSON, TOML, Markdown, Blueprint, Meson and the data
-# files are never governed.
+# testdata/ directory, which are fixtures, and the record trees listed in EXCLUDED_PREFIXES and
+# EXCLUDED_PATHS below. YAML, JSON, TOML, Markdown, Blueprint, Meson and the data files are never
+# governed.
 #
 # Rust files have two more rules:
 #
@@ -51,7 +51,7 @@ usage() {
 	cat <<'USAGE'
 Usage: scripts/check-license-headers.sh
 
-Checks every tracked source file for the GST GPL-3.0-or-later header and lists the files that
+Checks every tracked source file for the Cautes GPL-3.0-or-later header and lists the files that
 lack it. Run from anywhere inside the repository.
 USAGE
 }
@@ -95,20 +95,10 @@ EXEMPT_PATHS=(
 #   - the exported interface prototype;
 #   - the legacy Markdown that M5 and M8 rewrite.
 EXCLUDED_PREFIXES=(
-	"gst/"
-	".pycharm/"
-	".gitlab/"
-	"flatpak/"
 	"spikes/"
 	"art/prototype/"
 )
 EXCLUDED_PATHS=(
-	"requirements.txt"
-	"mypy.ini"
-	"pylintrc"
-	"flatpak"
-	"README.md"
-	"CHANGELOG.md"
 )
 
 # The shared make fragments, read from the Makefile so the list cannot drift from what the
@@ -238,7 +228,7 @@ while IFS= read -r -d '' path; do
 done < <(git ls-files -z)
 
 if [[ ${#missing[@]} -gt 0 ]]; then
-	echo "These files lack the GST GPL-3.0-or-later header:" >&2
+	echo "These files lack the Cautes GPL-3.0-or-later header:" >&2
 	printf '  %s\n' "${missing[@]}" >&2
 	echo "Copy the header from any Rust or shell file (IntelliJ: the GPL-3.0-or-later copyright profile)." >&2
 	echo "A reused Rust file adds a complete provenance comment below it, never the original licence block." >&2

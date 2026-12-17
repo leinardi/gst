@@ -23,12 +23,12 @@ name: Release publish
 on:
   push:
     branches:
-      - rust-rewrite
+      - main
     paths:
       - Cargo.toml
       - Cargo.lock
       - meson.build
-      - data/com.leinardi.gst.metainfo.xml.in.in
+      - data/com.leinardi.Cautes.metainfo.xml.in.in
 
 # No concurrency group of its own: GitHub keeps one pending run per group, so a later push of a
 # version file (a Dependabot lock update) would cancel a release run waiting for CI. The reusable
@@ -48,9 +48,8 @@ jobs:
     uses: leinardi/gh-reusable-workflows/.github/workflows/release-on-merge.yaml@2635363c6cdbba761accc2a3d4a756787d1f911d # v1.8.0
     with:
       version_command: make -s release-version
-      allowed_files: Cargo.toml Cargo.lock meson.build data/com.leinardi.gst.metainfo.xml.in.in
+      allowed_files: Cargo.toml Cargo.lock meson.build data/com.leinardi.Cautes.metainfo.xml.in.in
       ci_workflow: ci.yaml
-      base_branch: rust-rewrite
       # ci.yaml's flatpak job allows 75 minutes, plus the queue.
       ci_timeout_minutes: 90
 
@@ -83,7 +82,7 @@ jobs:
         uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-assets
-          pattern: "{gst-bundle-*,flathub-files}"
+          pattern: "{cautes-bundle-*,flathub-files}"
           retention-days: 7
 
       # The merge only fails when nothing matches: a renamed or shrunk upload would still publish,
@@ -97,7 +96,7 @@ jobs:
       - name: Check the release assets
         run: |
           set -euo pipefail
-          want=$(printf '%s\n' flathub-payload.tar gst-aarch64.flatpak gst-x86_64.flatpak)
+          want=$(printf '%s\n' flathub-payload.tar cautes-aarch64.flatpak cautes-x86_64.flatpak)
           have=$(find release-assets -mindepth 1 -printf '%P\n' | sort)
           if [ "$have" != "$want" ]; then
             printf 'The release assets are:\n%s\nwant:\n%s\n' "$have" "$want" >&2
@@ -114,4 +113,3 @@ jobs:
       version: ${{ needs.decide.outputs.tag }}
       prerelease: ${{ startsWith(needs.decide.outputs.tag, 'v0.') }}
       artifact_name: release-assets
-      base_branch: rust-rewrite

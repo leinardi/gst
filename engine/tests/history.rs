@@ -419,13 +419,13 @@ fn a_writer_held_up_before_its_first_write_holds_off_deletion_until_its_last_lin
 }
 
 /// Run by [`two_deleters_in_two_processes_take_turns`] in a process of its own: deletes the
-/// record named by `GST_DELETE_NAME` in `GST_DELETE_RUNS` and prints what it did.
+/// record named by `CAUTES_DELETE_NAME` in `CAUTES_DELETE_RUNS` and prints what it did.
 #[test]
 #[ignore = "a helper process of another test"]
 fn delete_in_a_process_of_its_own() {
     let (Ok(runs), Ok(name)) = (
-        std::env::var("GST_DELETE_RUNS"),
-        std::env::var("GST_DELETE_NAME"),
+        std::env::var("CAUTES_DELETE_RUNS"),
+        std::env::var("CAUTES_DELETE_NAME"),
     ) else {
         return;
     };
@@ -448,8 +448,8 @@ fn two_deleters_in_two_processes_take_turns() {
                     "--ignored",
                     "--nocapture",
                 ])
-                .env("GST_DELETE_RUNS", runs.path())
-                .env("GST_DELETE_NAME", name(&directory))
+                .env("CAUTES_DELETE_RUNS", runs.path())
+                .env("CAUTES_DELETE_NAME", name(&directory))
                 .stdout(std::process::Stdio::piped())
                 .spawn()
                 .must()

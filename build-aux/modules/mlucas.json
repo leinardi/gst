@@ -24,7 +24,7 @@
         {
             "type": "git",
             "url": "https://github.com/primesearch/Mlucas.git",
-            "commit": "9a4faa9f8b7ece08cf1f1858d16aa9f51a444e7a"
+            "commit": "e89657d68159c745c388d6f66ebb3b63f6ba449b"
         },
         {
             "type": "patch",

@@ -113,9 +113,9 @@ struct Check {
 impl Check {
     fn new() -> Self {
         let resources =
-            env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+            env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
         gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
-        let libexec = PathBuf::from(env::var_os("GST_TEST_LIBEXEC").expect("the fake engines"));
+        let libexec = PathBuf::from(env::var_os("CAUTES_TEST_LIBEXEC").expect("the fake engines"));
         let runtime = PathBuf::from(env::var_os("XDG_RUNTIME_DIR").expect("a runtime directory"));
         let root = tempfile::TempDir::new().expect("a temporary directory");
         let paths = Paths::under(
@@ -226,7 +226,7 @@ fn a_real_session_starts_stops_and_ends_only_after_it_returned() {
 }
 
 /// "Keep testing in the background" with a tray hides at once (unsandboxed, nothing is asked) and
-/// "Show GST" brings back the same window on the live run; "Ask" asks, and its "Keep Testing in
+/// "Show Cautes" brings back the same window on the live run; "Ask" asks, and its "Keep Testing in
 /// the Background" hides.
 fn closing_hides_or_asks(check: &Check, window: &Window) {
     let (app, run) = (&check.app, &check.run);
@@ -270,7 +270,7 @@ fn stopping_to_close_quits_and_reopens(check: &Check, window: &Window) {
     ended(run, "4");
     assert!(logged(run, StopReason::WindowClosed));
     assert!(!logged(run, StopReason::Quit));
-    assert!(app.windows().is_empty(), "GST quit");
+    assert!(app.windows().is_empty(), "Cautes quit");
     assert_eq!(settings::shown_run(&check.settings), saved_name(run));
     check.lock_free();
     check.relaunch();
@@ -291,7 +291,7 @@ fn stopping_while_starting_and_a_refused_start(check: &Check) {
     window.close();
     assert!(window.close_alert().is_none(), "no question");
     ended(run, "5");
-    assert!(app.windows().is_empty(), "GST quit");
+    assert!(app.windows().is_empty(), "Cautes quit");
     assert_eq!(settings::shown_run(&check.settings), saved_name(run));
     check.lock_free();
 
@@ -302,7 +302,7 @@ fn stopping_while_starting_and_a_refused_start(check: &Check) {
     window.close();
     ended(run, "6");
     drop(held);
-    assert!(app.windows().is_empty(), "GST quit");
+    assert!(app.windows().is_empty(), "Cautes quit");
     assert_eq!(settings::shown_run(&check.settings), before);
 }
 
@@ -325,7 +325,7 @@ fn quitting_while_hidden(check: &Check) {
     ended(run, "7");
     assert!(logged(run, StopReason::Quit));
     assert!(!logged(run, StopReason::WindowClosed));
-    assert!(app.windows().is_empty(), "GST quit");
+    assert!(app.windows().is_empty(), "Cautes quit");
     check.lock_free();
 }
 
@@ -354,7 +354,7 @@ fn stopping_a_failed_run_to_close(check: &Check) {
     });
     assert_eq!(verdict, Some(Verdict::Failed));
     assert!(logged(run, StopReason::WindowClosed));
-    assert!(app.windows().is_empty(), "GST quit");
+    assert!(app.windows().is_empty(), "Cautes quit");
     assert_eq!(settings::shown_run(&check.settings), saved_name(run));
     check.lock_free();
 }
@@ -364,14 +364,14 @@ fn stopping_a_failed_run_to_close(check: &Check) {
 fn failing_libexec(libexec: &Path, root: &Path) -> PathBuf {
     use std::os::unix::fs::PermissionsExt as _;
     let failing = root.join("failing-libexec");
-    if failing.join("gst-engine-guard").exists() {
+    if failing.join("cautes-engine-guard").exists() {
         return failing;
     }
     std::fs::create_dir_all(&failing).expect("a libexec");
-    let guard = libexec.join("gst-engine-guard");
+    let guard = libexec.join("cautes-engine-guard");
     std::os::unix::fs::symlink(
         std::fs::canonicalize(&guard).expect("the engine guard"),
-        failing.join("gst-engine-guard"),
+        failing.join("cautes-engine-guard"),
     )
     .expect("the guard linked");
     let fake = std::fs::canonicalize(libexec.join("opendcdiag")).expect("the fake engine");
@@ -381,7 +381,7 @@ fn failing_libexec(libexec: &Path, root: &Path) -> PathBuf {
         ("mlucas-avx512", "mlucas", "fail-then-ignore-stop"),
         ("mlucas-asimd", "mlucas", "fail-then-ignore-stop"),
         ("opendcdiag", "opendcdiag", "fail"),
-        ("gst-ramtest", "ramtest", "fail-then-ignore-stop"),
+        ("cautes-ramtest", "ramtest", "fail-then-ignore-stop"),
     ] {
         let path = failing.join(program);
         std::fs::write(
@@ -421,7 +421,7 @@ fn activate(app: &Application, action: &str, target: &notify::Target) {
     app.activate_action(action, Some(&target.to_string().to_variant()));
 }
 
-/// Each hide during a run notifies "GST Keeps Testing", which a show withdraws; the end of a run
+/// Each hide during a run notifies "Cautes Keeps Testing", which a show withdraws; the end of a run
 /// notifies with its record; run A's late actions leave run B's notification alone and do not stop
 /// B; B's own "Stop Test" asks; a notification of an earlier process opens its record's result.
 fn notifications_follow_their_run(check: &Check) {

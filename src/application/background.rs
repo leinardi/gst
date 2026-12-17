@@ -71,7 +71,7 @@ pub(crate) struct Asking {
     last: Option<portal::Request>,
 }
 
-/// The background right a portal's answer gives; none for a request GST withdrew, which answered
+/// The background right a portal's answer gives; none for a request Cautes withdrew, which answered
 /// nothing, not even for the cached state.
 const fn reply_of(answer: portal::Answer) -> Option<Background> {
     match answer {
@@ -84,7 +84,7 @@ const fn reply_of(answer: portal::Answer) -> Option<Background> {
 }
 
 impl Application {
-    /// Reads whether GST is sandboxed and sets up the inhibition. Called once, in `startup`.
+    /// Reads whether Cautes is sandboxed and sets up the inhibition. Called once, in `startup`.
     pub(super) fn setup_background(&self) {
         let imp = self.imp();
         imp.sandboxed.set(Path::new("/.flatpak-info").exists());
@@ -127,7 +127,7 @@ impl Application {
         }
     }
 
-    /// What is known of the background right before a close attempt asks: an unsandboxed GST is
+    /// What is known of the background right before a close attempt asks: an unsandboxed Cautes is
     /// never watched, so it needs no right; the demo asks nothing, its switch "Background Running
     /// Allowed" answers.
     fn known_background(&self) -> Background {
@@ -144,7 +144,7 @@ impl Application {
         }
     }
 
-    /// What the desktop offers now: whether a tray shows GST's icon, and the last reply about the
+    /// What the desktop offers now: whether a tray shows Cautes's icon, and the last reply about the
     /// background right (Preferences' subtitle).
     pub(crate) fn desktop(&self) -> Desktop {
         let cached = self.imp().closer.borrow().cached();
@@ -158,7 +158,7 @@ impl Application {
         }
     }
 
-    /// Whether a tray shows GST's icon: its item is registered.
+    /// Whether a tray shows Cautes's icon: its item is registered.
     pub(crate) fn tray_available(&self) -> bool {
         self.imp().tray_available.get()
     }
@@ -208,8 +208,8 @@ impl Application {
             .find_map(|window| window.downcast::<Window>().ok())
     }
 
-    /// The window is being closed (its close button, Ctrl+W, "Hide GST"): `Proceed` closes it for
-    /// good and GST quits, `Stop` keeps it, to hide it or to ask.
+    /// The window is being closed (its close button, Ctrl+W, "Hide Cautes"): `Proceed` closes it for
+    /// good and Cautes quits, `Stop` keeps it, to hide it or to ask.
     pub(crate) fn close_window(&self) -> glib::Propagation {
         let imp = self.imp();
         if imp.quit_intent.get() == QuitIntent::Now {
@@ -444,7 +444,7 @@ impl Application {
     }
 
     /// Shows the window again (the tray, a notification, a launch): the close attempt is called
-    /// off, the window no longer needs the background hold, and "GST Keeps Testing" goes unless
+    /// off, the window no longer needs the background hold, and "Cautes Keeps Testing" goes unless
     /// `withdraw` says the show came from a stale notification.
     pub(crate) fn show_window(&self, withdraw: Withdraw) {
         let imp = self.imp();

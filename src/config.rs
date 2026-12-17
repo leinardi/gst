@@ -21,7 +21,7 @@
 //! Meson sets them through the environment of its cargo invocations (`src/meson.build`); the
 //! defaults are the Devel profile's, so a plain `cargo build` (the pre-commit hooks) still works.
 
-/// The application ID: `com.leinardi.gst`, or `com.leinardi.gst.Devel` for development builds.
+/// The application ID: `com.leinardi.Cautes`, or `com.leinardi.Cautes.Devel` for development builds.
 pub const APP_ID: &str = default_env(option_env!("APP_ID"), DEFAULT_APP_ID);
 /// `"Devel"` for development builds, empty for release builds.
 pub const PROFILE: &str = default_env(option_env!("PROFILE"), "Devel");
@@ -32,7 +32,7 @@ pub const GETTEXT_PACKAGE: &str =
     default_env(option_env!("GETTEXT_PACKAGE"), env!("CARGO_PKG_NAME"));
 /// Where the compiled translations are installed.
 pub const LOCALEDIR: &str = default_env(option_env!("LOCALEDIR"), "/usr/share/locale");
-/// Where the engines, `gst-ramtest` and `gst-engine-guard` are installed (`/app/libexec` in the
+/// Where the engines, `cautes-ramtest` and `cautes-engine-guard` are installed (`/app/libexec` in the
 /// Flatpak); the harness's `--libexec` overrides it.
 pub const LIBEXECDIR: &str = default_env(option_env!("LIBEXECDIR"), "/usr/local/libexec");
 /// Where the `GResource` bundle is installed.
@@ -41,9 +41,9 @@ pub const PKGDATADIR: &str = default_env(
     concat!("/usr/share/", env!("CARGO_PKG_NAME")),
 );
 // Kept out of the expressions above so the application ID cannot push them past rustfmt's width.
-const DEFAULT_APP_ID: &str = "com.leinardi.gst.Devel";
+const DEFAULT_APP_ID: &str = "com.leinardi.Cautes.Devel";
 /// Base path of the `GResource` bundle, without the `.Devel` suffix.
-pub const RESOURCE_BASE_PATH: &str = "/com/leinardi/gst";
+pub const RESOURCE_BASE_PATH: &str = "/com/leinardi/Cautes";
 
 /// Whether this is a development build.
 pub const fn is_devel() -> bool {

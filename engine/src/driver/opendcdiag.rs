@@ -15,7 +15,7 @@
 
 //! OpenDCDiag's YAML log (`-Y -o -`), read from a pipe while it is written.
 //!
-//! An incremental line parser for the part GST uses, not a YAML library: the document is incomplete
+//! An incremental line parser for the part Cautes uses, not a YAML library: the document is incomplete
 //! until its end, and a crash leaves it cut (architecture.md, "Engine drivers"). It reads the
 //! `tests:` entries (`test`, `result`, `fail` with `cpu-mask` and `time-to-fail`, the threads that
 //! failed and their `data-miscompare`) and the final `exit:`. Everything else of the log is known

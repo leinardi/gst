@@ -2,7 +2,7 @@ using Gtk 4.0;
 using Adw 1;
 
 template $StressWindow: Adw.ApplicationWindow {
-  title: _("GST");
+  title: _("Cautes");
   width-request: 360;
   height-request: 294;
   // Below 600 sp the switcher leaves the header bar for the bottom bar, and the header bar shows the
@@ -24,7 +24,7 @@ template $StressWindow: Adw.ApplicationWindow {
     child: Adw.NavigationView navigation_view {
       Adw.NavigationPage {
         tag: "main";
-        title: _("GST");
+        title: _("Cautes");
         can-pop: false;
 
         child: Adw.ToolbarView {
@@ -111,7 +111,7 @@ template $StressWindow: Adw.ApplicationWindow {
             Adw.ViewStackPage {
               name: "test";
               title: _("Test");
-              icon-name: "gst-test-symbolic";
+              icon-name: "cautes-test-symbolic";
 
               child: $StressTestView test_view {};
             }
@@ -119,7 +119,7 @@ template $StressWindow: Adw.ApplicationWindow {
             Adw.ViewStackPage {
               name: "sensors";
               title: _("Sensors");
-              icon-name: "gst-thermometer-symbolic";
+              icon-name: "cautes-thermometer-symbolic";
 
               child: $StressSensorsView sensors_view {};
             }
@@ -183,7 +183,7 @@ menu primary_menu {
     }
 
     item {
-      label: _("About GST");
+      label: _("About Cautes");
       action: "app.about";
     }
   }

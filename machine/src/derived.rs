@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Derived power: the product of a current and a voltage sensor of the board that the user chose,
-//! where the machine has no power sensor of its own. GST never chooses the pair itself, and never
+//! where the machine has no power sensor of its own. Cautes never chooses the pair itself, and never
 //! multiplies anything but the user's pair.
 //!
 //! Only identities that name exactly one channel count ([`Sensors::resolve`]): an ambiguous
@@ -32,12 +32,12 @@ use crate::{
 /// The drivers of graphics cards: their power is the card's, never the processor's.
 pub const GRAPHICS_DRIVERS: [&str; 5] = ["amdgpu", "nouveau", "i915", "xe", "radeon"];
 
-/// The identity of the derived power, reserved for GST: its name, hidden state and pin are kept
+/// The identity of the derived power, reserved for Cautes: its name, hidden state and pin are kept
 /// like any sensor's, so they survive "Turn Off", and its column in a run's samples is named by it.
 #[must_use]
 pub fn sensor_id() -> SensorId {
     SensorId {
-        driver: "gst".to_owned(),
+        driver: "cautes".to_owned(),
         device: "derived".to_owned(),
         channel: "power1".to_owned(),
     }

@@ -15,7 +15,7 @@
 
 //! The tray icon's side on the main thread (ui.md, "Tray icon and menu"; architecture.md, "Desktop
 //! integration"): starts the tray, publishes its model when it changes, and applies its clicks.
-//! Taken over from GX52's `application/background.rs`, with GST's model and actions; the tray
+//! Taken over from GX52's `application/background.rs`, with Cautes's model and actions; the tray
 //! runs for as long as the application does. The demo starts none: its tray is the model alone,
 //! published while its switch "Tray Available" is on, and its clicks are the checks'.
 
@@ -30,7 +30,7 @@ use crate::{
     run::{Lifecycle, StressRun},
     settings,
     tray::{
-        self, GstTray, TrayAction, TrayAvailability, TrayGeneration, TrayHandle, TrayMessage,
+        self, CautesTray, TrayAction, TrayAvailability, TrayGeneration, TrayHandle, TrayMessage,
         WatcherReport,
     },
     tray_model::{self, Hottest, RunShown, TrayModel},
@@ -197,7 +197,7 @@ impl Application {
         };
         imp.tray_model.publish(self.tray_model());
         imp.tray_published.borrow_mut().forget();
-        let tray = GstTray::new(generation, imp.tray_model.clone(), actions.clone());
+        let tray = CautesTray::new(generation, imp.tray_model.clone(), actions.clone());
         let actions = actions.clone();
         let sandboxed = imp.sandboxed.get();
         glib::spawn_future_local(clone!(
@@ -433,7 +433,7 @@ impl Application {
             .is_some_and(gtk::prelude::WidgetExt::is_visible);
         match action {
             TrayAction::ToggleWindow => match window {
-                // "Hide GST" does what closing the window does (rule 55), the dialogs closed
+                // "Hide Cautes" does what closing the window does (rule 55), the dialogs closed
                 // first: with one open, closing the window would close only that dialog.
                 Some(window) if window_shown => {
                     close_dialogs(&window);

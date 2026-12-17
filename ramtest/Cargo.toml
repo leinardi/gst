@@ -18,7 +18,7 @@
 [package]
 name = "ramtest"
 version = "0.0.0"
-description = "The memory test worker, gst-ramtest"
+description = "The memory test worker, cautes-ramtest"
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
@@ -32,7 +32,7 @@ publish = false
 path = "src/lib.rs"
 
 [[bin]]
-name = "gst-ramtest"
+name = "cautes-ramtest"
 path = "src/main.rs"
 
 [features]

@@ -116,7 +116,7 @@ fn a_shows_its_devices_with_their_captions() {
     assert!(view.processor.offer_derived, "A has no power sensor");
     assert_eq!(
         view.statistics,
-        "Minimum, average and maximum since GST started, 12 min 05 s ago."
+        "Minimum, average and maximum since Cautes started, 12 min 05 s ago."
     );
     assert!(view.hidden.is_none());
     let processor = group(&view, "Processor");
@@ -407,7 +407,7 @@ fn the_derived_power_comes_first_while_set_up() {
     );
     assert_eq!(
         row.rename_body,
-        "Derived from CPU VRM Output Current (curr1) × CPU Core Voltage (in0). The new name is used everywhere in GST. Leave it empty to restore “Derived power”."
+        "Derived from CPU VRM Output Current (curr1) × CPU Core Voltage (in0). The new name is used everywhere in Cautes. Leave it empty to restore “Derived power”."
     );
     assert!(row.kind == RowKind::Derived && row.target.is_some());
     assert!(row.now.label.ends_with(" W"), "{}", row.now.label);
@@ -531,10 +531,10 @@ fn the_readout_names_each_line() {
     let before = readout(&panels, time, 1, TemperatureUnit::Celsius);
     assert_eq!(before.title, "1 s ago");
     assert_eq!(before.rows[0].1, ReadoutValue::NoValue);
-    // Before GST started, nothing was recorded.
+    // Before Cautes started, nothing was recorded.
     let unrecorded = readout(&panels, time, 3, TemperatureUnit::Celsius);
     assert_eq!(unrecorded.rows[0].1, ReadoutValue::NotRecorded);
-    assert_eq!(unrecorded.note.as_deref(), Some("GST was not open"));
+    assert_eq!(unrecorded.note.as_deref(), Some("Cautes was not open"));
 }
 
 #[test]
@@ -584,7 +584,7 @@ fn the_longer_ranges_show_spans_and_what_is_not_recorded() {
     assert_eq!(view.pinned_time.missing(), Duration::from_secs(1074));
     assert_eq!(
         view.pinned_caption,
-        "The last 30 minutes. GST has been open for 12 min 06 s, so the first 17 min 54 s is not recorded: GST keeps history only while it is open. Each point is the average of 10 s; the readout gives the lowest and highest. Pinned sensors also appear in the live view of a test."
+        "The last 30 minutes. Cautes has been open for 12 min 06 s, so the first 17 min 54 s is not recorded: Cautes keeps history only while it is open. Each point is the average of 10 s; the readout gives the lowest and highest. Pinned sensors also appear in the live view of a test."
     );
     assert_eq!(
         view.pinned_label,
@@ -699,7 +699,7 @@ fn c_shows_its_laptop_s_sensors() {
 
 #[test]
 fn a_row_without_statistics_shows_only_its_value_now() {
-    // A row GST cannot tell from another has no statistics of its own (rule 41).
+    // A row Cautes cannot tell from another has no statistics of its own (rule 41).
     let snapshot = Machine::Desktop.snapshot();
     let samples = demo_feed::IdleSamples::new(&snapshot);
     let mut feed = SensorFeed::new();
@@ -728,5 +728,5 @@ fn a_row_without_statistics_shows_only_its_value_now() {
     );
     assert_eq!(now.label, "41.0 °C");
     assert!(minimum.is_empty() && average.is_empty() && maximum.is_empty());
-    assert_eq!(narrow, " · limit 105.0 °C");
+    assert_eq!(narrow, "Limit 105.0 °C");
 }

@@ -84,7 +84,7 @@ pub(crate) struct QuickCheckCard {
 /// The page "No Test Engines Installed".
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct NoEngines {
-    /// The status page's description, with the directory GST looked in.
+    /// The status page's description, with the directory Cautes looked in.
     pub(crate) description: String,
     /// The engines, each with the tests it runs: a title and a subtitle.
     pub(crate) engines: Vec<(String, String)>,
@@ -206,12 +206,12 @@ impl Loads {
 /// The icon of a test's row (ui.md 1022 to 1029).
 pub(crate) const fn test_icon(kind: Kind) -> &'static str {
     match kind {
-        Kind::AllCores => "gst-cpu-symbolic",
-        Kind::CoreByCore => "gst-cores-symbolic",
-        Kind::ProcessorDiagnostic => "gst-diag-symbolic",
-        Kind::Memory => "gst-memory-symbolic",
-        Kind::Cooling => "gst-cool-symbolic",
-        Kind::ProcessorAndMemory => "gst-combined-symbolic",
+        Kind::AllCores => "cautes-cpu-symbolic",
+        Kind::CoreByCore => "cautes-cores-symbolic",
+        Kind::ProcessorDiagnostic => "cautes-diag-symbolic",
+        Kind::Memory => "cautes-memory-symbolic",
+        Kind::Cooling => "cautes-cool-symbolic",
+        Kind::ProcessorAndMemory => "cautes-combined-symbolic",
     }
 }
 
@@ -354,7 +354,7 @@ fn sequence_ids(user: &[Stored]) -> impl Iterator<Item = (SequenceId, Sequence)>
 /// The icon of a sequence's row (ui.md 1114).
 fn sequence_icon(sequence: &Sequence) -> &'static str {
     if sequence.built_in() == Some(BuiltIn::QuickCheck) {
-        "gst-quick-symbolic"
+        "cautes-quick-symbolic"
     } else {
         "view-list-ordered-symbolic"
     }

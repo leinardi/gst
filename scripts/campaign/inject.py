@@ -16,12 +16,12 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 # Copied from spikes/cpu-fault-injection/inject.py (spike 1c, as spike 5 ran it), with three
-# changes: trials go through engine-harness.sh, the adapter to `gst harness trial`; `hang` and
+# changes: trials go through engine-harness.sh, the adapter to `cautes harness trial`; `hang` and
 # `disagree` are outcomes of their own instead of `error`; and the Flatpak's Mlucas programs
 # count as engines.
 """Fault injection for the CPU engines: does an engine notice one flipped bit?
 
-Starts an engine through engine-harness.sh (one trial of `gst harness trial`), waits a random time,
+Starts an engine through engine-harness.sh (one trial of `cautes harness trial`), waits a random time,
 stops the busiest engine thread with ptrace, flips ONE bit in one of its registers, lets it
 continue, and records what the engine does:
 
@@ -344,7 +344,7 @@ def parse_cpus(text: str) -> list[int]:
 
 def main() -> None:
     here = Path(__file__).resolve().parent
-    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "gst-campaign"
+    cache = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "cautes-campaign"
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--engine", required=True, help="an engine name of engine.sh, for example mlucas-avx2")
     parser.add_argument("--mode", choices=("simd", "mem", "gpr", "control"), default="simd")

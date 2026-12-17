@@ -42,7 +42,7 @@ mod imp {
     use crate::{application::Application, run::Past, window::Window, words::share::Shared};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/share-dialog.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/share-dialog.ui")]
     pub struct ShareDialog {
         #[template_child]
         pub(super) paragraph: TemplateChild<gtk::Label>,

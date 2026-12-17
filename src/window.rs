@@ -45,7 +45,7 @@ mod imp {
     };
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/window.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/window.ui")]
     pub struct Window {
         #[template_child]
         pub navigation_view: TemplateChild<adw::NavigationView>,
@@ -217,7 +217,7 @@ mod imp {
         fn map(&self) {
             self.parent_map();
             self.obj().update_conditions();
-            // The launch smoke test waits for this line (RUST_LOG=gst=debug).
+            // The launch smoke test waits for this line (RUST_LOG=cautes=debug).
             tracing::debug!("window mapped");
         }
 

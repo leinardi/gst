@@ -1,34 +1,32 @@
 # Architecture
 
-How the Rust rewrite of GST is put together: the crates, the processes and threads, where state
+How the Rust rewrite of Cautes is put together: the crates, the processes and threads, where state
 lives, what is stored, and how it is tested. It follows GX52 where the two applications are alike;
-[the reference note](internal/research/02-gx52-reference.md) says what is copied and what differs.
+[the reference note][gx52-reference] says what is copied and what differs.
 The facts about engines, sensors and the sandbox come from the
-[research](internal/research/README.md); the interface comes from the [prototype](../art/prototype).
+[research][research]; the interface comes from the [prototype][prototype].
 
 A task that changes what this document says changes the document in the same commit.
 
 ## Overview
 
-GST runs test engines as child processes, watches the machine while they run, and turns what they
+Cautes runs test engines as child processes, watches the machine while they run, and turns what they
 report into a verdict.
 
-```text
-                     +--------------------------------------------+
-                     |  gst (GTK 4, libadwaita)                   |
-                     |  views, tray, notifications, settings      |
-                     +------^----------------------+--------------+
-                 events     |                      |  commands
-                     +------+----------------------v--------------+
-                     |  engine: plan, supervisor, verdict,        |
-                     |  safety stops, run record                  |
-                     +---^-----------^-------------^--------------+
-            samples      |           | pipes       | pipes
-   +---------------------+--+   +----+--------+  +-+-------------+  +-------------+
-   | machine: topology,     |   | mlucas-*    |  | gst-ramtest   |  | opendcdiag  |
-   | sensors, counters,     |   | one per     |  | one process,  |  | one process |
-   | memory modules         |   | logical CPU |  | many threads  |  |             |
-   +------------------------+   +-------------+  +---------------+  +-------------+
+```mermaid
+flowchart BT
+    app["<b>cautes</b> (GTK 4, libadwaita)<br>views, tray, notifications, settings"]
+    engine["<b>engine</b>: plan, supervisor, verdict,<br>safety stops, run record"]
+    machine["<b>machine</b>: topology, sensors,<br>counters, memory modules"]
+    mlucas["<b>mlucas-*</b><br>one per logical CPU"]
+    ramtest["<b>cautes-ramtest</b><br>one process, many threads"]
+    opendcdiag["<b>opendcdiag</b><br>one process"]
+    engine -- events --> app
+    app -- commands --> engine
+    machine -- samples --> engine
+    mlucas -- pipes --> engine
+    ramtest -- pipes --> engine
+    opendcdiag -- pipes --> engine
 ```
 
 Everything below the top box has no GTK in it and runs a complete test without a window.
@@ -40,10 +38,10 @@ GX52.
 
 | Member | Kind | Purpose | May depend on |
 | --- | --- | --- | --- |
-| `.` (`gst`) | binary | The application: GTK, libadwaita, tray, portals | everything below |
-| `engine/` | library, binary `gst-engine-guard` | Tests, sequences, engine drivers, supervisor, verdicts, safety stops, cooling analysis, run records | `machine` |
+| `.` (`cautes`) | binary | The application: GTK, libadwaita, tray, portals | everything below |
+| `engine/` | library, binary `cautes-engine-guard` | Tests, sequences, engine drivers, supervisor, verdicts, safety stops, cooling analysis, run records | `machine` |
 | `machine/` | library | Reads the machine: topology, CPU features, sensors, counters, memory modules, SPD, firmware names | nothing of ours |
-| `ramtest/` | binary `gst-ramtest` | The memory test worker | nothing of ours |
+| `ramtest/` | binary `cautes-ramtest` | The memory test worker | nothing of ours |
 | `meta/` | tests | Tests of the repository itself, as in GX52 | nothing of ours |
 
 Rules the compiler enforces through these boundaries:
@@ -64,11 +62,11 @@ Rules the compiler enforces through these boundaries:
 
 The version is the root package's, set by the release workflow (`scripts/release-bump.sh`) in
 `Cargo.toml`, `Cargo.lock`, `meson.build` and a `<release>` of the metainfo. The other members
-keep `0.0.0`: none is published, and the version shown for `gst-ramtest` (the setup page, a
+keep `0.0.0`: none is published, and the version shown for `cautes-ramtest` (the setup page, a
 run's result) is the application's, the worker being built with it.
 
 Mlucas and OpenDCDiag are not Cargo members. They are modules of the Flatpak manifest, built from
-pinned commits ([spike 5](internal/research/spikes/07-engine-modules.md)).
+pinned commits ([spike 5][spike-7]).
 
 ## Names
 
@@ -82,9 +80,7 @@ included. Flathub agreed to it in
 rewrite is submitted under the new ID with only its own permissions, and the old ID is rebased onto
 it (docs/internal/release.md, "The submission of 1.0.0").
 
-Until M8 makes the change, the code carries the old names: ID `com.leinardi.gst`, binary `gst`,
-gettext domain `gst`, data directory `gst` (`gst-devel` for development builds), as in 0.7. From
-M8 on:
+Until M8 the code carried the old names, as in 0.7; M8 made the change:
 
 | What | Before | From `1.0.0` |
 | --- | --- | --- |
@@ -99,7 +95,9 @@ M8 on:
 
 The metainfo of `com.leinardi.Cautes` lists `com.leinardi.gst` under `provides` and `replaces`.
 When Flathub rebases the old ID onto the new one, Flatpak moves the user's data directory with it,
-so the old directory of 0.7 arrives in the new one: the application ignores what it does not know.
+so the old directory of 0.7 arrives in the new one: the application ignores what it does not know
+(`src/paths.rs` tests it on a 0.7-shaped tree). The `old_names` meta-test keeps the old names out
+of the tree but where they are the subject.
 The data of the development builds is not moved; nothing else of the rewrite was ever published.
 
 - **GObject type names do not start with `Gst`.** That prefix belongs to GStreamer, which GTK can
@@ -113,7 +111,7 @@ The data of the development builds is not moved; nothing else of the rewrite was
 
 ## The `machine` crate
 
-Everything GST knows about the computer, read without privileges from `/sys`, `/proc` and
+Everything Cautes knows about the computer, read without privileges from `/sys`, `/proc` and
 `/run/udev`. Every reader takes a `Root`, the directory that stands for `/`, so that a recorded tree
 is as good as a live one. That is the seam for tests and for the demo mode.
 
@@ -179,7 +177,7 @@ and G of each processor filled, a Tctl per package without a reported limit, the
 controllers, and no core ranking. E is a virtual machine: 2 logical CPUs without AVX, 4.0 GiB of
 which 2.9 are free, and no sensor, clock, cache or module information. The `built` test publishes
 each through the capture tool, validation included, and fails when the copy in
-`machine/tests/testdata/built/` differs; `GST_BLESS=1` rewrites it.
+`machine/tests/testdata/built/` differs; `CAUTES_BLESS=1` rewrites it.
 
 `Statistics` is a plain value fed with samples: for every sensor the minimum, maximum and average
 since the last reset, and the last five minutes for a sparkline. It exists with or without a test.
@@ -199,7 +197,7 @@ preferred cores first, on a CPU with two kinds of cores" is a unit test. A plan 
 test cannot run, and why: the diagnostic without AVX2, the cooling test without a CPU temperature
 sensor.
 
-- **Options are values.** Each option of [ui.md](internal/ui.md#setup-page-of-a-test) is a type
+- **Options are values.** Each option of [ui.md][ui-setup-page-of-a-test] is a type
   that checks its range when it is made (`engine::test`), so a test with an out-of-range option
   cannot exist. Rounds exist for Core by Core and Memory only; Cooling has its maximum time
   instead of a length.
@@ -211,13 +209,13 @@ sensor.
   is left out of Core by Core, and the memory test's default threads count only the cores with
   one.
 - **Computation sizes**, the FFT lengths a Mlucas process runs: Small 8K, 16K and 32K, which stay
-  in the cache and were the hottest of [spike 3](internal/research/spikes/05-cpu-heat.md); Medium
+  in the cache and were the hottest of [spike 3][spike-5]; Medium
   64K, 128K and 256K; Large 512K, 1024K and 2048K, the validation engine's set of [spike
-  1a](internal/research/spikes/01-cpu-engines-baseline.md). "All sizes, in turn" goes through the
+  1a][spike-1]. "All sizes, in turn" goes through the
   nine. Each self-test runs 1000 iterations up to 512K and 100 above, because Mlucas has reference
   residues for 100, 1000 and 10000 iterations only. A process runs one length with `-loop 0` and
   is replaced by the next length of its size after `ROTATION_SLICE`, 60 s: a start costs about
-  0.14 s ([spike 5](internal/research/spikes/07-engine-modules.md#the-loop): 20 passes at 64K
+  0.14 s ([spike 5][spike-7-the-loop]: 20 passes at 64K
   took 30.9 s as 20 starts and 28.2 s in one loop).
 - **The Mlucas build**: "Automatic" is the build `machine` chooses, capped at AVX2 (an AVX-512
   processor gets `mlucas-avx2`); SSE2, AVX2 and AVX-512 can be chosen where the processor has
@@ -245,7 +243,7 @@ sensor.
   rounds is a preparation (the 2 s baseline and one pass that fills) plus the rounds, each the
   traffic of its pattern tests (counted in passes over the memory, a pass that reads and writes
   each word as two) at 14.5 GiB/s plus the 10 s of the hold test. That rate is the lowest of
-  [spike 2](internal/research/spikes/04-ram-engine.md), the second laptop with four threads, so
+  [spike 2][spike-4], the second laptop with four threads, so
   the estimate is on the long side; M6b can refine it from the machine's history. Cooling is
   estimated at its maximum time, the most it can take: when it settles depends on the cooling,
   from minutes on a laptop to most of an hour on a water loop. A sequence sums
@@ -267,7 +265,7 @@ common events: progress, error, ended.
 | --- | --- | --- | --- |
 | Mlucas | One per logical CPU under test: `mlucas-<build> -fft <length> -iters <1000, or 100 above 512K> -cpu N -shift 0 -loop 0 -report <fifo>` in an empty directory of its own | JSON lines on a FIFO in that directory | a `failed` line or exit status 1: wrong result. Death by a signal: crash. No line within the bound: hang |
 | OpenDCDiag | One, with `--cpuset` and `--retest-on-failure=0` | Its YAML log on a pipe | a test with `result: fail`, with the logical CPU and, for wrong data, expected and actual values |
-| Memory | `gst-ramtest`, one process | JSON lines on its standard output | an `error` event: address (both addresses for a copy test), expected, actual, bits, second read, test, thread |
+| Memory | `cautes-ramtest`, one process | JSON lines on its standard output | an `error` event: address (both addresses for a copy test), expected, actual, bits, second read, test, thread |
 
 - Mlucas text output goes to a small ring buffer (4 KiB, with every engine's standard error) kept
   for diagnosis and attached to a crash or a hang; its start-up text is on standard output and never
@@ -280,7 +278,7 @@ common events: progress, error, ended.
   ([issue 407](https://github.com/primesearch/Mlucas/issues/407)), fixed by pull request 409, in the
   pinned commit since 2026-12-07 (a patch of the Mlucas module before). `make radix-sweep`
   (`scripts/radix-sweep.sh`, also a step of CI on a dispatch) runs every radix set of every length
-  GST uses in the bundled build, with and without `-loop`, and checks that the Medium and Large
+  Cautes uses in the bundled build, with and without `-loop`, and checks that the Medium and Large
   plans verify work at each of their lengths. On GitHub's runners every set passed on x86-64 and
   aarch64 (CI run 47881906013); without the fix the same sets halted on aarch64 as before (CI run
   47888923571).
@@ -296,7 +294,7 @@ common events: progress, error, ended.
   was cut, and is counted, never parsed. Mlucas's lines and the worker's are JSON objects read into
   typed values: a line with an unknown type, event or status, a `failed` line whose error code is
   not `ERR_` and capitals, digits or underscores, or a worker line of a version other than 1 is
-  unknown, not guessed. OpenDCDiag's log is read by an incremental line parser for the part GST
+  unknown, not guessed. OpenDCDiag's log is read by an incremental line parser for the part Cautes
   uses, not by a YAML library, because the document is incomplete until its end and a crash leaves
   it cut (the heat spike's 514-line file): `- test:` starts an entry, `result:` gives its result,
   `fail:`, the threads whose `state` is `failed` with their `logical` CPU and the `data-miscompare`
@@ -358,7 +356,7 @@ i7-6600U) was deferred on 2026-12-04 to a later task, which may raise it.
 
 | Bound | Value | Source |
 | --- | --- | --- |
-| Mlucas watchdog, rotation up to 32K | 12 s | slowest radix set under an all-core load 1.3 s (32 processes of `mlucas-sse2` at 32K, 5950X, Devel Flatpak), times 4, at least the 12 s of [spike 5](internal/research/spikes/07-engine-modules.md) |
+| Mlucas watchdog, rotation up to 32K | 12 s | slowest radix set under an all-core load 1.3 s (32 processes of `mlucas-sse2` at 32K, 5950X, Devel Flatpak), times 4, at least the 12 s of [spike 5][spike-7] |
 | Mlucas watchdog, up to 256K | 30 s | 7.6 s at 256K, the same way, times 4 |
 | Mlucas watchdog, above | 35 s | 8.3 s at 2048K (100 iterations), the same way, times 4 |
 | OpenDCDiag deadline | its `-T` plus 60 s | it ran past `-T` by up to 12.4 s (`-T 10s` on one CPU, three runs) and by 3.5 s (`-T 20s` on 32 CPUs) |
@@ -395,7 +393,7 @@ keeps the watchdog.
 ### One run at a time
 
 One active run per user, and its lock lives as long as its engines (`engine::lock`): two lock
-files in `$XDG_RUNTIME_DIR/gst/`. The supervisor holds `active-run.lock` exclusively for the
+files in `$XDG_RUNTIME_DIR/cautes/`. The supervisor holds `active-run.lock` exclusively for the
 run; every guard holds `engines.lock` shared, through a descriptor its engine inherits, from before
 it starts its engine until it has reaped everything. A start takes `active-run.lock` and then
 `engines.lock`, both exclusively and without waiting, and releases the second before it spawns its
@@ -410,10 +408,10 @@ enforced. The application and the harness share it.
 ### Starting and ending processes
 
 - Engines and the guard are found in the package's `libexec` directory, a build constant; a
-  development build outside Flatpak points to another directory through `GST_LIBEXEC_DIR`
+  development build outside Flatpak points to another directory through `CAUTES_LIBEXEC_DIR`
   (`process::libexec_dir`). An engine that is not found makes its tests unavailable, with that
   reason.
-- Every engine runs under a **guard**, `gst-engine-guard` (a binary of `engine`, installed in
+- Every engine runs under a **guard**, `cautes-engine-guard` (a binary of `engine`, installed in
   `libexec`), because the kernel's parent-death signal reaches only a direct child and is cleared
   across `fork`, while OpenDCDiag runs its tests in subprocesses. The supervisor starts the guard in
   a new process group of its own, so the group's id is the guard's pid and is known the moment the
@@ -468,7 +466,7 @@ enforced. The application and the harness share it.
 Core by Core's "Load Pattern" (`test::LoadPattern`) stops the engine for a moment now and then, so
 that the core drops to idle and climbs back to its highest clock: "Load and Idle" runs it 10 s, then
 stops it 1 s; "Rapid Load and Idle" 500 ms each. The method is CoreCycler's; the transitions it
-adds are where some undervolted cores fail, which GST does not measure.
+adds are where some undervolted cores fail, which Cautes does not measure.
 
 - **One schedule** (`schedule::Schedule`): a load window and an idle window in turn, from an epoch
   on `CLOCK_MONOTONIC`, which every process of the machine shares. Where a moment falls, its window
@@ -518,8 +516,8 @@ adds are where some undervolted cores fail, which GST does not measure.
   paused or active time is claimed. `RunState::pauses` sums them per core over its turns, and the
   CPU map gives each core's count in its tooltip (ui.md, "CPU map card").
 - **Where it is chosen.** The setup page's row "Load Pattern", the sequence file's `load_pattern`
-  and `gst run --load-pattern`; it shows in the step's summary ("1 round, 2 min per core, load and
-  idle"), so in the sequence page, the history and the result's parameters.
+  and `cautes run --load-pattern`; it shows in the step's summary ("1 round, 2 min per core, load
+  and idle"), so in the sequence page, the history and the result's parameters.
 
 ### Verdicts and state
 
@@ -552,18 +550,19 @@ so that the journal, which keeps no samples, replays to the same state.
 - **Events it needs besides the engines'**: the supervisor reports each Core by Core turn
   (`TurnStarted`, `TurnEnded` with whether the turn ran its time) and the worker taking its memory
   (`MemoryPreparing`, `MemoryTaken`), and a stop says who asked: "Stop" (`User`), the window closed
-  (`WindowClosed`) or GST quit (`Quit`). `Interrupted` is never emitted live: the record's loader
+  (`WindowClosed`) or Cautes quit (`Quit`). `Interrupted` is never emitted live: the record's loader
   adds it to a record without an end.
 - **Steps**: each `Started` of the supervisor begins the next available step; unavailable steps
   before it are marked skipped and logged at that time. `next_step()` names the step the next start
-  runs, and is none once a stop or abort came, the last step ended, or a failed step ended a sequence
-  that stops (rule 17: the failing step runs to its end first). "Stop at the first error" ends the
-  whole run at the error whatever the sequence says. The step that was running when a run stopped,
-  was aborted or was interrupted takes that verdict (rule 24); the steps after it stay waiting.
-- **CPU states** follow ui.md, "Which state a CPU has", with two choices of this task: a CPU that had
-  an error in any step reads Failed in every later step too ("so far" is the run), and once a step
-  of CPUs tested at once has ended, a CPU reads Passed only when the supervisor ended its unit as
-  Passed, so a CPU whose engine verified nothing reads "No errors before the stop". Core by Core
+  runs, and is none once a stop or abort came, the last step ended, or a failed step ended a
+  sequence that stops (rule 17: the failing step runs to its end first). "Stop at the first error"
+  ends the whole run at the error whatever the sequence says. The step that was running when a run
+  stopped, was aborted or was interrupted takes that verdict (rule 24); the steps after it stay
+  waiting.
+- **CPU states** follow ui.md, "Which state a CPU has", with two choices of this task: a CPU that
+  had an error in any step reads Failed in every later step too ("so far" is the run), and once a
+  step of CPUs tested at once has ended, a CPU reads Passed only when the supervisor ended its unit
+  as Passed, so a CPU whose engine verified nothing reads "No errors before the stop". Core by Core
   counts the turns each CPU completed without an error: a core passes with one per round; a run of
   a time or until stopped counts the rounds the most advanced core ran.
 - **Errors** keep the time into the run, the step, their CPUs (none for memory and the kernel), and
@@ -617,7 +616,7 @@ so that the journal, which keeps no samples, replays to the same state.
 
 ### Retesting the affected cores
 
-`engine::retest` holds the one rule the window and `gst run core-by-core --retest` share (M7.5):
+`engine::retest` holds the one rule the window and `cautes run core-by-core --retest` share (M7.5):
 
 - **The workload** (`retest::workload`): the step during which the first affected core was found,
   from the record's `definition`. A Core by Core step is copied whole; for another kind, the first
@@ -629,16 +628,16 @@ so that the journal, which keeps no samples, replays to the same state.
 - **Whether the record is this machine's** (`retest::applies`). A record names cores as `(package,
   core)`, which another machine has too, so a record keeps the machine's app-specific ID in
   `private.json`: HMAC-SHA256 keyed with `/etc/machine-id` (readable inside the Flatpak) over the
-  text of GST's application ID, its first 16 bytes marked as a version 4 UUID, after the scheme of
-  systemd's `sd_id128_get_machine_app_specific` (which takes a 128-bit application ID, so the values
-  differ). At most 64 bytes of the file are read. The raw machine ID is never stored. With both IDs
-  known, a retest needs them equal and every affected core to have the logical CPUs it had: a
-  processor swapped under the same installation is refused. A record from before M7.5 has no ID: it
-  is retested when the processor model (the model name on x86-64, the implementer, part and variant
-  on aarch64) and the logical CPUs of every affected core match, and the setup page says the cores
-  are matched by number. Everything else is refused: another ID, an ID that cannot be read here, a
-  record whose cores cannot be told apart (a logical CPU without its package or core), or one whose
-  snapshot holds no topology.
+  text of Cautes's application ID, its first 16 bytes marked as a version 4 UUID, after the scheme
+  of systemd's `sd_id128_get_machine_app_specific` (which takes a 128-bit application ID, so the
+  values differ). At most 64 bytes of the file are read. The raw machine ID is never stored. With
+  both IDs known, a retest needs them equal and every affected core to have the logical CPUs it had:
+  a processor swapped under the same installation is refused. A record from before M7.5 has no ID:
+  it is retested when the processor model (the model name on x86-64, the implementer, part and
+  variant on aarch64) and the logical CPUs of every affected core match, and the setup page says the
+  cores are matched by number. Everything else is refused: another ID, an ID that cannot be read
+  here, a record whose cores cannot be told apart (a logical CPU without its package or core), or
+  one whose snapshot holds no topology.
 - **The cores to skip** (`retest::skip_for`): the setup keeps the target cores, and at the start
   every core of the machine as it is then but the targets is skipped, so a core that came online
   since the page opened is skipped, not tested; a target that is gone, or has no CPU in the
@@ -655,8 +654,9 @@ plausible, or the user's), a laptop that went to battery, memory that ran short 
 reports itself). Each ends the run as Aborted with its reason. The checks before a start (power
 saver, battery, a busy CPU, little free memory) are the same kind of function and only warn.
 
-`engine::safety` holds them; the run's `Safety` (the limit in force, "Stop When Switched to Battery",
-the processor's temperature sensors) is settled before the start and goes into the record (rule 4).
+`engine::safety` holds them; the run's `Safety` (the limit in force, "Stop When Switched to
+Battery", the processor's temperature sensors) is settled before the start and goes into the record
+(rule 4).
 
 - **The limit in force** (`limit_in_force`): none with the preference off; else the user's value
   when set; else the processor's reported limit. The reported limit is the lowest plausible `crit`
@@ -674,8 +674,8 @@ the processor's temperature sensors) is settled before the start and goes into t
   switch from mains to battery during the run counts: it stops the run with the preference on, and
   is the event `SwitchedToBattery` with it off. A run that starts on battery had the warning before
   its start.
-- **Short of Memory**: the worker's status 3 (it backed off) is the safety stop Short of Memory; after
-  an error the run stays Failed, "then aborted".
+- **Short of Memory**: the worker's status 3 (it backed off) is the safety stop Short of Memory;
+  after an error the run stays Failed, "then aborted".
 - **Warnings** (`warnings`), in ui.md's order: Power Saver (read by the application from
   power-profiles-daemon), on battery, a busy processor, little memory (only when a memory test can
   run), another run (`lock::another_run`). Busy is other programs using more than a quarter of all
@@ -684,7 +684,8 @@ the processor's temperature sensors) is settled before the start and goes into t
   another run holds the active-run lock shared for an instant, and a start tries the lock five times
   2 ms apart, so a probe never refuses a start. The user's "Stop At" is not range-checked here: the
   settings keep it within ui.md's 50 to 110 °C. Naming the busiest programs needs a reading of
-  `/proc` that `machine` does not have yet; the warning gives the share alone.
+  `/proc` that `machine` does not have; the warning gives the share alone, an accepted gap of
+  `1.0.0` ([roadmap][roadmap-after-100]).
 
 ### The cooling result
 
@@ -699,8 +700,8 @@ which every channel it follows is steady. Each curve flattened where its two win
 window before it became steady: that is when the test "settled after", named with the channel that
 became steady last, the slowest. The supervisor then sends `Settled` (a journal line) and ends the
 test as scheduled. When the maximum time comes first the test ends there, passes when it found no
-errors, and did not settle (rule 23 of [ui.md](internal/ui.md)). Nothing settles within the first two
-windows, ten minutes.
+errors, and did not settle (rule 23 of [ui.md][ui]). Nothing settles within the first
+two windows, ten minutes.
 
 **The limit.** `classify` reads the series of the package temperature and the mean clock of the CPUs
 under load, and the sustained values are the medians of its last half. In this order: the throttle
@@ -712,7 +713,7 @@ sustained clock is at least the clock share of the mean highest clock (`cpuinfo_
 highest mean clock seen when that is higher, since `acpi-cpufreq` reports the base clock): clock.
 Anything else holds the clock below its highest at a temperature below the limit: power. Measured
 power takes no part: most machines have no power sensor without root ([spike
-3](internal/research/spikes/05-cpu-heat.md), finding 6). `Analysis` follows the events of a run and
+3][spike-5], finding 6). `Analysis` follows the events of a run and
 gives the result of a Cooling test that ended as scheduled, settled or at its maximum; a run stopped
 or aborted has none (ui.md, "Cooling result card"). `session::LastStepCooling` feeds it the events
 of a run's last step when that step is a Cooling test that can run here (the generation of the last
@@ -728,24 +729,24 @@ test on its own; the harness prints it, and the window shows it on its card.
 | Spread | 1 °C | the 5950X's 90th percentile is within 0.4 °C of its median, though it dips to 86 °C when Mlucas changes its length |
 | Margin | 5 °C | not measured: no recorded machine came within 20 °C of a reported limit |
 
-The recordings of [spike 3](internal/research/spikes/05-cpu-heat.md) (`engine/tests/testdata/series`)
-are classified as the spike found them: the desktop limited by temperature, inferred, the laptops by
-power, the two servers by clock. Full-length Cooling recordings taken with the harness
-(`engine/tests/testdata/cooling`) settle where the curves read: laptop 1 after 15.6 min on its NVMe
-drive (read off the curve: 14 min), its package alone after 7.4 min (flat from minute 4: a sensor
-that settles within seconds is read up to one window late, which the slowest sensor, being slow,
-is not); cut at 15 min it reaches its maximum unsettled. The desktop, its water already at 36 °C
-from a run an hour before, settled after 40.2 min on its NVMe drive, which steps up a whole degree
-every nine minutes or so, the last time at minute 38; the water was flat from minute 24, the
-regulator from minute 32, and the memory modules still rose 0.08 °C a minute, within the change;
-cut at 40 min it reaches its maximum unsettled. Through the harness both ended by themselves: the
-desktop after 45 min, limited by temperature, inferred; laptop 1, from cold, after 17.5 min
-(settled after 12.5 min, on its NVMe drive), limited by power.
+The recordings of [spike 3][spike-5]
+(`engine/tests/testdata/series`) are classified as the spike found them: the desktop limited by
+temperature, inferred, the laptops by power, the two servers by clock. Full-length Cooling
+recordings taken with the harness (`engine/tests/testdata/cooling`) settle where the curves read:
+laptop 1 after 15.6 min on its NVMe drive (read off the curve: 14 min), its package alone after 7.4
+min (flat from minute 4: a sensor that settles within seconds is read up to one window late, which
+the slowest sensor, being slow, is not); cut at 15 min it reaches its maximum unsettled. The
+desktop, its water already at 36 °C from a run an hour before, settled after 40.2 min on its NVMe
+drive, which steps up a whole degree every nine minutes or so, the last time at minute 38; the water
+was flat from minute 24, the regulator from minute 32, and the memory modules still rose 0.08 °C a
+minute, within the change; cut at 40 min it reaches its maximum unsettled. Through the harness both
+ended by themselves: the desktop after 45 min, limited by temperature, inferred; laptop 1, from
+cold, after 17.5 min (settled after 12.5 min, on its NVMe drive), limited by power.
 
 ### The run record
 
 Written by the supervisor while the test runs, so that a run records itself with the window closed
-and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/gst/runs/`:
+and a frozen machine leaves evidence. One directory per run in `$XDG_DATA_HOME/cautes/runs/`:
 
 | File | Content | Written |
 | --- | --- | --- |
@@ -761,7 +762,7 @@ was running when it ended. Progress is recorded as checkpoints, not per report, 
 on 32 CPUs stay a few megabytes.
 
 `engine::record` writes and reads it. The directory is `runs/<start in Unix milliseconds>`
-(`gst-devel` instead of `gst` for the development build), with `live.lock` and `writer.lock`
+(`cautes-devel` instead of `cautes` for the development build), with `live.lock` and `writer.lock`
 beside the files.
 
 `run.json` holds no private value. `private.json` keeps the values a shared result may name, as
@@ -832,7 +833,7 @@ every addition is optional.
   `seq`, the highest clock, the mean clocks of the performance and of the efficiency cores of a
   processor with two kinds, and the throttle events and time counted since the run's first reading;
   then every channel of the first sample by identity, a second channel of one identity marked `#2`
-  and on, then each pinned sensor of another kind and the derived power, `gst/derived/power1`;
+  and on, then each pinned sensor of another kind and the derived power, `cautes/derived/power1`;
   the run's pins and its measured power have one column each, by identity, with a value only
   while the identity names one channel) is flushed every 10 lines and never synced. A record
   before M6b has only the seconds, the mean clock and the temperature and power channels. A
@@ -860,7 +861,7 @@ every addition is optional.
   (the sink and its buffered samples gone). With `live.lock` held by the recorder until `finish`,
   one of the two is held from the start to the writer's last line, including a `result.json`
   published past the save bound. A record without `writer.lock` was written before the lease;
-  only `live.lock` counts for it, and a GST from before M6b still writing beside this one is not
+  only `live.lock` counts for it, and a Cautes from before M6b still writing beside this one is not
   supported.
 - **The end**: `Recorder::finish` hands the writer `result.json` and waits at most the save bound,
   5 s (`SAVE_BOUND`). It releases the record's lock whatever happens: the lock is held on a
@@ -911,7 +912,7 @@ every addition is optional.
   result list in 28 ms (debug build, the development machine). A record that does not read is
   logged once and left out, and one deleted while it was read is no broken one. Every directory
   whose name starts with a dot is skipped. `delete` takes `runs/.history.lock` exclusively, so a
-  window and a `gst` command delete in turn, then the record's `live.lock` and `writer.lock`
+  window and a `cautes` command delete in turn, then the record's `live.lock` and `writer.lock`
   without waiting: a record whose run or writer holds either is refused. Holding all three it
   renames the record to `runs/.deleting-<name>`, syncs `runs/` and removes it, so a crash halfway
   leaves nothing a listing would show as interrupted. When nobody holds the history's lock, `list`
@@ -978,13 +979,13 @@ before any record exists: a refused start leaves nothing in History. It then cre
 holds the lock until the record has ended, across every step, so no other run starts between two
 steps of a sequence (each start of the supervisor gets a share of it, `ActiveRun::share`, a
 duplicate of the locked descriptor). While the run's state has a next step it makes the step's
-directory below `$XDG_RUNTIME_DIR/gst` (first removing the `run-*` directories a killed run left:
+directory below `$XDG_RUNTIME_DIR/cautes` (first removing the `run-*` directories a killed run left:
 under the lock none is live, and in the Flatpak a leftover can carry this run's process ID), starts
 a sampler and the supervisor (each step a generation), records each event and hands it on, and ends
 at `Finished`. A `session::Stop` stops the run, which also ends a sequence: it holds no request or
 one `StopRequest`, "Stop" (`User`, also SIGINT or SIGTERM in the harness through `stop_on_signals`,
 the interrupt key of a terminal through `Stop::on_terminal_keys`), the window closed
-(`WindowClosed`) or GST quit (`Quit`); the first request wins and is the stop the run logs.
+(`WindowClosed`) or Cautes quit (`Quit`); the first request wins and is the stop the run logs.
 Requested before a step
 starts, the step is recorded as started and stopped at once for that reason with no engine
 started, so the run still ends Stopped and is saved. The record is ended within the save bound
@@ -996,7 +997,7 @@ builds it off its main thread and moves it to the thread that runs the session.
 
 ## The memory worker
 
-`gst-ramtest` grows out of the prototype of [spike 2](internal/research/spikes/04-ram-engine.md):
+`cautes-ramtest` grows out of the prototype of [spike 2][spike-4]:
 one anonymous mapping, eight pattern tests in short rounds.
 
 - **Size**: by default `MemAvailable` less a reserve of a tenth of `MemTotal`, at least the
@@ -1004,7 +1005,7 @@ one anonymous mapping, eight pattern tests in short rounds.
   1 GiB); below, the floor shrinks with the memory. An explicit size is accepted up to
   `MemAvailable` less the headroom, and refused above it with status 2; the worker keeps the
   headroom in every case. **Threads**: one per core by default, as the spike concluded; the
-  prototype's cap at 16 is dropped ([ui.md](internal/ui.md#tests-and-sequences)).
+  prototype's cap at 16 is dropped ([ui.md][ui-tests-and-sequences]).
 - A separate process, so that it is what the kernel kills first when memory runs out
   (`oom_score_adj` at its highest), and so that the application can kill it.
 - It takes its memory in steps and lets memory pressure pace the filling; then it samples swap and
@@ -1134,7 +1135,7 @@ in GX52.
 | Main | always | GTK, the application state, the sensor statistics, all decisions about windows, tray and notifications |
 | `sampler` | always | `machine::Sampler`, once a second |
 | `run` | during a run | The supervisor: processes, watchdog, safety stops |
-| `gst-record` | during a run | The run record's writer: the only thread that writes its files |
+| `cautes-record` | during a run | The run record's writer: the only thread that writes its files |
 | tray | while a tray host exists | `ksni`'s own executor |
 | `zbus` | once the portal is asked | `zbus`'s own executor: the portal's messages, read by tasks of the main loop |
 | blocking pool | on demand | `gio::spawn_blocking` for files: history, export, sequences |
@@ -1157,7 +1158,7 @@ index.
 
 - **Lists are models.** Sensors, logical CPUs, events, errors, history entries, sequences and their
   steps are GObjects in `gio::ListStore`s, updated by a minimal splice so that rows keep focus, and
-  bound to rows through properties. This is where GST leaves GX52's refresh-everything pattern,
+  bound to rows through properties. This is where Cautes leaves GX52's refresh-everything pattern,
   because of the number of values that change every second.
 - **Drawn widgets take a value.** The CPU map, the graph, sparklines, the bit histogram and the
   temperature bar each have one setter that takes a plain struct and queues a redraw.
@@ -1171,9 +1172,9 @@ index.
 `StressRun` (`src/run/`), owned by `StressApplication`, is the one place a run lives. A start
 takes a new run number, plans the request and builds the `Environment` off the main thread (the
 machine's facts, the engines in the profile's `libexec`, the runs and runtime directories,
-`Bounds::DEFAULT`, `SystemClock`), and moves them to a thread "gst-run" that calls
+`Bounds::DEFAULT`, `SystemClock`), and moves them to a thread "cautes-run" that calls
 `session::run`. The session's callback hands every event, samples too, to a reducer thread
-"gst-run-reduce" over an unbounded `std::sync::mpsc` channel, so the session never waits on the
+"cautes-run-reduce" over an unbounded `std::sync::mpsc` channel, so the session never waits on the
 window. The reducer applies them to a `RunState` of its own and keeps what results need: each
 sensor's series and the mean clock's (with the highest clock, and the mean of each kind of core on a
 processor with two), in time buckets of their lowest and highest value so peaks survive. Every
@@ -1244,7 +1245,7 @@ Text that a run, an export or the command line could also say (durations, estima
 temperatures and sizes, the tests' names and descriptions, why a test is unavailable, the warnings,
 the sequences' summaries, the card for an interrupted run) comes from `src/words/`, which uses no
 GTK, GLib or GIO path (the rule "Words without GTK" of the roadmap, checked by the
-`words_without_gtk` meta-test), so that the window, the text export and `gst run` say the same
+`words_without_gtk` meta-test), so that the window, the text export and `cautes run` say the same
 thing, translated once. It formats with `gettext_f` and `ngettext_f` of `src/i18n.rs`, whose
 placeholders are named (`"Only {free} of {total} is free, …"`) so that a translator can move them;
 `po/meson.build` gives xgettext their keywords. Strings that only the window says stay in the
@@ -1271,16 +1272,16 @@ on the Test page, and `win.stop-test`, enabled while the run is preparing or run
 Again" starts the request's test or sequence again through the warnings; a sequence of the user's
 is rebuilt from the request's steps, its repeats folded back.
 
-The complete specification of every view is [internal/ui.md](internal/ui.md).
+The complete specification of every view is [internal/ui.md][ui].
 
 ## Persistence
 
 | What | Where | Format |
 | --- | --- | --- |
-| Window state and preferences (units, safety stops, what happens at an error and when the window closes, notifications, how long history is kept, privacy of exports) | GSettings, schema `com.leinardi.gst` (its own for `.Devel`) | keys |
-| The user's sequences | `$XDG_CONFIG_HOME/gst/sequences/`, one file each | TOML, [format 1](#the-sequence-file) |
-| Sensor names, hidden and pinned sensors, the derived power pair | `$XDG_CONFIG_HOME/gst/sensors.toml` (`gst-devel` for Devel) | TOML, [format 1](#the-sensor-file) |
-| Runs | `$XDG_DATA_HOME/gst/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
+| Window state and preferences (units, safety stops, what happens at an error and when the window closes, notifications, how long history is kept, privacy of exports) | GSettings, schema `com.leinardi.Cautes` (its own for `.Devel`) | keys |
+| The user's sequences | `$XDG_CONFIG_HOME/cautes/sequences/`, one file each | TOML, [format 1](#the-sequence-file) |
+| Sensor names, hidden and pinned sensors, the derived power pair | `$XDG_CONFIG_HOME/cautes/sensors.toml` (`cautes-devel` for Devel) | TOML, [format 1](#the-sensor-file) |
+| Runs | `$XDG_DATA_HOME/cautes/runs/`, see [The run record](#the-run-record) | JSON, JSON lines, CSV |
 
 - Files are written by atomic replace, off the main thread, and read with a size cap.
 - A file that does not parse is kept, reported once, and ignored; it is never overwritten by a
@@ -1309,10 +1310,10 @@ of range as none.
 
 The application's directories are resolved once, when it starts, into one value (`src/paths.rs`)
 that is passed down, and never read from the environment later: the sequences under
-`$XDG_CONFIG_HOME/gst/sequences/` (`gst-devel` for the Devel build), the sensor settings in
-`$XDG_CONFIG_HOME/gst/sensors.toml`, the runs under
+`$XDG_CONFIG_HOME/cautes/sequences/` (`cautes-devel` for the Devel build), the sensor settings in
+`$XDG_CONFIG_HOME/cautes/sensors.toml`, the runs under
 `record::runs_dir`, the runtime directory of the active-run lock, and the engines' directory
-(`GST_LIBEXEC_DIR` or the configured libexec).
+(`CAUTES_LIBEXEC_DIR` or the configured libexec).
 
 What the Test view reads comes off the main thread:
 
@@ -1330,12 +1331,12 @@ What the Test view reads comes off the main thread:
   `engine::session`, so a run has two.
 - **The sensors** (`src/sensor_feed.rs`): the forwarding thread also feeds each sample into the
   `SensorFeed` behind a mutex, which keeps the statistics of every sensor (minimum, average and
-  maximum since GST started or since "Reset Minimum, Average and Maximum", ui.md rule 38) and the
+  maximum since Cautes started or since "Reset Minimum, Average and Maximum", ui.md rule 38) and the
   last 300 samples, from which a pin's graph and sparkline are projected, so that a sensor pinned
   after five minutes shows its last five minutes at once. For the longer ranges of the pinned
   graph it also keeps the last hour of every sensor in spans of ten samples, each its lowest,
   average and highest value (360 spans of 32 bytes, so a hundred sensors take about 1.2 MB), and
-  counts the samples since it started, the time GST has recorded: the graph hatches the part of
+  counts the samples since it started, the time Cautes has recorded: the graph hatches the part of
   its range before that. The derived power's statistics, five minutes and spans belong to the
   active pair: a change of pair or "Turn Off" drops them, setting a pair up starts them afresh,
   and the physical sensors' are never touched by it. The main thread reads the feed when the
@@ -1530,7 +1531,7 @@ power limits, and D stays cool at its highest.
 
 `engine::sequence::file`, format 1. A file is read up to 64 KiB; a larger one, one that is not
 text or not TOML, and one with an unknown, mistyped or inapplicable key are refused with the path
-of the key (`step[1].rounds`); a `format` above 1 is refused as written by a newer GST. A step
+of the key (`step[1].rounds`); a `format` above 1 is refused as written by a newer Cautes. A step
 holds its test and only the options that differ from that test's defaults.
 
 ```toml
@@ -1567,8 +1568,8 @@ device, channel }`) for Cooling.
 `src/sensor_settings.rs`, format 1: the user's names, hidden sensors and pins, and the derived power
 pair, in one file. A sensor is named by its identity (`machine::sensors::SensorId`: the driver, the
 device path below `/sys` and the channel, never `hwmonN`); the derived power has the reserved
-identity `{ driver = "gst", device = "derived", channel = "power1" }`, so its name, hidden state and
-pin are kept like any sensor's and survive "Turn Off".
+identity `{ driver = "cautes", device = "derived", channel = "power1" }`, so its name, hidden state
+and pin are kept like any sensor's and survive "Turn Off".
 
 ```toml
 format = 1
@@ -1615,15 +1616,15 @@ hidden = true                     # absent: shown; a hidden sensor is never pinn
   a pending older one, never the reverse, so Hide then Undo ends with the sensor shown. The
   application is held while a write is pending, and at shutdown the writer writes what is pending
   before the process ends. A state whose text is above 64 KiB is not written (logged once) and stays
-  in memory, so GST never saves a file it would refuse to load.
+  in memory, so Cautes never saves a file it would refuse to load.
 
 ## Desktop integration
 
 As GX52, with what a test adds:
 
 - **Single instance** through `GApplication`; a second start presents the window, hidden or not.
-  Started by D-Bus activation for a notification's action (`--gapplication-service`), GST makes its
-  window only when the action shows it.
+  Started by D-Bus activation for a notification's action (`--gapplication-service`), Cautes makes
+  its window only when the action shows it.
 - **During a run** the application holds itself and inhibits suspend and idle, from `Starting` to
   `Ended`, also while the window is hidden (`src/inhibit.rs`). Not `gtk::Application::inhibit`:
   GTK 4.22's portal backend calls `Inhibit` synchronously with no bound on the wait, and its
@@ -1631,7 +1632,7 @@ As GX52, with what a test adds:
   through `src/portal.rs`, and a grant that comes after the run ended is released at once; a
   request not answered within 10 s is a diagnostic in the ring, and the run goes on. On a host
   without the portal, `org.freedesktop.login1` (`sleep:idle`, `block`) and
-  `org.freedesktop.ScreenSaver` are asked by the same rules. If GST exits with a request
+  `org.freedesktop.ScreenSaver` are asked by the same rules. If Cautes exits with a request
   outstanding, its connection closes and the portal drops the requests of a sender that has gone.
 - **The portal's requests** (`src/portal.rs`): `RequestBackground` and `Inhibit` by the portal's
   request protocol on one `zbus` connection. The request's path is computed before the call from
@@ -1642,27 +1643,27 @@ As GX52, with what a test adds:
   is known to have ended (a background request by any response or an error, an inhibition only by
   an error or a failed response: its success is what makes the `Close` necessary).
 - **Closing the window** (`src/background.rs`, pure, and `src/application/background.rs`): the
-  window hides rather than being destroyed, so "Show GST" returns to the same Test view, sensor
-  feed and open result; its state is saved at every hide. With no run it hides and a hold keeps GST
-  in the tray where there is a tray and the right to run in the background, and GST quits
+  window hides rather than being destroyed, so "Show Cautes" returns to the same Test view, sensor
+  feed and open result; its state is saved at every hide. With no run it hides and a hold keeps
+  Cautes in the tray where there is a tray and the right to run in the background, and Cautes quits
   otherwise. During a run the preference decides, as ui.md orders it: "Stop the test" stops; with
   no tray, or "Ask", the alert "A Test Is Running" asks; "Keep testing in the background" hides on a
   grant. The background right is one of `Unasked`, `Pending`, `Allowed`, `Denied`, `Failed`
-  and `Unsupported`. An unsandboxed GST is `Unsupported`, since the portal watches only
+  and `Unsupported`. An unsandboxed Cautes is `Unsupported`, since the portal watches only
   sandboxed apps, and hides without asking; so does a portal without the Background interface.
-  A sandboxed GST hides only on the `Allowed` of the close attempt itself: the permission can be
+  A sandboxed Cautes hides only on the `Allowed` of the close attempt itself: the permission can be
   "ask", which prompts on every request, so a request is sent only when the window is about to
   hide, once per close attempt, never at start-up or at a run's start, with `autostart` off. The
   last reply feeds only Preferences' subtitle. Each close is an attempt bound to its run; a newer
   close, "Keep Window Open", the alert closed, a quit, the run's end and the window shown again
   cancel it, and its open request is withdrawn. A request waits for the one before it to be over,
-  so at most one prompt is ever open, and a prompt still open at GST's 120 s deadline is
+  so at most one prompt is ever open, and a prompt still open at Cautes's 120 s deadline is
   withdrawn and counts as `Failed`. "Keep testing in the background" waits up to 2 s for the
   reply with the window shown, then asks with the "still asking" body; a reply that comes while
   the alert is open updates it in place, and never hides the window by itself. Every hide checks
-  the tray at that moment: gone, the window stays and the no-tray alert opens, or GST quits with
-  no run. A right revoked while the window is hidden is the portal's to act on: if it ends GST, the
-  run is found as interrupted at the next start, as any killed run.
+  the tray at that moment: gone, the window stays and the no-tray alert opens, or Cautes quits with
+  no run. A right revoked while the window is hidden is the portal's to act on: if it ends Cautes,
+  the run is found as interrupted at the next start, as any killed run.
 - **Tray**: `ksni`, a model behind a mutex, the menu rebuilt on request (`src/tray.rs`): show or
   hide first, then the state of the run and the package temperature, both disabled, then "Stop
   Test", "Stopping…" or the submenu "Start" of the built-in starts, then Quit. The model is pure
@@ -1673,7 +1674,7 @@ As GX52, with what a test adds:
   tray modules are taken over with their workarounds: the start's generations
   (`src/tray/lifecycle.rs`) and the end of a click's launch over `gtk_shell1`
   (`src/tray/launch.rs`). Whether a host shows the icon is what the close decisions read as "a
-  tray"; a host lost while the window is hidden shows the window. "Hide GST" closes the window's
+  tray"; a host lost while the window is hidden shows the window. "Hide Cautes" closes the window's
   dialogs, then closes it as its close button does (ui.md, rule 55). The demo starts no tray: its
   tray is the model, published while its switch "Tray Available" is on.
 - **Notifications** (`src/notify.rs`): `gio::Notification` for the end of a run, the first error, a
@@ -1684,9 +1685,9 @@ As GX52, with what a test adds:
   names the kind, the run (`RunToken`) and its record: the application records the run each kind
   was last sent for, and an action withdraws or stops only for that run, so a late action of an
   earlier run shows the window and nothing else. The desktop file is D-Bus activatable, with a
-  D-Bus service that starts GST for an action when it is not running; such a cold "Show" opens the
-  record's result. While the run stops, its notifications are sent again without "Stop Test". The
-  first error comes from the run's `first-error` signal, emitted after its lists follow the
+  D-Bus service that starts Cautes for an action when it is not running; such a cold "Show" opens
+  the record's result. While the run stops, its notifications are sent again without "Stop Test".
+  The first error comes from the run's `first-error` signal, emitted after its lists follow the
   count. The demo sends to a recording.
 - **Power saver**: the system bus is not reachable in the sandbox, so `power-profiles-daemon` cannot
   be asked, and nothing else names the mode: `/sys/firmware/acpi/platform_profile` is absent on
@@ -1721,9 +1722,9 @@ input that can be wrong.
 - An in-memory log beside it (`src/log.rs`) keeps the last 2,000 diagnostic events, formatted
   when read, for the report's `log.txt` and About's summary. It keeps no log message, since a
   message carries free text (a sequence's file name, a parser's error): only the events of the
-  target `gst::diagnostic`, each with a fixed name (`run_not_started`, `record_not_saved`,
+  target `cautes::diagnostic`, each with a fixed name (`run_not_started`, `record_not_saved`,
   `sensor_file_not_read`, `safety_stop`, `run_aborted`, `printer_dropped_lines`, `started`) and
-  fields of the types that implement `log::Safe`: counts, durations, GST's version, sensor
+  fields of the types that implement `log::Safe`: counts, durations, Cautes's version, sensor
   identities and enums, an error as its kind. The `diagnostic!` macro takes nothing else, so a
   path, a title or a message as a field does not compile. Nothing else writes the target: the
   `diagnostics` meta-test refuses its name outside `src/log.rs`, and a module whose path would be
@@ -1739,12 +1740,12 @@ input that can be wrong.
 
 ### The support report
 
-"Save Support Report…" (ui.md, "Support report") and `gst report [-o FILE] [--runs]` make one
-archive, `gst-report-<date>.tar.gz` (`src/report.rs`, `report::build`, off the main thread),
+"Save Support Report…" (ui.md, "Support report") and `cautes report [-o FILE] [--runs]` make one
+archive, `cautes-report-<date>.tar.gz` (`src/report.rs`, `report::build`, off the main thread),
 whose files are in English for whoever reads the issue. Its top directory is
-`gst-report-<date>/`, its files mode 0644 and dated at the moment it was made:
+`cautes-report-<date>/`, its files mode 0644 and dated at the moment it was made:
 
-- `README.txt` first: the summary (GST's version and build, the Flatpak runtime and Flatpak's
+- `README.txt` first: the summary (Cautes's version and build, the Flatpak runtime and Flatpak's
   version from `/.flatpak-info`, the architecture, the kernel, the engines and their versions;
   the top of it is About's debugging information), the moment it was made, the files, how many
   values of each kind were removed, and the rules below.
@@ -1771,7 +1772,7 @@ whose files are in English for whoever reads the issue. Its top directory is
 Sensor identities are replaced the same way in every file (`report::Remap`): the driver stays,
 the device becomes `device-<n>` and the channel a `temp1`-style name by first appearance; the
 mapping is not included. Before the archive is written, every file is scanned for every private
-value GST knows: those `Redactor` collected, the host name, and those of each run included. A
+value Cautes knows: those `Redactor` collected, the host name, and those of each run included. A
 host name that is `localhost` or the distribution's ID identifies no one and is not among them,
 even where `Redactor` took it. A hit refuses the
 report and logs the file, never the value; so does a capture that fails its checks, which logs
@@ -1807,7 +1808,7 @@ is `tar` and `flate2` with its pure Rust backend (`miniz_oxide`), deterministic 
 | `machine::spd` | Byte images of real modules and the published examples |
 | Planning, verdicts, safety stops, cooling result | Unit tests of pure functions; recorded series |
 | Supervisor | Fake engines: `fake-engine`, a test-only binary of `engine` (the `test-util` feature, never installed) that speaks for Mlucas, OpenDCDiag or the worker and follows a script (pass, fail, exit, crash, hang, ignore a stop, garbage, flood, chatter, fork, the FIFO opened late or never, and the rest its documentation lists), run by the real supervisor with a fake clock |
-| `gst-ramtest` | Flips at every checkpoint; from outside with the injector, `ramtest/examples/inject.rs` |
+| `cautes-ramtest` | Flips at every checkpoint; from outside with the injector, `ramtest/examples/inject.rs` |
 | Real engines | A short self-test in the Flatpak build on both architectures; the fault-injection campaigns of the spikes as a manual target |
 | Run records | Replay of recorded journals; a record cut off at every line gives Interrupted and never fails to load |
 | Application logic | Tests without a display: GSettings with the memory backend, list models, the tray model |
@@ -1819,18 +1820,18 @@ GX52: the demo mode, and a harness that runs a test from the command line and pr
 
 ### The command line
 
-`gst <command>` is taken before the harness, the demo and GTK, in every build (`src/cli/`). A
-plain `gst`, or `gst` with GTK's own options, opens the window as before. Each command takes
-`--help`, and `gst help` lists them. Their words (`words::cli`) are translated as the window's: `main`
-sets the locale of the environment before anything else when a command is given (`set_locale`,
-see [Workspace](#workspace)). The directories are the profile's (`paths::profile()`): `gst/` for
-a stable build, `gst-devel/` for Devel.
+`cautes <command>` is taken before the harness, the demo and GTK, in every build (`src/cli/`). A
+plain `cautes`, or `cautes` with GTK's own options, opens the window as before. Each command takes
+`--help`, and `cautes help` lists them. Their words (`words::cli`) are translated as the window's:
+`main` sets the locale of the environment before anything else when a command is given
+(`set_locale`, see [Workspace](#workspace)). The directories are the profile's (`paths::profile()`):
+`cautes/` for a stable build, `cautes-devel/` for Devel.
 
-- `gst run <test> [options]` and `gst run --sequence <name> [options]` run a test or a sequence as
-  the window does: the Test view's options, parsed by `src/cli/run_args.rs`, the one parser of
-  `gst run` and `gst harness run`; `--duration` takes the setup page's time in whole minutes
-  (`45m`, `2h`, `1h30m`). `--sequence` names one of the user's sequences, or a built-in one, by
-  its name, or a sequence file. A built-in name comes first: a sequence of the user's saved under
+- `cautes run <test> [options]` and `cautes run --sequence <name> [options]` run a test or a
+  sequence as the window does: the Test view's options, parsed by `src/cli/run_args.rs`, the one
+  parser of `cautes run` and `cautes harness run`; `--duration` takes the setup page's time in whole
+  minutes (`45m`, `2h`, `1h30m`). `--sequence` names one of the user's sequences, or a built-in one,
+  by its name, or a sequence file. A built-in name comes first: a sequence of the user's saved under
   a name that became a built-in's (such as "Undervolt Check" in M7.5) is reached by its file. The
   safety settings are the window's Preferences (the GSettings schema, its defaults where it is not
   installed), resolved on the live sensors as a start from the window resolves them
@@ -1838,7 +1839,7 @@ a stable build, `gst-devel/` for Devel.
   `--continue-at-first-error`, `--temperature-limit` (which also turns the stop on),
   `--no-temperature-stop`, `--stop-on-battery` and `--no-stop-on-battery` override one each, for
   that run. The options of the harness's checks (`--built-in`, `--seconds`, `--libexec`,
-  `--runs`, `--sensors`, and `--dry-run`, `--demo`, `--condition`) are refused: `gst run`
+  `--runs`, `--sensors`, and `--dry-run`, `--demo`, `--condition`) are refused: `cautes run`
   starts the installed engines, for each step's own length, and keeps its record where the window
   reads it. The run starts with the window's `sensors.toml` and is recorded in the profile's
   records with its origin, so it appears in History and in "Last run". Ctrl+C is the Stop button
@@ -1853,9 +1854,9 @@ a stable build, `gst-devel/` for Devel.
   then restores them). A run started in the background leaves the terminal alone, except in the
   sandbox, where the foreground cannot be told and the run stops on SIGTTOU until brought to the
   foreground, as any program that sets the terminal does. It is refused while the window or
-  another `gst run` holds the active-run lock, and when nothing of it can run here.
-  - `gst run core-by-core --retest <id>` (M7.5) retests the affected cores of the run `id` of
-    `gst history`, as "Retest Affected Cores…" does, through `engine::retest`
+  another `cautes run` holds the active-run lock, and when nothing of it can run here.
+  - `cautes run core-by-core --retest <id>` (M7.5) retests the affected cores of the run `id` of
+    `cautes history`, as "Retest Affected Cores…" does, through `engine::retest`
     ("Retesting the affected cores"): the record's workload, every other core of the machine as
     it is at the start skipped. The options given override what the retest copies (`--size`,
     `--instruction-set`, `--time-on-each-core`, `--order`, `--both-threads`, `--load-pattern`, a
@@ -1874,27 +1875,27 @@ a stable build, `gst-devel/` for Devel.
     is full, progress lines are dropped and counted. After the record is saved the end line is
     queued and the printer gets at most 2 s to drain; if standard output has not taken it by then,
     or is closed (`EPIPE`), the process exits anyway with the verdict's status and the lines not
-    written are lost: the verdict is in the record and in `gst history`. So a stalled pipe delays
-    neither a stop nor a save. `gst harness run` prints through the same printer.
-- `gst sensors [--all] [--watch] [--json]` prints the Sensors view's groups and rows
+    written are lost: the verdict is in the record and in `cautes history`. So a stalled pipe delays
+    neither a stop nor a save. `cautes harness run` prints through the same printer.
+- `cautes sensors [--all] [--watch] [--json]` prints the Sensors view's groups and rows
   (`sensors_view_model`) with the user's names, the hidden sensors left out unless `--all`.
   `--watch` samples the sensors once a second and prints them again, in place on a terminal and as
   a block a second otherwise, with the minimum, average and maximum since it started. `--json`:
   `{"format": 1, "groups": [{"title", "caption", "rows": [{"name", "sensor", "kind", "value",
   "minimum", "average", "maximum", "hidden", "text"}]}]}`, the values raw as the kernel gives
   them and `text` the words of the view.
-- `gst hardware [--serial-numbers] [--json]` prints `hardware_view_model::text`, the text "Copy as
-  Text" copies, without the serial numbers unless `--serial-numbers`. `--json` is `{"format": 1,
+- `cautes hardware [--serial-numbers] [--json]` prints `hardware_view_model::text`, the text "Copy
+  as Text" copies, without the serial numbers unless `--serial-numbers`. `--json` is `{"format": 1,
   "snapshot": …}`, the snapshot without its private values (`--serial-numbers` is refused with
   it).
-- `gst history [--json]` prints the History table, newest first, each run with its identifier,
+- `cautes history [--json]` prints the History table, newest first, each run with its identifier,
   its record's name; `--json` is `{"format": 1, "runs": [{"id", "title", "started_unix_ms",
-  "origin", "outcome", "counts"}]}`. `gst history <id> [--serial-numbers] [--host-name]` prints
+  "origin", "outcome", "counts"}]}`. `cautes history <id> [--serial-numbers] [--host-name]` prints
   the run's shared text (`words::share::text` of `run_view_model::share::shared`), and with
   `--json` its export (`record::export`) under the same privacy. It only reads the records:
   "Keep Runs" is the window's.
-- `gst report [-o FILE] [--runs]` saves the support report (see
-  [The support report](#the-support-report)) as `FILE`, or `gst-report-<date>.tar.gz` in the
+- `cautes report [-o FILE] [--runs]` saves the support report (see
+  [The support report](#the-support-report)) as `FILE`, or `cautes-report-<date>.tar.gz` in the
   current directory (in the Flatpak, in the application's data directory,
   `~/.var/app/<id>/data`: the sandbox writes nowhere else the host sees), with the last five runs
   when `--runs` is given, and prints where. A report
@@ -1902,20 +1903,20 @@ a stable build, `gst-devel/` for Devel.
   nothing is written.
 
 Exit statuses: 0 success or passed, 1 error, 2 failed, 3 another verdict (or none), 4 refused, 5
-the record not saved, 64 a usage error. `gst harness run` shares 0 to 5, a refusal of the lock
+the record not saved, 64 a usage error. `cautes harness run` shares 0 to 5, a refusal of the lock
 included.
 
 ### The harness
 
-`gst harness` is taken before GTK starts, by a development build only (`config::is_devel`):
+`cautes harness` is taken before GTK starts, by a development build only (`config::is_devel`):
 
 - `machine` prints the snapshot as JSON.
 - `run <kind> [options]` and `run --sequence <file> [options]` plan the test, or the sequence's
   runs, and run them through `engine::session` with the live sampler, from the engines in
-  `LIBEXECDIR` (`/app/libexec` in the Flatpak), or in `GST_LIBEXEC_DIR` when it is set (as for
+  `LIBEXECDIR` (`/app/libexec` in the Flatpak), or in `CAUTES_LIBEXEC_DIR` when it is set (as for
   the application), or in `--libexec`, which overrides both, into the Devel
-  profile's records (`gst-devel/runs`; `--runs` overrides it). Every event but the samples is
-  printed as a JSON line, through the printer of `gst run`, and a last line `{"end": {...}}`
+  profile's records (`cautes-devel/runs`; `--runs` overrides it). Every event but the samples is
+  printed as a JSON line, through the printer of `cautes run`, and a last line `{"end": {...}}`
   gives the record's directory, the outcome and why the record was not saved, if it was not.
   `--seconds` runs every step for that long instead of its own length; on Cooling it is the
   maximum time, and the test still ends when its temperatures settle, after which a line
@@ -1924,8 +1925,8 @@ included.
   `--sensors` are the harness's alone (`Caller::Harness`). Its safety settings do not come from
   Preferences, so that its checks do not depend on the profile: the temperature stop on without a
   limit of the user's, no stop on battery, an error does not end the run, each overridden by the
-  same options as for `gst run`. The other options, parsed by `src/cli/run_args.rs` as those of
-  `gst run`, set the length (`--minutes`, `--duration`, `--rounds`, `--until-stopped`),
+  same options as for `cautes run`. The other options, parsed by `src/cli/run_args.rs` as those of
+  `cautes run`, set the length (`--minutes`, `--duration`, `--rounds`, `--until-stopped`),
   the CPUs, the memory
   size, "stop at the first error", the temperature stop and the stop on battery, and the options
   of the setup page: `--size` and `--instruction-set` by their names in the sequence file,
@@ -1936,9 +1937,9 @@ included.
   whole or half GiB (`8`, `8.5`). An option that does not apply to the kind is refused.
   `--built-in quick-check|overnight|undervolt-check` runs a built-in sequence with its built-in
   origin, and `--sequence <file>` a user's sequence with that origin. A test this machine cannot
-  run prints `{"refused": "<reason>"}`. The run starts with the pins and the derived pair of the Devel
-  profile's `sensors.toml`, as a start from the window does (none without the file, or with one GST
-  does not read); `--sensors <file>` names another file, which must read.
+  run prints `{"refused": "<reason>"}`. The run starts with the pins and the derived pair of the
+  Devel profile's `sensors.toml`, as a start from the window does (none without the file, or with
+  one Cautes does not read); `--sensors <file>` names another file, which must read.
   With `--dry-run` nothing starts: after sampling the machine for 10 s, as the window has, it
   prints the `Prepared` line of `start::prepare`, `{"prepared": {"request": ..., "warnings":
   [...]}}`, the request the window would start for the same options. `--demo <a-e>` takes a demo
@@ -1947,7 +1948,7 @@ included.
 - `replay <directory>` loads a record and prints its status, the verdict of `result.json` and the
   verdict its journal replays to, with the steps and the counts.
 - `trial --build <b> --cpu <n> --fft <K> --dwell <s>` runs what one trial of the fault-injection
-  campaign of [spike 5](internal/research/spikes/07-engine-modules.md#validation-by-fault-injection)
+  campaign of [spike 5][spike-7-validation-by-fault-injection]
   ran, one Mlucas on one CPU at one length for the dwell (`engine::trial`), through the real
   supervisor, driver and watchdog, with no rotation (the slice is twice the dwell) and no restart
   after a failure (the run stops at its first error). It holds the machine's active-run lock
@@ -2026,20 +2027,20 @@ pointer moved while the thread is in libc, which no flip of this campaign hit).
 
 ### The demo mode
 
-`gst demo [--machine a|b|c|d|e] [--state <n>] [--view <view>] [--result <run>] [--dialog <dialog>]`
-runs the real window on one of the five machines of the review (ui.md, "The machines A to E"), for
-building and checking the interface against them (`src/demo/`). Like the harness it is parsed before
-GTK and only a development build accepts it. It refuses to start unless `GSETTINGS_BACKEND=memory`,
-before it changes anything, so the user's settings are never touched:
+`cautes demo [--machine a|b|c|d|e] [--state <n>] [--view <view>] [--result <run>] [--dialog
+<dialog>]` runs the real window on one of the five machines of the review (ui.md, "The machines A to
+E"), for building and checking the interface against them (`src/demo/`). Like the harness it is
+parsed before GTK and only a development build accepts it. It refuses to start unless
+`GSETTINGS_BACKEND=memory`, before it changes anything, so the user's settings are never touched:
 
 ```bash
-GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --state 14
+GSETTINGS_BACKEND=memory meson devenv -C _build ./src/cautes demo --machine d --state 14
 ```
 
 - **The machine** is its recording replayed (`Recording::load`, then `into_root`): the captures
-  of A, B and C and the built D and E, which Meson installs under `share/gst/demo/` for the Devel
-  profile only (`GST_DEMO_DIR` overrides it, and `meson devenv` reads the source tree); the stable
-  Flatpak carries none, which `scripts/check-flatpak-app.sh` checks. Every engine counts as
+  of A, B and C and the built D and E, which Meson installs under `share/cautes/demo/` for the Devel
+  profile only (`CAUTES_DEMO_DIR` overrides it, and `meson devenv` reads the source tree); the
+  stable Flatpak carries none, which `scripts/check-flatpak-app.sh` checks. Every engine counts as
   installed and every CPU as allowed. The conditions of the warnings are the review controls'
   switches, the free memory the recording's unless "Little Free Memory" is on; no sampler runs.
 - **The time** is fixed before anything reads it (`time::set`): Tuesday 1 December 2026, 10:15 in
@@ -2080,7 +2081,7 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   took the writer. Choices made meanwhile collapse to the last, and a start in the Test view is a
   choice too: it takes a ticket, is prepared under the same lock, and plays only if no later choice
   was made. States 6 to 13 and 16 to 19 then play the state's run; 16 and 17 close the window once
-  the run stands at its moment, state 16 with a tray (hidden, "GST Keeps Testing"), state 17 with
+  the run stands at its moment, state 16 with a tray (hidden, "Cautes Keeps Testing"), state 17 with
   "Tray Available" off (the alert "A Test Is Running"). "Freeze the Machine" also shows the window
   and removes the notifications. The switches a state turns on are not simulations in the run let
   go.
@@ -2106,19 +2107,19 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   replays the verdict, quick changes of machine during a run and during its stop and save, a writer
   slower than the save bound that the reseed waits for, and the freeze. A third injects eight
   wrong words into the memory run of state 6 on A: one row with its bit histogram, the rows closed
-  at first, the eight newest events and "Show All {n} Events"; with `GST_CHECK_SHOTS` it saves the
-  shot `memory-error-a`. Another opens the alert of `start-failed` on A, takes its response "Save
-  a Support Report…" to the report's dialog (its body, its responses, the switch off), and checks
-  that the primary menu's item and the window action open the same dialog. Another opens the pages
-  of M6b on A as `--result` and `--dialog` do: Core by Core's page with its share dialog and "Delete
-  This Result?", the alert of "Clear History…", About's "Troubleshooting", and state 13's run
-  through "Open Result". Another (`demo::check::desktop`) follows the desktop: Preferences'
+  at first, the eight newest events and "Show All {n} Events"; with `CAUTES_CHECK_SHOTS` it saves
+  the shot `memory-error-a`. Another opens the alert of `start-failed` on A, takes its response
+  "Save a Support Report…" to the report's dialog (its body, its responses, the switch off), and
+  checks that the primary menu's item and the window action open the same dialog. Another opens the
+  pages of M6b on A as `--result` and `--dialog` do: Core by Core's page with its share dialog and
+  "Delete This Result?", the alert of "Clear History…", About's "Troubleshooting", and state 13's
+  run through "Open Result". Another (`demo::check::desktop`) follows the desktop: Preferences'
   subtitle with the switches, an idle close into the tray, state 16's notification and tray model,
-  the tray's "Show GST", "Hide GST" and "Stop Test", "Stop Test" from the notification and
+  the tray's "Show Cautes", "Hide Cautes" and "Stop Test", "Stop Test" from the notification and
   "Stopping…", Quit while hidden, a close with "Ask" and with neither a tray nor the right,
   a freeze while hidden, state 17, and the preference "Stop the test" ending the run and the
   window.
-- **The capture** `gst demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
+- **The capture** `cautes demo --capture <dir>` (`src/demo/capture/`, taken over from GX52's
   screenshot mode) takes the shots of one manifest, a table in the code that lists each state with
   the machines it applies to; checking it rejects a machine the state never shows on (state 14 is
   E's only, as ui.md forces it), state 16, which hides the window, and a state listed twice under
@@ -2161,7 +2162,7 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   scrolled to the row it shows (the hidden sensor, the fans at zero behind "Show", the derived
   power), and its dialog, opened once, shows what the shot asks: the power now in the Derived
   Power dialog and "Turn Off" only with derived power, Preferences' page and the machine read.
-  `gst demo --view sensors|hardware|history` and `--dialog <name>` open a page by hand once the
+  `cautes demo --view sensors|hardware|history` and `--dialog <name>` open a page by hand once the
   first state is applied; the dialogs of a sensor's row bring the Sensors view with them. M6b (task
   7) adds the History view (`demo::View::History`), the result page of a seeded run
   (`demo::PastRun`, `--result`: A's Core by Core, Memory, Cooling and Overnight, every machine's
@@ -2182,7 +2183,7 @@ GSETTINGS_BACKEND=memory meson devenv -C _build ./src/gst demo --machine d --sta
   open by hand over the live run of state 6, 7 or 8, and the arguments refuse them over any other
   state; `close-running` has no shot, being outside the plan's table of M7, which captures that
   alert as state 17's.
-- **The store screenshots** `gst demo --capture <dir> --store` (`make screenshots`, through
+- **The store screenshots** `cautes demo --capture <dir> --store` (`make screenshots`, through
   `scripts/demo-capture.sh --store`) take a second, short list of the same code, `STORE`: five
   states of the manifest on one machine each, in a 1000 × 700 window (the largest Flathub's quality
   guidelines accept), light, without the Devel stripes, each saved under the name the metainfo
@@ -2205,7 +2206,7 @@ Left open on purpose, each settled by the first task that needs it:
   - idle: every cell of D (128 CPUs) updated in 1.7 to 1.9 ms, its frame 0.8 to 4.7 ms; a made-up
     machine of 512 CPUs (`MapFrame::synthetic`) built in 29.8 ms, its frame 5.3 ms, and every
     cell updated in 1.6 ms, its frame 0.7 ms;
-  - under an All Cores run of `gst harness` on all 32 CPUs: D updated in 4.0 to 4.8 ms, its frame
+  - under an All Cores run of `cautes harness` on all 32 CPUs: D updated in 4.0 to 4.8 ms, its frame
     1.5 to 8.8 ms (13.6 ms at most in all); the 512 CPUs built in 60.2 ms, its frame 10.1 ms, and
     updated in 1.7 ms, its frame 1.1 ms.
 
@@ -2227,14 +2228,14 @@ Left open on purpose, each settled by the first task that needs it:
   development machine). The clocks and the counters were about a third of that, read every second
   for a card only the Sensors view shows; behind a gate open only while that view is shown, the
   cost fell to 1.41 s idle and 1.96 s busy, the rest mostly the sensors, which the statistics since
-  GST started (rule 38) need on every view.
+  Cautes started (rule 38) need on every view.
 - **What is kept only for the session** (M6a): the sensors' statistics and their reset, which
-  rule 38 ties to the session ("since GST started"); the demo keeps them per machine. "Show Hidden
-  Sensors" and the fans-at-zero choice per device follow with the Sensors view.
-- **A sensor file GST does not read** (M6a). `sensors.toml` holds every sensor setting in one
+  rule 38 ties to the session ("since Cautes started"); the demo keeps them per machine. "Show
+  Hidden Sensors" and the fans-at-zero choice per device follow with the Sensors view.
+- **A sensor file Cautes does not read** (M6a). `sensors.toml` holds every sensor setting in one
   file, so a file that cannot be read, is too large, does not parse or has a newer format is kept
   untouched for the session: the changes apply in memory only, and the file is reported once.
-  Overwriting it with the session's state would lose every setting a newer GST wrote, or that a
+  Overwriting it with the session's state would lose every setting a newer Cautes wrote, or that a
   repair of the file would bring back.
 - **The Hardware view's serial numbers** (M6a). "Show Serial Numbers" is off at every start and
   never saved, so a screenshot or a copied text shows no serial unless the user turned it on in
@@ -2242,69 +2243,69 @@ Left open on purpose, each settled by the first task that needs it:
   `private_values` meta-test allows that call in `src/` only in `hardware_view_model`. The copied
   text never holds the host name, and with the switch off none of the values `machine::redact`
   collects: a test checks it on the demo's machines, and an ignored one on the machine it runs on
-  (`cargo test -p gst -- --ignored this_machine`).
+  (`cargo test -p cautes -- --ignored this_machine`).
 - **What a module declares** (M6a). A module's SPD gives one set of standard times, which hold at
   every slower grade: the view shows the module's own JEDEC grade and the next two slower ones,
   fastest first, each counted in that grade's clock with the JEDEC rounding, so the values come from
   the module and not from a table. The chips' maker is named only for the makers of memory chips
-  in JEP106 that GST knows (Micron, SK hynix, Samsung, Winbond, Elpida, Nanya); another leaves the
-  row out. The date a module was made and the kernel's order of the processor's flags are read with
-  the snapshot but not serialised, since a recording redacts the date and the sorted set already
-  holds the flags.
+  in JEP106 that Cautes knows (Micron, SK hynix, Samsung, Winbond, Elpida, Nanya); another leaves
+  the row out. The date a module was made and the kernel's order of the processor's flags are read
+  with the snapshot but not serialised, since a recording redacts the date and the sorted set
+  already holds the flags.
 - **The private values of a run** (M6b). A record keeps the host name and each module's slot and
   serial number in `private.json` beside `run.json` (mode 0600, optional, format 1), taken at the
   start, so that a result shared later names the modules that were tested and not those in the
   machine today. `run.json` stays free of private values, and a record without the file has no
   serial lines and no host name to share.
-- **A graphics card's name** (M6a). GST carries no list of PCI devices, so "Graphics" names a card
-  by the maker of its vendor id and its driver, "AMD graphics (amdgpu)", or "Graphics ({driver})"
-  for another maker, rather than the marketing names of the prototype.
-- **The dialogs of the primary menu** (M6a). Preferences has, for now, the groups whose settings
-  exist: "Units", "Safety Stops" and "Errors" on "General", "Sensors" on "Data"; "History" and
-  "Sharing Results" come with M6b, "Background" and "Notifications" with M7. Its temperature stop
+- **A graphics card's name** (M6a). Cautes carries no list of PCI devices, so "Graphics" names a
+  card by the maker of its vendor id and its driver, "AMD graphics (amdgpu)", or "Graphics
+  ({driver})" for another maker, rather than the marketing names of the prototype.
+- **The dialogs of the primary menu** (M6a). Preferences has the groups "Units", "Safety Stops"
+  and "Errors" on "General" and "Sensors" on "Data" since M6a, "History" and "Sharing Results"
+  since M6b, and "Background" and "Notifications" since M7. Its temperature stop
   follows the same rule as the setup page's (`preferences_model::stop_form`), and the setup page
   and the Test view follow every preference at once (rule 16). "Copy Hardware Information" is a
   window action (`win.copy-hardware`): the text is the machine of that window, with the serial
   numbers its Hardware view shows, and the toast is that window's. The application replaces the
   `app.shortcuts` action libadwaita adds for `shortcuts-dialog.ui`, so that Ctrl+? does nothing
-  while a dialog is open (rule 7), as Ctrl+, and "About GST" do. The About dialog reads the
+  while a dialog is open (rule 7), as Ctrl+, and "About Cautes" do. The About dialog reads the
   metainfo, which the GResource bundles, and names the engines at the versions the build pins
   (`words::kinds::built_versions`); a build still at 0.0.0 has no release to show the notes of.
 - **The command line** (M6b). It is parsed by hand, like the harness, without clap: the run options
-  are one parser, `src/cli/run_args.rs`, for `gst run` and `gst harness run`, whose refusals are
-  usage errors (status 64 for `gst run`, 1 for the harness as before). `--sequence` of `gst run`
-  takes a sequence's name, the way the user knows it, and a file for the harness's checks; a name
-  two of the user's sequences share is refused rather than guessed. `gst run` does not show the
-  warnings before a start, which the window asks about; a refusal of the lock, or of the machine,
-  is status 4. `gst run` follows the window's safety Preferences, which only its flags override,
-  while the harness keeps fixed settings of its own and alone takes the options of its checks
-  (`--built-in`, `--seconds`, `--libexec`, `--runs`, `--sensors`), so a user's run cannot start
-  other engines or keep its record where History does not look. The commands set the locale with
-  the application's one `unsafe` item, `set_locale`, decided with the user on 2026-12-12: the
+  are one parser, `src/cli/run_args.rs`, for `cautes run` and `cautes harness run`, whose refusals
+  are usage errors (status 64 for `cautes run`, 1 for the harness as before). `--sequence` of
+  `cautes run` takes a sequence's name, the way the user knows it, and a file for the harness's
+  checks; a name two of the user's sequences share is refused rather than guessed. `cautes run` does
+  not show the warnings before a start, which the window asks about; a refusal of the lock, or of
+  the machine, is status 4. `cautes run` follows the window's safety Preferences, which only its
+  flags override, while the harness keeps fixed settings of its own and alone takes the options of
+  its checks (`--built-in`, `--seconds`, `--libexec`, `--runs`, `--sensors`), so a user's run cannot
+  start other engines or keep its record where History does not look. The commands set the locale
+  with the application's one `unsafe` item, `set_locale`, decided with the user on 2026-12-12: the
   first thing `main` does for a command, while the process has one thread.
 - **The support report** (M6b). The archive is `.tar.gz`, written by `tar` and `flate2` with the
   pure Rust backend, so no C library joins the build. libadwaita 1.9's About dialog has no place
   for a link on its "Troubleshooting" page, so "Save Support Report…" is an item of the primary
   menu, and About's "Troubleshooting" shows the summary and links to the issue tracker. The
-  report's files are in English, for whoever reads the issue, while the dialog and `gst report`
+  report's files are in English, for whoever reads the issue, while the dialog and `cautes report`
   speak the user's language. A host name that is `localhost` or the distribution's ID is not a
   private value: it would refuse every report of a machine left at its default. A Recorder over a
   recording replayed (the demo's machines) keeps that recording as it is, already redacted.
   "Save Support Report…" is on the card of every aborted run, whatever the reason.
-- **One `zbus`, no `ashpd`** (M7). `ksni` sits on `zbus` 5, and GST depends on `zbus` 5 itself,
+- **One `zbus`, no `ashpd`** (M7). `ksni` sits on `zbus` 5, and Cautes depends on `zbus` 5 itself,
   without default features and on `async-io`, so there is one `zbus` and no tokio. `ashpd` 0.13
   returns a request only once both its method reply and its `Response` came, and keeps its path to
-  itself, so GST could never close a prompt still on screen; `src/portal.rs` makes the two calls
-  GST needs by the request protocol instead. Its tests run against a fake portal on a
+  itself, so Cautes could never close a prompt still on screen; `src/portal.rs` makes the two calls
+  Cautes needs by the request protocol instead. Its tests run against a fake portal on a
   peer-to-peer connection over a socket pair, with no session bus.
 - **What a close does** (M7). The decisions are pure (`background::close`, `background::quit`)
   and the close attempts a state machine (`background::Attempts`) whose effects the application
   applies, so every rule of ui.md and of the Background portal is tested without a display. A
-  sandboxed GST whose reply is pending or failed keeps its window: the alert says "GST is still
-  asking the desktop whether it may run in the background, …" or "GST could not find out whether
-  …", with "Keep Window Open" and "Stop Test and Close". A run is told apart across processes by a
-  `RunToken`, a nonce drawn once per process joined with its number, since `StressRun::number`
-  restarts in each process.
+  sandboxed Cautes whose reply is pending or failed keeps its window: the alert says "Cautes is
+  still asking the desktop whether it may run in the background, …" or "Cautes could not find out
+  whether …", with "Keep Window Open" and "Stop Test and Close". A run is told apart across
+  processes by a `RunToken`, a nonce drawn once per process joined with its number, since
+  `StressRun::number` restarts in each process.
 - **The run shown after a stop to quit** (M7). Rule 56 is `shown-run`, written when the run's
   saved record is known and cleared by a run that goes live, so a start that is refused after
   "Stop and Quit" leaves the earlier result to show. The result opens as the page of a past run,
@@ -2314,11 +2315,11 @@ Left open on purpose, each settled by the first task that needs it:
   17), so the first-error notification says that the test continues and offers "Stop Test"; only
   "Stop at the first error" gives "The test stops." without "Stop Test" (ui.md, "Still differs from
   the decisions").
-- **"Hide GST" is a close** (M7). ui.md's rule 55 said that "Hide GST" never stops a test, while its
-  tray menu says that it does exactly what closing the window does; M7's plan took the menu's
-  reading, so one path decides every hide, and rule 55 now says so. With the preference "Stop the
-  test", "Hide GST" during a run stops it and quits.
-- **An alert closed unanswered is asked again** (M7). "Hide GST" closes every dialog without an
+- **"Hide Cautes" is a close** (M7). ui.md's rule 55 said that "Hide Cautes" never stops a test,
+  while its tray menu says that it does exactly what closing the window does; M7's plan took the
+  menu's reading, so one path decides every hide, and rule 55 now says so. With the preference "Stop
+  the test", "Hide Cautes" during a run stops it and quits.
+- **An alert closed unanswered is asked again** (M7). "Hide Cautes" closes every dialog without an
   answer, and libadwaita does not end `choose` for an alert closed that way, so "Stop the Test?"
   and "Quit and Stop the Test?" are asked again when the one stored is no longer on screen, and only
   the alert that answered clears its slot.
@@ -2326,4 +2327,18 @@ Left open on purpose, each settled by the first task that needs it:
   it spawns no `ksni` and asks no portal: two switches of "Window and Desktop" stand for the tray
   host and the background right, the tray is the published model and the notifications the
   recording. States 16 and 17 close the window themselves once their run stands at its moment, so
-  "GST Keeps Testing" offers "Stop Test" as ui.md shows it.
+  "Cautes Keeps Testing" offers "Stop Test" as ui.md shows it.
+
+[gx52-reference]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/02-gx52-reference.md
+[research]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/README.md
+[prototype]: https://github.com/leinardi/cautes/tree/main/art/prototype
+[spike-7]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/07-engine-modules.md
+[ui-setup-page-of-a-test]: https://github.com/leinardi/cautes/blob/main/docs/internal/ui.md#setup-page-of-a-test
+[spike-5]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/05-cpu-heat.md
+[spike-1]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/01-cpu-engines-baseline.md
+[spike-7-the-loop]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/07-engine-modules.md#the-loop
+[spike-4]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/04-ram-engine.md
+[roadmap-after-100]: https://github.com/leinardi/cautes/blob/main/docs/internal/roadmap.md#after-100
+[ui]: https://github.com/leinardi/cautes/blob/main/docs/internal/ui.md
+[ui-tests-and-sequences]: https://github.com/leinardi/cautes/blob/main/docs/internal/ui.md#tests-and-sequences
+[spike-7-validation-by-fault-injection]: https://github.com/leinardi/cautes/blob/main/docs/internal/research/spikes/07-engine-modules.md#validation-by-fault-injection

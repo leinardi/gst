@@ -1,8 +1,8 @@
-# GST: brief for the interface prototype
+# Cautes: brief for the interface prototype
 
-Written on 2026-12-02. This is the complete input for designing the interface of GST. It is written
-for a designer who has the Adwaita design system and nothing else: not the source code, not the
-research behind it. Everything the design has to know about the application, its data and its
+Written on 2026-12-02. This is the complete input for designing the interface of Cautes. It is
+written for a designer who has the Adwaita design system and nothing else: not the source code, not
+the research behind it. Everything the design has to know about the application, its data and its
 technical limits is in this document.
 
 The prototype designed from this brief is in [`art/prototype`](../../../art/prototype). What its
@@ -32,14 +32,14 @@ is a tool for reviewing the prototype, not part of the application.
 
 ## 2. The application
 
-GST (GtkStressTesting) is a Linux desktop application that tests whether the processor and the
-memory of a computer work correctly under load, and shows what the sensors of the machine report
-meanwhile. It has existed since 2018 as a GTK 3 application. This is a new application written from
-scratch for GTK 4 and libadwaita, in the style of a GNOME application, distributed as a Flatpak on
-Flathub.
+Cautes (until `1.0.0` GST, GtkStressTesting) is a Linux desktop application that tests whether the
+processor and the memory of a computer work correctly under load, and shows what the sensors of the
+machine report meanwhile. It has existed since 2018 as a GTK 3 application. This is a new
+application written from scratch for GTK 4 and libadwaita, in the style of a GNOME application,
+distributed as a Flatpak on Flathub.
 
 What sets it apart: the other graphical tools on Linux generate load and draw temperature graphs.
-GST checks the results. Every worker computes something whose answer is known; a wrong answer, a
+Cautes checks the results. Every worker computes something whose answer is known; a wrong answer, a
 crash or a hang is an error, and it is attributed to the CPU core the worker ran on. The memory test
 writes patterns and reads them back. So the outcome of a test is a verdict, not only a graph. People
 who know Windows tools will compare it with OCCT, Prime95, CoreCycler, TestMem5 and HWiNFO.

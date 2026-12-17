@@ -13,8 +13,8 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst report [-o FILE] [--runs]`: the support report (`crate::report`), saved as
-//! `gst-report-<date>.tar.gz` in the current directory (in the Flatpak, the application's data
+//! `cautes report [-o FILE] [--runs]`: the support report (`crate::report`), saved as
+//! `cautes-report-<date>.tar.gz` in the current directory (in the Flatpak, the application's data
 //! directory: [`default_directory`]) or as FILE.
 
 use std::{fs, path::PathBuf};
@@ -29,7 +29,7 @@ use crate::{
     words::{cli as cli_words, report as words},
 };
 
-/// The options of `gst report`.
+/// The options of `cautes report`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Options {
     output: Option<PathBuf>,
@@ -84,7 +84,7 @@ fn default_directory() -> PathBuf {
     }
 }
 
-/// Runs `gst report` with `args`; its exit status.
+/// Runs `cautes report` with `args`; its exit status.
 pub(crate) fn run(args: &[String]) -> u8 {
     let options = match parse(args) {
         Ok(options) => options,

@@ -797,9 +797,9 @@ pub(crate) fn graphics(maker: Option<&str>, driver: &str) -> String {
     }
 }
 
-/// "GST 1.0.0 · Mlucas … · OpenDCDiag … · GST memory engine 1.0.0".
-pub(crate) fn versions(gst: &str, engines: &[String]) -> String {
-    let mut parts = vec![gettext_f("GST {version}", &[("version", gst)])];
+/// "Cautes 1.0.0 · Mlucas … · OpenDCDiag … · Cautes memory engine 1.0.0".
+pub(crate) fn versions(cautes: &str, engines: &[String]) -> String {
+    let mut parts = vec![gettext_f("Cautes {version}", &[("version", cautes)])];
     parts.extend(engines.iter().cloned());
     parts.join(" · ")
 }
@@ -807,7 +807,7 @@ pub(crate) fn versions(gst: &str, engines: &[String]) -> String {
 /// An engine that is not installed, in the row "Versions": "Mlucas: not installed".
 pub(crate) fn not_installed(engine: &str) -> String {
     gettext_f(
-        // Translators: in the row "Versions", an engine GST did not find, as in "Mlucas: not
+        // Translators: in the row "Versions", an engine Cautes did not find, as in "Mlucas: not
         // installed".
         "{engine}: not installed",
         &[("engine", engine)],

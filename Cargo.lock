@@ -282,6 +282,33 @@ dependencies = [
 ]
 
 [[package]]
+name = "cautes"
+version = "0.0.0"
+dependencies = [
+ "async-channel",
+ "engine",
+ "flate2",
+ "futures-lite",
+ "gettext-rs",
+ "gtk4",
+ "jiff",
+ "ksni",
+ "libadwaita",
+ "machine",
+ "serde",
+ "serde_json",
+ "tar",
+ "tempfile",
+ "thiserror",
+ "toml",
+ "tracing",
+ "tracing-subscriber",
+ "wayland-client",
+ "wayland-scanner",
+ "zbus",
+]
+
+[[package]]
 name = "cc"
 version = "1.12.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -850,33 +877,6 @@ dependencies = [
  "libc",
  "pango-sys",
  "system-deps 9.0.1",
-]
-
-[[package]]
-name = "gst"
-version = "0.0.0"
-dependencies = [
- "async-channel",
- "engine",
- "flate2",
- "futures-lite",
- "gettext-rs",
- "gtk4",
- "jiff",
- "ksni",
- "libadwaita",
- "machine",
- "serde",
- "serde_json",
- "tar",
- "tempfile",
- "thiserror",
- "toml",
- "tracing",
- "tracing-subscriber",
- "wayland-client",
- "wayland-scanner",
- "zbus",
 ]
 
 [[package]]

@@ -323,7 +323,7 @@ impl Sampler {
             };
             live.fetch_add(1, Ordering::AcqRel);
             match thread::Builder::new()
-                .name(format!("gst-source-{}", worker.source.kind.name()))
+                .name(format!("cautes-source-{}", worker.source.kind.name()))
                 .spawn(move || worker.run())
             {
                 Ok(handle) => workers.push(handle),
@@ -345,7 +345,7 @@ impl Sampler {
             pending: Arc::clone(&pending),
         };
         let thread = thread::Builder::new()
-            .name("gst-sampler".to_owned())
+            .name("cautes-sampler".to_owned())
             .spawn(move || ticker.run());
         let thread = match thread {
             Ok(thread) => thread,

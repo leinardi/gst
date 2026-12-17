@@ -157,7 +157,7 @@ pub(crate) fn stop(reason: StopReason) -> String {
     match reason {
         StopReason::User => gettextrs::gettext("Stop requested by you"),
         StopReason::WindowClosed => gettextrs::gettext("Stopped: the window was closed"),
-        StopReason::Quit => gettextrs::gettext("Stopped: GST was quit"),
+        StopReason::Quit => gettextrs::gettext("Stopped: Cautes was quit"),
         StopReason::Safety(stop) => safety(stop),
         StopReason::FirstError => gettextrs::gettext("Stopped at the first error"),
     }
@@ -308,7 +308,7 @@ mod tests {
         let stops = [
             (StopReason::User, "Stop requested by you"),
             (StopReason::WindowClosed, "Stopped: the window was closed"),
-            (StopReason::Quit, "Stopped: GST was quit"),
+            (StopReason::Quit, "Stopped: Cautes was quit"),
             (StopReason::FirstError, "Stopped at the first error"),
             (
                 StopReason::Safety(SafetyStop::Temperature {

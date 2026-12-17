@@ -203,7 +203,7 @@ impl Prepared {
     }
 }
 
-/// The logical CPUs GST may use on the machine of `facts`: all of them when the affinity could
+/// The logical CPUs Cautes may use on the machine of `facts`: all of them when the affinity could
 /// not be read, so that the run itself finds out.
 pub(crate) fn mask(facts: &Facts) -> CpuMask {
     facts.mask.clone().unwrap_or_else(|| {

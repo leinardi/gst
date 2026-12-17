@@ -20,7 +20,7 @@ use crate::{i18n::gettext_f, words::kinds::EngineVersions};
 /// The comments under the application's name.
 pub(crate) fn comments() -> String {
     gettextrs::gettext(
-        "Test whether the processor and the memory work correctly under load, and watch the sensors meanwhile. The processor tests run on Mlucas, with changes by the GST project, and on OpenDCDiag.",
+        "Test whether the processor and the memory work correctly under load, and watch the sensors meanwhile. The processor tests run on Mlucas, with changes by the Cautes project, and on OpenDCDiag.",
     )
 }
 
@@ -34,11 +34,11 @@ pub(crate) fn test_engines() -> String {
     gettextrs::gettext("Test Engines")
 }
 
-/// "Mlucas 21.0.2, development snapshot 9a4faa9, by Ernst W. Mayer, with changes by the GST
+/// "Mlucas 21.0.2, development snapshot e89657d, by Ernst W. Mayer, with changes by the Cautes
 /// project".
 pub(crate) fn mlucas(versions: &EngineVersions) -> String {
     gettext_f(
-        "Mlucas {version}, development snapshot {snapshot}, by Ernst W. Mayer, with changes by the GST project",
+        "Mlucas {version}, development snapshot {snapshot}, by Ernst W. Mayer, with changes by the Cautes project",
         &[
             ("version", &versions.mlucas),
             ("snapshot", &versions.mlucas_snapshot),
@@ -46,7 +46,7 @@ pub(crate) fn mlucas(versions: &EngineVersions) -> String {
     )
 }
 
-/// "OpenDCDiag, snapshot bb5eb89, by Intel Corporation and contributors".
+/// "OpenDCDiag, snapshot 2fb0a49, by Intel Corporation and contributors".
 pub(crate) fn opendcdiag(versions: &EngineVersions) -> String {
     gettext_f(
         "OpenDCDiag, snapshot {snapshot}, by Intel Corporation and contributors",
@@ -56,7 +56,7 @@ pub(crate) fn opendcdiag(versions: &EngineVersions) -> String {
 
 /// The title of Mlucas's legal section.
 pub(crate) fn mlucas_legal() -> String {
-    gettextrs::gettext("Mlucas, with changes by the GST project")
+    gettextrs::gettext("Mlucas, with changes by the Cautes project")
 }
 
 /// The translators' credits, which each translation fills in.

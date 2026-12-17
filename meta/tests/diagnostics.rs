@@ -22,7 +22,7 @@
 use meta::{excluded, repo};
 
 /// The target, written so that this file does not hold it.
-const TARGET: &str = concat!("gst::", "diagnostic");
+const TARGET: &str = concat!("cautes::", "diagnostic");
 
 /// The one file that may name it.
 const OWNER: &str = "src/log.rs";

@@ -28,7 +28,7 @@ use crate::{
     words::{
         format::TemperatureUnit,
         run::cards::sensor_value,
-        sensors::{derived_choice, derived_now, no_value_dash},
+        sensors::{derived_choice, derived_now, no_value_now},
     },
 };
 
@@ -43,7 +43,7 @@ pub(crate) fn item(
     let sensor = Named::of(names, id).named(settings);
     let shown = values
         .and_then(|sensors| value_of(sensors, id))
-        .map_or_else(no_value_dash, |(kind, reading)| {
+        .map_or_else(no_value_now, |(kind, reading)| {
             sensor_value(kind, reading, TemperatureUnit::Celsius)
         });
     derived_choice(&sensor.input_text(), &shown)
@@ -56,18 +56,18 @@ pub(crate) fn preselected(saved: Option<&SensorId>, candidates: &[SensorId]) -> 
         .unwrap_or(0)
 }
 
-/// "Derived power now" for `pair` in `values`: "12.3 W  =  8.9 A × 1.387 V", or "—" while
-/// either input has no value.
+/// "Derived power now" for `pair` in `values`: "12.3 W  =  8.9 A × 1.387 V", or "No value right
+/// now" while either input has no value (rule 41).
 pub(crate) fn now(values: Option<&Sensors>, pair: &Pair) -> String {
     let Some(values) = values else {
-        return no_value_dash();
+        return no_value_now();
     };
     let (Reading::Value(power), Some((_, current)), Some((_, voltage))) = (
         derived::value(values, pair),
         value_of(values, &pair.current),
         value_of(values, &pair.voltage),
     ) else {
-        return no_value_dash();
+        return no_value_now();
     };
     let unit = TemperatureUnit::Celsius;
     derived_now(

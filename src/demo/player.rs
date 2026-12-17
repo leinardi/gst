@@ -76,6 +76,11 @@ struct Pace {
 pub(crate) struct DemoClock {
     real: SystemClock,
     pace: Mutex<Pace>,
+    /// Whether the player waits on the paused clock for a moment it will not reach: the tests'
+    /// sign that a run has played everything up to its moment, which a pause in real time is not
+    /// on a busy machine.
+    #[cfg(test)]
+    holding: std::sync::atomic::AtomicBool,
 }
 
 impl DemoClock {
@@ -90,7 +95,16 @@ impl DemoClock {
                 paused,
             }),
             real,
+            #[cfg(test)]
+            holding: std::sync::atomic::AtomicBool::new(false),
         }
+    }
+
+    /// Whether a run on this clock has nothing more to play until it is told something: the
+    /// clock runs (then only time tells), or it is paused and the player waits on it.
+    #[cfg(test)]
+    pub(crate) fn settled(&self) -> bool {
+        !self.pace().paused || self.holding.load(std::sync::atomic::Ordering::Acquire)
     }
 
     fn pace(&self) -> std::sync::MutexGuard<'_, Pace> {
@@ -120,6 +134,11 @@ impl DemoClock {
             (self.read(&pace), pace.speed, pace.paused)
         };
         if paused {
+            #[cfg(test)]
+            if now < deadline {
+                self.holding
+                    .store(true, std::sync::atomic::Ordering::Release);
+            }
             thread::sleep(POLL);
         } else if now < deadline {
             thread::sleep((deadline.saturating_sub(now) / speed).min(POLL));
@@ -134,15 +153,19 @@ impl Clock for DemoClock {
     }
 
     fn wait_until(&self, deadline: Duration, stop: &AtomicBool) -> bool {
-        loop {
+        let reached = loop {
             if stop.load(std::sync::atomic::Ordering::Acquire) {
-                return false;
+                break false;
             }
             if self.now() >= deadline {
-                return true;
+                break true;
             }
             self.wait_toward(deadline);
-        }
+        };
+        #[cfg(test)]
+        self.holding
+            .store(false, std::sync::atomic::Ordering::Release);
+        reached
     }
 }
 
@@ -322,6 +345,7 @@ impl Player {
     /// The run's recorder, with the cooling analysis a session gives its own.
     fn recorder(&self) -> io::Result<Recorder> {
         let mut recorder = self.new_recorder()?;
+        recorder.lossless();
         if let Some(cooling) = LastStepCooling::of(&self.scenario.planned, self.reported_limit) {
             recorder.analyse_cooling(cooling);
         }

@@ -17,9 +17,9 @@
 # Adapted from swarm-device-access/Cargo.toml at 4cd31c4cea79, originally Apache-2.0-licensed,
 # Copyright (c) 2026 Roberto Leinardi.
 #
-# The workspace (docs/architecture.md, "Workspace"): the root package is the gst application (src/,
+# The workspace (docs/architecture.md, "Workspace"): the root package is the cautes application (src/,
 # next to the Meson build); engine runs the tests and turns what the engines report into verdicts;
-# machine reads the machine; ramtest is the memory test worker, gst-ramtest; meta holds the
+# machine reads the machine; ramtest is the memory test worker, cautes-ramtest; meta holds the
 # repository meta-tests. Only the root package may depend on GLib or GTK.
 
 [workspace]
@@ -35,7 +35,7 @@ edition = "2024"
 rust-version = "1.98.0"
 license = "GPL-3.0-or-later"
 authors = ["Roberto Leinardi"]
-repository = "https://github.com/leinardi/gst"
+repository = "https://github.com/leinardi/cautes"
 
 # The lint set lives here once. Every member opts in with `[lints] workspace = true` (a member does
 # not inherit it otherwise), and every clippy run is workspace-wide.
@@ -65,7 +65,7 @@ min_ident_chars = "deny"
 disallowed_methods = "deny"
 
 [package]
-name = "gst"
+name = "cautes"
 # Set by the release workflow (scripts/release-bump.sh); the members keep 0.0.0.
 version = "0.0.0"
 description = "Stress-test the processor and the memory, and watch the machine meanwhile"

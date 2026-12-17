@@ -23,17 +23,17 @@ use crate::{
     words::{format, run::verdict},
 };
 
-/// "GST Keeps Testing".
+/// "Cautes Keeps Testing".
 pub(crate) fn keeps_testing_title() -> String {
-    gettextrs::gettext("GST Keeps Testing")
+    gettextrs::gettext("Cautes Keeps Testing")
 }
 
-/// The body of "GST Keeps Testing".
+/// The body of "Cautes Keeps Testing".
 pub(crate) fn keeps_testing_body(title: &str) -> String {
     gettext_f(
         // Translators: the notification sent when the window hides during a run; {title} is the
         // run's, as in "All Cores".
-        "{title} goes on in the background. The GST icon in the top bar shows the window or stops the test.",
+        "{title} goes on in the background. The Cautes icon in the top bar shows the window or stops the test.",
         &[("title", title)],
     )
 }

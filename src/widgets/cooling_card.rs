@@ -29,7 +29,7 @@ mod imp {
     use gtk::glib;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/cooling-card.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/cooling-card.ui")]
     pub struct CoolingCard {
         #[template_child]
         pub heading: TemplateChild<gtk::Label>,
@@ -169,7 +169,7 @@ fn limit_card(limit: engine::cooling::Limit, tag: Option<&String>) -> gtk::Box {
         card.add_css_class("applies");
         heading.append(
             &gtk::Image::builder()
-                .icon_name("gst-state-passed-symbolic")
+                .icon_name("cautes-state-passed-symbolic")
                 .accessible_role(gtk::AccessibleRole::Presentation)
                 .css_classes(["accent"])
                 .build(),

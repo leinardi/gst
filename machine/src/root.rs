@@ -35,7 +35,7 @@ use crate::{
     recording::{Observations, Recording},
 };
 
-/// The error numbers of Linux that decide an outcome. They are the same on every architecture GST
+/// The error numbers of Linux that decide an outcome. They are the same on every architecture Cautes
 /// supports (x86-64 and aarch64 both use the generic table).
 pub(crate) mod errno {
     pub(crate) const EPERM: i32 = 1;

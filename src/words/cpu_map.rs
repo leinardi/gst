@@ -82,7 +82,7 @@ pub(crate) fn state(state: CellState) -> String {
         CellState::Tested => gettextrs::gettext("Tested"),
         CellState::Skipped => gettextrs::gettext("Skipped"),
         // Settled in M4a: the process's affinity (taskset, a cpuset) leaves this CPU out.
-        CellState::Unavailable => gettextrs::gettext("Outside the CPUs GST may use"),
+        CellState::Unavailable => gettextrs::gettext("Outside the CPUs Cautes may use"),
     }
 }
 

@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The lines of `gst-ramtest`, version 1 of the worker's protocol (architecture.md, "The worker's
+//! The lines of `cautes-ramtest`, version 1 of the worker's protocol (architecture.md, "The worker's
 //! protocol"). The golden file `ramtest/tests/golden/session.jsonl` is the fixture.
 //!
 //! `done.reason` is decoded as the worker wrote it, apart from the exit status: a worker that found
@@ -339,7 +339,7 @@ pub struct Parser;
 
 impl ParseLine for Parser {
     type Event = Event;
-    const ENGINE: &'static str = "gst-ramtest";
+    const ENGINE: &'static str = "cautes-ramtest";
     const MAX_LINE: usize = MAX_LINE;
 
     fn parse(&mut self, line: &str, emit: &mut dyn FnMut(Event)) -> Line {

@@ -71,6 +71,32 @@ pub(crate) enum End {
     /// The machine froze in the turn or the engine the run started last (state 13, ui.md 740 to
     /// 744): the record holds that line and a last sample, without a result.
     FrozenInTurn,
+    /// The same after an error on this logical CPU half way through the first step: the run is
+    /// Failed, then interrupted (rule 47; tests).
+    #[cfg(test)]
+    FrozenAfterError(u32),
+}
+
+impl End {
+    /// Whether the machine froze in the run's last turn or engine, with no result written.
+    const fn froze_in_turn(self) -> bool {
+        match self {
+            Self::FrozenInTurn => true,
+            #[cfg(test)]
+            Self::FrozenAfterError(_) => true,
+            Self::Passed | Self::Failed(_) | Self::Interrupted => false,
+        }
+    }
+
+    /// The logical CPU of the run's error, if it had one.
+    const fn error_cpu(self) -> Option<u32> {
+        match self {
+            Self::Failed(cpu) => Some(cpu),
+            #[cfg(test)]
+            Self::FrozenAfterError(cpu) => Some(cpu),
+            Self::Passed | Self::Interrupted | Self::FrozenInTurn => None,
+        }
+    }
 }
 
 /// A run of the seeded history.
@@ -300,7 +326,7 @@ pub(crate) fn write_runs(
     let inventory = Inventory::with(Path::new(config::LIBEXECDIR), Engine::ALL);
     let mask = CpuMask::new(snapshot.topology.cpus.iter().map(|cpu| cpu.id).collect());
     for run in seeded {
-        if run.end == End::FrozenInTurn {
+        if run.end.froze_in_turn() {
             write_frozen(runs, snapshot, &inventory, &mask, run, sensors, private)?;
         } else {
             play_run(runs, machine, snapshot, run, sensors, private)?;
@@ -338,9 +364,9 @@ fn play_run(
     private: &engine::record::RunPrivate,
 ) -> io::Result<()> {
     let request = request_of(run, sensors);
-    let errors = match (run.end, run.steps.first()) {
-        (End::Failed(cpu), Some(step)) => vec![(*step / 2, wrong_result(cpu))],
-        (End::Failed(_) | End::Passed | End::Interrupted | End::FrozenInTurn, _) => Vec::new(),
+    let errors = match (run.end.error_cpu(), run.steps.first()) {
+        (Some(cpu), Some(step)) => vec![(*step / 2, wrong_result(cpu))],
+        _ => Vec::new(),
     };
     let cut = run.end == End::Interrupted;
     let scenario = Scenario::of_seeded(&request, snapshot, machine, &run.steps, errors, cut);
@@ -398,13 +424,13 @@ fn write_frozen(
     let last = run.steps.len().saturating_sub(1);
     for (index, (step, test)) in run.steps.iter().zip(&run.tests).enumerate() {
         recorder.record(&event(at, EventKind::Started));
-        if let End::Failed(cpu) = run.end
+        if let Some(cpu) = run.end.error_cpu()
             && index == 0
         {
             recorder.record(&event(at + *step / 2, EventKind::Error(wrong_result(cpu))));
         }
         at += *step;
-        if run.end == End::FrozenInTurn && index == last {
+        if run.end.froze_in_turn() && index == last {
             // The run's last lines: a turn or an engine started, then a sample whose checkpoint
             // keeps the last values; the machine froze after it.
             recorder.record(&event(
@@ -420,7 +446,7 @@ fn write_frozen(
         }
     }
     let directory = recorder.directory().to_path_buf();
-    if run.end == End::FrozenInTurn {
+    if run.end.froze_in_turn() {
         drop(recorder);
     } else {
         recorder

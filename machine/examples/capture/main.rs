@@ -18,7 +18,7 @@
 //! - `capture <out-dir>` reads a snapshot through a recording root on `/` and publishes the
 //!   redacted tree, `recording.json` and `snapshot.json` as `<out-dir>`, which must not exist.
 //! - `capture --snapshot` prints the snapshot as JSON, without recording: the same schema as
-//!   `gst harness machine`, on a host without GTK.
+//!   `cautes harness machine`, on a host without GTK.
 //! - `capture --compare <host-before> <sandbox> <host-after>` compares three snapshot files
 //!   (`machine::compare::triple`), prints the comparison as JSON and exits with its status: 0
 //!   equal, 1 difference, 2 state change, 4 suspect.

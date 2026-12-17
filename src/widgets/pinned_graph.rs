@@ -15,7 +15,7 @@
 
 //! `StressPinnedGraph`: the graph of the pinned sensors card (ui.md, "Pinned sensors card"): a
 //! panel per pinned sensor on one time axis over the range chosen, each with its title, its line
-//! and the top and bottom of its range, or the note that stands for the line; the time before GST
+//! and the top and bottom of its range, or the note that stands for the line; the time before Cautes
 //! was open hatched across the panels; pointing at it shows a vertical line and the readout of
 //! that moment. The drawing is one image to assistive technology, with its label.
 
@@ -292,7 +292,7 @@ impl PinnedGraph {
         let (left, right) = self.edges();
         let width = right - left;
         let time = imp.time.get();
-        // The time before GST was open, from the left edge to where the recording starts.
+        // The time before Cautes was open, from the left edge to where the recording starts.
         #[expect(clippy::cast_precision_loss, reason = "at most an hour in seconds")]
         let gap_end = (!time.missing().is_zero())
             .then(|| self.x_of(time.recorded.as_secs() as f32).max(left));
@@ -365,7 +365,7 @@ impl PinnedGraph {
         }
     }
 
-    /// Hatches `rect`: the time before GST was open.
+    /// Hatches `rect`: the time before Cautes was open.
     fn hatch(snapshot: &gtk::Snapshot, rect: &graphene::Rect, color: &gdk::RGBA) {
         if rect.width() <= 0.0 {
             return;
@@ -500,7 +500,7 @@ impl PinnedGraph {
             &graphene::Rect::new(line_x, 0.0, 1.0, bottom),
         );
         let readout = model::readout(&panels, imp.time.get(), points, imp.unit.get());
-        // A missing value reads "No value", time GST was not open "Not recorded", both dimmed as
+        // A missing value reads "No value", time Cautes was not open "Not recorded", both dimmed as
         // placeholders.
         let mut markup = glib::markup_escape_text(&readout.title).to_string();
         for (name, value) in &readout.rows {

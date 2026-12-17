@@ -53,7 +53,7 @@ use machine::time::{Clock, FakeClock, SystemClock};
 use machine::{Reading, Reason};
 
 const FAKE: &str = env!("CARGO_BIN_EXE_fake-engine");
-const GUARD: &str = env!("CARGO_BIN_EXE_gst-engine-guard");
+const GUARD: &str = env!("CARGO_BIN_EXE_cautes-engine-guard");
 
 /// How long the test waits for any one event.
 const PATIENCE: Duration = Duration::from_secs(60);
@@ -1370,18 +1370,18 @@ fn many_engines_run_and_stop_within_the_bound() {
 }
 
 /// Not a test of its own: an owner the next tests kill or race, run as a child of the test.
-/// `GST_TEST_SUPERVISOR` names a directory with `runtime` and `bin`; `GST_TEST_ROLE` is
+/// `CAUTES_TEST_SUPERVISOR` names a directory with `runtime` and `bin`; `CAUTES_TEST_ROLE` is
 /// `supervise` (a run of four engines, their pids written to `pids`) or `lock` (take the locks,
 /// say so, hold them until `release` exists).
 #[test]
 #[ignore = "run by the tests that need another process"]
 fn helper() {
-    let Some(directory) = std::env::var_os("GST_TEST_SUPERVISOR").map(PathBuf::from) else {
+    let Some(directory) = std::env::var_os("CAUTES_TEST_SUPERVISOR").map(PathBuf::from) else {
         return;
     };
-    let role = std::env::var("GST_TEST_ROLE").unwrap_or_default();
-    // An empty GST_TEST_RUNTIME: the runtime directory of this process (a sandbox's own).
-    let runtime = match std::env::var_os("GST_TEST_RUNTIME") {
+    let role = std::env::var("CAUTES_TEST_ROLE").unwrap_or_default();
+    // An empty CAUTES_TEST_RUNTIME: the runtime directory of this process (a sandbox's own).
+    let runtime = match std::env::var_os("CAUTES_TEST_RUNTIME") {
         None => directory.join("runtime"),
         Some(empty) if empty.is_empty() => engine::lock::runtime_dir().unwrap(),
         Some(runtime) => PathBuf::from(runtime),
@@ -1431,7 +1431,7 @@ fn helper() {
 fn println_to(directory: &Path, role: &str, text: &str) {
     // Inside a sandbox the pids of two launches can be the same: a name given by the test wins.
     let name =
-        std::env::var("GST_TEST_NAME").unwrap_or_else(|_unset| std::process::id().to_string());
+        std::env::var("CAUTES_TEST_NAME").unwrap_or_else(|_unset| std::process::id().to_string());
     let path = directory.join(format!("{role}-{name}"));
     fs::write(path, text).unwrap_or_else(|error| panic!("answer: {error}"));
 }
@@ -1440,8 +1440,8 @@ fn helper_process(directory: &Path, role: &str) -> std::process::Child {
     let test = std::env::current_exe().unwrap_or_else(|error| panic!("current exe: {error}"));
     Process::new(test)
         .args(["helper", "--exact", "--ignored", "--test-threads=1"])
-        .env("GST_TEST_SUPERVISOR", directory)
-        .env("GST_TEST_ROLE", role)
+        .env("CAUTES_TEST_SUPERVISOR", directory)
+        .env("CAUTES_TEST_ROLE", role)
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()
@@ -1545,7 +1545,7 @@ fn two_starts_racing_give_one_run_and_one_refusal() {
 #[test]
 fn two_launches_of_the_devel_flatpak_contend() {
     let installed = Process::new("flatpak")
-        .args(["info", "com.leinardi.gst.Devel"])
+        .args(["info", "com.leinardi.Cautes.Devel"])
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .status()
@@ -1559,16 +1559,19 @@ fn two_launches_of_the_devel_flatpak_contend() {
     let launch = |name: &str| {
         Process::new("flatpak")
             .arg("run")
-            .arg(format!("--env=GST_TEST_NAME={name}"))
+            .arg(format!("--env=CAUTES_TEST_NAME={name}"))
             .arg(format!("--command={}", test.display()))
             .arg(format!("--filesystem={}", test.parent().unwrap().display()))
             .arg(format!("--filesystem={}", directory.display()))
-            .arg("--env=GST_TEST_ROLE=lock")
-            .arg(format!("--env=GST_TEST_SUPERVISOR={}", directory.display()))
+            .arg("--env=CAUTES_TEST_ROLE=lock")
+            .arg(format!(
+                "--env=CAUTES_TEST_SUPERVISOR={}",
+                directory.display()
+            ))
             // The sandbox's own runtime directory, the lock domain under test.
-            .arg("--env=GST_TEST_RUNTIME=")
+            .arg("--env=CAUTES_TEST_RUNTIME=")
             .args([
-                "com.leinardi.gst.Devel",
+                "com.leinardi.Cautes.Devel",
                 "helper",
                 "--exact",
                 "--ignored",

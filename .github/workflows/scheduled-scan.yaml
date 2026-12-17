@@ -7,10 +7,8 @@ name: Scheduled scan
 # cargo-deny, and the manifests' GNOME runtime is compared with the newest one on Flathub. A failure fails the run, which is what makes it visible (no
 # issue is opened): fix it on the trunk.
 #
-# GitHub runs a schedule only from the default branch, with that branch's file and commit. Until
-# 1.0.0 the trunk is rust-rewrite and the default branch master, the legacy application, so a stub
-# of the same name there dispatches this file on rust-rewrite every week (GitHub also offers
-# workflow_dispatch only for a workflow the default branch has).
+# GitHub runs a schedule only from the default branch, with that branch's file and commit: main,
+# the trunk (GitHub also offers workflow_dispatch only for a workflow the default branch has).
 on:
   schedule:
     # Mondays, 06:23 UTC: off the hour, when scheduled runs pile up.
@@ -73,8 +71,8 @@ jobs:
           read_runtime() {
             jq -er '[.runtime, ."runtime-version"] | if all(type == "string") then join(" ") else error("no runtime") end' "$1"
           }
-          STABLE=$(read_runtime build-aux/com.leinardi.gst.json)
-          DEVEL=$(read_runtime build-aux/com.leinardi.gst.Devel.json)
+          STABLE=$(read_runtime build-aux/com.leinardi.Cautes.json)
+          DEVEL=$(read_runtime build-aux/com.leinardi.Cautes.Devel.json)
           if [ "$STABLE" != "$DEVEL" ]; then
             echo "The manifests disagree on the runtime: '$STABLE' (stable) and '$DEVEL' (Devel)." >&2
             exit 1

@@ -16,7 +16,7 @@
 // Adapted from gtk-rs-skills/skills/gtk-rs-new-app/assets/template/src/main.rs at 42eb5e9,
 // originally MIT-licensed, Copyright (c) 2026 Roberto Leinardi
 
-//! GST: stress-tests the processor and the memory, and watches the machine meanwhile.
+//! Cautes: stress-tests the processor and the memory, and watches the machine meanwhile.
 
 mod application;
 mod background;
@@ -120,7 +120,7 @@ fn main() -> glib::ExitCode {
         )
         .with(log::DiagnosticLayer::new().with_filter(filter::filter_fn(log::is_diagnostic)))
         .init();
-    log::diagnostic!("started", version = log::Version::GST);
+    log::diagnostic!("started", version = log::Version::APP);
 
     // The commands for users, in every build, before the harness, the demo and GTK, translated
     // as the window is.
@@ -182,7 +182,7 @@ fn main() -> glib::ExitCode {
         }
     };
 
-    tracing::info!("GST {} ({})", config::VERSION, config::APP_ID);
+    tracing::info!("Cautes {} ({})", config::VERSION, config::APP_ID);
     init_i18n(Path::new(config::LOCALEDIR));
 
     let path = match resources_path() {

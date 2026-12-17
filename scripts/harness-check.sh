@@ -19,8 +19,8 @@
 # Every test kind through the harness of a Devel bundle (make harness-check): installs the given
 # .flatpak file into a fresh user installation of its own, as the smoke test does, then runs each
 # kind for a short time (Memory and Processor and Memory for one round of 1 GiB; Cooling at most that
-# long, with its cooling result) with `gst harness run` and replays its record with
-# `gst harness replay`.
+# long, with its cooling result) with `cautes harness run` and replays its record with
+# `cautes harness replay`.
 # A kind must pass and its record must hold, and replay to, the verdict the run reported; a kind
 # this machine cannot run must be refused with its reason, and only where that is expected: the
 # Processor Diagnostic on aarch64 (always) or on an x86-64 processor without AVX2, and Cooling
@@ -28,10 +28,10 @@
 # replays to its verdict, and the dry runs of three starts on the demo's machines prepare what the
 # window prepares (tests/prepared). The runs read the profile's sensors.toml as the window does: a
 # sensor of this machine pinned there must have its value in the checkpoints of All Cores. Last, the
-# command line for users: `gst run` and the harness refuse to start while the other runs (status
-# 4), and a `gst run` stopped by Ctrl+C while its standard output is stalled, or closed, is saved
+# command line for users: `cautes run` and the harness refuse to start while the other runs (status
+# 4), and a `cautes run` stopped by Ctrl+C while its standard output is stalled, or closed, is saved
 # within the save bound and exits with the stopped status within the drain bound after it. On a
-# terminal (a pseudo-terminal of script(1)), the Ctrl+C key stops `gst run` with `flatpak run`
+# terminal (a pseudo-terminal of script(1)), the Ctrl+C key stops `cautes run` with `flatpak run`
 # still waiting for it, which exits with the stopped status, and the terminal gets its settings
 # back.
 # Everything temporary is removed on exit.
@@ -40,7 +40,7 @@
 
 set -euo pipefail
 
-APP_ID=com.leinardi.gst.Devel
+APP_ID=com.leinardi.Cautes.Devel
 KINDS=(all-cores core-by-core processor-diagnostic memory cooling processor-and-memory)
 
 die() {
@@ -66,7 +66,7 @@ fi
 work=$PRIVATE_FLATPAK_WORK
 
 harness() {
-	flatpak run --user --die-with-parent --no-documents-portal --command=gst "$APP_ID" harness "$@"
+	flatpak run --user --die-with-parent --no-documents-portal --command=cautes "$APP_ID" harness "$@"
 }
 
 arch=$(uname -m)
@@ -85,7 +85,7 @@ pin=$(harness machine | jq -c '
 		| $id]
 	| first // empty')
 if [[ -n $pin ]]; then
-	config=$HOME/.var/app/$APP_ID/config/gst-devel
+	config=$HOME/.var/app/$APP_ID/config/cautes-devel
 	mkdir -p "$config"
 	jq -r '"format = 1\n\n[[pins]]\ndriver = \(.driver | tojson)\ndevice = \(.device | tojson)\nchannel = \(.channel | tojson)"' <<<"$pin" >"$config/sensors.toml"
 	echo "harness-check: pinned $pin in the profile's sensors.toml"
@@ -228,17 +228,17 @@ for dry_run in "${dry_runs[@]}"; do
 done
 
 # The command line for users: lock contention in both directions, then Ctrl+C with standard output
-# stalled (a pipe nobody reads) and closed. Each `gst run` holds the lock until stopped.
-gst() {
-	flatpak run --user --die-with-parent --no-documents-portal --command=gst "$APP_ID" "$@"
+# stalled (a pipe nobody reads) and closed. Each `cautes run` holds the lock until stopped.
+cautes() {
+	flatpak run --user --die-with-parent --no-documents-portal --command=cautes "$APP_ID" "$@"
 }
 
-# Ctrl+C to the sandboxed gst whose command line starts with "gst $1": SIGINT to its pid on the
+# Ctrl+C to the sandboxed cautes whose command line starts with "cautes $1": SIGINT to its pid on the
 # host, as a terminal sends it to the foreground process.
 interrupt() {
 	local pid
-	pid=$(pgrep -n -f -- "^(/app/bin/)?gst $1") || {
-		echo "harness-check: no process gst $1" >&2
+	pid=$(pgrep -n -f -- "^(/app/bin/)?cautes $1") || {
+		echo "harness-check: no process cautes $1" >&2
 		return 1
 	}
 	kill -INT "$pid"
@@ -254,9 +254,9 @@ await_line() {
 	return 1
 }
 
-# The records of the profile, where `gst run` keeps them as the window does, a name a line: the
+# The records of the profile, where `cautes run` keeps them as the window does, a name a line: the
 # directories that hold a run.json, those still being created (a name with a dot) left out.
-profile_runs=$HOME/.var/app/$APP_ID/data/gst-devel/runs
+profile_runs=$HOME/.var/app/$APP_ID/data/cautes-devel/runs
 records() {
 	find "$profile_runs" -mindepth 2 -maxdepth 2 -name run.json -printf '%h\n' 2>/dev/null |
 		grep -v '/\.[^/]*$' | sort || true
@@ -292,13 +292,13 @@ SAVE_BOUND=5
 DRAIN=2
 SLACK=3
 
-# gst run holds the lock: the harness is refused with 4.
+# cautes run holds the lock: the harness is refused with 4.
 cli_log=$work/cli-run.jsonl
-gst run all-cores --until-stopped --json >"$cli_log" 2>"$work/cli-run.log" &
+cautes run all-cores --until-stopped --json >"$cli_log" 2>"$work/cli-run.log" &
 cli_job=$!
 if ! await_line "$cli_log" 'select(.event.kind == "started")'; then
 	cat "$work/cli-run.log" >&2
-	echo "harness-check: gst run did not start" >&2
+	echo "harness-check: cautes run did not start" >&2
 	failures=$((failures + 1))
 	kill "$cli_job" 2>/dev/null || true
 	wait "$cli_job" || true
@@ -306,27 +306,27 @@ else
 	status=0
 	line=$(harness run all-cores --seconds 5 2>"$work/refused-harness.log") || status=$?
 	if [[ $status -ne 4 || $(jq -r '.refused' <<<"$line") != "A test is already running" ]]; then
-		echo "harness-check: the harness started beside gst run, status $status: $line" >&2
+		echo "harness-check: the harness started beside cautes run, status $status: $line" >&2
 		failures=$((failures + 1))
 	else
-		echo "harness-check: the harness is refused with status 4 while gst run runs"
+		echo "harness-check: the harness is refused with status 4 while cautes run runs"
 	fi
 	interrupt "run all-cores --until-stopped --json" || kill "$cli_job"
 	status=0
 	wait "$cli_job" || status=$?
 	last=$(tail -n 1 "$cli_log")
 	id=$(jq -r '.end.id' <<<"$last")
-	listed=$(gst history --json | jq -c --arg id "$id" '.runs[] | select(.id == $id)')
+	listed=$(cautes history --json | jq -c --arg id "$id" '.runs[] | select(.id == $id)')
 	if [[ $status -ne 3 || $(jq -r '.end.outcome.verdict' <<<"$last") != stopped ||
 		$(jq -r '.outcome.verdict' <<<"$listed") != stopped ]]; then
-		echo "harness-check: gst run stopped with status $status: $last; its history: $listed" >&2
+		echo "harness-check: cautes run stopped with status $status: $last; its history: $listed" >&2
 		failures=$((failures + 1))
 	else
-		echo "harness-check: gst run stopped by Ctrl+C with status 3 and is in the history as $id"
+		echo "harness-check: cautes run stopped by Ctrl+C with status 3 and is in the history as $id"
 	fi
 fi
 
-# The harness holds the lock: gst run is refused with 4.
+# The harness holds the lock: cautes run is refused with 4.
 hold_log=$work/harness-hold.jsonl
 harness run all-cores --until-stopped >"$hold_log" 2>"$work/harness-hold.log" &
 hold_job=$!
@@ -338,12 +338,12 @@ if ! await_line "$hold_log" 'select(.kind == "started")'; then
 	wait "$hold_job" || true
 else
 	status=0
-	line=$(gst run all-cores --duration 2m --json 2>"$work/refused-cli.log") || status=$?
+	line=$(cautes run all-cores --duration 2m --json 2>"$work/refused-cli.log") || status=$?
 	if [[ $status -ne 4 || $(jq -r '.format, .refused' <<<"$line" | paste -sd ' ') != "1 A test is already running" ]]; then
-		echo "harness-check: gst run started beside the harness, status $status: $line" >&2
+		echo "harness-check: cautes run started beside the harness, status $status: $line" >&2
 		failures=$((failures + 1))
 	else
-		echo "harness-check: gst run is refused with status 4 while the harness runs"
+		echo "harness-check: cautes run is refused with status 4 while the harness runs"
 	fi
 	interrupt "harness run all-cores --until-stopped" || kill "$hold_job"
 	status=0
@@ -361,7 +361,7 @@ stop_with_output() {
 	local name=$1 pipe=$2 before record status=0 signalled ended saved
 	# The run's record is the one new in the profile's records: no other run is live meanwhile.
 	before=$(records)
-	gst run all-cores --until-stopped --json >"$pipe" 2>"$work/$name.log" &
+	cautes run all-cores --until-stopped --json >"$pipe" 2>"$work/$name.log" &
 	local job=$!
 	if ! record=$(await_record "$before"); then
 		cat "$work/$name.log" >&2
@@ -410,7 +410,7 @@ mkfifo "$closed"
 true <"$closed" &
 stop_with_output closed "$closed"
 
-# Ctrl+C typed on a terminal: `gst run` reads it as a key, so `flatpak run`, which a signal from
+# Ctrl+C typed on a terminal: `cautes run` reads it as a key, so `flatpak run`, which a signal from
 # the terminal would end at once, waits for the run and exits with the stopped status; the
 # terminal's settings come back (isig, not -isig). The keys come through a FIFO held open here.
 command -v script >/dev/null || die "script (util-linux) is not installed"
@@ -419,7 +419,7 @@ mkfifo "$keys"
 exec {typing}<>"$keys"
 before=$(records)
 typescript=$work/terminal.typescript
-script -qefc "flatpak run --user --no-documents-portal --command=gst $APP_ID run all-cores --until-stopped; status=\$?; stty -a | tr ' ;' '\n\n' | grep -x -- '-*isig'; exit \$status" \
+script -qefc "flatpak run --user --no-documents-portal --command=cautes $APP_ID run all-cores --until-stopped; status=\$?; stty -a | tr ' ;' '\n\n' | grep -x -- '-*isig'; exit \$status" \
 	"$typescript" <"$keys" >"$work/terminal.out" 2>&1 &
 terminal_job=$!
 if ! record=$(await_record "$before"); then
@@ -449,4 +449,4 @@ fi
 exec {typing}>&-
 
 [[ $failures -eq 0 ]] || die "$failures checks failed"
-echo "harness-check: every kind passed or was refused as expected on $arch, and so did a sequence, the dry runs, the lock between gst run and the harness, Ctrl+C with a stalled or closed output, and the Ctrl+C key on a terminal"
+echo "harness-check: every kind passed or was refused as expected on $arch, and so did a sequence, the dry runs, the lock between cautes run and the harness, Ctrl+C with a stalled or closed output, and the Ctrl+C key on a terminal"

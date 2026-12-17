@@ -81,7 +81,7 @@ pub struct Request {
     pub span: Option<Span>,
     /// The start, in milliseconds since the Unix epoch: the record's name.
     pub started_unix_ms: u64,
-    /// GST and the engines, by name.
+    /// Cautes and the engines, by name.
     pub versions: BTreeMap<String, String>,
     /// Where the run came from, kept in its record.
     pub origin: Origin,
@@ -251,7 +251,7 @@ fn skipped_cpus(test: &Test, cores: &BTreeMap<u32, CoreRef>) -> BTreeSet<u32> {
 
 /// Where a run finds its programs and puts its files, and what it runs on.
 pub struct Environment {
-    /// The guard program, `gst-engine-guard`.
+    /// The guard program, `cautes-engine-guard`.
     pub guard: PathBuf,
     /// The runtime directory (`$XDG_RUNTIME_DIR`): the locks, and each step's directory.
     pub runtime: PathBuf,
@@ -302,14 +302,14 @@ pub enum StartError {
 }
 
 /// How a stop was asked for from outside the run: by the user, by closing the window, by quitting
-/// GST. The safety stops and "stop at the first error" are the supervisor's own.
+/// Cautes. The safety stops and "stop at the first error" are the supervisor's own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum StopRequest {
     /// "Stop" in the window, or a signal to the harness: "Stop requested by you".
     User,
     /// The window was closed during the run: "Stopped: the window was closed".
     WindowClosed,
-    /// GST was quit during the run: "Stopped: GST was quit".
+    /// Cautes was quit during the run: "Stopped: Cautes was quit".
     Quit,
 }
 
@@ -570,7 +570,7 @@ fn run_step(
 
 /// Removes the steps' directories that a run killed before its end left in `parent`. The caller
 /// holds the active-run lock, so no other run is live and every `run-*` directory is stale. They
-/// have to go: in a Flatpak sandbox GST's process ID is the same from one start to the next, so a
+/// have to go: in a Flatpak sandbox Cautes's process ID is the same from one start to the next, so a
 /// leftover named after it would be the directory of this step, and its engines' directories in it
 /// would already exist, aborting the step as not started.
 fn remove_stale(parent: &std::path::Path) {

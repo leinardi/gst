@@ -15,7 +15,7 @@
 
 //! The support report (docs/architecture.md, "The support report"): one `.tar.gz` that helps
 //! diagnose a problem, built off the main thread from structured data only, and saved only once
-//! every file of it was scanned for every private value GST knows.
+//! every file of it was scanned for every private value Cautes knows.
 //!
 //! - `README.txt`: the summary ([`summary`]), what each file is, what was removed (counts per
 //!   kind, never the values) and the rules below.
@@ -101,7 +101,7 @@ pub(crate) struct Request {
 /// A report, ready to save.
 #[derive(Debug)]
 pub(crate) struct Report {
-    /// Its suggested file name: `gst-report-<date>.tar.gz`.
+    /// Its suggested file name: `cautes-report-<date>.tar.gz`.
     pub(crate) name: String,
     /// The archive.
     pub(crate) bytes: Vec<u8>,
@@ -135,9 +135,9 @@ impl fmt::Display for ReportError {
 
 impl std::error::Error for ReportError {}
 
-/// `gst-report-<date>.tar.gz`, with the local date of `now`.
+/// `cautes-report-<date>.tar.gz`, with the local date of `now`.
 pub(crate) fn file_name(now: &Zoned) -> String {
-    format!("gst-report-{}.tar.gz", now.strftime("%Y-%m-%d"))
+    format!("cautes-report-{}.tar.gz", now.strftime("%Y-%m-%d"))
 }
 
 /// The host name of this machine, if it can be read.
@@ -218,11 +218,11 @@ const CONTENTS: &[&str] = &[
     "README.txt: this file.",
     "hardware.txt: the Hardware view as text, without serial numbers or sensor names.",
     "hardware.json: the machine's description (format 1), sensor identities replaced.",
-    "recording/: the files GST read to describe the machine, and those of a fixed list of",
+    "recording/: the files Cautes read to describe the machine, and those of a fixed list of",
     "  read-only places (every hwmon device, /proc/modules, the devices behind the sensors and",
     "  the SPD, /sys/class/power_supply, /sys/class/thermal), redacted. recording.json lists",
     "  what was read and what could not be.",
-    "log.txt: GST's diagnostic events of this session: names, counts, durations, versions",
+    "log.txt: Cautes's diagnostic events of this session: names, counts, durations, versions",
     "  and kinds, never a path, a title or a message.",
 ];
 
@@ -236,17 +236,17 @@ const RULES: &[&str] = &[
     "   The mapping is not included.",
     "4. The recording is redacted (serial numbers, the UUID, the host name) and checked for",
     "   identifiers of a suspect shape before it is included.",
-    "5. Every file was scanned for every private value GST knows (those of the machine, its",
+    "5. Every file was scanned for every private value Cautes knows (those of the machine, its",
     "   host name and those kept with each run included) before saving: one found anywhere",
     "   refuses the report.",
 ];
 
 /// The README: the summary, the files, what was removed and the rules.
 fn readme(summary: &str, now: &Zoned, runs: usize, removed: Removed) -> String {
-    let mut text = String::from("GST support report\n\n");
+    let mut text = String::from("Cautes support report\n\n");
     text.push_str(summary);
     let _infallible = writeln!(text, "Made: {}", now.strftime("%Y-%m-%d %H:%M %:z"));
-    text.push_str("\nThis archive helps diagnose a problem with GST. It holds:\n\n");
+    text.push_str("\nThis archive helps diagnose a problem with Cautes. It holds:\n\n");
     for line in CONTENTS {
         let bullet = if line.starts_with(' ') { "" } else { "- " };
         let _infallible = writeln!(text, "{bullet}{line}");

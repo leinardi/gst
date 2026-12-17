@@ -109,7 +109,7 @@ fn seeded(machine: Machine) -> (tempfile::TempDir, Vec<Past>) {
 
 /// The text of A's failed run, with both switches on: the structure of the brief's example.
 const FAILED_ON_A: &[&str] = &[
-    "GST 1.0.0 · All Cores: FAILED",
+    "Cautes 1.0.0 · All Cores: FAILED",
     "2 errors on 2 cores: core 3 (wrong result), core 5 (worker crashed).",
     "Tue 1 Dec 2026, 09:15, ran 1 h on threadripper",
     "",
@@ -131,7 +131,7 @@ const FAILED_ON_A: &[&str] = &[
     "    DIMM_B2 serial E1A4C411",
     "  ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 5901, 2025-10-03",
     "  Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic",
-    "  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}",
+    "  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}",
     "",
     "Sensors during the run (min / avg / max)",
     "  Tctl                 70.6 °C / 93.9 °C / 95.0 °C",
@@ -238,7 +238,7 @@ fn a_sequence_numbers_its_steps_and_overnight_tells_where_it_froze() {
     assert_eq!(
         overnight.lines().take(3).collect::<Vec<_>>(),
         [
-            "GST 1.0.0 · Overnight: INTERRUPTED",
+            "Cautes 1.0.0 · Overnight: INTERRUPTED",
             "The machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU 7) in round 2, 2 min 40 s into its turn.",
             "Thu 26 Nov 2026, 23:00, ran 2 h 12 min on threadripper",
         ]
@@ -311,24 +311,24 @@ fn the_seeded_runs_open_with_their_verdict_and_start() {
     assert_eq!(
         firsts,
         [
-            "GST 1.0.0 · Core by Core: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 17 min 40 s",
-            "GST 1.0.0 · Core by Core: FAILED | Mon 30 Nov 2026, 19:49, ran 1 h 36 min",
-            "GST 1.0.0 · Memory: PASSED | Sun 29 Nov 2026, 18:30, ran 7 min 48 s",
-            "GST 1.0.0 · Cooling: PASSED | Sat 28 Nov 2026, 20:00, ran 26 min",
-            "GST 1.0.0 · Overnight: INTERRUPTED | Thu 26 Nov 2026, 23:00, ran 2 h 12 min",
-            "GST 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 12 min 11 s",
-            "GST 1.0.0 · Core by Core: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 15 min 40 s",
-            "GST 1.0.0 · Memory: PASSED | Mon 30 Nov 2026, 18:30, ran 4 min 01 s",
-            "GST 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 12 min 16 s",
-            "GST 1.0.0 · Core by Core: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 3 min 40 s",
-            "GST 1.0.0 · Memory: PASSED | Mon 30 Nov 2026, 18:30, ran 4 min 25 s",
-            "GST 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 12 min 19 s",
-            "GST 1.0.0 · All Cores: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 30 min 30 s",
-            "GST 1.0.0 · Memory: PASSED | Mon 30 Nov 2026, 18:30, ran 10 min 44 s",
-            "GST 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 16 min 31 s",
-            "GST 1.0.0 · All Cores: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 30 min 30 s",
-            "GST 1.0.0 · Memory: PASSED | Mon 30 Nov 2026, 18:30, ran 42 s",
-            "GST 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 10 min 22 s",
+            "Cautes 1.0.0 · Core by Core: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 17 min 40 s",
+            "Cautes 1.0.0 · Core by Core: FAILED | Mon 30 Nov 2026, 19:49, ran 1 h 36 min",
+            "Cautes 1.0.0 · Memory: PASSED | Sun 29 Nov 2026, 18:30, ran 7 min 48 s",
+            "Cautes 1.0.0 · Cooling: PASSED | Sat 28 Nov 2026, 20:00, ran 26 min",
+            "Cautes 1.0.0 · Overnight: INTERRUPTED | Thu 26 Nov 2026, 23:00, ran 2 h 12 min",
+            "Cautes 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 12 min 11 s",
+            "Cautes 1.0.0 · Core by Core: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 15 min 40 s",
+            "Cautes 1.0.0 · Memory: PASSED | Mon 30 Nov 2026, 18:30, ran 4 min 01 s",
+            "Cautes 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 12 min 16 s",
+            "Cautes 1.0.0 · Core by Core: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 3 min 40 s",
+            "Cautes 1.0.0 · Memory: PASSED | Mon 30 Nov 2026, 18:30, ran 4 min 25 s",
+            "Cautes 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 12 min 19 s",
+            "Cautes 1.0.0 · All Cores: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 30 min 30 s",
+            "Cautes 1.0.0 · Memory: PASSED | Mon 30 Nov 2026, 18:30, ran 10 min 44 s",
+            "Cautes 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 16 min 31 s",
+            "Cautes 1.0.0 · All Cores: INTERRUPTED | Tue 1 Dec 2026, 07:15, ran 30 min 30 s",
+            "Cautes 1.0.0 · Memory: PASSED | Mon 30 Nov 2026, 18:30, ran 42 s",
+            "Cautes 1.0.0 · Quick Check: PASSED | Tue 24 Nov 2026, 19:00, ran 10 min 22 s",
         ]
     );
 }
@@ -382,17 +382,32 @@ fn with_both_switches_off_no_private_value_is_shared() {
 }
 
 /// The texts of `machine`'s seeded runs, newest first, each with both switches on, then both off;
-/// the version as `{VERSION}`.
+/// this build's version as `{VERSION}` on the line of the versions, the only one that names it. The
+/// seeded records carry a version of their own, which a release may share: replaced everywhere, it
+/// would turn their headers into the placeholder too.
 fn seeded_texts(machine: Machine) -> String {
     let (_runs, pasts) = seeded(machine);
     let mut texts = Vec::new();
     for past in &pasts {
         for (switches, privacy) in [("on", BOTH), ("off", Privacy::default())] {
-            texts.push(format!(
-                "===== {} ({switches})\n{}",
-                past.info.title,
-                text_of(past, privacy).replace(crate::config::VERSION, "{VERSION}")
-            ));
+            let mut versions = 0;
+            let text = text_of(past, privacy)
+                .split_inclusive('\n')
+                .map(|line| {
+                    if line.contains(" · Mlucas ") {
+                        versions += 1;
+                        line.replace(crate::config::VERSION, "{VERSION}")
+                    } else {
+                        line.to_owned()
+                    }
+                })
+                .collect::<String>();
+            assert_eq!(
+                versions, 1,
+                "{}: the line of the versions is not found once",
+                past.info.title
+            );
+            texts.push(format!("===== {} ({switches})\n{text}", past.info.title));
         }
     }
     format!("{}\n", texts.join("\n\n"))
@@ -401,13 +416,13 @@ fn seeded_texts(machine: Machine) -> String {
 #[test]
 fn the_seeded_runs_read_as_their_golden_texts() {
     // Every seeded run on A to E, with both switches on and off, against
-    // `testdata/shared-<letter>.txt`; `GST_BLESS=1` writes them again.
+    // `testdata/shared-<letter>.txt`; `CAUTES_BLESS=1` writes them again.
     let directory =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/demo/script/testdata");
     for machine in Machine::ALL {
         let texts = seeded_texts(machine);
         let file = directory.join(format!("shared-{}.txt", machine.letter()));
-        if std::env::var_os("GST_BLESS").is_some() {
+        if std::env::var_os("CAUTES_BLESS").is_some() {
             std::fs::create_dir_all(&directory).expect("the directory");
             std::fs::write(&file, &texts).expect("written");
         }
@@ -415,7 +430,7 @@ fn the_seeded_runs_read_as_their_golden_texts() {
             .unwrap_or_else(|error| panic!("{}: {error}", file.display()));
         assert_eq!(
             texts, golden,
-            "{machine:?}: GST_BLESS=1 writes the texts again"
+            "{machine:?}: CAUTES_BLESS=1 writes the texts again"
         );
     }
 }

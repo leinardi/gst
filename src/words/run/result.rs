@@ -149,7 +149,7 @@ pub(crate) fn parameter(parameter: &Parameter) -> String {
     }
 }
 
-/// A step's row value: "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests. Run by GST memory
+/// A step's row value: "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests. Run by Cautes memory
 /// engine 1.0.0."; a skipped step says so in place of its engine.
 pub(crate) fn step_value(
     summary: &str,
@@ -319,9 +319,9 @@ pub(crate) fn numbered_device(device: &str, number: usize) -> String {
     )
 }
 
-/// "GST 1.0.0", first of "Versions".
-pub(crate) fn gst(version: &str) -> String {
-    gettext_f("GST {version}", &[("version", version)])
+/// "Cautes 1.0.0", first of "Versions".
+pub(crate) fn cautes(version: &str) -> String {
+    gettext_f("Cautes {version}", &[("version", version)])
 }
 
 /// The heading of the alert "Delete a result".
@@ -368,10 +368,10 @@ pub(crate) fn log_cut_note() -> String {
     )
 }
 
-/// The tooltip of "Run Again" for a run recorded before GST kept its settings.
+/// The tooltip of "Run Again" for a run recorded before Cautes kept its settings.
 pub(crate) fn no_rerun() -> String {
     gettextrs::gettext(
-        "This run was recorded before GST kept its settings, so it cannot be run again with the same options.",
+        "This run was recorded before Cautes kept its settings, so it cannot be run again with the same options.",
     )
 }
 
@@ -405,7 +405,7 @@ mod tests {
                 Kind::Memory,
                 Some(&versions)
             ),
-            "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests. Run by GST memory engine 1.0.0."
+            "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests. Run by Cautes memory engine 1.0.0."
         );
         assert_eq!(
             step_value(
@@ -422,7 +422,7 @@ mod tests {
                 Kind::CoreByCore,
                 Some(&versions)
             ),
-            "2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)."
+            "2 rounds, 3 min per core, all sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches)."
         );
         assert_eq!(
             step_value("1 hour", &[], Kind::ProcessorDiagnostic, None),
@@ -532,7 +532,7 @@ mod tests {
             dotted(&board),
             "ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO · American Megatrends Inc. · 4603 · 2021-09-14"
         );
-        assert_eq!(gst("1.0.0"), "GST 1.0.0");
+        assert_eq!(cautes("1.0.0"), "Cautes 1.0.0");
         assert_eq!(
             processor("AMD EPYC 7543 32-Core Processor", 2),
             "2 × AMD EPYC 7543 32-Core Processor"

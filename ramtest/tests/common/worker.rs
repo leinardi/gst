@@ -30,7 +30,7 @@ pub fn kind(event: &Value) -> &str {
     event["event"].as_str().unwrap_or_default()
 }
 
-/// A `gst-ramtest` process with its standard input held open and its lines read by a thread.
+/// A `cautes-ramtest` process with its standard input held open and its lines read by a thread.
 pub struct Worker {
     pub child: Child,
     /// Standard input, held open; `None` closes it, and the end of input is a stop.
@@ -44,13 +44,13 @@ pub struct Worker {
 impl Worker {
     /// Starts the worker with `args`.
     pub fn start(args: &[&str]) -> Self {
-        let mut child = Command::new(env!("CARGO_BIN_EXE_gst-ramtest"))
+        let mut child = Command::new(env!("CARGO_BIN_EXE_cautes-ramtest"))
             .args(args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
             .spawn()
-            .expect("gst-ramtest starts");
+            .expect("cautes-ramtest starts");
         let stdout = child.stdout.take().expect("stdout is piped");
         let stdin = child.stdin.take();
         let clock = SystemClock::new();

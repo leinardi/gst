@@ -408,7 +408,7 @@ impl Disk for SlowDisk {
         self.written
             .lock()
             .expect("not poisoned")
-            .push(from_toml(text).expect("a file GST reads"));
+            .push(from_toml(text).expect("a file Cautes reads"));
         self.files
             .lock()
             .expect("not poisoned")
@@ -421,7 +421,7 @@ impl Disk for SlowDisk {
 fn hide_undo_then_shutdown_at_once_leaves_the_sensor_shown() {
     let (_tree, sensors) = machine();
     let (disk, open) = SlowDisk::new(None);
-    let path = PathBuf::from("/config/gst/sensors.toml");
+    let path = PathBuf::from("/config/cautes/sensors.toml");
     let mut store = Store::open_with(disk.clone(), path.clone(), Vec::new());
     let water = target(store.settings(), &sensors, &id("temp7"));
     assert_eq!(water.id(), &id("temp7"));
@@ -516,7 +516,7 @@ fn a_file_that_cannot_be_read_is_never_written() {
 }
 
 #[test]
-fn files_gst_does_not_read_are_kept_byte_identical_after_an_edit() {
+fn files_cautes_does_not_read_are_kept_byte_identical_after_an_edit() {
     let (_tree, sensors) = machine();
     let too_large = format!(
         "format = 1\n{}",
@@ -530,7 +530,7 @@ fn files_gst_does_not_read_are_kept_byte_identical_after_an_edit() {
     ];
     for (case, contents) in cases {
         let dir = TempDir::new().expect("a temporary directory");
-        let path = dir.path().join("gst").join("sensors.toml");
+        let path = dir.path().join("cautes").join("sensors.toml");
         fs::create_dir_all(path.parent().expect("a parent")).expect("a directory");
         fs::write(&path, &contents).expect("written");
         let mut store = Store::open(path.clone(), vec![id("temp7")]);
@@ -557,7 +557,7 @@ fn files_gst_does_not_read_are_kept_byte_identical_after_an_edit() {
 fn a_missing_file_starts_from_the_initial_pins_and_is_written_on_the_first_edit() {
     let (_tree, sensors) = machine();
     let dir = TempDir::new().expect("a temporary directory");
-    let path = dir.path().join("gst-devel").join("sensors.toml");
+    let path = dir.path().join("cautes-devel").join("sensors.toml");
     let mut store = Store::open(path.clone(), vec![id("temp7")]);
     assert_eq!(store.settings().pins(), [id("temp7")]);
     assert_eq!(store.initial_pins(), [id("temp7")]);

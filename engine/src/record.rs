@@ -138,23 +138,23 @@ pub const PRIVATE: &str = "private.json";
 /// The profile whose records these are: a development build keeps its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Profile {
-    /// `com.leinardi.gst`.
+    /// `com.leinardi.Cautes`.
     Default,
-    /// `com.leinardi.gst.Devel`.
+    /// `com.leinardi.Cautes.Devel`.
     Development,
 }
 
-/// The name of the application's directory under an XDG home: `gst`, or `gst-devel` for a
+/// The name of the application's directory under an XDG home: `cautes`, or `cautes-devel` for a
 /// development build, so that the two builds keep their files apart.
 #[must_use]
 pub const fn app_dir_name(profile: Profile) -> &'static str {
     match profile {
-        Profile::Default => "gst",
-        Profile::Development => "gst-devel",
+        Profile::Default => "cautes",
+        Profile::Development => "cautes-devel",
     }
 }
 
-/// `$XDG_DATA_HOME/gst/runs`, or `gst-devel` for a development build.
+/// `$XDG_DATA_HOME/cautes/runs`, or `cautes-devel` for a development build.
 #[must_use]
 pub fn runs_dir(data_home: &Path, profile: Profile) -> PathBuf {
     data_home.join(app_dir_name(profile)).join("runs")
@@ -175,7 +175,7 @@ pub struct RunInfo {
     pub first_error: FirstError,
     /// The start, in milliseconds since the Unix epoch.
     pub started_unix_ms: u64,
-    /// GST and the engines, by name.
+    /// Cautes and the engines, by name.
     pub versions: BTreeMap<String, String>,
     /// The hardware snapshot, as `machine` serialises it.
     pub snapshot: serde_json::Value,
@@ -719,6 +719,8 @@ pub struct Recorder {
     seq: u64,
     /// The cooling analysis of the run's last step, when it is a Cooling test.
     cooling: Option<LastStepCooling>,
+    /// Whether a full channel waits for the writer instead of dropping (the demo's records).
+    lossless: bool,
 }
 
 impl fmt::Debug for Recorder {
@@ -804,7 +806,7 @@ impl Recorder {
         // writer's last write, one of the two locks is always held. A writer that cannot be spawned
         // hands the lease back with its closure, dropped after the record is withdrawn.
         let spawned = thread::Builder::new()
-            .name("gst-record".to_owned())
+            .name("cautes-record".to_owned())
             .spawn(move || write_loop(sink, lease, &messages, &finished));
         let writer = match spawned {
             Ok(writer) => writer,
@@ -840,7 +842,17 @@ impl Recorder {
             samples_written: 0,
             seq: 0,
             cooling: None,
+            lossless: false,
         })
+    }
+
+    /// Makes the recorder wait for its writer when the channel is full, instead of dropping a
+    /// sample or keeping a line back: the demo's player hands on the events of a step at once
+    /// when it skips ahead, and its record has to read back to what it showed live. A session
+    /// never calls it, as a run's engines must never wait on the disk.
+    #[cfg(feature = "demo")]
+    pub const fn lossless(&mut self) {
+        self.lossless = true;
     }
 
     /// The record's directory.
@@ -1139,6 +1151,12 @@ impl Recorder {
 
     fn send_sample(&mut self, line: Vec<u8>, flush: bool) {
         self.flush();
+        if self.lossless {
+            if self.sender.send(Message::Samples { line, flush }).is_err() {
+                self.dropped_samples += 1;
+            }
+            return;
+        }
         // Behind kept lines a sample waits for nothing: it is dropped.
         if !self.pending.is_empty() {
             self.dropped_samples += 1;
@@ -1186,7 +1204,14 @@ impl Recorder {
     /// Hands the kept lines to the writer, as many as it takes now.
     fn flush(&mut self) {
         while let Some((message, keep)) = self.pending.pop_front() {
-            match self.sender.try_send(message) {
+            let sent = if self.lossless {
+                self.sender
+                    .send(message)
+                    .map_err(|mpsc::SendError(message)| TrySendError::Disconnected(message))
+            } else {
+                self.sender.try_send(message)
+            };
+            match sent {
                 Ok(()) => match keep {
                     Backlog::Routine => self.routine_kept -= 1,
                     Backlog::Error => self.errors_kept -= 1,

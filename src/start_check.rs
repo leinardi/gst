@@ -97,7 +97,7 @@ impl Drop for Busy {
 
 /// The harness of the check: the binary, its engines and the window's sensor settings.
 struct Harness<'paths> {
-    gst: &'paths Path,
+    cautes: &'paths Path,
     libexec: &'paths Path,
     sensors: &'paths Path,
 }
@@ -105,7 +105,7 @@ struct Harness<'paths> {
 /// The line of the harness's dry run for `args` with the safety settings `safety`, with the
 /// window's sensor settings.
 fn dry_run(harness: &Harness<'_>, args: &[&str], safety: SafetySettings) -> Value {
-    let mut command = Command::new(harness.gst);
+    let mut command = Command::new(harness.cautes);
     command.args(["harness", "run"]).args(args).arg("--dry-run");
     command.arg("--libexec").arg(harness.libexec);
     command.arg("--sensors").arg(harness.sensors);
@@ -196,6 +196,19 @@ fn alert(window: &Window) -> adw::AlertDialog {
         .expect("the alert \"Start with warnings\"")
 }
 
+/// Closes the alert of the start `line`: a warning on this machine (memory short while other
+/// programs hold it, say) makes the start ask first, in an alert that comes a turn of the main loop
+/// after the start was prepared.
+fn close_start_alert(window: &Window, line: &Value) {
+    if line["prepared"]["warnings"]
+        .as_array()
+        .is_some_and(|warnings| !warnings.is_empty())
+    {
+        alert(window);
+    }
+    close_alert(window);
+}
+
 /// Closes the alert on the window, if one is open.
 fn close_alert(window: &Window) {
     if let Some(dialog) = window.visible_dialog() {
@@ -209,9 +222,11 @@ fn close_alert(window: &Window) {
 #[test]
 #[ignore = "needs a display, this machine and the built binary: scripts/demo-check.sh runs it"]
 fn the_window_and_the_dry_run_agree_on_this_machine() {
-    let resources = env::var_os("GST_TEST_RESOURCES").expect("GST_TEST_RESOURCES names the bundle");
+    let resources =
+        env::var_os("CAUTES_TEST_RESOURCES").expect("CAUTES_TEST_RESOURCES names the bundle");
     gio::resources_register(&gio::Resource::load(resources).expect("the bundle loads"));
-    let gst = PathBuf::from(env::var_os("GST_TEST_BINARY").expect("GST_TEST_BINARY names gst"));
+    let cautes =
+        PathBuf::from(env::var_os("CAUTES_TEST_BINARY").expect("CAUTES_TEST_BINARY names cautes"));
     let runtime = PathBuf::from(env::var_os("XDG_RUNTIME_DIR").expect("a runtime directory"));
     let root = tempfile::TempDir::new().expect("a temporary directory");
     // Every engine, as far as the inventory looks: present and executable.
@@ -233,7 +248,7 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
     // A pin, which both requests carry: the window's from its settings, the harness's from
     // --sensors.
     let pin = machine::sensors::SensorId {
-        driver: "gst-check".to_owned(),
+        driver: "cautes-check".to_owned(),
         device: "none".to_owned(),
         channel: "temp1".to_owned(),
     };
@@ -246,7 +261,7 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
     .expect("the sensor settings");
     let sensors = paths.sensors.clone();
     let harness = Harness {
-        gst: &gst,
+        cautes: &cautes,
         libexec: &libexec,
         sensors: &sensors,
     };
@@ -288,7 +303,7 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
     assert_eq!(request(&all_cores), request(&cli));
     assert_eq!(
         request(&cli).pointer("/sensors/pinned/0/driver"),
-        Some(&Value::from("gst-check")),
+        Some(&Value::from("cautes-check")),
         "the request carries the pin: {cli}"
     );
     for line in [&all_cores, &cli] {
@@ -304,7 +319,7 @@ fn the_window_and_the_dry_run_agree_on_this_machine() {
     WidgetExt::activate_action(&window, "win.start-quick-check", None).expect("Ctrl+Return");
     WidgetExt::activate_action(&window, "win.start-quick-check", None).expect("Ctrl+Return");
     let quick = window_start(&window);
-    close_alert(&window);
+    close_start_alert(&window, &quick);
     run_for(Duration::from_millis(500));
     assert!(window.visible_dialog().is_none(), "a second alert");
     let cli = dry_run(&harness, &quick_check, safety(&quick));

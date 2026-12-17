@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The demo mode of Devel builds, `gst demo [--machine a|b|c|d|e] [--state <n>]`: the real window
+//! The demo mode of Devel builds, `cautes demo [--machine a|b|c|d|e] [--state <n>]`: the real window
 //! on one of the five machines of the review (ui.md, "The machines A to E"), replayed from its
 //! recording, with a fixed wall time, a seeded history in a temporary directory, settings in memory,
 //! and the review controls in a "Demo" section of the primary menu (docs/architecture.md, "The demo
@@ -231,7 +231,7 @@ impl State {
     pub(crate) const INTERRUPTED: Self = Self(14);
     /// "14 · A test unavailable here", always on machine E.
     pub(crate) const UNAVAILABLE: Self = Self(15);
-    /// "15 · Window closed, with a tray": the window hidden during a run, the tray showing GST.
+    /// "15 · Window closed, with a tray": the window hidden during a run, the tray showing Cautes.
     pub(crate) const WINDOW_CLOSED: Self = Self(16);
     /// "15 · Window closed, no tray": the alert "A Test Is Running" of a desktop with no tray.
     pub(crate) const NO_TRAY: Self = Self(17);
@@ -391,7 +391,7 @@ pub(crate) enum Dialog {
     Preferences,
     /// Keyboard Shortcuts.
     Shortcuts,
-    /// About GST.
+    /// About Cautes.
     About,
     /// "Rename Sensor", over the Sensors view.
     RenameSensor,
@@ -609,7 +609,7 @@ impl Default for Args {
 
 /// The demo's command line.
 const USAGE: &str = concat!(
-    "gst demo [--machine a|b|c|d|e] [--state <n>] [--view sensors|hardware|history] ",
+    "cautes demo [--machine a|b|c|d|e] [--state <n>] [--view sensors|hardware|history] ",
     "[--result core-by-core|memory|cooling|overnight|quick-check|interrupted] ",
     "[--dialog derived-power|preferences|shortcuts|about|rename-sensor|share|delete-result|",
     "clear-history|report|close-running|quit-running] ",
@@ -984,10 +984,10 @@ fn is_memory_backend(backend: Option<&OsStr>) -> bool {
     backend == Some(OsStr::new("memory"))
 }
 
-/// Where the recordings of the five machines are: `GST_DEMO_DIR`, else beside the sources under
+/// Where the recordings of the five machines are: `CAUTES_DEMO_DIR`, else beside the sources under
 /// `meson devenv`, else where Meson installs them for the Devel profile.
 pub(crate) fn recordings_dir() -> PathBuf {
-    if let Some(dir) = env::var_os("GST_DEMO_DIR").filter(|dir| !dir.is_empty()) {
+    if let Some(dir) = env::var_os("CAUTES_DEMO_DIR").filter(|dir| !dir.is_empty()) {
         return PathBuf::from(dir);
     }
     if env::var_os("MESON_DEVENV").is_some() {
@@ -1025,7 +1025,7 @@ fn prepare_in(
     let zone = TimeZone::get(LOCAL_ZONE).map_err(PrepareError::Zone)?;
     let _ = ZONE.set(zone);
     let root = tempfile::Builder::new()
-        .prefix("gst-demo-")
+        .prefix("cautes-demo-")
         .tempdir()
         .map_err(|error| PrepareError::Io(env::temp_dir(), error))?;
     for dir in ["config", "data", "runtime"] {

@@ -32,7 +32,7 @@ use serde_yaml_ng::{Mapping, Value};
 
 const SCRIPT: &str = "scripts/flathub-manifest.sh";
 const REFS: &str = "scripts/flathub-refs.jq";
-const STABLE: &str = "build-aux/com.leinardi.gst.json";
+const STABLE: &str = "build-aux/com.leinardi.Cautes.json";
 const TAG: &str = "v0.99.0";
 const COMMIT: &str = "0123456789abcdef0123456789abcdef01234567";
 const PAYLOAD: &str = "payload";
@@ -102,7 +102,7 @@ fn git_source() -> Value {
     let mut map = Mapping::new();
     for (key, value) in [
         ("type", Value::from("git")),
-        ("url", "https://github.com/leinardi/gst.git".into()),
+        ("url", "https://github.com/leinardi/cautes.git".into()),
         ("tag", TAG.into()),
         ("commit", COMMIT.into()),
         ("disable-submodules", true.into()),
@@ -112,16 +112,16 @@ fn git_source() -> Value {
     Value::Mapping(map)
 }
 
-/// The index of the `gst` module: the engines' module files come first, as strings.
+/// The index of the `cautes` module: the engines' module files come first, as strings.
 fn app_index(manifest: &Value) -> usize {
     manifest["modules"]
         .as_sequence()
         .and_then(|modules| {
             modules
                 .iter()
-                .position(|module| module["name"].as_str() == Some("gst"))
+                .position(|module| module["name"].as_str() == Some("cautes"))
         })
-        .unwrap_or_else(|| panic!("the manifest has a gst module"))
+        .unwrap_or_else(|| panic!("the manifest has a cautes module"))
 }
 
 /// Every `dir` source anywhere in `value`.
@@ -162,7 +162,7 @@ fn the_stable_manifest_becomes_a_self_contained_payload() {
     );
 
     let input = parse(&repo::read(STABLE));
-    let output = parse(&scratch.read(&format!("{PAYLOAD}/com.leinardi.gst.json")));
+    let output = parse(&scratch.read(&format!("{PAYLOAD}/com.leinardi.Cautes.json")));
     assert_eq!(
         dir_sources(&input),
         1,
@@ -189,7 +189,7 @@ fn the_stable_manifest_becomes_a_self_contained_payload() {
     );
     assert!(
         scratch
-            .read(&format!("{PAYLOAD}/com.leinardi.gst.json"))
+            .read(&format!("{PAYLOAD}/com.leinardi.Cautes.json"))
             .contains("\n    \"id\""),
         "the manifest is not indented with four spaces"
     );
@@ -372,8 +372,8 @@ fn ambiguous_manifests_and_malformed_inputs_are_refused() {
     for (case, scratch, reason) in [
         ("two dir sources", &second_dir, "2 dir sources"),
         ("no dir source", &no_dir, "0 dir sources"),
-        ("no gst module", &renamed, "0 gst modules"),
-        ("two gst modules", &two_apps, "2 gst modules"),
+        ("no cautes module", &renamed, "0 cautes modules"),
+        ("two cautes modules", &two_apps, "2 cautes modules"),
     ] {
         refused(scratch, &[STABLE, TAG, COMMIT, PAYLOAD], case, reason);
     }

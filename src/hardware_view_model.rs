@@ -76,7 +76,7 @@ pub(crate) struct Input<'input> {
     pub(crate) power_saver: bool,
     /// Whether the serial numbers are shown.
     pub(crate) serials: Serials,
-    /// GST's version.
+    /// Cautes's version.
     pub(crate) version: &'input str,
     /// The engines installed.
     pub(crate) installed: Installed,

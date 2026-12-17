@@ -1,210 +1,117 @@
-# GtkStressTesting (GST)
-GST is a GTK system utility designed to stress and monitor various hardware components like CPU and RAM.
+<h1 align="center">
+  <img alt="Cautes icon" width="96"
+    src="https://raw.githubusercontent.com/leinardi/cautes/main/data/icons/com.leinardi.Cautes.svg">
+  <br>Cautes
+</h1>
 
-## 💡 Features
-<img src="/data/icons/hicolor/48x48@2x/apps/com.leinardi.gst.png" width="96" align="right" hspace="0" />
+<p align="center"><strong>Stress-test the processor and the memory of a Linux machine, watch it
+while the tests run, and get a verdict.</strong></p>
 
-* Run different CPU and memory stress tests
-* Run multi and single core benchmark
-* Show Processor information (name, cores, threads, family, model, stepping, flags,bugs, etc)
-* Show Processor's cache information
-* Show Motherboard information (vendor, model, bios version, bios date, etc)
-* Show RAM information (size, speed, rank, manufacturer, part number, etc)
-* Show CPU usage (core %, user %, load avg, etc)
-* Show Memory usage
-* Show CPU's physical's core clock (current, min, max) 
-* Show Hardware monitor (info provided by `sys/class/hwmon`)
-<img src="/art/screenshot-1.png" width="800" align="middle"/>
+<p align="center">
+  <a href="https://github.com/leinardi/cautes/actions/workflows/ci.yaml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/leinardi/cautes/ci.yaml?style=flat-square"></a>
+  <a href="https://flathub.org/apps/com.leinardi.Cautes"><img alt="Flathub" src="https://img.shields.io/flathub/v/com.leinardi.Cautes?style=flat-square"></a>
+  <a href="https://github.com/leinardi/cautes/actions/workflows/docs.yaml"><img alt="Docs" src="https://img.shields.io/github/actions/workflow/status/leinardi/cautes/docs.yaml?label=docs&style=flat-square"></a>
+  <a href="COPYING.txt"><img alt="License" src="https://img.shields.io/github/license/leinardi/cautes?style=flat-square"></a>
+</p>
 
-## 📦 How to get GST
-### Install from Flathub
-This is the preferred way to get GST on any major distribution (Arch, Fedora, Linux Mint, openSUSE, Ubuntu, etc).
+<p align="center">
+  <a href="https://leinardi.github.io/cautes/">Documentation</a> ·
+  <a href="#-installation">Install</a> ·
+  <a href="CONTRIBUTING.md">Contributing</a>
+</p>
 
-If you don't have Flatpak installed you can find step by step instructions [here](https://flatpak.org/setup/).
+<p align="center">
+  <img alt="The Test view: choose a test, a sequence or the quick check"
+    src="https://raw.githubusercontent.com/leinardi/cautes/main/data/screenshots/test.png" width="800">
+</p>
 
-Make sure to have the Flathub remote added to the current user:
+Cautes is a GNOME app that stress-tests the processor and the memory of a machine. It watches the
+temperatures, clocks and power while the tests run, and ends each run with a verdict read from what
+the test engines report. An error is named by where it happened: a core or the memory.
 
-```bash
-flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
-```
+No test can prove that a machine is stable: a pass says that this test found no error in the time
+it ran.
 
-#### Install
-```bash
-flatpak --user install flathub com.leinardi.gst
-```
+## ✨ Features
 
-#### Run
-```bash
-flatpak run com.leinardi.gst
-```
-### Distro specific packages
-#### Arch Linux
-Install the `gst` package from the AUR using your favourite helper, for example `yay -S gst`.
+- **Six tests:** All Cores, Core by Core, Processor Diagnostic (x86-64 only), Memory, Cooling, and
+  Processor and Memory.
+- **Sequences:** tests run one after another, such as the built-in Quick Check, Overnight and
+  Undervolt Check, or your own.
+- **Sensors, Hardware and History:** the machine's sensors, its processor and memory modules, and
+  every past run with its result.
+- **Runs in the background:** a tray icon and notifications, and a question before a running test
+  is closed.
+- **Command line:** run a test or a sequence, read the sensors, the hardware and the history, and
+  save a support report.
 
-#### Fedora
-[Official repo](https://src.fedoraproject.org/rpms/gst): `sudo dnf install gst`
+<p align="center">
+  <img alt="A run that found errors, each named by the core it came from"
+    src="https://raw.githubusercontent.com/leinardi/cautes/main/data/screenshots/errors.png" width="800">
+</p>
 
-
-### Install from source code
-#### Build time dependencies
-| Distro                | pkg-config         | Python 3.6+ | gobject-introspection       | meson | ninja-build | appstream-util |
-| --------------------- | ------------------ | ----------- | --------------------------- | ----- | ----------- | -------------- |
-| Arch Linux            | pkg-config         | python      | gobject-introspection       | meson | ninja       | appstream-glib |
-| Fedora                | pkgconf-pkg-config | python3     | gobject-introspection-devel | meson | ninja-build | appstream-util |
-| Ubuntu                | pkg-config         | python3     | libgirepository1.0-dev      | meson | ninja-build | appstream-util |
-
-#### Run time dependencies
-| Distro                | Python 3.6+ | pip         | gobject-introspection       | lm-sensors | stress-ng | dmidecode | python3-cairo |
-| --------------------- | ----------- | ----------- | --------------------------- | ---------- | --------- | --------- | --------- |
-| Arch Linux            | python      | python-pip  | gobject-introspection       | lm-sensors | stress-ng | dmidecode | python-cairo |
-| Fedora                | python3     | python3-pip | gobject-introspection-devel | lm-sensors | stress-ng | dmidecode | python3-cairo-devel |
-| Ubuntu                | python3     | python3-pip | libgirepository1.0-dev      | lm-sensors | stress-ng | dmidecode | python3-cairo-dev |
-
-plus all the Python dependencies listed in [requirements.txt](requirements.txt)
-
-#### Clone project and install
-If you have not installed GST yet:
-```bash
-git clone --recurse-submodules -j4 https://gitlab.com/leinardi/gst.git
-cd gst
-git checkout release
-sudo -H pip3 install -r requirements.txt
-meson . build --prefix /usr
-ninja -v -C build
-sudo ninja -v -C build install
-```
-
-#### Update old installation
-If you installed GST from source code previously and you want to update it:
-```bash
-cd gst
-git fetch
-git checkout release
-git reset --hard origin/release
-git submodule init
-git submodule update
-sudo -H pip3 install -r requirements.txt
-meson . build --prefix /usr
-ninja -v -C build
-sudo ninja -v -C build install
-```
-
-#### Run
-Once installed, to start it you can simply execute on a terminal:
-```bash
-gst
-```
-
-## ℹ️ TODO
-
-- [ ] Preselect first used RAM bank
-- [ ] Add RAM specific stress tests
-- [ ] Get a better icon
-
-
-## ⌨️ Command line options
-
-  | Parameter                 | Description                               | Source | Flatpak |
-  |---------------------------|-------------------------------------------|:------:|:-------:|
-  |-v, --version              |Show the app version                       |    x   |    x    |
-  |--debug                    |Show debug messages                        |    x   |    x    |
-  |--autostart-on             |Enable automatic start of the app on login |    x   |         |
-  |--autostart-off            |Disable automatic start of the app on login|    x   |         |
-
-## 🖥️ Build, install and run with Flatpak
-If you don't have Flatpak installed you can find step by step instructions [here](https://flatpak.org/setup/).
-
-Make sure to have the Flathub remote added to the current user:
+## 📦 Installation
 
 ```bash
-flatpak --user remote-add --if-not-exists flathub https://flathub.org/repo/flathub.flatpakrepo
+flatpak install flathub com.leinardi.Cautes
+flatpak run com.leinardi.Cautes
 ```
 
-### Clone the repo
+<a href="https://flathub.org/apps/com.leinardi.Cautes"><img width="200" alt="Get it on Flathub" src="https://flathub.org/api/badge?locale=en"></a>
+
+Cautes is distributed through Flathub. The processor tests are run by Mlucas and OpenDCDiag, which
+come with the Flatpak; the memory test is Cautes's own. Everything else about installing is in
+[Getting started][start].
+
+### Coming from GST
+
+Cautes is GST (GtkStressTesting), rewritten in Rust with GTK 4 and libadwaita and renamed at
+`1.0.0`. On Flathub the old application is replaced by Cautes, and Flatpak moves its data
+directory with it. The legacy `0.7.x` Python application stays in the `0.7.x` tags and gets no
+more changes.
+
+## 🚀 Usage
+
+Open Cautes, pick a test or a sequence in the Test view and start it. [The tests][tests] explains
+what each test does and how to read its result.
+
+The same tests run from a terminal, and each command takes `--help`:
+
 ```bash
-git clone --recurse-submodules -j4 https://gitlab.com/leinardi/gst.git
+flatpak run com.leinardi.Cautes run all-cores --duration 30m
+flatpak run com.leinardi.Cautes sensors --watch
+flatpak run com.leinardi.Cautes history
 ```
-It is possible to build the local source or the remote one (the same that Flathub uses)
-### Local repository
+
+Every command, option and exit status is in [Command line][cli].
+
+## 🛠️ Building from source
+
+Meson and Cargo, with GTK 4.22, libadwaita 1.9 and blueprint-compiler:
+
 ```bash
-./build.sh --flatpak-local --flatpak-install
-```
-### Remote repository
-```bash
-./build.sh --flatpak-remote --flatpak-install
-```
-### Run
-```bash
-flatpak run com.leinardi.gst --debug
+make meson-setup
+make meson-compile
+make meson-run
 ```
 
-## ❓ FAQ
+The packages to install first and the Flatpak build are in [Building from source][build], and the
+way the code is laid out is in [Architecture][arch].
 
-### The Flatpak version of GST is not using my theme, how can I fix it?
-To fix this issue install a Gtk theme from Flathub. This way, Flatpak applications will automatically pick the 
-installed Gtk theme and use that instead of Adwaita.
+## 🤝 Contributing
 
-Use this command to get a list of all the available Gtk themes on Flathub:
-```bash
-flatpak --user remote-ls flathub | grep org.gtk.Gtk3theme
-```
-And then just install your preferred theme. For example, to install Yaru:
-```
-flatpak install flathub org.gtk.Gtk3theme.Yaru
-```
-
-### Where are the settings and profiles stored on the filesystem?
-| Installation type |                     Location                     |
-|-------------------|:------------------------------------------------:|
-| Flatpak           |        `$HOME/.var/app/com.leinardi.gst/`        |
-| Source code       | `$XDG_CONFIG_HOME` (usually `$HOME/.config/gst`) |
-
-## 💚 How to help the project
-### Discord server
-If you want to help testing or developing it would be easier to get in touch using the discord server of the project: https://discord.gg/wjBH8w3  
-Just write a message on the general channel saying how you want to help (test, dev, etc) and quoting @leinardi. If you don't use discor but still want to help just open a new issue here.
-
-
-### Can I support this project some other way?
-
-Something simple that everyone can do is to star it on both [GitLab](https://gitlab.com/leinardi/gst) and [GitHub](https://github.com/leinardi/gst).
-Feedback is always welcome: if you found a bug or would like to suggest a feature,
-feel free to open an issue on the [issue tracker](https://gitlab.com/leinardi/gst/issues).
-
-## ℹ️ Acknowledgements
-Thanks to:
-
- - Colin Ian King for the [stress-ng](https://kernel.ubuntu.com/git/cking/stress-ng.git/) CLI tool
- - @999eagle for maintaining the [AUR package](https://aur.archlinux.org/packages/gst/)
- - @tim74 for maintaining the [Fedora package](https://src.fedoraproject.org/rpms/gst)
- - all the people that helped testing and reported bugs
-
-## 📰 Media coverage 
- - [GamingOnLinux](https://www.gamingonlinux.com/articles/monitor-and-stress-test-your-linux-gaming-pc-with-gtkstresstesting.15854) 🇬🇧
- - [OMG! Ubuntu! 🇬](https://www.omgubuntu.co.uk/2020/01/new-stress-test-linux-app) 🇬🇧
- - [lffl](https://www.lffl.org/2020/01/gtkstresstesting-gst-tool.html) 🇮🇹
- - [Świat Linuksa](https://www.youtube.com/watch?v=F0_giDR9pI4) 📺 🇵🇱
- - [Manuel Cabrera Caballero](https://www.youtube.com/watch?v=Hh04ffSa7P0) 📺 🇪🇸
- - [Diolinux](https://www.diolinux.com.br/2020/01/faca-teste-de-stress-no-linux-com-o-gtkstresstesting.html) 🇧🇷
- - [Cerebrux](https://cerebrux.net/2020/01/29/gtkstresstesting-%CF%80%CE%B1%CF%81%CE%B1%CE%BA%CE%BF%CE%BB%CE%BF%CF%8D%CE%B8%CE%B7%CF%83%CE%B7-stress-test-cpu-ram/) 🇬🇷
-
+Bug reports and test reports from your machines go to the
+[issue tracker](https://github.com/leinardi/cautes/issues).
+[CONTRIBUTING.md](CONTRIBUTING.md) covers building, checks, branches and commits;
+[SECURITY.md](SECURITY.md) explains how to report a vulnerability privately.
 
 ## 📝 License
-```
-This file is part of gst.
 
-Copyright (c) 2020 Roberto Leinardi
+Cautes is free software under the [GNU General Public License, version 3 or
+later](COPYING.txt).
 
-gst is free software: you can redistribute it and/or modify
-it under the terms of the GNU General Public License as published by
-the Free Software Foundation, either version 3 of the License, or
-(at your option) any later version.
-
-gst is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
-GNU General Public License for more details.
-
-You should have received a copy of the GNU General Public License
-along with gst.  If not, see <http://www.gnu.org/licenses/>.
-```
+[start]: https://leinardi.github.io/cautes/getting-started/
+[tests]: https://leinardi.github.io/cautes/tests/
+[cli]: https://leinardi.github.io/cautes/command-line/
+[build]: https://leinardi.github.io/cautes/building/
+[arch]: https://leinardi.github.io/cautes/architecture/

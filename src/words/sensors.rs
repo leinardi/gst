@@ -34,7 +34,7 @@ pub(crate) fn empty_description() -> String {
     )
 }
 
-/// The statistics caption: since the start of GST, or since the reset, `ago` ago.
+/// The statistics caption: since the start of Cautes, or since the reset, `ago` ago.
 pub(crate) fn statistics(reset: bool, ago: Duration) -> String {
     let ago = format::duration(ago);
     if reset {
@@ -44,7 +44,7 @@ pub(crate) fn statistics(reset: bool, ago: Duration) -> String {
         )
     } else {
         gettext_f(
-            "Minimum, average and maximum since GST started, {duration} ago.",
+            "Minimum, average and maximum since Cautes started, {duration} ago.",
             &[("duration", &ago)],
         )
     }
@@ -186,10 +186,10 @@ pub(crate) fn discarded_tooltip(raw: &str) -> String {
     )
 }
 
-/// The tooltip of a row GST cannot tell from another.
+/// The tooltip of a row Cautes cannot tell from another.
 pub(crate) fn ambiguous() -> String {
     gettextrs::gettext(
-        "Two devices of this driver give this sensor the same name, so GST cannot rename, hide or pin it",
+        "Two devices of this driver give this sensor the same name, so Cautes cannot rename, hide or pin it",
     )
 }
 
@@ -207,8 +207,7 @@ pub(crate) fn narrow_line(range: Option<(&str, &str)>, limit: Option<&str>) -> S
             &[("range", &range), ("limit", limit)],
         ),
         (Some(range), None) => range,
-        // The prototype keeps the leading separator.
-        (None, Some(limit)) => gettext_f(" · limit {limit}", &[("limit", limit)]),
+        (None, Some(limit)) => gettext_f("Limit {limit}", &[("limit", limit)]),
         (None, None) => String::new(),
     }
 }
@@ -267,7 +266,7 @@ pub(crate) fn hidden_toast(unpinned: bool) -> String {
 /// The body of the rename dialog: `original` is the driver's label or the input name.
 pub(crate) fn rename_body(original: &str, input: &str, device: &str) -> String {
     gettext_f(
-        "The driver calls it “{name}” ({input} of {device}). The new name is used everywhere in GST. Leave it empty to restore the driver’s name.",
+        "The driver calls it “{name}” ({input} of {device}). The new name is used everywhere in Cautes. Leave it empty to restore the driver’s name.",
         &[
             ("name", original),
             ("input", input),
@@ -279,7 +278,7 @@ pub(crate) fn rename_body(original: &str, input: &str, device: &str) -> String {
 /// The body of the rename dialog of the derived power.
 pub(crate) fn rename_derived_body(current: &str, voltage: &str) -> String {
     gettext_f(
-        "Derived from {current} × {voltage}. The new name is used everywhere in GST. Leave it empty to restore “Derived power”.",
+        "Derived from {current} × {voltage}. The new name is used everywhere in Cautes. Leave it empty to restore “Derived power”.",
         &[("current", current), ("voltage", voltage)],
     )
 }
@@ -398,14 +397,14 @@ pub(crate) fn readout_no_value() -> String {
     gettextrs::gettext("No value")
 }
 
-/// The readout's value where GST was not open.
+/// The readout's value where Cautes was not open.
 pub(crate) fn readout_not_recorded() -> String {
     gettextrs::gettext("Not recorded")
 }
 
-/// The readout's note where GST was not open.
+/// The readout's note where Cautes was not open.
 pub(crate) fn readout_not_open() -> String {
-    gettextrs::gettext("GST was not open")
+    gettextrs::gettext("Cautes was not open")
 }
 
 /// The readout's note where a point stands for ten seconds.
@@ -425,9 +424,9 @@ pub(crate) fn readout_range(low: &str, high: &str) -> String {
     )
 }
 
-/// The label of the time before GST was open, on the graph.
+/// The label of the time before Cautes was open, on the graph.
 pub(crate) fn not_recorded_label() -> String {
-    gettextrs::gettext("Not recorded: GST was not open")
+    gettextrs::gettext("Not recorded: Cautes was not open")
 }
 
 /// The caption under the pinned graph: the range, the time not recorded, the points of ten
@@ -443,12 +442,12 @@ pub(crate) fn pinned_caption(range: PinnedRange, recorded: Duration) -> String {
         let open = format::duration(recorded);
         sentences.push(if recorded < Duration::from_mins(1) {
             gettext_f(
-                "GST has been open for {open}, so the rest is not recorded: GST keeps history only while it is open.",
+                "Cautes has been open for {open}, so the rest is not recorded: Cautes keeps history only while it is open.",
                 &[("open", &open)],
             )
         } else {
             gettext_f(
-                "GST has been open for {open}, so the first {missing} is not recorded: GST keeps history only while it is open.",
+                "Cautes has been open for {open}, so the first {missing} is not recorded: Cautes keeps history only while it is open.",
                 &[("open", &open), ("missing", &format::duration(missing))],
             )
         });
@@ -669,7 +668,7 @@ pub(crate) fn power_not_measured() -> String {
 /// Its caption.
 pub(crate) fn derived_offer() -> String {
     gettextrs::gettext(
-        "This machine has no power sensor. If you know which current and voltage sensors belong to the processor’s regulator, GST can show their product.",
+        "This machine has no power sensor. If you know which current and voltage sensors belong to the processor’s regulator, Cautes can show their product.",
     )
 }
 
@@ -686,11 +685,6 @@ pub(crate) fn derived_set_up() -> String {
 /// An item of the Derived Power dialog's lists: "CPU Core Voltage (in0) · 1.387 V".
 pub(crate) fn derived_choice(input: &str, value: &str) -> String {
     gettext_f("{input} · {value}", &[("input", input), ("value", value)])
-}
-
-/// What the Derived Power dialog shows for a value it lacks.
-pub(crate) fn no_value_dash() -> String {
-    "—".to_owned()
 }
 
 /// "Derived power now": "12.3 W  =  8.9 A × 1.387 V".
@@ -716,7 +710,7 @@ mod tests {
     fn the_captions() {
         assert_eq!(
             statistics(false, Duration::from_secs(725)),
-            "Minimum, average and maximum since GST started, 12 min 05 s ago."
+            "Minimum, average and maximum since Cautes started, 12 min 05 s ago."
         );
         assert_eq!(
             statistics(true, Duration::from_mins(2)),
@@ -743,13 +737,13 @@ mod tests {
             narrow_line(Some(("43.8 °C", "44.2 °C")), Some("105.0 °C")),
             "Min 43.8 °C · max 44.2 °C · limit 105.0 °C"
         );
-        assert_eq!(narrow_line(None, Some("105.0 °C")), " · limit 105.0 °C");
+        assert_eq!(narrow_line(None, Some("105.0 °C")), "Limit 105.0 °C");
         assert_eq!(narrow_line(None, None), "");
         assert_eq!(fans_at_zero(1), "1 fan input reads 0 RPM");
         assert_eq!(fans_at_zero(6), "6 fan inputs read 0 RPM");
         assert_eq!(
             rename_body("Water In", "temp7", "Motherboard"),
-            "The driver calls it “Water In” (temp7 of motherboard). The new name is used everywhere in GST. Leave it empty to restore the driver’s name."
+            "The driver calls it “Water In” (temp7 of motherboard). The new name is used everywhere in Cautes. Leave it empty to restore the driver’s name."
         );
     }
 
@@ -809,11 +803,11 @@ mod tests {
         );
         assert_eq!(
             pinned_caption(PinnedRange::OneHour, Duration::from_mins(10)),
-            "The last hour. GST has been open for 10 min, so the first 50 min is not recorded: GST keeps history only while it is open. Each point is the average of 10 s; the readout gives the lowest and highest. Pinned sensors also appear in the live view of a test."
+            "The last hour. Cautes has been open for 10 min, so the first 50 min is not recorded: Cautes keeps history only while it is open. Each point is the average of 10 s; the readout gives the lowest and highest. Pinned sensors also appear in the live view of a test."
         );
         assert_eq!(
             pinned_caption(PinnedRange::FiveMinutes, Duration::from_secs(30)),
-            "The last 5 minutes. GST has been open for 30 s, so the rest is not recorded: GST keeps history only while it is open. Pinned sensors also appear in the live view of a test."
+            "The last 5 minutes. Cautes has been open for 30 s, so the rest is not recorded: Cautes keeps history only while it is open. Pinned sensors also appear in the live view of a test."
         );
         assert_eq!(
             pinned_drawing(PinnedRange::ThirtyMinutes, hour),

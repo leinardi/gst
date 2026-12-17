@@ -153,7 +153,7 @@ impl StartChoice {
 /// What the tray menu shows, published by the main thread.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct TrayModel {
-    /// Whether the window is shown, for "Hide GST" or "Show GST".
+    /// Whether the window is shown, for "Hide Cautes" or "Show Cautes".
     pub(crate) window_shown: bool,
     /// The status line.
     pub(crate) status: String,

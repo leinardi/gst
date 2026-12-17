@@ -153,12 +153,12 @@ fn a_memory_error_and_one_of_the_kernel_name_no_core() {
             stop_test: true,
         }
     );
-    // Rule 34: the kernel's error names no count.
+    // Rule 34: the kernel's error names its count.
     assert_eq!(
         first(kernel_error(), false),
         Notification {
             title: "Error Found".to_owned(),
-            body: "Kernel: machine check. The test continues.".to_owned(),
+            body: "Kernel: 1 machine check. The test continues.".to_owned(),
             stop_test: true,
         }
     );
@@ -185,8 +185,8 @@ fn keeps_testing_names_the_run() {
     assert_eq!(
         keeps_testing("All Cores"),
         Notification {
-            title: "GST Keeps Testing".to_owned(),
-            body: "All Cores goes on in the background. The GST icon in the top bar shows the window or stops the test."
+            title: "Cautes Keeps Testing".to_owned(),
+            body: "All Cores goes on in the background. The Cautes icon in the top bar shows the window or stops the test."
                 .to_owned(),
             stop_test: true,
         }

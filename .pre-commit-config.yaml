@@ -7,24 +7,13 @@
 # build profile, so meson test validates the generated ones (make meson-test, part of make verify).
 default_install_hook_types: [pre-commit, commit-msg]
 
-# Outside the rewrite's rules until they go: the legacy Python application and its tooling (M8), the
-# flatpak submodule, the spikes (kept as the record), the exported interface prototype, and the
-# legacy Markdown that M5 and M8 rewrite. scripts/check-license-headers.sh lists files itself and
-# carries the same list (EXCLUDED_PREFIXES, EXCLUDED_PATHS): change both together.
+# Outside the rewrite's rules: the spikes (kept as the record) and the exported interface
+# prototype. scripts/check-license-headers.sh lists files itself and carries the same list
+# (EXCLUDED_PREFIXES, EXCLUDED_PATHS): change both together.
 exclude: |
   (?x)^(
-    gst/|
-    \.pycharm/|
-    \.gitlab/|
-    flatpak/|
     spikes/|
-    art/prototype/|
-    requirements\.txt$|
-    mypy\.ini$|
-    pylintrc$|
-    flatpak$|
-    README\.md$|
-    CHANGELOG\.md$
+    art/prototype/
   )
 
 repos:
@@ -187,7 +176,7 @@ repos:
         language: system
         pass_filenames: false
         require_serial: true
-        files: '^build-aux/(com\.leinardi\.gst(\.Devel)?\.json|modules/.*\.json)$'
+        files: '^build-aux/(com\.leinardi\.Cautes(\.Devel)?\.json|modules/.*\.json)$'
   - repo: https://github.com/adrienverge/yamllint
     rev: v1.38.0
     hooks:

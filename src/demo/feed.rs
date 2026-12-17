@@ -24,7 +24,7 @@ use machine::{Reading, Reason, Snapshot, sampler::Sample, sensors::ChannelKind};
 
 use crate::sensor_feed::SensorFeed;
 
-/// The history a demo machine starts with: "since GST started, 12 min 05 s ago" (ui.md).
+/// The history a demo machine starts with: "since Cautes started, 12 min 05 s ago" (ui.md).
 pub(crate) const HISTORY: Duration = Duration::from_secs(12 * 60 + 5);
 
 /// The steps of the variation, one a second, in tenths of the step of each kind.

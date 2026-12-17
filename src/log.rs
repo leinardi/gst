@@ -52,7 +52,7 @@ use tracing_subscriber::{Layer, layer::Context};
 /// The target of the diagnostic events, the only ones the ring keeps. Only [`diagnostic!`] writes
 /// it: the `diagnostics` meta-test refuses the literal anywhere else, and a module whose path
 /// would be it, and the ring keeps only the fields the macro writes ([`Fields`]).
-const TARGET: &str = "gst::diagnostic";
+const TARGET: &str = "cautes::diagnostic";
 
 /// How many diagnostic events the ring keeps: the last ones.
 pub(crate) const CAPACITY: usize = 2_000;
@@ -63,12 +63,12 @@ const NAME: &str = "diagnostic";
 /// Emits the diagnostic event `$name`, a string literal, with fields whose values implement
 /// [`Safe`]: `diagnostic!("record_not_saved", reason = SaveFailure::NotWithin)`. A value of
 /// another type, a `&str` or a `String` among them, does not compile. It logs at the debug level,
-/// so standard error shows it only with `RUST_LOG=gst=debug`; the ring keeps it whatever the
+/// so standard error shows it only with `RUST_LOG=cautes=debug`; the ring keeps it whatever the
 /// filter.
 macro_rules! diagnostic {
     ($name:literal $(, $field:ident = $value:expr)* $(,)?) => {
         ::tracing::debug!(
-            target: "gst::diagnostic",
+            target: "cautes::diagnostic",
             diagnostic = $name,
             $($field = ::tracing::field::display($crate::log::Safe::shown(&$value)),)*
         )
@@ -143,13 +143,13 @@ pub(crate) fn sensor_of(value: &str) -> Option<SensorId> {
         .cloned()
 }
 
-/// GST's own version, the only one a diagnostic names.
+/// Cautes's own version, the only one a diagnostic names.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct Version(&'static str);
 
 impl Version {
     /// This build's version.
-    pub(crate) const GST: Self = Self(crate::config::VERSION);
+    pub(crate) const APP: Self = Self(crate::config::VERSION);
 }
 
 impl sealed::Sealed for Version {}
@@ -231,14 +231,14 @@ pub(crate) enum SensorFileProblem {
     Syntax,
     /// It has no format number.
     NoFormat,
-    /// A newer GST wrote it.
+    /// A newer Cautes wrote it.
     Future,
-    /// Its format is not one GST writes.
+    /// Its format is not one Cautes writes.
     UnknownFormat,
 }
 
 /// Reports how a session returned: a start that failed, a record that was not saved. The window
-/// and `gst run` call it with what the session gave them.
+/// and `cautes run` call it with what the session gave them.
 pub(crate) fn session_returned(returned: Result<&Ended, &StartError>) {
     match returned {
         Ok(ended) => match &ended.saved {
@@ -259,7 +259,7 @@ pub(crate) fn session_returned(returned: Result<&Ended, &StartError>) {
 }
 
 /// Reports what an event of a run tells the log: a safety stop, an engine that could not start
-/// or a run that could not go on. Called from the event callbacks of the window and `gst run`.
+/// or a run that could not go on. Called from the event callbacks of the window and `cautes run`.
 pub(crate) fn run_event(event: &RunEvent) {
     if let EventKind::Stopping(StopReason::Safety(stop)) = &event.kind {
         diagnostic!("safety_stop", stop = *stop, at = event.at);
@@ -493,7 +493,7 @@ mod tests {
     fn only_the_diagnostics_are_kept_with_their_safe_fields() {
         let lines = kept(|| {
             tracing::warn!("The sequence /home/u/secret.toml is left out: a parser message");
-            tracing::info!(target: "gst::other", "free text");
+            tracing::info!(target: "cautes::other", "free text");
             diagnostic!("printer_dropped_lines", count = 3_u64);
             diagnostic!(
                 "run_not_started",
@@ -508,7 +508,7 @@ mod tests {
                     channel: "temp1".to_owned(),
                 },
                 after = Duration::from_millis(1500),
-                version = Version::GST,
+                version = Version::APP,
             );
         });
         assert_eq!(
@@ -559,7 +559,7 @@ mod tests {
         let lines = kept(|| {
             session_returned(Err(&StartError::Record(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "/home/u/.local/share/gst/runs: denied",
+                "/home/u/.local/share/cautes/runs: denied",
             ))));
             run_event(&RunEvent {
                 generation: 1,

@@ -30,8 +30,8 @@
 
 set -euo pipefail
 
-readonly APP_ID=com.leinardi.gst.Devel
-readonly METAINFO=data/com.leinardi.gst.metainfo.xml.in.in
+readonly APP_ID=com.leinardi.Cautes.Devel
+readonly METAINFO=data/com.leinardi.Cautes.metainfo.xml.in.in
 # How long weston gets to create its socket, polled every 100 ms.
 readonly WESTON_TRIES=100
 # The output is larger than the widest shot (src/demo/capture/manifest.rs, Width), at scale 1.
@@ -114,7 +114,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-readonly SOCKET=gst-demo-capture
+readonly SOCKET=cautes-demo-capture
 env -i "${base_env[@]}" weston --no-config --backend=headless --renderer=pixman \
 	--socket="$SOCKET" --width="$WESTON_WIDTH" --height="$WESTON_HEIGHT" --scale=1 \
 	--idle-time=0 >"$weston_log" 2>&1 &

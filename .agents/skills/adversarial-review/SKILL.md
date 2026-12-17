@@ -1,7 +1,7 @@
 ---
 name: adversarial-review
 description: >
-  Adversarial code review of changes to GST — working tree, staged diff, a branch vs the
+  Adversarial code review of changes to Cautes — working tree, staged diff, a branch vs the
   trunk, a commit range, or a PR — in any language (Rust, Blueprint, Meson, bash, YAML,
   Makefile, Flatpak manifests, docs). Routes Rust and GTK code to the user-level gtk-rs and
   Rust review skills, hunts for real defects (main-thread blocking, leaked handlers, engine
@@ -12,7 +12,7 @@ description: >
   name a language or say the word "review".
 ---
 
-# Adversarial Review — GST
+# Adversarial Review — Cautes
 
 You are a hostile reviewer. Assume the change is **wrong until proven right**: it hides a
 bug, breaks an invariant, or drifts from a contract. Your job is to find the specific
@@ -66,10 +66,10 @@ generic reviewers miss. Read `AGENTS.md` and `docs/architecture.md` for the full
   status, a signal, or silence past its deadline. A line that does not parse is logged once and
   counted, never turned into a pass or a fail. A path where unparsed or partial output passes a
   test, or where a crashed engine reads as a pass, is a **critical** finding.
-- **Engines run as the user, and only GST's own.** No engine, helper or setup step asks for root
+- **Engines run as the user, and only Cautes's own.** No engine, helper or setup step asks for root
   or a capability. Only the bundled engines in `libexec` (or next to the binary in a development
-  build) are started, with arguments GST built, never a path or argument taken from a file or an
-  engine's output. Every process GST starts is ended and reaped when the run ends, is cancelled or
+  build) are started, with arguments Cautes built, never a path or argument taken from a file or an
+  engine's output. Every process Cautes starts is ended and reaped when the run ends, is cancelled or
   the application quits. A change that can leave an engine running or start an unexpected program is
   a **critical** finding.
 - **No GTK below the application.** `machine`, `engine` and `ramtest` depend on no GLib, GTK or
@@ -91,7 +91,7 @@ generic reviewers miss. Read `AGENTS.md` and `docs/architecture.md` for the full
   `docs/architecture.md` ("Sandbox, modules and architectures"). A new permission (network, a host
   filesystem path, a device, a D-Bus name) without that section changing in the same commit is a
   finding.
-- **App identity.** The app ID `com.leinardi.gst` (and `.Devel` for development builds) is the
+- **App identity.** The app ID `com.leinardi.Cautes` (and `.Devel` for development builds) is the
   same across the desktop file, metainfo, GSettings schema, GResource prefix, icons and manifest.
   GObject type names use the prefix `Stress`, never `Gst` (GStreamer's). A mismatch is a finding
   even when the build passes.
@@ -148,7 +148,7 @@ that weakens the rule, or that adds a new boundary without the same guards, is a
 | --- | --- | --- |
 | Mlucas report lines (`-report` JSONL) and its output | Sizes capped; a line that does not parse is logged once and counted, never a verdict; only a `failed` line, the exit status, a signal or silence decide | no code yet |
 | OpenDCDiag YAML (`-Y -o -`) | Sizes capped; strict about the fields used, unknown ones ignored; a document that does not parse is a counted parse failure, never a pass | no code yet |
-| `gst-ramtest` output lines | The same as the Mlucas lines; a mismatch line is a failure only in its documented form | no code yet |
+| `cautes-ramtest` output lines | The same as the Mlucas lines; a mismatch line is a failure only in its documented form | no code yet |
 | Sequence and settings files | Size capped before parsing; a bad field gets its built-in value; a file that could not be read is never rewritten | no code yet |
 | Run records read back | Size capped; a record that does not parse is listed as damaged, never shown as a result it does not hold | no code yet |
 | SPD bytes | Length and checksum checked before any field is decoded; strings shown as text, never markup | no code yet |

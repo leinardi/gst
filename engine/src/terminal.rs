@@ -88,7 +88,7 @@ impl TerminalKeys {
         let reader = reading.and_then(|reading| {
             let done = Arc::clone(&done);
             thread::Builder::new()
-                .name("gst-keys".to_owned())
+                .name("cautes-keys".to_owned())
                 .spawn(move || read_keys(&reading, interrupt, &interrupted, &done))
         });
         match reader {

@@ -59,7 +59,7 @@ fn a_row_says_its_summary_its_last_run_or_why_it_cannot_run() {
         row.subtitle,
         "One core at a time, at its highest clock and voltage, where many undervolts fail. Last run: failed, yesterday 19:51."
     );
-    assert_eq!(row.icon, "gst-cores-symbolic");
+    assert_eq!(row.icon, "cautes-cores-symbolic");
     assert!(row.available);
     let row = test_row(
         Kind::Cooling,
@@ -133,7 +133,7 @@ fn the_desktop_shows_every_test_and_the_first_start_wording() {
         model
             .quick_check
             .text
-            .starts_with("GST loads the processor")
+            .starts_with("Cautes loads the processor")
     );
     assert!(model.quick_check.text.ends_with(", then a plain answer."));
     assert_eq!(model.quick_check.caption, None);
@@ -151,7 +151,7 @@ fn the_desktop_shows_every_test_and_the_first_start_wording() {
             row.subtitle
                 .starts_with("Built in · All Cores, Memory · about ")
         )),
-        Some(("gst-quick-symbolic", true))
+        Some(("cautes-quick-symbolic", true))
     );
 }
 
@@ -230,17 +230,31 @@ fn interrupted_card(machine: Machine) -> InterruptedCard {
     interrupted_card_named(machine, &SensorSettings::default())
 }
 
+/// The demo's time, Tuesday 1 December 2026, 10:15 in Berlin.
+const NOW_MS: u64 = 1_796_116_500_000;
+
 /// The same, with the user's `names`.
 fn interrupted_card_named(machine: Machine, names: &SensorSettings) -> InterruptedCard {
+    interrupted_card_of(
+        machine,
+        names,
+        crate::demo::seed::interrupted(machine, NOW_MS),
+    )
+}
+
+/// The card of the interrupted run `seeded` on `machine`, with the user's `names`.
+fn interrupted_card_of(
+    machine: Machine,
+    names: &SensorSettings,
+    seeded: crate::demo::seed::Seeded,
+) -> InterruptedCard {
     let runs = tempfile::TempDir::new().expect("a temporary directory");
     let facts = facts(machine);
-    // The demo's time, Tuesday 1 December 2026, 10:15 in Berlin.
-    let now_ms = 1_796_116_500_000;
     crate::demo::seed::write_runs(
         runs.path(),
         machine,
         &facts.snapshot,
-        &[crate::demo::seed::interrupted(machine, now_ms)],
+        &[seeded],
         &engine::session::SensorChoice {
             pinned: crate::demo::pins::pins_of(machine, &facts.snapshot),
             derived: None,
@@ -307,7 +321,7 @@ fn the_interrupted_card_names_the_run_where_it_was_and_its_last_values() {
     let card = interrupted_card(Machine::Desktop).card;
     assert_eq!(
         card.text,
-        "The machine froze or restarted while “Core by Core” was running. GST found its log when it started again. For someone tuning a processor, that is a result too."
+        "The machine froze or restarted while “Core by Core” was running. Cautes found its log when it started again. For someone tuning a processor, that is a result too."
     );
     let pairs: Vec<(&str, &str)> = card
         .pairs
@@ -362,6 +376,28 @@ fn the_interrupted_card_names_the_pinned_sensors_as_the_user_does() {
         .find(|(label, _)| label == "Last fan1")
         .expect("the pinned fan's last value");
     assert!(value.ends_with(" RPM"), "{value}");
+}
+
+#[test]
+fn the_card_s_badge_is_failed_s_when_its_run_had_found_an_error() {
+    // Rule 47: the demo's interrupted runs found no error, and their badge is Interrupted's.
+    for machine in Machine::ALL {
+        let card = interrupted_card(machine).card;
+        assert!(!card.failed, "{machine:?}: {}", card.text);
+    }
+    // The same run on A with an error on CPU 5 before the freeze: Failed, then interrupted.
+    let seeded = crate::demo::seed::Seeded {
+        end: crate::demo::seed::End::FrozenAfterError(5),
+        ..crate::demo::seed::interrupted(Machine::Desktop, NOW_MS)
+    };
+    let card = interrupted_card_of(Machine::Desktop, &SensorSettings::default(), seeded).card;
+    assert!(card.failed, "{}", card.text);
+    assert!(
+        card.text
+            .ends_with("It had already found an error, so the run is failed."),
+        "{}",
+        card.text
+    );
 }
 
 #[test]
@@ -501,7 +537,7 @@ fn without_any_engine_the_view_lists_the_engines_instead_of_the_tests() {
         ));
     }
     expected.push((
-        "GST memory engine".to_owned(),
+        "Cautes memory engine".to_owned(),
         "Not installed · runs Memory, Processor and Memory".to_owned(),
     ));
     assert_eq!(page.engines, expected);
@@ -524,7 +560,7 @@ fn the_quick_check_says_which_step_it_skips_and_why() {
     assert!(model.quick_check.startable);
     assert_eq!(
         model.quick_check.caption.as_deref(),
-        Some("The quick check skips Memory. The GST memory engine is not installed.")
+        Some("The quick check skips Memory. The Cautes memory engine is not installed.")
     );
     let model = model_of(&facts_with(Machine::Desktop, &[Engine::OpenDcDiag]));
     assert!(!model.quick_check.startable, "neither step can run");

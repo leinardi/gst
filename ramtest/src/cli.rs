@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The command line of `gst-ramtest`.
+//! The command line of `cautes-ramtest`.
 
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
@@ -27,7 +27,7 @@ const MIB: u64 = 1 << 20;
 
 /// The help text.
 pub const USAGE: &str = "\
-gst-ramtest [options]
+cautes-ramtest [options]
   --size-mib N|auto    memory to test (default: auto, what is available less a reserve of a
                        tenth of the memory, at least min(1 GiB, a quarter of it)); at most what
                        is available less min(1 GiB, a quarter of the memory)

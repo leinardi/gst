@@ -31,7 +31,7 @@ use meta::scratch::{Run, Scratch};
 use regex::Regex;
 
 const SCRIPT: &str = "scripts/release-bump.sh";
-const METAINFO: &str = "data/com.leinardi.gst.metainfo.xml.in.in";
+const METAINFO: &str = "data/com.leinardi.Cautes.metainfo.xml.in.in";
 
 /// 2023-11-14 in UTC: the date every bump here writes.
 const EPOCH: &str = "1700000000";
@@ -48,7 +48,7 @@ members = [".", "engine"]
 resolver = "3"
 
 [package]
-name = "gst"
+name = "cautes"
 # The release workflow sets the version.
 version = "0.0.0"
 edition = "2024"
@@ -227,7 +227,7 @@ fn bump_ok(scratch: &Scratch, version: &str) {
             .contains(&format!("\n    version: '{version}',\n")),
         "meson.build is not at {version}"
     );
-    assert_eq!(locked(scratch, "gst"), version, "Cargo.lock gst");
+    assert_eq!(locked(scratch, "cautes"), version, "Cargo.lock cautes");
     assert_eq!(
         locked(scratch, "engine"),
         "0.0.0",
@@ -259,12 +259,25 @@ fn the_first_release_gets_the_fixed_description() {
     let metainfo = scratch.read(METAINFO);
     assert_eq!(versions(&metainfo), with_legacy(&["0.99.0"]));
     let first = items(&metainfo, "0.99.0");
-    assert_eq!(first.len(), 5, "{first:#?}");
+    assert_eq!(first.len(), 7, "{first:#?}");
     assert!(
-        first[0].contains("rewritten in Rust"),
+        first[0].contains("GST is renamed Cautes and rewritten in Rust"),
         "the first item: {}",
         first[0]
     );
+    // What a user of 0.7 must know: the new ID and the move of the data, what is ignored and
+    // what is gone. 0.7 was GST's: no Cautes 0.7 ever existed.
+    for (index, wanted) in [
+        (1, "com.leinardi.Cautes"),
+        (3, "Nothing is carried over from GST 0.7"),
+        (4, "Not kept from GST 0.7"),
+    ] {
+        assert!(
+            first[index].contains(wanted),
+            "item {index}: {}",
+            first[index]
+        );
+    }
     assert!(
         metainfo.contains(&format!(
             "    <release version=\"0.99.0\" date=\"{DATE}\">\n      <description translate=\"no\">\n"
@@ -309,7 +322,7 @@ fn the_first_stable_release_gets_the_rewrite_notes() {
         items(&metainfo, "0.99.0"),
         "the rewrite description"
     );
-    assert_eq!(stable.len(), 5, "{stable:#?}");
+    assert_eq!(stable.len(), 7, "{stable:#?}");
 
     // The next release is an ordinary one again.
     scratch.commit("fix(run-view): clamp the clock offsets");
@@ -360,7 +373,7 @@ fn notes_come_from_feat_and_fix_and_unpublished_entries_go() {
     );
     assert_eq!(
         items(&metainfo, "0.99.0").len(),
-        5,
+        7,
         "the published 0.99.0 stays"
     );
 
@@ -502,7 +515,7 @@ fn an_unrelated_change_is_refused_before_and_after_the_write() {
 }
 
 #[test]
-fn a_lock_that_moves_more_than_gst_is_refused() {
+fn a_lock_that_moves_more_than_cautes_is_refused() {
     // Cargo.lock says engine is 0.0.1, its manifest 0.0.0: the resolve rewrites both entries.
     let scratch = workspace(true);
     let lock = scratch.read("Cargo.lock");

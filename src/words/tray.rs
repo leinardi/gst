@@ -31,17 +31,17 @@ use crate::{
     },
 };
 
-/// The tray item's title, its tooltip: "GST".
+/// The tray item's title, its tooltip: "Cautes".
 pub(crate) fn title() -> String {
-    gettextrs::gettext("GST")
+    gettextrs::gettext("Cautes")
 }
 
-/// "Hide GST" while the window is shown, "Show GST" while it is hidden.
+/// "Hide Cautes" while the window is shown, "Show Cautes" while it is hidden.
 pub(crate) fn toggle(window_shown: bool) -> String {
     if window_shown {
-        gettextrs::gettext("Hide GST")
+        gettextrs::gettext("Hide Cautes")
     } else {
-        gettextrs::gettext("Show GST")
+        gettextrs::gettext("Show Cautes")
     }
 }
 

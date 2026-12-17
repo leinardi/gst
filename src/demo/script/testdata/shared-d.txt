@@ -1,5 +1,5 @@
 ===== All Cores (on)
-GST 1.0.0 · All Cores: INTERRUPTED
+Cautes 1.0.0 · All Cores: INTERRUPTED
 The machine froze or restarted 30 min 30 s into the run, during All Cores.
 Tue 1 Dec 2026, 07:15, ran 30 min 30 s on render01
 
@@ -19,7 +19,7 @@ Machine
     P2-DIMMG1 serial D05E1AD9
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.0 °C / 52.0 °C / 52.0 °C
@@ -30,7 +30,7 @@ Sensors during the run (min / avg / max)
   Mean clock          2.80 GHz / 2.80 GHz / 2.80 GHz
 
 ===== All Cores (off)
-GST 1.0.0 · All Cores: INTERRUPTED
+Cautes 1.0.0 · All Cores: INTERRUPTED
 The machine froze or restarted 30 min 30 s into the run, during All Cores.
 Tue 1 Dec 2026, 07:15, ran 30 min 30 s
 
@@ -42,7 +42,7 @@ Machine
   8 × 32 GiB DDR4-3200 (Samsung M393A4K40DB3-CWE)
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.0 °C / 52.0 °C / 52.0 °C
@@ -53,7 +53,7 @@ Sensors during the run (min / avg / max)
   Mean clock          2.80 GHz / 2.80 GHz / 2.80 GHz
 
 ===== Memory (on)
-GST 1.0.0 · Memory: PASSED
+Cautes 1.0.0 · Memory: PASSED
 No errors in 10 min 44 s.
 Mon 30 Nov 2026, 18:30, ran 10 min 44 s on render01
 
@@ -73,7 +73,7 @@ Machine
     P2-DIMMG1 serial D05E1AD9
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.1 °C / 73.1 °C / 76.5 °C
@@ -84,7 +84,7 @@ Sensors during the run (min / avg / max)
   Mean clock          2.80 GHz / 3.11 GHz / 3.12 GHz
 
 ===== Memory (off)
-GST 1.0.0 · Memory: PASSED
+Cautes 1.0.0 · Memory: PASSED
 No errors in 10 min 44 s.
 Mon 30 Nov 2026, 18:30, ran 10 min 44 s
 
@@ -96,7 +96,7 @@ Machine
   8 × 32 GiB DDR4-3200 (Samsung M393A4K40DB3-CWE)
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.1 °C / 73.1 °C / 76.5 °C
@@ -107,7 +107,7 @@ Sensors during the run (min / avg / max)
   Mean clock          2.80 GHz / 3.11 GHz / 3.12 GHz
 
 ===== Quick Check (on)
-GST 1.0.0 · Quick Check: PASSED
+Cautes 1.0.0 · Quick Check: PASSED
 No errors in 16 min 31 s over 2 steps.
 Tue 24 Nov 2026, 19:00, ran 16 min 31 s on render01
 
@@ -128,7 +128,7 @@ Machine
     P2-DIMMG1 serial D05E1AD9
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.4 °C / 79.4 °C / 87.0 °C
@@ -139,7 +139,7 @@ Sensors during the run (min / avg / max)
   Mean clock          2.80 GHz / 3.31 GHz / 3.44 GHz
 
 ===== Quick Check (off)
-GST 1.0.0 · Quick Check: PASSED
+Cautes 1.0.0 · Quick Check: PASSED
 No errors in 16 min 31 s over 2 steps.
 Tue 24 Nov 2026, 19:00, ran 16 min 31 s
 
@@ -152,7 +152,7 @@ Machine
   8 × 32 GiB DDR4-3200 (Samsung M393A4K40DB3-CWE)
   Supermicro H12DSU-iN, firmware American Megatrends International, LLC., 2.8, 2025-01-16
   Fedora Linux 43 (Workstation Edition), kernel 6.17.0-demo
-  GST {VERSION} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {VERSION}
+  Cautes {VERSION} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {VERSION}
 
 Sensors during the run (min / avg / max)
   Tctl (Processor 0)  52.4 °C / 79.4 °C / 87.0 °C

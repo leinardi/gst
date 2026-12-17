@@ -32,9 +32,9 @@ pub(crate) enum Background {
     Allowed,
     /// The request was cancelled by the user, or the right refused.
     Denied,
-    /// The request failed, or got no answer by GST's deadline.
+    /// The request failed, or got no answer by Cautes's deadline.
     Failed,
-    /// Confirmed that nothing watches GST in the background: it is not sandboxed, or the portal
+    /// Confirmed that nothing watches Cautes in the background: it is not sandboxed, or the portal
     /// has no Background interface.
     Unsupported,
 }
@@ -42,7 +42,7 @@ pub(crate) enum Background {
 /// What the desktop offers, as a close needs it.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Desktop {
-    /// Whether a tray shows GST's icon: its item is registered.
+    /// Whether a tray shows Cautes's icon: its item is registered.
     pub(crate) tray: bool,
     /// The background right: the reply of the close attempt, or the last reply for the subtitle
     /// of Preferences.
@@ -73,28 +73,28 @@ pub(crate) enum Run {
 /// The body of the alert "A Test Is Running".
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum AskBody {
-    /// "Closing the window ends the test unless GST keeps it running in the background."
+    /// "Closing the window ends the test unless Cautes keeps it running in the background."
     Choose,
     /// The desktop has no tray.
     NoTray,
-    /// The desktop does not allow GST to run in the background.
+    /// The desktop does not allow Cautes to run in the background.
     NotAllowed,
-    /// GST is still asking the desktop.
+    /// Cautes is still asking the desktop.
     Pending,
-    /// GST could not find out.
+    /// Cautes could not find out.
     Failed,
 }
 
 /// What a close does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Close {
-    /// The window hides, the run goes on and "GST Keeps Testing" is sent (rule 54).
+    /// The window hides, the run goes on and "Cautes Keeps Testing" is sent (rule 54).
     Hide,
-    /// The window hides with no run, and GST stays in the tray (rule 55).
+    /// The window hides with no run, and Cautes stays in the tray (rule 55).
     HideIdle,
-    /// GST quits.
+    /// Cautes quits.
     Quit,
-    /// The run stops as "the window was closed", then GST quits once it has ended.
+    /// The run stops as "the window was closed", then Cautes quits once it has ended.
     StopAndQuit,
     /// The alert "A Test Is Running", with "Keep Testing in the Background" or without.
     Ask {
@@ -110,7 +110,7 @@ pub(crate) enum Close {
 }
 
 /// What a close does with `preference` on `desktop` (the background being the close attempt's
-/// reply so far) while a run is `run`: ui.md's rules in their order, and a sandboxed GST hiding
+/// reply so far) while a run is `run`: ui.md's rules in their order, and a sandboxed Cautes hiding
 /// only on a grant.
 pub(crate) const fn close(preference: ClosePreference, desktop: Desktop, run: Run) -> Close {
     match run {
@@ -170,7 +170,7 @@ const fn refused(body: AskBody) -> Close {
 /// What Quit does.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Quit {
-    /// GST quits at once.
+    /// Cautes quits at once.
     Now,
     /// The window is shown and the alert "Quit and Stop the Test?" opens.
     AskStopAndQuit,
@@ -187,11 +187,11 @@ pub(crate) const fn quit(run: Run) -> Quit {
 /// The subtitle of "Closing the Window During a Test" (ui.md 4174 to 4178).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Subtitle {
-    /// GST stays reachable through its icon.
+    /// Cautes stays reachable through its icon.
     Reachable,
-    /// The desktop has no tray: GST asks.
+    /// The desktop has no tray: Cautes asks.
     NoTray,
-    /// Background running is not allowed: GST asks.
+    /// Background running is not allowed: Cautes asks.
     NotAllowed,
 }
 
@@ -261,7 +261,7 @@ pub(crate) enum Effect {
 pub(crate) struct Situation {
     /// "Closing the Window During a Test".
     pub(crate) preference: ClosePreference,
-    /// Whether a tray shows GST's icon now.
+    /// Whether a tray shows Cautes's icon now.
     pub(crate) tray: bool,
     /// The live run, if any.
     pub(crate) run: Option<RunToken>,
@@ -317,7 +317,7 @@ impl Attempts {
     }
 
     /// The window is closed in `situation`; `known` is what is known of the background right
-    /// before asking: [`Background::Unsupported`] for an unsandboxed GST, [`Background::Unasked`]
+    /// before asking: [`Background::Unsupported`] for an unsandboxed Cautes, [`Background::Unasked`]
     /// otherwise. A newer close cancels the attempt before it.
     pub(crate) fn close(&mut self, situation: Situation, known: Background) -> Vec<Effect> {
         let mut effects = self.cancel();

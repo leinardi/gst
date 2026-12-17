@@ -1,4 +1,4 @@
-# GST user interface
+# Cautes user interface
 
 <!-- The decision rules below are numbered across sections and cited by number ("rule 23"), so
 markdownlint's ol-prefix fix would renumber them; the groups of Preferences are bold lead-ins, like
@@ -17,7 +17,7 @@ index](research/README.md#interface); how the pieces run is in
 [architecture.md](../architecture.md).
 
 The application is renamed Cautes at `1.0.0` ([architecture.md, "Names"](../architecture.md#names)).
-Until M8 makes the change in the application, this document keeps the name GST in its strings; M8
+Until M8 makes the change in the application, this document keeps the name Cautes in its strings; M8
 replaces it in both.
 
 The parts below were extracted from the prototype's source by one agent per area and checked string
@@ -39,7 +39,7 @@ gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
   the format, not content to ship.
 - **The prototype's own tools**, the review controls on the right, the drawn top bar with its tray
   menu and notification bubbles, and the dashed box that stands for a closed window, are not part of
-  GST. They are described because they list the states the application must reproduce, and they
+  Cautes. They are described because they list the states the application must reproduce, and they
   become the demo mode ([architecture](../architecture.md#testing)).
 - Where two parts describe the same thing, the part named for it is the authority: notifications,
   the tray and closing the window belong to "The window and the desktop", the Preferences and the
@@ -64,7 +64,7 @@ gaps](#decisions-on-the-gaps) apply and take precedence over the parts.
 
 The first extraction found about 120 places where the prototype was silent, inconsistent or showed a
 slip. The rules below settled them, and the prototype was then revised to show them; the parts
-describe the revised prototype. Each part ends with "Still differs from the decisions", where the
+describe the revised prototype. A part may end with "Still differs from the decisions", where the
 prototype could not or did not follow a rule, and "Open in the prototype", for slips found in the
 revision. **Where a part and a rule disagree, the rule applies.** A gap not covered here is settled
 by the task that builds it, and this document is updated in the same commit. The list of the
@@ -91,7 +91,8 @@ original gaps is in the history of this file (commit 9e6e0d4).
 6. **Axes** of fans, currents and power start at zero and never go below it.
 7. **Keyboard shortcuts** listed in the shortcuts dialog all work: Ctrl+Return starts the quick
    check through the same warnings dialog as the button; Ctrl+period opens "Stop the Test?".
-   Shortcuts do not act while a dialog is open.
+   Shortcuts do not act while a dialog is open, except Ctrl+period, which opens "Stop the Test?"
+   over any dialog so a run can always be stopped.
 8. **High contrast** comes from libadwaita; custom drawing uses the theme's colours and the state
    shapes, so it follows without extra work.
 9. **Narrow layout** below 600 sp of width, with an `AdwBreakpoint`. In narrow mode tables become
@@ -105,8 +106,8 @@ Settled after M6a from the prototype's design notes ("Loading"), after a review 
 filled in late without a sign: nothing appears late without a sign that it is coming.
 
 - The machine is read once and the views share the read (`MachineReads`): the snapshot, then the
-  engines installed and the CPUs GST may use. The view that asks first reads it, another that asks
-  meanwhile waits for that read, and every later visit draws at once. The Test view asks at the
+  engines installed and the CPUs Cautes may use. The view that asks first reads it, another that
+  asks meanwhile waits for that read, and every later visit draws at once. The Test view asks at the
   start; Sensors, Hardware, Preferences and the Derived Power dialog ask when they are first
   opened, so they read nothing at the start of their own.
 - Where the layout is known, it stays in place and the part being read shows a spinner:
@@ -119,14 +120,14 @@ filled in late without a sign: nothing appears late without a sign that it is co
   - Preferences, group "Safety Stops": the row "Checking This Machine", subtitle "The temperature
     stop offered depends on the processor’s limit and sensors", with a spinner, stands where the
     temperature stop will be. "Stop When a Laptop Switches to Battery" is shown on every machine, so
-    it stays. On the page "Data" the row "Derived Power" shows a spinner in place of its subtitle and
-    button.
+    it stays. On the page "Data" the row "Derived Power" shows a spinner in place of its subtitle
+    and button.
   - The setup page needs no such row, unlike the prototype's: it opens only once the machine's
     facts are read, and until then the rows that open it wait.
 - Where the layout depends on what is read, the view is a status page with a spinner until it is
-  ready. Sensors: "Reading the Sensors", "GST is asking the kernel for every temperature, fan,
+  ready. Sensors: "Reading the Sensors", "Cautes is asking the kernel for every temperature, fan,
   voltage and power sensor.", until the machine is read and the first sample of its sensors has
-  come (without it the view would say there are none). Hardware: "Reading the Hardware", "GST is
+  come (without it the view would say there are none). Hardware: "Reading the Hardware", "Cautes is
   reading the processor, the memory modules and the firmware.", until the machine and its engines
   are read. Once drawn, a view does not go back to its status page. The Sensors view's header
   buttons come with its sensors; "Copy as Text", the header button and the menu item, is
@@ -202,9 +203,9 @@ filled in late without a sign: nothing appears late without a sign that it is co
 32. **The memory safety stop** also applies while the memory is being taken: pressure during the
     filling paces it, as [spike 2](research/spikes/04-ram-engine.md) found; swap use stops it.
 33. **Event texts**: a stop always logs "Stop requested by you", then "Ended: stopped". A stop by
-    closing the window or quitting logs "Stopped: the window was closed" or "Stopped: GST was quit"
-    in its place, then "Ended: stopped", without "Stop requested by you" (settled in M7). Events of
-    the same second keep the order in which they happened, with "Ended: …" last.
+    closing the window or quitting logs "Stopped: the window was closed" or "Stopped: Cautes was
+    quit" in its place, then "Ended: stopped", without "Stop requested by you" (settled in M7).
+    Events of the same second keep the order in which they happened, with "Ended: …" last.
 34. **Error notifications** name the CPU for processor errors and the count for memory and kernel
     errors; "The test continues, to find every failing core." is said only for processor errors. A
     failed run that is then aborted notifies under "End of a Run".
@@ -216,11 +217,11 @@ filled in late without a sign: nothing appears late without a sign that it is co
     so: "This machine measures power: {sensor}."
 36. **Hiding a pinned sensor** unpins it.
 37. **A rename equal to the driver's label** counts as no rename.
-38. **Statistics "since GST started"** cover the whole session, as the words say.
+38. **Statistics "since Cautes started"** cover the whole session, as the words say.
 39. **Battery states** read "Charging, {n} %", "Discharging, {n} %", "Full" and "Not charging, {n}
     %", each followed by " · on mains power" where that applies.
 40. **Power mode rows** show "Power Saver" while the system's power saver is on and nothing
-    otherwise: the sandbox tells GST whether power saving is on and no other mode.
+    otherwise: the sandbox tells Cautes whether power saving is on and no other mode.
 41. **Values that cannot be read** are drawn as such (dimmed, with the phrase that says why), not
     like a value.
 42. **The small form of the CPU map** is used from 24 cores up, as the design notes say; in it the
@@ -250,28 +251,28 @@ filled in late without a sign: nothing appears late without a sign that it is co
 53. **"Stop Test"** in the tray and in notifications is disabled while the run is stopping. (Settled
     in M7: the tray shows "Stopping…" in its place, and a notification already shown is sent again
     without the button, since a shown notification cannot change.)
-54. **The notification "GST Keeps Testing"** is sent whenever the window hides during a run,
+54. **The notification "Cautes Keeps Testing"** is sent whenever the window hides during a run,
     whichever path hid it. It tells where the test went, so no preference turns it off.
-55. **Closing the window when no test runs** does what the prototype does: GST stays in the tray
-    where there is one and running in the background is allowed, and quits otherwise. "Hide GST" in
-    the tray does exactly what closing the window does (settled in M7, as "Tray icon and menu"
+55. **Closing the window when no test runs** does what the prototype does: Cautes stays in the tray
+    where there is one and running in the background is allowed, and quits otherwise. "Hide Cautes"
+    in the tray does exactly what closing the window does (settled in M7, as "Tray icon and menu"
     has it): during a test it follows the preference, so with "Stop the test" it stops the test,
     and where the test cannot go on in the background it asks.
 56. **After "Stop Test and Close"** the next start opens on the result of that run. (Settled in M7:
-    also after "Stop and Quit", and across a restart of the machine, as the page of a past run, until
-    a run goes live or the record is deleted.)
+    also after "Stop and Quit", and across a restart of the machine, as the page of a past run,
+    until a run goes live or the record is deleted.)
 
 ## The window and the desktop
 
 ### The window as a whole
 
-GST has one main window (Adw.Window in the prototype, an AdwApplicationWindow in the application)
-with the title "GST". Its content is an AdwNavigationView. The root page (tag "main", title "GST",
-cannot be popped) is an AdwToolbarView with a header bar on top, an optional AdwBanner under the
-header bar, the content of the selected view, and a bottom bar when the window is narrow. Three
-other pages are pushed on top of it: "setup" (options of one test), "sequence" (one sequence) and
-"result" (a past run). The stacks that occur are main; main, setup; main, sequence; main, sequence,
-setup (the options of one step); and main, result. (Main 22-29, 228, 304, 352, 2190-2194)
+Cautes has one main window (Adw.Window in the prototype, an AdwApplicationWindow in the application)
+with the title "Cautes". Its content is an AdwNavigationView. The root page (tag "main", title
+"Cautes", cannot be popped) is an AdwToolbarView with a header bar on top, an optional AdwBanner
+under the header bar, the content of the selected view, and a bottom bar when the window is narrow.
+Three other pages are pushed on top of it: "setup" (options of one test), "sequence" (one sequence)
+and "result" (a past run). The stacks that occur are main; main, setup; main, sequence; main,
+sequence, setup (the options of one step); and main, result. (Main 22-29, 228, 304, 352, 2190-2194)
 
 All dialogs are libadwaita dialogs attached to this window: one AdwAlertDialog reused for every
 confirmation, three AdwDialog (share a result, choose CPUs, derived power), AdwPreferencesDialog,
@@ -305,7 +306,7 @@ The main page has an AdwHeaderBar with three parts. (Main 2391-2407)
     hardware information and shows the toast "Hardware information copied".
   - History, at every width: a GtkMenuButton with the tooltip "Sort", disabled while the machine has
     no run in the history. Its icon is view-sort-descending while the order is descending and
-    view-sort-ascending while it is ascending (see "Open in the prototype"). Its menu has two
+    view-sort-ascending while it is ascending, as the application does. Its menu has two
     sections of radio items: the columns "Date", "Test or Sequence", "Duration", "Verdict" and
     "Errors", with the current sort column checked; then "Ascending" and "Descending", with the
     current direction checked. Choosing the current column keeps the direction; choosing another
@@ -319,10 +320,10 @@ The main page has an AdwHeaderBar with three parts. (Main 2391-2407)
   Menu". Its menu has three sections:
   1. "Copy Hardware Information" (Shift+Ctrl+C), "Save Support Report…": both about this
      machine.
-  2. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "About GST".
+  2. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "About Cautes".
   3. "Quit" (Ctrl+Q).
 
-"Preferences", "Keyboard Shortcuts" and "About GST" open their dialogs, "Save Support Report…"
+"Preferences", "Keyboard Shortcuts" and "About Cautes" open their dialogs, "Save Support Report…"
 the dialog of "Support report". "Copy Hardware Information"
 does the same as the "Copy as Text" button. "Quit" follows the rules in "Closing the window and
 quitting".
@@ -434,97 +435,98 @@ What the acting response does:
   to the driver's own (its label, or the input name when it has no label): it is stored as no
   rename. The body is, for a sensor
   of a driver, "The driver calls it “<driver label, or the input name when it has no label>” (<input
-  name> of <device title in lower case>). The new name is used everywhere in GST. Leave it empty to
-  restore the driver’s name." Example: "The driver calls it “Tctl” (temp1 of processor). …". For the
-  derived power sensor it is "Derived from <current input> × <voltage input>. The new name is used
-  everywhere in GST. Leave it empty to restore “Derived power”." (Main 2364-2368, 2344)
+  name> of <device title in lower case>). The new name is used everywhere in Cautes. Leave it empty
+  to restore the driver’s name." Example: "The driver calls it “Tctl” (temp1 of processor). …". For
+  the derived power sensor it is "Derived from <current input> × <voltage input>. The new name is
+  used everywhere in Cautes. Leave it empty to restore “Derived power”." (Main 2364-2368, 2344)
 - The close and quit dialogs are described in the next section.
 
 ### Closing the window and quitting
 
 Closing the window means the close button of the window or Ctrl+W. In the prototype the drawn
 window's own close button is not wired; the review control "Close the Window", Ctrl+W and the tray
-item "Hide GST" stand for it. (Main 25, 542, 2319-2328, 2380, 2439)
+item "Hide Cautes" stand for it. (Main 25, 542, 2319-2328, 2380, 2439)
 
 **No run is live.** The window closes without a question. If the desktop has a tray and background
-running is allowed, GST keeps running with its tray icon; otherwise GST quits. (Main 2322)
+running is allowed, Cautes keeps running with its tray icon; otherwise Cautes quits. (Main 2322)
 
 **A run is live** (preparing, running or stopping). The rules are applied in this order:
 
 1. The preference "Closing the Window During a Test" is "Stop the test": the run ends at once as
-   stopped, with the event "Stopped: the window was closed" in its log, the window closes and GST
+   stopped, with the event "Stopped: the window was closed" in its log, the window closes and Cautes
    quits. No question is asked. (Main 2324)
 2. Otherwise, the desktop has no tray or background running is not allowed: the alert "A Test Is
    Running" opens with two responses, "Keep Window Open" and "Stop Test and Close". Its body is
-   "This desktop doesn’t allow GST to run in the background, so the test can’t go on without its
+   "This desktop doesn’t allow Cautes to run in the background, so the test can’t go on without its
    window." when background running is not allowed, and "This desktop has no tray, so the test can’t
    go on without its window." otherwise. (Main 2312-2317, 2325)
 3. Otherwise, the preference is "Ask": the same alert opens with three responses, "Keep Window
    Open", "Keep Testing in the Background" and "Stop Test and Close", and the body "Closing the
-   window ends the test unless GST keeps it running in the background." (Main 2313-2317, 2325)
+   window ends the test unless Cautes keeps it running in the background." (Main 2313-2317, 2325)
 4. Otherwise (the preference is "Keep testing in the background", the default): the window hides,
-   the run goes on, and the notification "GST Keeps Testing" is sent. It is sent on this path and
+   the run goes on, and the notification "Cautes Keeps Testing" is sent. It is sent on this path and
    through the alert alike, whatever the notification preferences. (Main 2326-2327)
 
-In the application (settled in M7), a GST in the Flatpak sandbox asks the desktop whether it may
+In the application (settled in M7), a Cautes in the Flatpak sandbox asks the desktop whether it may
 run in the background when the window is about to hide, and hides only once the desktop says yes;
 "Keep Testing in the Background" in the alert asks the same way. While the desktop has not answered
-after two seconds, the alert opens with the body "GST is still asking the desktop whether it may run
-in the background, so the test can’t go on without its window."; when asking failed, "GST could not
-find out whether it may run in the background, so the test can’t go on without its window." Both
-have the two responses "Keep Window Open" and "Stop Test and Close". An answer that comes while the
-alert is open changes its body in place, and a yes adds "Keep Testing in the Background"; the
-window hides only when that is chosen. With no run, the window stays shown until the desktop
-answers, and GST quits on a no.
+after two seconds, the alert opens with the body "Cautes is still asking the desktop whether it may
+run in the background, so the test can’t go on without its window."; when asking failed, "Cautes
+could not find out whether it may run in the background, so the test can’t go on without its
+window." Both have the two responses "Keep Window Open" and "Stop Test and Close". An answer that
+comes while the alert is open changes its body in place, and a yes adds "Keep Testing in the
+Background"; the window hides only when that is chosen. With no run, the window stays shown until
+the desktop answers, and Cautes quits on a no.
 
 Responses of the alert "A Test Is Running": "Keep Window Open" changes nothing. "Keep Testing in the
-Background" hides the window and sends the notification "GST Keeps Testing". "Stop Test and Close"
-ends the run as stopped with the event "Stopped: the window was closed", closes the window and quits
-GST. A run stopped this way is Failed, not Stopped, if it had found an error. (Main 2338-2342, 2171)
+Background" hides the window and sends the notification "Cautes Keeps Testing". "Stop Test and
+Close" ends the run as stopped with the event "Stopped: the window was closed", closes the window
+and quits Cautes. A run stopped this way is Failed, not Stopped, if it had found an error. (Main
+2338-2342, 2171)
 
 While the window is hidden during a run, the test goes on and suspend and screen idle stay blocked.
 (Main 2456)
 
-**Quit** (primary menu, Ctrl+Q, or "Quit" in the tray menu). With no live run GST quits at once.
+**Quit** (primary menu, Ctrl+Q, or "Quit" in the tray menu). With no live run Cautes quits at once.
 With a live run the window is shown if it was hidden, and the alert "Quit and Stop the Test?" opens;
-"Stop and Quit" ends the run as stopped, with the event "Stopped: GST was quit" in its log, and
+"Stop and Quit" ends the run as stopped, with the event "Stopped: Cautes was quit" in its log, and
 quits; "Cancel" changes nothing. Here too the run is Failed if it had found an error. (Main 2330,
 2343, 2171)
 
 The end of a run by any of these paths sends the end-of-run notification, if it is enabled.
 
 After "Stop Test and Close", "Stop and Quit" or the preference "Stop the test", the ended run stays
-the run of the Test view: when GST is launched again ("Launch GST" in the dashed box, or "Show" in a
-notification), the window opens on the result of that run. (Main 2171-2172, 2329, 2443) In the
-application (settled in M7) the result opens as the page of a past run over the Test view, as long
-as no other run has gone live since and its record is still there; "Done" forgets it too.
+the run of the Test view: when Cautes is launched again ("Launch Cautes" in the dashed box, or
+"Show" in a notification), the window opens on the result of that run. (Main 2171-2172, 2329, 2443)
+In the application (settled in M7) the result opens as the page of a past run over the Test view, as
+long as no other run has gone live since and its record is still there; "Done" forgets it too.
 
 #### The preference that controls it
 
 In Preferences, page "General", group "Background", there is an AdwComboRow "Closing the Window
 During a Test" with the choices "Keep testing in the background" (default), "Ask" and "Stop the
-test". Its subtitle is "GST stays reachable through its icon in the top bar." when the desktop has a
-tray and allows background running. Otherwise it is "Not available on this desktop: it has no tray.
-GST asks instead." or, when a tray exists but background running is denied, "Not available on this
-desktop: background running is not allowed. GST asks instead." The row stays enabled in every case.
-(Main 432, 2478-2479)
+test". Its subtitle is "Cautes stays reachable through its icon in the top bar." when the desktop
+has a tray and allows background running. Otherwise it is "Not available on this desktop: it has no
+tray. Cautes asks instead." or, when a tray exists but background running is denied, "Not available
+on this desktop: background running is not allowed. Cautes asks instead." The row stays enabled in
+every case. (Main 432, 2478-2479)
 
 #### The dashed box (prototype only)
 
-When the window is hidden or GST is not running, the prototype draws a dashed box in its place with
-the application icon, a title, a sentence and a button. It is not part of the application. Its texts
-are: "GST Is Testing in the Background" with "<run title>, <elapsed>, no errors so far. The window
-is closed; the test goes on, and suspend and screen idle stay blocked." (or ", 1 error" or ", <n>
-errors" in place of ", no errors so far") and the button "Show GST"; "GST Is Running in the
-Background" with "The
-window is closed." and "Show GST"; "GST Is Not Running" with "Launch it to see the window." and
-"Launch GST". (Main 487-494, 2454-2457)
+When the window is hidden or Cautes is not running, the prototype draws a dashed box in its place
+with the application icon, a title, a sentence and a button. It is not part of the application. Its
+texts are: "Cautes Is Testing in the Background" with "<run title>, <elapsed>, no errors so far. The
+window is closed; the test goes on, and suspend and screen idle stay blocked." (or ", 1 error" or ",
+<n> errors" in place of ", no errors so far") and the button "Show Cautes"; "Cautes Is Running in
+the Background" with "The
+window is closed." and "Show Cautes"; "Cautes Is Not Running" with "Launch it to see the window."
+and "Launch Cautes". (Main 487-494, 2454-2457)
 
 ### Tray icon and menu
 
 The tray icon and its menu are drawn by the desktop (a status notifier item); the prototype
-simulates them in a drawn top bar, which is not part of the application. The icon exists while GST
-runs and the desktop has a tray. Its tooltip is "GST". (Main 516-527, 2428)
+simulates them in a drawn top bar, which is not part of the application. The icon exists while
+Cautes runs and the desktop has a tray. Its tooltip is "Cautes". (Main 516-527, 2428)
 
 **Icon.** It is monochrome and its shape encodes the state; colour is not used. All seven shapes
 are the same chip outline (a rounded square with two pins on each side) with a different mark
@@ -539,14 +541,16 @@ inside. Only a failure is drawn with the cross: each verdict of a finished run h
 | Finished | a check mark | the finished run still shown in the Test view passed |
 | Stopped | a small filled square | the finished run still shown in the Test view was stopped |
 | Aborted | an exclamation mark (a short bar over a dot) | the finished run still shown in the Test view was aborted by a safety stop |
-| Interrupted | a zigzag line | the finished run still shown in the Test view was interrupted; no path of the prototype reaches it (see "Open in the prototype") |
+
+The tray never shows an interrupted run: it is found only in its record at the next start, and
+shown as the card "The Last Test Did Not Finish", never as the run of the Test view.
 
 After the user dismisses a finished run with "Done", the icon is the idle one again.
 
 **Menu**, a plain menu of four sections. (Main 2431-2440)
 
-1. "Hide GST" when the window is shown, "Show GST" when it is hidden. "Show GST" shows the window.
-   "Hide GST" does exactly what closing the window does, with all the rules above.
+1. "Hide Cautes" when the window is shown, "Show Cautes" when it is hidden. "Show Cautes" shows the
+   window. "Hide Cautes" does exactly what closing the window does, with all the rules above.
 2. A status line, disabled, and under it a temperature line, disabled.
    - Status while a run is live: "<run title>: <elapsed>" then " of <total>" when the run has a
      known length, then ", no errors", ", 1 error" or ", <n> errors". Example: "All Cores: 20 min of
@@ -570,18 +574,18 @@ closed. (brief 333-334)
 
 ### Notifications
 
-GST sends desktop notifications; the prototype draws them as bubbles under the simulated top bar (at
-most three, newest first), each with a dismiss button with the tooltip "Dismiss". The bubbles and
-that button are not part of the application. Each notification has a title, a body and one or two
-buttons. (Main 528-538, 2442-2445)
+Cautes sends desktop notifications; the prototype draws them as bubbles under the simulated top bar
+(at most three, newest first), each with a dismiss button with the tooltip "Dismiss". The bubbles
+and that button are not part of the application. Each notification has a title, a body and one or
+two buttons. (Main 528-538, 2442-2445)
 
-Buttons: "Show" withdraws the notification, shows the window (starting GST if it is not running),
+Buttons: "Show" withdraws the notification, shows the window (starting Cautes if it is not running),
 selects the Test view and pops to the main page. "Stop Test" does the same and then opens the alert
 "Stop the Test?". While the run is stopping, "Stop Test" is disabled. (Main 2443)
 
 | Notification | Sent when | Title | Body | Buttons |
 | --- | --- | --- | --- | --- |
-| Background | the window hides during a run and the run goes on, on every path (closing the window, "Hide GST" in the tray, or "Keep Testing in the Background" in the alert); no preference turns it off | "GST Keeps Testing" | "<run title> goes on in the background. The GST icon in the top bar shows the window or stops the test." | "Show", "Stop Test" |
+| Background | the window hides during a run and the run goes on, on every path (closing the window, "Hide Cautes" in the tray, or "Keep Testing in the Background" in the alert); no preference turns it off | "Cautes Keeps Testing" | "<run title> goes on in the background. The Cautes icon in the top bar shows the window or stops the test." | "Show", "Stop Test" |
 | First error | the first error of a run is found, and the preference "First Error" is on | "Error Found on Core <core number>" for an error of a CPU; "Error Found" for a memory error or one reported by the kernel | "<short text of the error>. " then "The test stops." when the preference stops at the first error, else "The test goes on, to count every error." for a memory error, "The test continues, to find every failing core." for an error of a CPU, and "The test continues." for an error reported by the kernel | "Show" and "Stop Test"; only "Show" when the test stops |
 | End of a run | a run ends with any verdict but Aborted, and the preference "End of a Run" is on; this includes a run that had failed and was then ended by a safety stop | "Test Passed", "Test Stopped", "Test Failed: 1 Error" or "Test Failed: <n> Errors" | "<run title>. <text of the verdict>" | "Show" |
 | Safety stop | a safety stop ends a run that had found no error (verdict Aborted), and the preference "Safety Stop" is on | "Test Aborted: <reason>", with the reasons "Temperature Limit", "Switched to Battery", "Short of Memory" | "<run title>. <text of the safety stop>" | "Show" |
@@ -634,7 +638,7 @@ The toasts of the application, verbatim:
 - "Statistics reset".
 - "Sensor names, hidden sensors and pins reset".
 - "Hardware information copied", "Result copied as text".
-- "Saved as gst-result-<date of the run as YYYY-MM-DD>.json".
+- "Saved as cautes-result-<date of the run as YYYY-MM-DD>.json".
 - "No temperature per core on this processor" (the per-CPU value "Temperature" was chosen on a
   machine without it).
 
@@ -646,7 +650,7 @@ text, so it is never shown. (Main 2186)
 ### Support report
 
 Settled in M6b, the dialog revised with the prototype after it. A support report is one archive,
-`gst-report-<date>.tar.gz`, made to be attached to an issue (architecture.md, "The support
+`cautes-report-<date>.tar.gz`, made to be attached to an issue (architecture.md, "The support
 report"). Five places offer it, each with the words "Save Support Report…" and the window action
 `win.save-support-report`: the primary menu, beside "Copy Hardware Information" since both are
 about this machine; a pill on the Sensors view's empty state; a pill beside "Check Again" on "No
@@ -656,33 +660,33 @@ suggested response of the alert "Could Not Start the Test".
 libadwaita 1.9's About dialog keeps its links on the main page and has only the debugging
 information on its "Troubleshooting" page, with no place for a link of the application's, so the
 link the plan put there is the primary menu's item instead. The About dialog's "Troubleshooting"
-page shows the top of the report's README (GST's version and build, the Flatpak runtime, the
+page shows the top of the report's README (Cautes's version and build, the Flatpak runtime, the
 architecture, the kernel, and each engine with its version or "not installed", OpenDCDiag on
-x86-64 only), saved as `gst-debug-info.txt`, and its support link opens the issue tracker.
+x86-64 only), saved as `cautes-debug-info.txt`, and its support link opens the issue tracker.
 
 Every place opens the same AdwDialog, titled "Save Support Report", 560 pixels wide:
 
 - Header bar without window buttons: "Cancel" at the start, "Save…" (suggested, the default) at
   the end.
-- The intro "When GST misbehaves, this report gives the developer the facts about this machine
+- The intro "When Cautes misbehaves, this report gives the developer the facts about this machine
   that are hard to collect by hand. It is one file to attach to an issue.", and under it a dimmed
   status line, "Saved as {name}, in the folder you choose. Attach it to an issue."
-- A group "Always Included" with four rows, each with an icon and this machine's summary: "GST
-  and This System", "GST {version} · {runtime} {branch} · {arch} · Linux {kernel} · {n} test
+- A group "Always Included" with four rows, each with an icon and this machine's summary: "Cautes
+  and This System", "Cautes {version} · {runtime} {branch} · {arch} · Linux {kernel} · {n} test
   engine(s) found" (or "no test engines found"; the runtime and the kernel only when known; read
-  off the main thread as the dialog opens); "Hardware", "As GST sees it, without serial numbers";
-  "Sensor and Hardware Recording", "{n} sensor(s) and the hardware files GST reads, so the
+  off the main thread as the dialog opens); "Hardware", "As Cautes sees it, without serial numbers";
+  "Sensor and Hardware Recording", "{n} sensor(s) and the hardware files Cautes reads, so the
   developer can replay this machine" (without the count on a machine without sensors); "Diagnostic
-  Log", "What GST did since it started, and what went wrong".
+  Log", "What Cautes did since it started, and what went wrong".
 - A group "Optional" with one switch row, off at every opening: "Include the Last Five Runs",
   subtitle "Their settings, verdicts, errors and sensor values; never the engines’ raw output.",
   preceded by "{n} run(s) so far." with fewer than five runs; with none the row is insensitive and
   its subtitle is "No runs yet on this machine."
 - The privacy promise beside a padlock (channel-secure): "Left out: serial numbers, the host name,
-  and the names you gave to sensors and sequences. Before saving, GST checks every file for
+  and the names you gave to sensors and sequences. Before saving, Cautes checks every file for
   private values, and saves nothing if it finds one."
 
-"Save…" opens the file chooser with the name `gst-report-<date>.tar.gz` and the filter "Support
+"Save…" opens the file chooser with the name `cautes-report-<date>.tar.gz` and the filter "Support
 reports"; dismissing it says nothing. Once a file is chosen the report is made off the main thread
 and written there, and meanwhile "Save…" shows a spinner at its own width (accessible label
 "Saving the report"), the switch is insensitive and the status line reads "Saving {name}…", which
@@ -692,27 +696,27 @@ file; nothing is said. Otherwise the dialog closes and:
 
 - Saved: the toast "Report saved as {name}" with the button "Open Folder", which shows the file in
   its folder.
-- A private value found: the alert "Report Not Saved", "Before saving, GST found a private value
+- A private value found: the alert "Report Not Saved", "Before saving, Cautes found a private value
   in one of the report’s files, so it saved nothing." followed, with the runs included, by "The
   last runs are the likeliest place: try again without them." and the responses "Close" and "Try
   Without the Runs" (suggested), which opens the dialog again with the runs left out; without
   them, by "Please open the issue without the report and mention that its privacy check refused
   it." and "Close" alone.
 - Larger than 20 MiB: the alert "Report Too Large", "The report would be {size}, more than the 20
-  MiB limit, so GST saved nothing." (the size in whole MiB, rounded up) followed by "Without the
+  MiB limit, so Cautes saved nothing." (the size in whole MiB, rounded up) followed by "Without the
   last runs it is much smaller." and the same two responses, or by "Most of it is the sensor
   recording. Please open the issue without the report and mention its size." and "Close".
-- Not written: the alert "Could Not Save the Report", "GST could not write {name} in the folder
+- Not written: the alert "Could Not Save the Report", "Cautes could not write {name} in the folder
   you chose: {reason}.", the reason as GLib gives it, with "Close" and "Choose Another Folder…"
   (suggested), which opens the dialog again as it was and the file chooser at once. A report that
-  could not be made at all says "GST could not make the report. Its diagnostic log has the
+  could not be made at all says "Cautes could not make the report. Its diagnostic log has the
   details." with "Close" alone.
 
 In the demo the report is that of the machine shown, its recording replayed, without a host name.
 The demo's scenario `start-failed` (a case of state 2, on A) shows the alert "Could Not Start the
 Test" with its body for a permission refused, so the shot and `make demo-check` can see its
 response "Save Support Report…". The demo's shots also show the report's dialog and About on its
-page "Troubleshooting", on A; `gst demo --dialog report` opens the dialog by hand.
+page "Troubleshooting", on A; `cautes demo --dialog report` opens the dialog by hand.
 
 ### Keyboard
 
@@ -760,8 +764,8 @@ review controls; the width at which the application changes is not defined. What
 - **Sensor tables** of the Sensors view (gst.css 293-296; Main 104-112, 124-131, 1953): only three
   columns remain, the sensor, "Now" and the row's buttons. The columns "Minimum", "Average",
   "Maximum" and "Limit" are hidden. A third line appears under the name: "Min <value> · max <value>"
-  and, when the sensor reports a limit, " · limit <value>"; a sensor with no value shows only the
-  limit part. The rows of fan inputs that read 0 RPM, when they are shown, get the same line.
+  and, when the sensor reports a limit, " · limit <value>"; a sensor with no value shows only
+  "Limit <value>". The rows of fan inputs that read 0 RPM, when they are shown, get the same line.
 - **History table** (gst.css 297; Main 207-216, 2042-2054): only two columns remain, "Test or
   Sequence" and "Verdict". The columns "Date", "Duration" and "Errors" and their headers are hidden,
   so the headers sort only by the two that remain; the sort menu of the header bar still offers
@@ -821,7 +825,7 @@ results. The history is sorted by date, newest first. (Main 2065-2080)
 ### The states of the review controls
 
 The review control "Show" puts the application into one of 19 states. Every state starts from the
-same base: Test view, main page, no dialog open, window shown, GST running, tray available,
+same base: Test view, main page, no dialog open, window shown, Cautes running, tray available,
 background running allowed, the seeded history of the machine, no toast, no notification, none of
 the four start conditions set, no card "The Last Test Did Not Finish", the per-CPU value of the CPU
 map back at its default (the clock), the graphs back at their default range, the error rows and the
@@ -849,9 +853,9 @@ machines D and E.
    load the processor.
 6. **"5 · Preparing (memory test)"**: a Memory run with default options (4 rounds) in the preparing
    phase, half way through taking its memory: 9 s in on A, 16 s on B, 6 s on C, 69 s on D, 1 s on E.
-   State pill "Preparing". (Settled in M4b: the demo's run is half way through the preparation GST
-   itself estimates for the machine's memory, 1 s on A, C and E, 2 s on B and 8 s on D; the times
-   above were the prototype's model of the memory.)
+   State pill "Preparing". (Settled in M4b: the demo's run is half way through the preparation
+   Cautes itself estimates for the machine's memory, 1 s on A, C and E, 2 s on B and 8 s on D; the
+   times above were the prototype's model of the memory.)
 7. **"6 · Running, no errors"**: on A, B and C a Core by Core run with 180 s per core, one round
    (three rounds on C), at 28 min 15 s on A (the tenth core), 22 min 2 s on B (the eighth core), 6
    min 40 s on C. On D All Cores, 1 hour, at 25 min; on E at 5 min. State pill "Running". Tray icon
@@ -872,8 +876,8 @@ machines D and E.
     "Stop requested by you" at 11 min 57 s and "Ended: stopped" at 12 min, verdict Stopped. Tray
     icon stopped, status "Last run: stopped, Memory". Where 12 min is longer than the whole test
     lasts, the demo stops the run at half its estimate instead (settled in M4b: the "Questions" this
-    pointed to were never written); by GST's own estimates that is on A and E, while B, C and D stop
-    at 12 min. The stop is asked for 3 s before the end.
+    pointed to were never written); by Cautes's own estimates that is on A and E, while B, C and D
+    stop at 12 min. The stop is asked for 3 s before the end.
 13. **"12 · Aborted by a safety stop"**: a finished run, verdict Aborted, with the event "Safety
     stop: <reason in lower case>". On A the preference for the temperature stop is set to on at 90
     for this state, and All Cores was aborted after 7 s: "Temperature Limit", "The processor reached
@@ -881,7 +885,7 @@ machines D and E.
     to Battery", "The laptop switched to battery 23 min into the run." On D and E a Memory run of 4
     rounds was aborted after 4 min 48 s (D) or 2 min 32 s (E): "Short of Memory", "The system ran
     short of memory during the memory test: it started swapping." Tray icon aborted. (Settled in
-    M4b: where the memory test lasts less than that, as on E by GST's estimate, it is aborted at
+    M4b: where the memory test lasts less than that, as on E by Cautes's estimate, it is aborted at
     half its estimate, as in state 11.)
 14. **"13 · Start after an interrupted run"**: the chooser with the card "The Last Test Did Not
     Finish" on top. On every machine an interrupted run started three hours ago is added on top of
@@ -892,9 +896,10 @@ machines D and E.
     setup page of Processor Diagnostic shows an AdwStatusPage "Not Available on This Machine" with
     "Needs a 64-bit x86 processor with AVX2. This one has SSE2 only." and no "Start" button.
 16. **"15 · Window closed, with a tray"**: All Cores, 1 hour, at 20 min, running; the window is
-    hidden; one notification "GST Keeps Testing" with "All Cores goes on in the background. The GST
-    icon in the top bar shows the window or stops the test." and the buttons "Show" and "Stop Test".
-    Tray icon running, first menu item "Show GST", status "All Cores: 20 min of 1 h, no errors".
+    hidden; one notification "Cautes Keeps Testing" with "All Cores goes on in the background. The
+    Cautes icon in the top bar shows the window or stops the test." and the buttons "Show" and "Stop
+    Test". Tray icon running, first menu item "Show Cautes", status "All Cores: 20 min of 1 h, no
+    errors".
 17. **"15 · Window closed, no tray"**: the same run, the desktop has no tray, the window is still
     shown with the alert "A Test Is Running", the body "This desktop has no tray, so the test can’t
     go on without its window." and the two responses "Keep Window Open" and "Stop Test and Close".
@@ -935,11 +940,11 @@ stop is on by default; E has no temperature sensor, so its tray menu has no temp
 D has a real power sensor ("Processors", in the group "Power meter"), so the derived power is not
 offered there. (Main 768, 800, 833, 843)
 
-### Review controls (prototype only, not part of GST)
+### Review controls (prototype only, not part of Cautes)
 
 The panel on the right (accessible label "Review controls") is headed "Prototype", "Review
-Controls", "Switch machines and states, and simulate the system. Not part of GST." It stands for the
-system around the application. What it simulates, in order: (Main 497-583, 2268-2311, 2501-2514)
+Controls", "Switch machines and states, and simulate the system. Not part of Cautes." It stands for
+the system around the application. What it simulates, in order: (Main 497-583, 2268-2311, 2501-2514)
 
 - **"Machine"** and **"State"** ("Show", a combo row with a search field, with the description "Puts
   the application into a state of the brief, on this machine. A run then goes on live."): described
@@ -949,12 +954,13 @@ system around the application. What it simulates, in order: (Main 497-583, 2268-
   3 Dec 12:20" (two spaces before the time), the tray icon with its menu, and two fixed icons for
   the network and the volume; under it the notification bubbles, each with the application icon, the
   title, a dismiss button, the body and the buttons. (Main 516-538, 2496) A line under it explains
-  the tray: "Click the GST icon for its menu. Its shape follows the state: idle, running, an error,
-  and the verdict of the last run (passed, failed, stopped, aborted, interrupted)."; "No tray on
-  this desktop: GST shows no icon here."; "The tray icon shows, but closing
-  the window during a test asks first: background running is not allowed."; or "GST is not running."
+  the tray: "Click the Cautes icon for its menu. Its shape follows the state: idle, running, an
+  error, and the verdict of the last run (passed, failed, stopped, aborted, interrupted)."; "No tray
+  on this desktop: Cautes shows no icon here."; "The tray icon shows, but closing
+  the window during a test asks first: background running is not allowed."; or "Cautes is not
+  running."
 - **"Window and Desktop"**: "Close the Window" (the close button of the window; disabled while the
-  window is hidden or GST is not running); "Tray Available" ("Off: GNOME without an extension");
+  window is hidden or Cautes is not running); "Tray Available" ("Off: GNOME without an extension");
   "Background Running Allowed" ("Off: the user denied it"); "Style" (a toggle group with the
   accessible label "Style": "Light", "Dark"); "Narrow Window" ("400 px wide: the adaptive layout").
 - **"Machine Data"**: "Derived Power Set Up", a shortcut for the derived power setup, which turns it
@@ -989,7 +995,7 @@ system around the application. What it simulates, in order: (Main 497-583, 2268-
   works in every phase of a live run: it removes the run, records it as interrupted (as Failed if it
   had found an error) and shows the
   chooser with the card "The Last Test Did Not Finish", as after a restart; it also shows the
-  window, starts GST if it was not running, closes an open alert and removes the notifications.
+  window, starts Cautes if it was not running, closes an open alert and removes the notifications.
   (Main 2294-2311, 1756-1759)
 - **"Before the Start"** ("Conditions the check before a test warns about."): "Power Saver Mode",
   "On Battery" ("Laptops B and C only"), "Other Programs Load the Processor", "Little Free Memory".
@@ -1003,12 +1009,12 @@ system around the application. What it simulates, in order: (Main 497-583, 2268-
   need a running memory test."; "This machine has no hardware error counters."; "Diagnostic failures
   need the Processor Diagnostic test."; "The memory test has no per-CPU workers. Inject a memory
   error instead."; "No worker is running on a healthy CPU right now."; "Start a test first."; "Only
-  machines B and C count throttling. On the others GST shows the clock against its peak, and names
-  no cause."; "No temperature limit is set, so nothing stops the test: only the processor’s own
-  protection applies."; "This machine has no temperature sensor."; "Only a laptop can switch to
+  machines B and C count throttling. On the others Cautes shows the clock against its peak, and
+  names no cause."; "No temperature limit is set, so nothing stops the test: only the processor’s
+  own protection applies."; "This machine has no temperature sensor."; "Only a laptop can switch to
   battery."; "Stop on battery is off in Preferences, so the test goes on."; "Memory pressure stops
   only a memory test."; "Start a test first: the freeze happens during a run."; "The machine froze
-  and was restarted. GST found the log of the unfinished run." (Main 560, 2185, 2270-2310)
+  and was restarted. Cautes found the log of the unfinished run." (Main 560, 2185, 2270-2310)
 
 Outside the panel, the temperature safety stop also happens by itself: every second the package
 temperature is compared with the limit in force, while the run prepares or runs, and the run is
@@ -1033,19 +1039,6 @@ aborted when it is reached. (Main 2161-2163)
   continues and offers "Stop Test"; only "Stop at the first error" gives "The test stops." without
   "Stop Test". (Main 2284-2286)
 
-#### Open in the prototype
-
-- The designer reported that the sort menu of the History view always shows the descending icon,
-  but the script picks view-sort-ascending while the order is ascending. Which of the two is meant
-  is not settled. (Main 2049)
-- The tray shape for Interrupted (a zigzag line) is unreachable: an interrupted run is never the run
-  of the Test view ("Freeze the Machine" and the state "13 · Start after an interrupted run" show it
-  only as the card "The Last Test Did Not Finish"). (Main 2135, 2308-2309, 2430)
-- Rule 3 names a short form of durations ("12 min"), but the prototype now has only one format
-  (fmtDurShort is fmtDur), so the banner, the tray status line and the dashed box show seconds below
-  an hour ("All Cores is running, 47 min 10 s: 2 errors found") and change every second. Where the
-  short form applies is not shown. (Main 639, 2408, 2432, 2456)
-
 ## The Test view and setting up tests
 
 ### Test view when no test runs
@@ -1069,15 +1062,16 @@ the application.
 
 #### Card for an interrupted run
 
-It is shown when GST found, at its start, the log of a run that did not finish; it concerns only the
-most recent run, so an older interrupted run in the history does not bring it back. It is the
+It is shown when Cautes found, at its start, the log of a run that did not finish; it concerns only
+the most recent run, so an older interrupted run in the history does not bring it back. It is the
 prototype's state "13 · Start after an interrupted run", which makes a fresh interrupted run on the
 machine shown: Core by Core on A, B and C, All Cores on D and E. It is a card whose accessible label
 is its title. (Main 35-48, 1830-1834, 2133-2137)
 
-1. A round badge with the shape for "Interrupted": a broken line.
+1. A round badge with the shape for "Interrupted": a broken line; for a run that had already found
+   an error, which is Failed, the cross of "Failed" in the error colour (rule 47).
 2. The title "The Last Test Did Not Finish".
-3. The text "The machine froze or restarted while “{title of the run}” was running. GST found its
+3. The text "The machine froze or restarted while “{title of the run}” was running. Cautes found its
    log when it started again. " followed by "For someone tuning a processor, that is a result too."
    or, when the run had already found an error, "It had already found an error, so the run is
    failed." Such a run counts as "Failed", not "Interrupted" (Main 1756-1760). The badge keeps the
@@ -1125,11 +1119,11 @@ Dates use the pattern "Today HH:MM", "Yesterday HH:MM", otherwise "Ddd D Mon HH:
 It is the one-click start for a user who only wants to know whether the machine is sound. It is a
 card with the accessible label "Quick check". (Main 49-57, 1826-1829)
 
-1. A rounded tile in the accent colour with the icon "gst-quick" (a lightning bolt).
+1. A rounded tile in the accent colour with the icon "cautes-quick" (a lightning bolt).
 2. A title: "Is Anything Broken in This Machine?" at the first start (nothing has run yet: state "1
    · First start, nothing has run"), otherwise "Check This Machine". The first-start wording ends
    when any run starts.
-3. A dimmed text. At the first start it begins with "GST loads the processor and the memory and
+3. A dimmed text. At the first start it begins with "Cautes loads the processor and the memory and
    checks every result: a wrong answer, a crash or a hang is an error. ". It always continues with
    "The quick check runs every core for 10 minutes, then one round of the memory test. About
    {estimate}, then a plain answer." The estimate is the one of the sequence Quick Check: "12 min
@@ -1138,7 +1132,7 @@ card with the accessible label "Quick check". (Main 49-57, 1826-1829)
    {verdict word in lower case}, {date}", for example "Last quick check: passed, Wed 18 Nov 22:51".
    The verdict words are "Passed", "Failed", "Stopped", "Aborted" and "Interrupted". In its place,
    when a step of the Quick Check cannot run here: "The quick check skips {tests}. {reason}", the
-   titles joined by " and " and the reason of the first ("The quick check skips Memory. The GST
+   titles joined by " and " and the reason of the first ("The quick check skips Memory. The Cautes
    memory engine is not installed."); when no step can, "Not available on this machine. {reason}",
    the text has no length and the button is insensitive; while the machine is read, the caption of
    "Loading" (settled after M6a).
@@ -1159,23 +1153,24 @@ and cannot start anything. The shortcut also acts while another dialog is open. 
 #### No test engine
 
 Settled after M6a from the prototype. When the machine has no test engine at all (no build of
-Mlucas, no OpenDCDiag and no memory engine where GST looks for them), the quick-check card and the
-groups "Tests" and "Sequences" are replaced by a compact AdwStatusPage: icon `application-x-addon`,
-title "No Test Engines Installed", description "GST runs its tests with separate engine programs,
-and none of them was found in {directory}. The GST Flatpak from Flathub includes them all. Sensors
-and Hardware work without them." Under it a pill button in the suggested style, "Check Again", looks
-for the engines again (the machine's snapshot is kept), with a pill "Save Support Report…" beside it
-(the dialog of "Support report"; the two wrap in a narrow window), and a group "Test Engines" lists
-one row per engine with the icon `action-unavailable`, the engine's name as title and "Not installed
-· runs {tests}" as subtitle: "Mlucas" (All Cores, Core by Core, Cooling, Processor and Memory),
-"OpenDCDiag" (Processor Diagnostic; only on x86-64, the one architecture it is built for) and "GST
-memory engine" (Memory, Processor and Memory). The card for an interrupted run stays above it.
+Mlucas, no OpenDCDiag and no memory engine where Cautes looks for them), the quick-check card and
+the groups "Tests" and "Sequences" are replaced by a compact AdwStatusPage: icon
+`application-x-addon`, title "No Test Engines Installed", description "Cautes runs its tests with
+separate engine programs, and none of them was found in {directory}. The Cautes Flatpak from Flathub
+includes them all. Sensors and Hardware work without them." Under it a pill button in the suggested
+style, "Check Again", looks for the engines again (the machine's snapshot is kept), with a pill
+"Save Support Report…" beside it (the dialog of "Support report"; the two wrap in a narrow window),
+and a group "Test Engines" lists one row per engine with the icon `action-unavailable`, the engine's
+name as title and "Not installed · runs {tests}" as subtitle: "Mlucas" (All Cores, Core by Core,
+Cooling, Processor and Memory), "OpenDCDiag" (Processor Diagnostic; only on x86-64, the one
+architecture it is built for) and "Cautes memory engine" (Memory, Processor and Memory). The card
+for an interrupted run stays above it.
 
-The prototype's "Install them from the same place you installed GST" was a placeholder: the Flatpak
-carries every engine, so only a build installed without them shows this page, and the directory
-tells its builder where they belong. "Check Again" has no spinner: looking for the engines examines
-a few files and takes no visible time. When only some engines are missing, the tests stay, each
-unavailable one with its reason (below).
+The prototype's "Install them from the same place you installed Cautes" was a placeholder: the
+Flatpak carries every engine, so only a build installed without them shows this page, and the
+directory tells its builder where they belong. "Check Again" has no spinner: looking for the engines
+examines a few files and takes no visible time. When only some engines are missing, the tests stay,
+each unavailable one with its reason (below).
 
 #### Group "Tests"
 
@@ -1197,12 +1192,12 @@ instead "Not available on this machine. {reason}" and the icon becomes "action-u
 
 | Title | Icon | Summary (subtitle of the row) | Engine |
 | --- | --- | --- | --- |
-| "All Cores" | "gst-cpu" (chip) | "Every logical CPU at once: the most load and heat. A result per logical CPU." | Mlucas |
-| "Core by Core" | "gst-cores" | "One core at a time, at its highest clock and voltage, where many undervolts fail." | Mlucas |
-| "Processor Diagnostic" | "gst-diag" (list) | "Many small tests of instruction groups: less heat, the most detailed error reports." | OpenDCDiag |
-| "Memory" | "gst-memory" | "Writes patterns over most of the free memory and reads them back, in rounds." | GST's memory engine |
-| "Cooling" | "gst-cool" (fan) | "Full load until the temperatures settle. Tells which limit holds the processor back." | Mlucas |
-| "Processor and Memory" | "gst-combined" (chip and memory) | "Large computations next to the memory test, for a machine that fails only when everything is hot." | Mlucas and GST's memory engine |
+| "All Cores" | "cautes-cpu" (chip) | "Every logical CPU at once: the most load and heat. A result per logical CPU." | Mlucas |
+| "Core by Core" | "cautes-cores" | "One core at a time, at its highest clock and voltage, where many undervolts fail." | Mlucas |
+| "Processor Diagnostic" | "cautes-diag" (list) | "Many small tests of instruction groups: less heat, the most detailed error reports." | OpenDCDiag |
+| "Memory" | "cautes-memory" | "Writes patterns over most of the free memory and reads them back, in rounds." | Cautes's memory engine |
+| "Cooling" | "cautes-cool" (fan) | "Full load until the temperatures settle. Tells which limit holds the processor back." | Mlucas |
+| "Processor and Memory" | "cautes-combined" (chip and memory) | "Large computations next to the memory test, for a machine that fails only when everything is hot." | Mlucas and Cautes's memory engine |
 
 The longer description, shown on the setup page:
 
@@ -1225,12 +1220,12 @@ The longer description, shown on the setup page:
 
 The engine line on the setup page is "Run by {engine}." with these names (Main 921-923):
 
-- All Cores, Core by Core, Cooling: "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s
-  patches)."
-- Processor Diagnostic: "Run by OpenDCDiag (snapshot bb5eb89)."
-- Memory: "Run by GST memory engine 1.0.0."
-- Processor and Memory: "Run by Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) and
-  GST memory engine 1.0.0."
+- All Cores, Core by Core, Cooling: "Run by Mlucas 21.0.2 (development snapshot e89657d, with
+  Cautes’s patches)."
+- Processor Diagnostic: "Run by OpenDCDiag (snapshot 2fb0a49)."
+- Memory: "Run by Cautes memory engine 1.0.0."
+- Processor and Memory: "Run by Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches)
+  and Cautes memory engine 1.0.0."
 
 A test is unavailable in two cases (Main 926-930); in the prototype both apply to machine E only:
 
@@ -1242,7 +1237,7 @@ A test is unavailable in two cases (Main 926-930); in the prototype both apply t
 The application has more cases than the prototype (`engine::plan::Unavailable`, M3):
 
 - A test whose engine is not installed: "The {engine} engine is not installed.", with "Mlucas",
-  "OpenDCDiag" or "GST memory" as the engine.
+  "OpenDCDiag" or "Cautes memory" as the engine.
 - Processor Diagnostic on an x86-64 processor that has AVX2 but lacks FMA or BMI2: "Needs a 64-bit
   x86 processor with AVX2. This one lacks {flags}.", the flags in capitals joined by ", "; on any
   other processor: "Needs a 64-bit x86 processor with AVX2. This one is not an x86 processor."
@@ -1251,7 +1246,7 @@ The application has more cases than the prototype (`engine::plan::Unavailable`, 
 - When the machine cannot be read: "The processor could not be identified.", "The logical CPUs
   could not be read.", "The free memory could not be read."; when none of the chosen logical CPUs
   may be used by the application (its affinity, set by `taskset` or a cgroup): "None of the chosen
-  logical CPUs is available to GST."; when less than 64 MiB is free beyond the headroom: "Too
+  logical CPUs is available to Cautes."; when less than 64 MiB is free beyond the headroom: "Too
   little memory is free to test."
 - When no build of Mlucas runs on the processor (none of the instruction sets of the builds
   installed): "No build of Mlucas runs on this processor." (settled in M4a, the wording of
@@ -1277,7 +1272,7 @@ it pushes the sequence page.
   the last one reads "… repeated 2 times · about 38 min". When no step is available on this
   machine, the subtitle ends in " · not available on this machine" instead of an estimate (settled
   in M4a).
-- Icon: "gst-quick" for the Quick Check, "view-list-ordered" for every other sequence.
+- Icon: "cautes-quick" for the Quick Check, "view-list-ordered" for every other sequence.
 - Suffix: a flat menu button, icon "view-more", tooltip "Sequence Menu". Its menu has two sections.
   First: "Start", disabled while a test runs; it starts the sequence through the start dialog
   described under "Warnings before a start". Second: "View" for a
@@ -1476,7 +1471,7 @@ Title "Core by Core", no description. (Main 269-278, 1863-1868)
   "Pauses the load for 1 s after every 10 s, so the core keeps leaving and reaching its boost";
   "Alternates 0.5 s of load and 0.5 s idle, so the clock and the voltage change twice a second".
   The patterns follow CoreCycler's method, by its argument: the moves between idle and load are
-  where some undervolted cores fail. GST did not measure how many more failures they find than
+  where some undervolted cores fail. Cautes did not measure how many more failures they find than
   "Steady". "Time on Each Core" counts the pauses too, so a core is under load for less of it
   ([architecture.md, "Load pattern"](../architecture.md#load-pattern)).
 - An AdwActionRow "Cores to Skip" with a button "Choose…" as suffix, which opens the picker dialog.
@@ -1580,8 +1575,8 @@ The two modes:
 
 In the mode "Logical CPUs", selecting every CPU again brings the subtitle of the row back to "All
 {n}"; only "Selected" counts as pressed. In the mode "Cores to Skip", all cells of a skipped core
-show "Skipped" and the others "Tested"; no cell counts as pressed, since the prototype marks only
-"Selected" as pressed. Closing the dialog in any other way does the same as "Done". (Main
+show "Skipped" and the others "Tested"; a "Tested" cell counts as pressed, as a "Selected" one does
+in "Logical CPUs". Closing the dialog in any other way does the same as "Done". (Main
 2212-2213, 1903-1909, 1276)
 
 The map has one cell per logical CPU. Cells are grouped in a box per core, the boxes in a group per
@@ -1600,11 +1595,11 @@ legend, labelled "Legend", shows the two states of the mode with their shapes an
 machine with 24 cores or more (D) the cells shrink to the shape alone and the core headings are
 dropped; number and core stay in the tooltip (Main 1261-1264).
 
-Settled in M4a: what may be chosen follows the affinity of GST's process (`taskset`, a cpuset),
+Settled in M4a: what may be chosen follows the affinity of Cautes's process (`taskset`, a cpuset),
 since a test runs only there. A logical CPU outside it, or in "Cores to Skip" a core with none of
 its CPUs inside it, is shown but cannot be clicked. Its cell is hatched with the glyph
-"excluded", and its state word is "Outside the CPUs GST may use", as in "CPU 0 · Core 0, first
-thread · Outside the CPUs GST may use". The counts of the status text and of the subtitle ("All
+"excluded", and its state word is "Outside the CPUs Cautes may use", as in "CPU 0 · Core 0, first
+thread · Outside the CPUs Cautes may use". The counts of the status text and of the subtitle ("All
 {n}", "{k} of {n}"), the reset buttons and the limits count only the CPUs and cores that can be
 chosen. A saved choice that would leave nothing to test here (a list of CPUs all outside the
 affinity, every core that could be tested skipped) opens as "All" or "None skipped". On D, whose
@@ -1729,10 +1724,6 @@ the setup page of Cooling in its unavailable form. (Main 2058-2064, 2100-2145)
 
 #### Open in the prototype
 
-- The card for an interrupted run keeps the badge shape for "Interrupted" when the run had already
-  found an error and counts as "Failed" (Main 37, 1832, 1758).
-- In the dialog "Cores to Skip" no cell counts as pressed, because only the state "Selected" is
-  marked as pressed and the tested cells now read "Tested" (Main 1276, 1904).
 - When a run ends through "Stop the sequence", its sentence says "The run stopped at the first
   error", the wording of the preference "Stop at the first error", which may be off (Main 1249,
   2286).
@@ -1906,8 +1897,8 @@ on 1 core: core 6 (wrong result); 1 reported by the kernel.", "3 memory errors."
 core:
 core 3 (wrong result). The run stopped at the first error, after 41 min 12 s."
 
-A run stopped by closing the window or by quitting GST adds " Then stopped after {duration}: the
-window was closed." or " Then stopped after {duration}: GST was quit." (settled in M4b, as the
+A run stopped by closing the window or by quitting Cautes adds " Then stopped after {duration}: the
+window was closed." or " Then stopped after {duration}: Cautes was quit." (settled in M4b, as the
 events name those stops).
 
 In the pass sentence "over {n} step(s)" appears for a run of more than one step and counts only the
@@ -1951,7 +1942,7 @@ verdict card in the Test view, on the result page and on the card "The Last Test
   affects no core. Without an affected core the button is hidden.
 - **Which machine**: the retest compares the run's record with this machine (architecture.md,
   "Retesting the affected cores"). When it cannot be made here, the button is insensitive and its
-  tooltip says why: "This run was recorded on another machine, or GST cannot tell this machine
+  tooltip says why: "This run was recorded on another machine, or Cautes cannot tell this machine
   apart.", "This run was recorded on another processor.", "Core {n} is no longer what it was when
   this run was recorded.", "The cores of this run cannot be told apart." or "This run’s record does
   not tell which cores the machine had.". On the verdict card in the Test view it is insensitive
@@ -1965,15 +1956,15 @@ verdict card in the Test view, on the result page and on the card "The Last Test
   Cores, Processor and Memory). "Time on Each Core", "Load Both Threads of a Core" and "Load
   Pattern" carry over; "Order" becomes "In sequence" and "Run" one round. "Cores to Skip" lists
   every other core of the machine.
-- **A record from before GST kept the machine's ID**: its cores are matched by their numbers, and
+- **A record from before Cautes kept the machine's ID**: its cores are matched by their numbers, and
   the group "Core by Core" has the description "Cores are matched by number: this run was recorded
-  before GST could tell machines apart."
+  before Cautes could tell machines apart."
 - **Until "Start"** the page keeps the cores it tests, not the cores it skips: "Start" skips every
   core of the machine as it is then but those, so a core that came online after the page opened is
-  skipped, not tested. When one of them is gone, "Start" shows its reason as a toast instead. Editing
-  "Cores to Skip" makes the page an ordinary setup.
-- From the command line: `gst run core-by-core --retest <id>`, with the identifier `gst history`
-  lists (architecture.md, "The command line").
+  skipped, not tested. When one of them is gone, "Start" shows its reason as a toast instead.
+  Editing "Cores to Skip" makes the page an ordinary setup.
+- From the command line: `cautes run core-by-core --retest <id>`, with the identifier `cautes
+  history` lists (architecture.md, "The command line").
 
 #### When a run cannot start, or its record is not saved
 
@@ -2411,7 +2402,8 @@ machine check was corrected, so the prototype's "Machine check, corrected" is no
 M4b).
 
 The short texts used in the event log, the graph marks and notifications are "CPU {n} (core {N}):
-{kind}", "Memory: {n} error(s) in “{pattern}”" and "Kernel: {kind in lower case}".
+{kind}", "Memory: {n} error(s) in “{pattern}”" and "Kernel: {n} {kind in lower case}" ("Kernel: 1
+machine check"), counted as rule 34 asks.
 
 #### Bit histogram
 
@@ -2446,7 +2438,7 @@ starting a run and opening a result return it to the eight newest. (RunView 188-
 | "Stopped at the first error" (settled in M4b) | square, warning |
 | "Switched to battery; the safety stop is off, so the test goes on" (settled in M4b) | information mark, warning |
 | "Stopped: the window was closed" | square, warning |
-| "Stopped: GST was quit" | square, warning |
+| "Stopped: Cautes was quit" | square, warning |
 | "Safety stop: temperature limit", "Safety stop: switched to battery", "Safety stop: short of memory" | exclamation mark, warning |
 | "Ended: passed", "Ended: failed", "Ended: stopped", "Ended: aborted", "Ended: interrupted" | the verdict's glyph; success, error, else warning |
 
@@ -2456,7 +2448,7 @@ appears at the time its turn came, the time the step before it ended. A stop log
 you" when the user confirms it and "Ended: stopped" when the workers have stopped; closing the
 window
 with the choice to stop logs "Stopped: the window was closed", and quitting during a run "Stopped:
-GST was quit", each followed by "Ended: stopped". Within the same second, "Started …" comes first
+Cautes was quit", each followed by "Ended: stopped". Within the same second, "Started …" comes first
 and
 "Ended: …" last, the others in the order in which they happened. Examples: "0:27:00 Core 8 finished
 its turn: no errors", "0:00:18 Took 30.0 GiB of memory; 0.2 GiB of it could be locked in place",
@@ -2492,27 +2484,27 @@ pattern tests for Memory. A step that was skipped has its row like any other, it
 "Skipped: not available on this machine." in place of "Run by {engine}.", since it never ran
 (settled in M4b). The temperature stop is the one the run had in force, read from the run as rule
 4 asks (settled in M4b: the prototype read the current preferences). The engine is "OpenDCDiag
-(snapshot bb5eb89)" for Processor Diagnostic, "GST memory engine 1.0.0" for Memory, "Mlucas 21.0.2
-(development snapshot 9a4faa9, with GST’s patches) and GST memory engine 1.0.0" for Processor and
-Memory, and "Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)" for the others.
-Examples: the row "Memory" with "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests. Run by GST
-memory engine 1.0.0."; in a sequence the row "2 · Core by Core" with "2 rounds, 3 min per core, all
-sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2 (development
-snapshot 9a4faa9, with GST’s patches)." (RunView 209-218; Main 1628-1629, 1673-1680, 1669-1672,
-921-923)
+(snapshot 2fb0a49)" for Processor Diagnostic, "Cautes memory engine 1.0.0" for Memory, "Mlucas
+21.0.2 (development snapshot e89657d, with Cautes’s patches) and Cautes memory engine 1.0.0" for
+Processor and Memory, and "Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches)" for
+the others. Examples: the row "Memory" with "4 rounds, 30.0 GiB, 16 threads, 8 of 8 pattern tests.
+Run by Cautes memory engine 1.0.0."; in a sequence the row "2 · Core by Core" with "2 rounds, 3 min
+per core, all sizes, AVX2 (automatic), in sequence, one thread per core. Run by Mlucas 21.0.2
+(development snapshot e89657d, with Cautes’s patches)." (RunView 209-218; Main 1628-1629, 1673-1680,
+1669-1672, 921-923)
 
 **Hardware and Versions.** A group with the description "A snapshot taken when the run started." and
 the rows "Processor", "Memory" (like "4 × 16 GiB DDR4-3600 (Crucial Technology
 BL16G36C16U4B.M16FE1)", or "4.0 GiB · no module information"), "Board and firmware" (the board's
 name, or the product's name where the firmware describes no board, then the firmware: "ASUSTeK
 COMPUTER INC. ROG CROSSHAIR VII HERO · American Megatrends Inc. · 4603 · 2021-09-14"), "System"
-("Arch Linux, kernel 6.17.8-arch1-1") and "Versions" ("GST 1.0.0 · Mlucas 21.0.2 (development
-snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0").
-(Main 1630, 1664-1668) Settled in M4b: several packages read "2 × {name}"; an Arm processor, which
-`/proc/cpuinfo` names by numbers, "Implementer 0x41, part 0xd0c"; modules of different kinds are
-counted by kind and joined by " · ", a module the firmware gives no maker and part, or no type and
-speed, without them ("4 × 16 GiB DDR4-3600"); the firmware's date is written as ISO
-("2021-09-14"); a value the machine does not give reads "Unknown" ("Unknown, kernel 6.17.8");
+("Arch Linux, kernel 6.17.8-arch1-1") and "Versions" ("Cautes 1.0.0 · Mlucas 21.0.2 (development
+snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine
+1.0.0"). (Main 1630, 1664-1668) Settled in M4b: several packages read "2 × {name}"; an Arm
+processor, which `/proc/cpuinfo` names by numbers, "Implementer 0x41, part 0xd0c"; modules of
+different kinds are counted by kind and joined by " · ", a module the firmware gives no maker and
+part, or no type and speed, without them ("4 × 16 GiB DDR4-3600"); the firmware's date is written as
+ISO ("2021-09-14"); a value the machine does not give reads "Unknown" ("Unknown, kernel 6.17.8");
 "Versions" leaves out OpenDCDiag where it is not built (aarch64): for a run on an Arm processor,
 and, where the run's processor is not known, in a build for aarch64.
 
@@ -2583,7 +2575,10 @@ settled at" "72.4 °C", "temp1 (ACPI thermal zone) settled at" "70.1 °C"; on D:
 (Motherboard) settled at" "2,100 RPM", "CPUTIN (Motherboard) settled at" "52.0 °C", "Tctl
 (Processor 1) settled at" "69.6 °C". Not settled in time on A, the first reads "Water In
 (Motherboard) at the end" "40.1 °C". Example with derived power on A: "162 W, derived: CPU VRM
-Output Current (curr1) × CPU Core Voltage (in0)".
+Output Current (curr1) × CPU Core Voltage (in0)". The rows name the sensors as the user named them
+(rule 5): renamed module sensors read "Memory modules ({name} × 4) settled at", and modules renamed
+to different names get a row each. Every "Not measured" text of "Power" is drawn as a placeholder,
+the limits of B and C included (rule 41).
 
 Settled in M4b, where the prototype listed a few sensors per machine: the other rows are every
 temperature and fan with a value at the end, in the machine's order, but the package sensor's
@@ -2671,7 +2666,7 @@ The review panel simulates what a real machine would do. (Main 560-581, 2058-206
   card) and shows the notice about an unfinished test
   on the chooser.
 - Hints these controls show in the panel, such as "Start a test first.", "Memory errors need a
-  running memory test." or "Only machines B and C count throttling. On the others GST shows the
+  running memory test." or "Only machines B and C count throttling. On the others Cautes shows the
   clock against its peak, and names no cause.", are not application texts.
 - The states 5 to 13, "Cooling test result" and "Cooling test, not settled in time" of the state
   list, the machine switch A to E and the speed switch ("1×", "10×", "60×", "600×") set up the cases
@@ -2692,15 +2687,6 @@ The review panel simulates what a real machine would do. (Main 560-581, 2058-206
 - Rule 22: after "Stop at the first error" in Core by Core, the cores that had finished all their
   turns read "Passed" and those that had no turn yet "Not yet tested"; only cores part way through
   their rounds, and the CPUs of the other tests, read "No errors before the stop". (Main 1129-1140)
-- Rule 34: the notification for an error reported by the kernel names no count: its body is "Kernel:
-  {kind in lower case}. The test continues." (Main 2284, 1177)
-- Rule 7: Ctrl+period opens "Stop the Test?" also while another dialog is open; the handler checks
-  only that a run is live and not stopping. (Main 2383)
-- Rule 41: in the cooling result the "Power" texts of B and C ("Not measured. The limit is 45 W",
-  "Not measured. Limits 25 W, then 15 W") are drawn as values, not as placeholders. (Main 791, 823,
-  1593-1598)
-- Rule 5: the row "Memory modules (temp1 × 4) settled at" of A's cooling result is fixed text; it
-  does not follow the user's names for the module sensors. (Main 755, 1597)
 
 #### Open in the prototype
 
@@ -2738,7 +2724,7 @@ Power Set Up" and "On Battery" are tools of the prototype and are not part of th
   the accelerator Shift+Ctrl+C.
 - The toggle "Show Hidden Sensors" is one setting for the whole window: the prototype does not keep
   it per machine, whereas the reset of the statistics is kept per machine.
-- The view switcher lists the views as "Test", "Sensors" (icon gst-thermometer), "Hardware" (icon
+- The view switcher lists the views as "Test", "Sensors" (icon cautes-thermometer), "Hardware" (icon
   computer) and "History". Alt+2 shows the Sensors view and Alt+3 the Hardware view.
 
 (Main 2376, 2381, 2391-2401)
@@ -2807,7 +2793,7 @@ Until the machine is read and the first sample of its sensors has come, the view
 #### Empty state
 
 When the machine has no sensor at all (machine E), an AdwStatusPage in its compact form is shown
-first: icon gst-thermometer (a thermometer), title "No Sensors on This Machine", description "The
+first: icon cautes-thermometer (a thermometer), title "No Sensors on This Machine", description "The
 system exposes no temperature, fan, voltage or power sensor here, which is usual in a virtual
 machine. Tests still run, and still check every result. If this machine should have sensors, a
 support report helps find out why it shows none." Its child is a pill button, "Save Support
@@ -2824,16 +2810,16 @@ GtkDrawingArea or similar).
 - Heading: "Pinned Sensors", with the range switch beside it (above it in a narrow window): the
   same control as the run graph's, with the choices "5 Minutes", "30 Minutes" and "1 Hour" and the
   accessible label "Time shown". "5 Minutes" is the default. One choice covers every panel, and
-  GST remembers it (the GSettings key `pinned-sensors-range`). The small graphs of the sensor rows
-  stay at 5 minutes, and the run graph is unchanged.
+  Cautes remembers it (the GSettings key `pinned-sensors-range`). The small graphs of the sensor
+  rows stay at 5 minutes, and the run graph is unchanged.
 - One panel per pinned sensor, in the order they were pinned, all on one time axis that covers the
   range chosen. The derived power is included only while it is set up. On "5 Minutes" a point is a
   sample, one a second; on "30 Minutes" and "1 Hour" a point is the average of 10 s of samples,
   and the line goes through the averages.
-- GST keeps history only while it is open. The time of the range before GST started is hatched
-  across all panels and labelled "Not recorded: GST was not open" (where it is wide enough for the
-  label), with a dashed edge where the recording began, and the lines start there; it is never
-  drawn as a flat line. A sensor pinned late shows everything GST recorded since it started.
+- Cautes keeps history only while it is open. The time of the range before Cautes started is hatched
+  across all panels and labelled "Not recorded: Cautes was not open" (where it is wide enough for
+  the label), with a dashed edge where the recording began, and the lines start there; it is never
+  drawn as a flat line. A sensor pinned late shows everything Cautes recorded since it started.
 - Panel title: "{sensor name} · {device title}", for example "Water In · Motherboard"; for the
   derived power only the name, "Derived power". The sensor name is the user's name when the sensor
   is renamed. A title too long for the width of the graph is cut and ends with "…".
@@ -2858,15 +2844,15 @@ GtkDrawingArea or similar).
   placeholder style. A panel that shows "This sensor has no value right now" has no row.
 - On "30 Minutes" and "1 Hour" the readout's title is approximate, "About 2 min ago"; each row
   gives the lowest and the highest value of the 10 s, "36.8 °C to 37.1 °C" (one value where they
-  are equal), and a note under the rows reads "Lowest to highest in these 10 s". Over the time GST
-  was not open each row reads "Not recorded" in the placeholder style and the note "GST was not
-  open".
+  are equal), and a note under the rows reads "Lowest to highest in these 10 s". Over the time
+  Cautes was not open each row reads "Not recorded" in the placeholder style and the note "Cautes
+  was not open".
 - Caption under the graph, its sentences in this order: the range ("The last 5 minutes.", "The
-  last 30 minutes.", "The last hour."); when part of the range is not recorded, "GST has been open
-  for {duration}, so the first {missing} is not recorded: GST keeps history only while it is
-  open." ("so the rest is not recorded" while GST has been open less than a minute); on the longer
-  ranges, "Each point is the average of 10 s; the readout gives the lowest and highest."; then
-  "Pinned sensors also appear in the live view of a test."
+  last 30 minutes.", "The last hour."); when part of the range is not recorded, "Cautes has been
+  open for {duration}, so the first {missing} is not recorded: Cautes keeps history only while it is
+  open." ("so the rest is not recorded" while Cautes has been open less than a minute); on the
+  longer ranges, "Each point is the average of 10 s; the readout gives the lowest and highest.";
+  then "Pinned sensors also appear in the live view of a test."
 - Accessible label of the drawing: "Pinned sensors over the last 5 minutes" ("the last 30
   minutes", "the last hour"), followed by ", recorded for the last {duration}" when part of the
   range is not recorded.
@@ -2923,8 +2909,8 @@ A card with the accessible label "Processor" and the heading "Processor". Conten
 3. The row that offers the derived power, separated by a line. It is shown only when a derived power
    can be set up on this machine and none is set up (see "When the setup is offered"). Content:
    heading "Power: Not Measured"; caption "This machine has no power sensor. If you know which
-   current and voltage sensors belong to the processor’s regulator, GST can show their product."; a
-   GtkButton "Set Up…" that opens the Derived Power dialog. Once a derived power is set up the row
+   current and voltage sensors belong to the processor’s regulator, Cautes can show their product.";
+   a GtkButton "Set Up…" that opens the Derived Power dialog. Once a derived power is set up the row
    disappears; the power is then the first group of the sensor list. On a machine with a real power
    sensor (D) the row is never shown; that sensor is in the sensor list like any other.
 
@@ -2939,11 +2925,11 @@ machine" and "Not reported by this machine", all three in the placeholder style.
 
 #### Captions above the groups
 
-- Statistics caption: "Minimum, average and maximum since GST started, {duration} ago.", for example
-  "Minimum, average and maximum since GST started, 12 min 05 s ago." The statistics then cover the
-  whole session of GST. After a reset it reads "Minimum, average and maximum since you reset them,
-  {duration} ago.", for example "Minimum, average and maximum since you reset them, 2 min ago." The
-  reset is kept per machine.
+- Statistics caption: "Minimum, average and maximum since Cautes started, {duration} ago.", for
+  example "Minimum, average and maximum since Cautes started, 12 min 05 s ago." The statistics then
+  cover the whole session of Cautes. After a reset it reads "Minimum, average and maximum since you
+  reset them, {duration} ago.", for example "Minimum, average and maximum since you reset them, 2
+  min ago." The reset is kept per machine.
 - Hidden caption, shown only while at least one sensor is hidden and the header toggle is off: "1
   sensor is hidden. Show it with the button in the header bar." for one, "{n} sensors are hidden.
   Show them with the button in the header bar." for more.
@@ -2963,9 +2949,9 @@ sensor is not shown. Each group has the title of its device as accessible label.
   you · 1 value" comes first; it holds the single sensor "Derived power".
 - Under the header, a table in a card: a boxed GtkListBox whose rows line up in columns, one size
   group a column (a GtkColumnView in the prototype's notes; the rows are few and their values are
-  set in place every second, so no list model is needed). Column headers: "Sensor", "Now", "Minimum",
-  "Average", "Maximum", "Limit", and a last column without a header for the actions. All value
-  columns are right aligned and monospace; minimum, average, maximum and limit are dimmed.
+  set in place every second, so no list model is needed). Column headers: "Sensor", "Now",
+  "Minimum", "Average", "Maximum", "Limit", and a last column without a header for the actions. All
+  value columns are right aligned and monospace; minimum, average, maximum and limit are dimmed.
 
 (Main 100-104, 1972-1979)
 
@@ -2986,7 +2972,7 @@ sensor is not shown. Each group has the title of its device as accessible label.
 - "Now": the current value in the format of its kind. A sensor that is present but reports nothing
   shows "No value right now" in the placeholder style, with the tooltip "The sensor is present but
   reports nothing right now".
-- "Minimum", "Average", "Maximum": statistics since GST started or since the last reset, same
+- "Minimum", "Average", "Maximum": statistics since Cautes started or since the last reset, same
   format. For a sensor without a value the three cells are empty.
 - "Limit": the limit the sensor reports, in the format of the value, with the tooltip "Reported by
   the sensor". Without a limit the cell reads "None" in the placeholder style, with the tooltip "The
@@ -3003,8 +2989,8 @@ sensor is not shown. Each group has the title of its device as accessible label.
 - Narrow window: only "Sensor", "Now" and the actions remain as columns. A third caption line under
   the name carries the rest: "Min {minimum} · max {maximum}" plus " · limit {limit}" when the sensor
   has a limit that was not discarded, for example "Min 43.8 °C · max 44.2 °C · limit 105.0 °C". For
-  a sensor without a value the line is empty, or, when it has a limit, only " · limit {limit}" (the
-  prototype keeps the leading separator; no simulated sensor is in that state).
+  a sensor without a value the line is empty, or, when it has a limit, only "Limit {limit}"; its
+  "Minimum", "Average" and "Maximum" stay empty, the "Now" cell saying why.
 
 (Main 105-117, 1938-1958; gst.css 255-256, 272-273, 289-296)
 
@@ -3039,10 +3025,10 @@ Renaming opens an AdwAlertDialog:
 
 - Heading "Rename Sensor".
 - Body for a normal sensor: "The driver calls it “{driver label or input name}” ({input name} of
-  {device title in lower case}). The new name is used everywhere in GST. Leave it empty to restore
-  the driver’s name." Example: "The driver calls it “Water In” (temp7 of motherboard). …".
+  {device title in lower case}). The new name is used everywhere in Cautes. Leave it empty to
+  restore the driver’s name." Example: "The driver calls it “Water In” (temp7 of motherboard). …".
 - Body for the derived power: "Derived from {current input} × {voltage input}. The new name is used
-  everywhere in GST. Leave it empty to restore “Derived power”."
+  everywhere in Cautes. Leave it empty to restore “Derived power”."
 - A text entry with the accessible label "Sensor name", filled with the current name. Enter in the
   entry acts as "Rename".
 - Responses "Cancel" (also the close response) and "Rename" (suggested, default). The name is
@@ -3051,7 +3037,7 @@ Renaming opens an AdwAlertDialog:
 
 A sensor whose identity two hwmon devices share (a driver that registers two devices under one
 parent) cannot be told apart from the other: its row offers no menu items and no pin toggle, and
-the row's tooltip reads "Two devices of this driver give this sensor the same name, so GST cannot
+the row's tooltip reads "Two devices of this driver give this sensor the same name, so Cautes cannot
 rename, hide or pin it". A name, a hidden state or a pin saved while the identity was unique
 applies to neither row and is kept.
 
@@ -3118,7 +3104,7 @@ Pins"; it shows the toast "Sensor names, hidden sensors and pins reset".
 
 ### Derived power
 
-GST never computes power by itself. Where the machine has no real power sensor, the user may name
+Cautes never computes power by itself. Where the machine has no real power sensor, the user may name
 one current sensor and one voltage sensor of the board; their product is then shown as power, tagged
 "Derived", and becomes a sensor of its own,
 named "Derived power", in a group "Derived". The setting is kept per machine.
@@ -3129,7 +3115,7 @@ The setup is offered when the machine has no real power sensor and has at least 
 current sensor and one candidate voltage sensor. Candidates are all current and all voltage sensors
 except those of a power supply (the battery, a USB-C charger) and of a graphics card (the prototype
 recognises the battery by its device, and also leaves out sensors it simulates specially, which
-among currents and voltages is only the battery's current; GST recognises a supply's sensors as
+among currents and voltages is only the battery's current; Cautes recognises a supply's sensors as
 those of a hwmon device at or below a power supply's directory, and a graphics card by its driver,
 as for a power sensor). The battery sentence below is said where there is no candidate and the
 machine has a battery.
@@ -3205,9 +3191,9 @@ VRM Output Current (curr1) × CPU Core Voltage (in0)".
 An AdwDialog titled "Derived Power" with a header bar and a content width of 560 pixels. Content in
 order:
 
-1. Body text: "GST can’t tell which board sensors belong to the processor’s voltage regulator, so it
-   never computes power by itself. If you know them, choose a current and a voltage: GST shows their
-   product as power, tagged Derived, wherever power appears."
+1. Body text: "Cautes can’t tell which board sensors belong to the processor’s voltage regulator, so
+   it never computes power by itself. If you know them, choose a current and a voltage: Cautes shows
+   their product as power, tagged Derived, wherever power appears."
 2. A boxed list with three rows:
    - AdwComboRow "Current". One item per candidate current sensor, written "{input as named above} ·
      {current value}", for example "CPU VRM Output Current (curr1) · 8.9 A".
@@ -3217,7 +3203,8 @@ order:
      (in0) · 1.387 V" and "CPU Core Voltage (in11) · 1.376 V".
    - A read-only property row "Derived power now" with a numeric value: "{product, one decimal} W =
      {current, one decimal} A × {voltage, three decimals} V" (two spaces on each side of the equals
-     sign), for example "12.3 W = 8.9 A × 1.387 V". It is "—" when either value is missing. The
+     sign), for example "12.3 W = 8.9 A × 1.387 V". It is "No value right now" when either value is
+     missing, as is the value of an item without one (rule 41). The
      items and this row follow the sensors, once a second.
 3. A dimmed note with the icon dialog-information: "Check the value against what you expect: a wrong
    pair still gives a number that looks plausible."
@@ -3403,8 +3390,8 @@ what it offers, not what the machine uses: of the settings in use only the speed
 
 - First row: AdwSwitchRow "Show Serial Numbers", off by default. It controls the row "Serial number"
   of every module and whether "Copy as Text" includes serial numbers.
-- Then one AdwExpanderRow per filled slot, collapsed by default, with the prefix icon gst-memory (a
-  memory module). Title "{slot name} · {size} GiB {type}", subtitle "{configured speed} ·
+- Then one AdwExpanderRow per filled slot, collapsed by default, with the prefix icon cautes-memory
+  (a memory module). Title "{slot name} · {size} GiB {type}", subtitle "{configured speed} ·
   {manufacturer} {part number}". The slot name is the full name from the firmware, not the short one
   of the diagram. Examples: "DIMM_A1 · 16 GiB DDR4" with "3600 MT/s · Crucial Technology
   BL16G36C16U4B.M16FE1"; on B "Controller0-ChannelA-DIMM0 · 32 GiB DDR5" with "4800 MT/s · Samsung
@@ -3458,14 +3445,14 @@ An AdwPreferencesGroup titled "Machine" with these property rows:
 - "System": "{distribution}, kernel {kernel release}", "Arch Linux, kernel 6.17.8-arch1-1".
 - "Graphics": the cards joined with ", ", each by the maker of its PCI vendor id and its driver,
   "Intel graphics (i915), NVIDIA graphics (nvidia)", or "Graphics ({driver})" for another maker
-  (the prototype's marketing names need a list of PCI devices GST does not carry; architecture.md,
-  "Decided during implementation").
+  (the prototype's marketing names need a list of PCI devices Cautes does not carry;
+  architecture.md, "Decided during implementation").
 - "Drives": the names joined with ", ", "Micron 7450 PRO 1.92TB, Micron 7450 PRO 1.92TB".
-- "Versions": "GST {version} · {Mlucas version} · {OpenDCDiag version} · {memory engine version}";
-  in the prototype "GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) ·
-  OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0". An engine that is not installed reads
-  "{engine}: not installed" instead, "Mlucas: not installed" or "GST memory engine: not installed";
-  OpenDCDiag only on x86-64, where it is built (settled after M6a).
+- "Versions": "Cautes {version} · {Mlucas version} · {OpenDCDiag version} · {memory engine
+  version}"; in the prototype "Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with
+  Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0". An engine that is
+  not installed reads "{engine}: not installed" instead, "Mlucas: not installed" or "Cautes memory
+  engine: not installed"; OpenDCDiag only on x86-64, where it is built (settled after M6a).
 
 (Main 191-193, 921-922, 2036-2038)
 
@@ -3633,30 +3620,12 @@ Machine
   System: Ubuntu 26.04.1 LTS, kernel 7.0.0-44-generic
   Graphics: AMD graphics (amdgpu)
   Drives: Samsung SSD 990 PRO 4TB, CT2000MX500SSD1, Samsung SSD 840, SanDisk SDSSDH32
-  Versions: GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0
+  Versions: Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0
 ```
 
 With serial numbers on, a module's row reads "Serial number: E1A4C3F2".
 
 (Main 194, 1716-1730, 2186, 2371, 2393, 2401)
-
-#### Still differs from the decisions
-
-- Rule 3: the prototype has one duration format only. The banner ("All Cores is running, 12 min 05
-  s, …") and the "… ago" captions use it, with seconds below one hour, where the rule asks for a
-  short form without seconds ("12 min") besides the long one. (Main 631-639, 1989, 2408)
-- Rule 41: some values that cannot be read are still not written as a phrase. For a sensor without a
-  value the cells "Minimum", "Average" and "Maximum" are empty and so is the third line in a narrow
-  window, and the row "Derived power now" of the Derived Power dialog reads "—" when an input has no
-  value. (Main 1949-1953, 2001)
-
-#### Open in the prototype
-
-- "Undo" after hiding a pinned sensor pins it again at the end of the pinned list, not at its former
-  place, so the order of the pinned graph and of the panels in the graph of a run can change. (Main
-  2356-2362)
-- A missing value has two wordings: "No value" in the readout of a graph, "No value right now" in a
-  sensor row and in the "Pinned Sensors" card of a run. (Main 1348, 1949, 1607)
 
 ## History, sharing and the dialogs
 
@@ -3715,12 +3684,12 @@ not carry it. Its menu has three sections (Main 2392-2397, 2404):
 
 1. "Copy Hardware Information" (Shift+Ctrl+C): copies the hardware text and shows the toast
    "Hardware information copied".
-2. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "About GST": each opens its dialog.
+2. "Preferences" (Ctrl+,), "Keyboard Shortcuts" (Ctrl+?), "About Cautes": each opens its dialog.
 3. "Quit" (Ctrl+Q): quits. While a test runs it first shows the window again if it was hidden and
    opens an AdwAlertDialog with the heading "Quit and Stop the Test?", the body "The run ends as
    stopped, which is not a pass." and the responses "Cancel" (default and close response) and "Stop
-   and Quit" (destructive); on "Stop and Quit" the run ends as stopped with the event "Stopped: GST
-   was
+   and Quit" (destructive); on "Stop and Quit" the run ends as stopped with the event "Stopped:
+   Cautes was
    quit", enters the history, and the application quits. (Main 2330, 2343)
 
 ### History view
@@ -3728,7 +3697,7 @@ not carry it. Its menu has three sections (Main 2392-2397, 2404):
 The fourth view of the view switcher, titled "History" with the icon `document-open-recent`. It
 lists every finished run, including the run that has just ended and still shows in the Test view. A
 run enters the list when it ends, never while it runs. (Main 199-222, 2042-2056, 2172) The list
-follows the history without a restart: a run that ends in this window or in another process (`gst
+follows the history without a restart: a run that ends in this window or in another process (`cautes
 run`) appears with its verdict once its record is saved, even when its result is saved late, and it
 is never listed as interrupted meanwhile; a record written or removed while the window is open
 appears or goes.
@@ -3824,7 +3793,7 @@ min
 25 s and 12 min 19 s; D: 10 min 44 s and 16 min 31 s; E: 42 s and 10 min 22 s).
 
 In the application's demo (settled in M6b) these are records written through the recorder, each
-keeping its machine's host name and serial numbers in `private.json`. `gst demo --result <run>`
+keeping its machine's host name and serial numbers in `private.json`. `cautes demo --result <run>`
 opens the page of one of them over the History view (`core-by-core`, `memory`, `cooling`,
 `overnight`, `quick-check`) or, in state 13, that of the interrupted run through "Open Result"
 (`interrupted`); `--dialog share` and `--dialog delete-result` open a dialog over the page, and
@@ -3854,17 +3823,18 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   aborted run "Aborted: <reason>", for example "Aborted: Temperature Limit"), the verdict sentence,
   a dimmed note, and the pill buttons "Run Again", "Retest Affected Cores…" (when the run has
   affected cores, see "Retest Affected Cores") and "Share…".
-- "Run Again" clears a finished run from the Test view and starts a new run with the same
-  definition, through the same warnings as every start: when something may spoil the result, an
+- "Run Again" starts a new run with the same definition, which takes the finished run's place in the
+  Test view, through the same warnings as every start: when something may spoil the result, an
   AdwAlertDialog with the heading "Start “<test or sequence name>”?" ("Start the Quick Check?" for
   the
   quick check), the body "Something may spoil the result:" with the list of warnings, and the
   responses "Cancel" and "Start Anyway" (suggested, default); without warnings it starts at once.
-  The new run shows in the Test view. While another test runs, "Run Again" only shows the toast "A
+  The new run shows in the Test view; while the warnings are open the finished run stays, and
+  "Cancel" leaves it shown. While another test runs, "Run Again" only shows the toast "A
   test is already running". (Main 2241-2246, 2260) The definition comes from the run's record and is
-  planned again on the machine as it is now; a run recorded before GST kept its settings cannot be
-  run again with the same options, so its "Run Again" is insensitive, with the tooltip "This run was
-  recorded before GST kept its settings, so it cannot be run again with the same options."
+  planned again on the machine as it is now; a run recorded before Cautes kept its settings cannot
+  be run again with the same options, so its "Run Again" is insensitive, with the tooltip "This run
+  was recorded before Cautes kept its settings, so it cannot be run again with the same options."
 - "Share…" and "Share Result…" open the share dialog.
 - The package card is titled "Package During the Run" and gives the highest temperature with
   "<sensor>, highest during the run · average <temperature>", and the clock as "GHz, mean over the
@@ -3888,9 +3858,9 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   failing core" or "Stop at the first error", and "Temperature stop" with a temperature or "Off:
   only the processor’s own protection".
 - "Hardware and Versions", description "A snapshot taken when the run started.": rows "Processor",
-  "Memory", "Board and firmware", "System" ("<distribution>, kernel <version>") and "Versions" ("GST
-  1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot
-  bb5eb89) · GST memory engine 1.0.0").
+  "Memory", "Board and firmware", "System" ("<distribution>, kernel <version>") and "Versions"
+  ("Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag
+  (snapshot 2fb0a49) · Cautes memory engine 1.0.0").
 - The "Temperature stop" row, the limit line and bar, the power source and the engines' versions
   read what applied during the run, from its record (rule 4).
 - A record that does not hold the whole run says so in a warning-coloured line under the verdict's
@@ -3900,11 +3870,11 @@ ends, with these differences and result-only parts (RunView 50-65, 198-218; Main
   when the journal stops making sense before its end. Both can show, in that order. The verdict,
   its reason, the error count, the duration and the cooling result come from the saved result even
   then.
-- A run recorded before GST kept each CPU's clocks and throttling shows its CPU map without values
-  and its graph without the highest clock, the clock of each kind and the throttling, rather than
-  guessing them; a run interrupted by a freeze likewise has no CPU values, which the machine took
-  with it.
-- A run recorded before GST kept its settings tells each step's row of "Parameters" by its engine
+- A run recorded before Cautes kept each CPU's clocks and throttling shows its CPU map without
+  values and its graph without the highest clock, the clock of each kind and the throttling, rather
+  than guessing them; a run interrupted by a freeze likewise has no CPU values, which the machine
+  took with it.
+- A run recorded before Cautes kept its settings tells each step's row of "Parameters" by its engine
   alone ("Run by <engine>."), still with the run's "When an error is found" and "Temperature
   stop". A record whose machine description does not read back opens all the same, without what is
   drawn on that machine: no CPU map, package, memory or pinned card, graph, "Sensors During the
@@ -3958,11 +3928,12 @@ with "Ended: failed". "Run Again", sharing and deleting work as for any result. 
 **At the next start.** The card concerns only the run that was interrupted last, which is the most
 recent run. The Test view, when no run is shown, puts it above the quick check card (Main 35-48,
 1830-1834, 2133-2137). The accessible label of the card is its heading. In order: the
-warning-coloured badge with the broken line; the heading "The Last Test Did Not Finish"; the text
-"The machine froze or restarted while “<run title>” was running. GST found its log when it started
-again. For someone tuning a processor, that is a result too." (for a run that had errors, the last
-sentence is "It had already found an error, so the run is failed."); a two-column list of dimmed
-labels and values:
+warning-coloured badge with the broken line (the error-coloured cross of "Failed" for a run that had
+errors, rule 47); the heading "The Last Test Did Not Finish"; the text
+"The machine froze or restarted while “<run title>” was running. Cautes found its log when it
+started again. For someone tuning a processor, that is a result too." (for a run that had errors,
+the last sentence is "It had already found an error, so the run is failed."); a two-column list of
+dimmed labels and values:
 
 - "Test": "<title>, started <date>"
 - "When the log ended": "<duration> into the run"
@@ -4011,12 +3982,12 @@ Content in order:
 
 "Copy Text" copies the previewed text to the clipboard and shows the toast "Result copied as text";
 the dialog stays open. "Save as JSON…" closes the dialog and shows the toast "Saved as
-gst-result-<YYYY-MM-DD>.json", with the start date of the run (taken in UTC). The prototype shows
+cautes-result-<YYYY-MM-DD>.json", with the start date of the run (taken in UTC). The prototype shows
 neither a file chooser nor the content of the JSON file. (Main 2470)
 
 In the application (settled in M6b), "Save as JSON…" closes the dialog and opens the file chooser
-(the portal) on the suggested name `gst-result-<YYYY-MM-DD>.json`, with the run's local start date
-like every other date, not the prototype's UTC one; once the file is written, the
+(the portal) on the suggested name `cautes-result-<YYYY-MM-DD>.json`, with the run's local start
+date like every other date, not the prototype's UTC one; once the file is written, the
 toast "Saved as <file name>" names the file chosen, and "The result could not be saved." tells a
 file that could not be written. Dismissing the chooser saves nothing. The file is the run record
 ([architecture](../architecture.md#the-export)), with the private values the two switches allow.
@@ -4032,7 +4003,7 @@ trailing newline. Indentation is two spaces, four for the serial lines and the m
 (Main 1683-1715)
 
 ```text
-GST 1.0.0 · <run title>: <VERDICT>
+Cautes 1.0.0 · <run title>: <VERDICT>
 <verdict sentence>
 <start date>, ran <duration>[ on <host name>]
 
@@ -4052,7 +4023,7 @@ Machine
     <slot name> serial <serial number>
   <board>, firmware <vendor>, <version>, <date>
   <distribution>, kernel <kernel version>
-  GST 1.0.0 · <Mlucas version> · <OpenDCDiag version> · <memory engine version>
+  Cautes 1.0.0 · <Mlucas version> · <OpenDCDiag version> · <memory engine version>
 
 Sensors during the run (min / avg / max)
   <name><minimum> / <average> / <maximum>
@@ -4155,7 +4126,7 @@ The variable parts:
 Machine A, the failed "Core by Core" run, with both switches on:
 
 ```text
-GST 1.0.0 · Core by Core: FAILED
+Cautes 1.0.0 · Core by Core: FAILED
 1 error on 1 core: core 3 (wrong result).
 Mon 30 Nov 2026, 19:49, ran 1 h 36 min on threadripper
 
@@ -4175,7 +4146,7 @@ Machine
     DIMM_B2 serial E1A4C411
   ASUSTeK COMPUTER INC. ROG CROSSHAIR VII HERO, firmware American Megatrends Inc., 4603, 2021-09-14
   Arch Linux, kernel 6.17.8-arch1-1
-  GST 1.0.0 · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine 1.0.0
+  Cautes 1.0.0 · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine 1.0.0
 
 Sensors during the run (min / avg / max)
   Tctl                    51.9 °C / 72.0 °C / 73.8 °C
@@ -4189,7 +4160,7 @@ Sensors during the run (min / avg / max)
 ```
 
 With both switches off, the third line ends after "ran 1 h 36 min" and the four serial lines are
-absent. Other first lines, for comparison: "GST 1.0.0 · Overnight: INTERRUPTED" followed by "The
+absent. Other first lines, for comparison: "Cautes 1.0.0 · Overnight: INTERRUPTED" followed by "The
 machine froze or restarted 2 h 12 min into the run, during Core by Core (step 2 of 4), Core 7 (CPU
 7) in round 2, 2 min 40 s into its turn." (one thread per core, as the demo's record has it); and
 for a sequence the test lines read " 1. All Cores: 10 minutes, all sizes, AVX2 (automatic)"
@@ -4257,29 +4228,29 @@ fault."
 
 - AdwComboRow "Closing the Window During a Test": "Keep testing in the background" (default), "Ask",
   "Stop the test". The subtitle depends on the desktop: with a tray and background running allowed,
-  "GST stays reachable through its icon in the top bar."; otherwise "Not available on this desktop:
-  it has no tray. GST asks instead." or "Not available on this desktop: background running is not
-  allowed. GST asks instead." The row stays sensitive in every case.
+  "Cautes stays reachable through its icon in the top bar."; otherwise "Not available on this
+  desktop: it has no tray. Cautes asks instead." or "Not available on this desktop: background
+  running is not allowed. Cautes asks instead." The row stays sensitive in every case.
 - Effect when the window is closed during a test (Main 2312-2328, 2338-2342): with "Stop the test"
   the run ends as stopped, with the event "Stopped: the window was closed", and the application
-  quits. With "Ask", or whenever the desktop cannot keep GST in the background, an AdwAlertDialog "A
-  Test Is Running" offers "Keep Window Open" (default and close response), "Keep Testing in the
+  quits. With "Ask", or whenever the desktop cannot keep Cautes in the background, an AdwAlertDialog
+  "A Test Is Running" offers "Keep Window Open" (default and close response), "Keep Testing in the
   Background" (suggested, only where that is possible) and "Stop Test and Close" (destructive); its
-  body is "Closing the window ends the test unless GST keeps it running in the background.", "This
-  desktop has no tray, so the test can’t go on without its window." or "This desktop doesn’t allow
-  GST to run in the background, so the test can’t go on without its window." Otherwise the window
-  hides, the test goes on, and the notification "GST Keeps Testing" appears, with the body "<run
-  title> goes on in the background. The GST icon in the top bar shows the window or stops the test."
-  and the buttons "Show" and "Stop Test". It is sent whenever the window hides during a run, also
-  through "Keep Testing in the Background" in the dialog, whatever the notification switches say
-  (Main 2179, 2326-2327, 2341).
+  body is "Closing the window ends the test unless Cautes keeps it running in the background.",
+  "This desktop has no tray, so the test can’t go on without its window." or "This desktop doesn’t
+  allow Cautes to run in the background, so the test can’t go on without its window." Otherwise the
+  window hides, the test goes on, and the notification "Cautes Keeps Testing" appears, with the body
+  "<run title> goes on in the background. The Cautes icon in the top bar shows the window or stops
+  the test." and the buttons "Show" and "Stop Test". It is sent whenever the window hides during a
+  run, also through "Keep Testing in the Background" in the dialog, whatever the notification
+  switches say (Main 2179, 2326-2327, 2341).
 - After "Stop the test" or "Stop Test and Close", the run stays the run of the Test view, so when
-  GST
+  Cautes
   is launched again the Test view shows its result.
 - When the desktop has no tray and also does not allow background running, the subtitle of the row
   names the missing tray, while the body of the dialog names the missing permission (Main 2313,
   2479).
-- When no test runs, closing the window only hides it: GST stays running where the desktop has a
+- When no test runs, closing the window only hides it: Cautes stays running where the desktop has a
   tray and allows background running, and quits otherwise (Main 2322).
 
 **Group "Notifications"**: three AdwSwitchRows, all on by default (Main 2173-2175, 2284).
@@ -4372,46 +4343,36 @@ prototype handles the keys on the window and does not check whether a dialog is 
 
 ### About dialog
 
-An AdwAboutDialog, opened with "About GST" (Main 478, 2488-2493):
+An AdwAboutDialog, opened with "About Cautes" (Main 478, 2488-2493):
 
-- Application icon: the GST icon. Application name: "GST". Developer name: "Roberto Leinardi".
+- Application icon: the Cautes icon. Application name: "Cautes". Developer name: "Roberto Leinardi".
   Version: "1.0.0".
 - Comments: "Test whether the processor and the memory work correctly under load, and watch the
-  sensors meanwhile. The processor tests run on Mlucas, with changes by the GST project, and on
+  sensors meanwhile. The processor tests run on Mlucas, with changes by the Cautes project, and on
   OpenDCDiag."
-- Website: "https://github.com/leinardi/gst". Issue URL: "https://github.com/leinardi/gst/issues".
-- Release notes for version "1.0.0": the paragraph "GST is rewritten from scratch for GNOME, with
+- Website: "https://github.com/leinardi/cautes". Issue URL:
+  "https://github.com/leinardi/cautes/issues".
+- Release notes for version "1.0.0": the paragraph "Cautes is rewritten from scratch for GNOME, with
   GTK 4 and libadwaita." and the list "Every test checks its results and names the core that
   failed"; "Core by core, memory, cooling and diagnostic tests, and sequences of them"; "A verdict
   that says what was tested and for how long"; "Sensors with renaming and pinning, and the hardware
   as copyable text"; "Tests keep running in the background, with a tray icon where the desktop has
   one".
 - Developers: "Roberto Leinardi", linked to "https://github.com/leinardi".
-- Acknowledgement section "Test Engines": "Mlucas 21.0.2, development snapshot 9a4faa9, by Ernst W.
-  Mayer, with changes by the GST project", linked to "https://github.com/primesearch/Mlucas";
-  "OpenDCDiag, snapshot bb5eb89, by Intel Corporation and contributors", linked to
+- Acknowledgement section "Test Engines": "Mlucas 21.0.2, development snapshot e89657d, by Ernst W.
+  Mayer, with changes by the Cautes project", linked to "https://github.com/primesearch/Mlucas";
+  "OpenDCDiag, snapshot 2fb0a49, by Intel Corporation and contributors", linked to
   "https://github.com/opendcdiag/opendcdiag".
 - Copyright: "© 2018–2026 Roberto Leinardi". Licence: GPL-3.0-or-later.
-- Legal sections: "Mlucas, with changes by the GST project", "© Ernst W. Mayer", licence
+- Legal sections: "Mlucas, with changes by the Cautes project", "© Ernst W. Mayer", licence
   GPL-2.0-or-later; "OpenDCDiag", "© Intel Corporation", licence Apache-2.0.
 
 #### Still differs from the decisions
 
-- Rule 3: the prototype has one duration style only; `fmtDurShort` is `fmtDur`, so the banner and
-  the
-  estimates show seconds ("Core by Core is running, 28 min 15 s, no errors so far") instead of a
-  short form such as "28 min" (Main 639, 2408).
+- Rule 3: `fmtDurShort` is `fmtDur`, so the prototype's estimates keep their seconds, where the
+  rule rounds an estimate to whole minutes; the banner's seconds below an hour ("Core by Core is
+  running, 28 min 15 s, no errors so far") are the one format the rule asks for (Main 639, 2408).
 - Rule 7: the keys are handled on the window wrapper with no check for an open dialog, so the
   shortcuts also act while a dialog is open (Main 23, 2374-2384).
 - Rule 48: "Keep Runs" changes only the caption of the History view; no run is deleted at start or
   at any other time (Main 2055, 2481).
-
-#### Open in the prototype
-
-- The designer reported that the history sort menu always uses the descending icon, but the
-  prototype switches to `view-sort-ascending` while the order is ascending (Main 2049). The text
-  above follows the prototype.
-- The card for an interrupted run that had errors still shows the warning-coloured badge with the
-  broken line, while its text, the list and the result say Failed (Main 37, 1832).
-- "Run Again" on the verdict card of the Test view clears the finished run before the warnings
-  dialog opens, so "Cancel" in that dialog leaves the Test view without the result (Main 2260).

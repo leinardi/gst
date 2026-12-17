@@ -409,7 +409,7 @@ fn hardware(
         Some(CpuInfo::X86_64(_)) | None => result_words::unknown(),
     };
     let mut engines = vec![
-        result_words::gst(config::VERSION),
+        result_words::cautes(config::VERSION),
         kinds::mlucas_name(versions),
     ];
     // OpenDCDiag is built for x86-64 alone: named when the run's machine was one, and by the
@@ -1001,8 +1001,9 @@ fn power_value(input: &CoolingInput<'_>) -> (String, bool) {
         }
     }
     match input.cards.power_note {
-        PowerNote::Limit(limit) => (words::power(Power::Limit(limit)), false),
-        PowerNote::Limits(first, then) => (words::power(Power::Limits(first, then)), false),
+        // Not measured, even with the limits known: drawn as such (rule 41).
+        PowerNote::Limit(limit) => (words::power(Power::Limit(limit)), true),
+        PowerNote::Limits(first, then) => (words::power(Power::Limits(first, then)), true),
         PowerNote::NoSensor | PowerNote::NoSensors => (words::power(Power::NotMeasured), true),
     }
 }

@@ -223,7 +223,7 @@ mod tests {
         )
     }
 
-    /// What `gst run core-by-core --retest <id>` runs on the machine of `facts`.
+    /// What `cautes run core-by-core --retest <id>` runs on the machine of `facts`.
     fn command_line(runs: &Path, id: &str, facts: &Facts) -> Result<Test, String> {
         let args: Vec<String> = ["core-by-core", "--retest", id]
             .into_iter()

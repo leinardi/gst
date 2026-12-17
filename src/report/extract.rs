@@ -354,7 +354,7 @@ pub(crate) struct Extracted {
 
 /// The versions a record names, the known ones only, each a version's characters only.
 fn versions(info: &RunInfo) -> BTreeMap<String, String> {
-    const KNOWN: [&str; 4] = ["gst", "mlucas", "mlucas_snapshot", "opendcdiag_snapshot"];
+    const KNOWN: [&str; 4] = ["cautes", "mlucas", "mlucas_snapshot", "opendcdiag_snapshot"];
     info.versions
         .iter()
         .filter(|(name, version)| {

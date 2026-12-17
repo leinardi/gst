@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The words of closing the window and quitting during a run (ui.md, "Closing the window and
-//! quitting" and "The preference that controls it"), and of what GST asks the desktop.
+//! quitting" and "The preference that controls it"), and of what Cautes asks the desktop.
 
 use crate::background::{AskBody, Subtitle};
 
@@ -27,19 +27,19 @@ pub(crate) fn running_heading() -> String {
 pub(crate) fn running_body(body: AskBody) -> String {
     match body {
         AskBody::Choose => gettextrs::gettext(
-            "Closing the window ends the test unless GST keeps it running in the background.",
+            "Closing the window ends the test unless Cautes keeps it running in the background.",
         ),
         AskBody::NoTray => gettextrs::gettext(
             "This desktop has no tray, so the test can’t go on without its window.",
         ),
         AskBody::NotAllowed => gettextrs::gettext(
-            "This desktop doesn’t allow GST to run in the background, so the test can’t go on without its window.",
+            "This desktop doesn’t allow Cautes to run in the background, so the test can’t go on without its window.",
         ),
         AskBody::Pending => gettextrs::gettext(
-            "GST is still asking the desktop whether it may run in the background, so the test can’t go on without its window.",
+            "Cautes is still asking the desktop whether it may run in the background, so the test can’t go on without its window.",
         ),
         AskBody::Failed => gettextrs::gettext(
-            "GST could not find out whether it may run in the background, so the test can’t go on without its window.",
+            "Cautes could not find out whether it may run in the background, so the test can’t go on without its window.",
         ),
     }
 }
@@ -83,23 +83,23 @@ pub(crate) fn stop_and_quit() -> String {
 pub(crate) fn subtitle(subtitle: Subtitle) -> String {
     match subtitle {
         Subtitle::Reachable => {
-            gettextrs::gettext("GST stays reachable through its icon in the top bar.")
+            gettextrs::gettext("Cautes stays reachable through its icon in the top bar.")
         }
-        Subtitle::NoTray => {
-            gettextrs::gettext("Not available on this desktop: it has no tray. GST asks instead.")
-        }
+        Subtitle::NoTray => gettextrs::gettext(
+            "Not available on this desktop: it has no tray. Cautes asks instead.",
+        ),
         Subtitle::NotAllowed => gettextrs::gettext(
-            "Not available on this desktop: background running is not allowed. GST asks instead.",
+            "Not available on this desktop: background running is not allowed. Cautes asks instead.",
         ),
     }
 }
 
-/// Why GST asks to run in the background, which the desktop may show in its prompt.
+/// Why Cautes asks to run in the background, which the desktop may show in its prompt.
 pub(crate) fn background_reason() -> String {
     gettextrs::gettext("To go on testing while its window is closed")
 }
 
-/// Why GST inhibits suspend and idle, which the desktop may list.
+/// Why Cautes inhibits suspend and idle, which the desktop may list.
 pub(crate) fn inhibit_reason() -> String {
     gettextrs::gettext("A stress test is running")
 }
@@ -112,7 +112,7 @@ mod tests {
     fn the_bodies_of_the_alert_are_ui_mds() {
         assert_eq!(
             running_body(AskBody::Choose),
-            "Closing the window ends the test unless GST keeps it running in the background."
+            "Closing the window ends the test unless Cautes keeps it running in the background."
         );
         assert_eq!(
             running_body(AskBody::NoTray),
@@ -120,11 +120,11 @@ mod tests {
         );
         assert_eq!(
             running_body(AskBody::NotAllowed),
-            "This desktop doesn’t allow GST to run in the background, so the test can’t go on without its window."
+            "This desktop doesn’t allow Cautes to run in the background, so the test can’t go on without its window."
         );
         assert_eq!(
             subtitle(Subtitle::Reachable),
-            "GST stays reachable through its icon in the top bar."
+            "Cautes stays reachable through its icon in the top bar."
         );
     }
 }

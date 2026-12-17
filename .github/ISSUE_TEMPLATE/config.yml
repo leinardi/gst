@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
+  - name: 📖 Documentation
+    url: https://leinardi.github.io/cautes/
+    about: How to install Cautes, what each test does and how to read its result, and the command line.
   - name: 🔒 Report a security vulnerability
-    url: https://github.com/leinardi/gst/security/policy
+    url: https://github.com/leinardi/cautes/security/policy
     about: Do not open a public issue for security vulnerabilities. See SECURITY.md for the private reporting process.

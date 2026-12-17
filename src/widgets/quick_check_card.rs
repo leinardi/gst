@@ -25,7 +25,7 @@ mod imp {
     use gtk::glib;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/quick-check-card.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/quick-check-card.ui")]
     pub struct QuickCheckCard {
         #[template_child]
         pub layout: TemplateChild<gtk::Box>,

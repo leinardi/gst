@@ -16,15 +16,15 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 #
 # Writes the payload of the Flathub repository from the stable manifest of a tagged tree
-# (build-aux/com.leinardi.gst.json; docs/internal/release.md, "The Flathub payload"). The release
+# (build-aux/com.leinardi.Cautes.json; docs/internal/release.md, "The Flathub payload"). The release
 # attaches it as flathub-payload.tar, and every Flathub pull request (scripts/flathub-release.sh)
 # carries it. A tagged git source of the app does not supply the manifest's local files, so the
 # payload holds them all, at their paths relative to the manifest:
 #
-#   - the manifest, in which only the app's own source changes: the one `dir` source of the `gst`
+#   - the manifest, in which only the app's own source changes: the one `dir` source of the `cautes`
 #     module becomes
 #
-#       {"type": "git", "url": "https://github.com/leinardi/gst.git", "tag": TAG, "commit": COMMIT,
+#       {"type": "git", "url": "https://github.com/leinardi/cautes.git", "tag": TAG, "commit": COMMIT,
 #        "disable-submodules": true}
 #
 #     in the same place (the tree's one submodule, `flatpak/`, is the legacy Flathub repository,
@@ -34,7 +34,7 @@
 #   - every file it refers to, and every file those refer to (cargo-sources.json, the module files
 #     of the engines and their patches), found by scripts/flathub-refs.jq.
 #
-# It fails unless the manifest has exactly one `gst` module with exactly one `dir` source, when a
+# It fails unless the manifest has exactly one `cautes` module with exactly one `dir` source, when a
 # `dir` source or another local source is left anywhere, when a referenced file is missing, and
 # when a path a file names leads outside the payload (absolute, or above the manifest's directory).
 # The payload directory must not exist yet or be empty; nothing is left in it on a failure.
@@ -49,7 +49,7 @@ die() {
 	exit 1
 }
 
-REPOSITORY_URL=https://github.com/leinardi/gst.git
+REPOSITORY_URL=https://github.com/leinardi/cautes.git
 REFS="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/flathub-refs.jq"
 
 [[ $# -eq 4 ]] || die "usage: flathub-manifest.sh MANIFEST TAG COMMIT PAYLOAD_DIR"
@@ -80,12 +80,12 @@ trap 'rm -rf "${STAGE}"' EXIT
 jq --indent 4 --argjson source "${SOURCE}" '
 	def is_dir: type == "object" and .type == "dir";
 	if (.modules | type) != "array" then error("the manifest has no modules list") else . end
-	| ([.modules[] | select(type == "object" and .name == "gst")] | length) as $apps
-	| if $apps != 1 then error("the manifest has \($apps) gst modules, expected 1") else . end
+	| ([.modules[] | select(type == "object" and .name == "cautes")] | length) as $apps
+	| if $apps != 1 then error("the manifest has \($apps) cautes modules, expected 1") else . end
 	| .modules |= map(
-		if type == "object" and .name == "gst" then
+		if type == "object" and .name == "cautes" then
 			([.sources[]? | select(is_dir)] | length) as $dirs
-			| if $dirs != 1 then error("the gst module has \($dirs) dir sources, expected 1") else . end
+			| if $dirs != 1 then error("the cautes module has \($dirs) dir sources, expected 1") else . end
 			| .sources |= map(if is_dir then $source else . end)
 		else . end)
 ' "${MANIFEST}" >"${STAGE}/${NAME}" || die "could not migrate ${MANIFEST}"
@@ -123,7 +123,7 @@ done
 
 # No dir source may be left anywhere: the build would read a directory Flathub does not have.
 if (($(jq '[.. | objects | select(.type? == "dir")] | length' "${STAGE}/${NAME}") > 0)); then
-	die "a dir source is left outside the gst module"
+	die "a dir source is left outside the cautes module"
 fi
 
 mkdir -p "${PAYLOAD}"

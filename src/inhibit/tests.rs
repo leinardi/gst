@@ -209,7 +209,7 @@ fn a_new_run_releases_the_one_before() {
     });
 }
 
-/// What the host's fake services saw: login1's lock, whose other end tells whether GST still holds
+/// What the host's fake services saw: login1's lock, whose other end tells whether Cautes still holds
 /// it, and the screen saver's cookies.
 #[derive(Debug, Default)]
 struct HostState {
@@ -235,7 +235,7 @@ impl FakeLogin {
         mode: String,
     ) -> fdo::Result<zvariant::OwnedFd> {
         assert_eq!((what.as_str(), mode.as_str()), ("sleep:idle", "block"));
-        assert_eq!(who, "GST");
+        assert_eq!(who, "Cautes");
         assert!(!why.is_empty());
         let gate = self.0.lock().expect("the state").gate.clone();
         if let Some(gate) = gate {
@@ -252,7 +252,7 @@ struct FakeScreenSaver(HostShared);
 #[zbus::interface(name = "org.freedesktop.ScreenSaver")]
 impl FakeScreenSaver {
     async fn inhibit(&self, application: String, reason: String) -> u32 {
-        assert_eq!(application, "GST");
+        assert_eq!(application, "Cautes");
         assert!(!reason.is_empty());
         let gate = self.0.lock().expect("the state").gate.clone();
         if let Some(gate) = gate {
@@ -274,7 +274,7 @@ impl FakeScreenSaver {
 }
 
 impl HostState {
-    /// Locks GST still holds: their other end reads nothing yet, rather than the end of the file.
+    /// Locks Cautes still holds: their other end reads nothing yet, rather than the end of the file.
     fn held_locks(&mut self) -> usize {
         let mut held = 0;
         for lock in &mut self.locks {

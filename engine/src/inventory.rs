@@ -31,7 +31,7 @@ pub enum Engine {
     Mlucas(MlucasBuild),
     /// OpenDCDiag.
     OpenDcDiag,
-    /// The memory worker, `gst-ramtest`.
+    /// The memory worker, `cautes-ramtest`.
     Ramtest,
 }
 
@@ -55,18 +55,18 @@ impl Engine {
             Self::Mlucas(MlucasBuild::Avx512) => "mlucas-avx512",
             Self::Mlucas(MlucasBuild::Asimd) => "mlucas-asimd",
             Self::OpenDcDiag => "opendcdiag",
-            Self::Ramtest => "gst-ramtest",
+            Self::Ramtest => "cautes-ramtest",
         }
     }
 }
 
 impl fmt::Display for Engine {
-    /// The engine's name as the user sees it: "Mlucas", "OpenDCDiag", "GST memory".
+    /// The engine's name as the user sees it: "Mlucas", "OpenDCDiag", "Cautes memory".
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(match self {
             Self::Mlucas(_) => "Mlucas",
             Self::OpenDcDiag => "OpenDCDiag",
-            Self::Ramtest => "GST memory",
+            Self::Ramtest => "Cautes memory",
         })
     }
 }
@@ -180,12 +180,12 @@ mod tests {
     #[test]
     fn reads_the_mask_from_a_status_file() {
         let status =
-            "Name:\tgst\nCpus_allowed:\tffff\nCpus_allowed_list:\t1-3,8\nMems_allowed:\t1\n";
+            "Name:\tcautes\nCpus_allowed:\tffff\nCpus_allowed_list:\t1-3,8\nMems_allowed:\t1\n";
         let mask = CpuMask::from_status(status).expect("a valid list");
         assert_eq!(mask.cpus().to_string(), "1-3,8");
         assert!(!mask.contains(0));
         assert_eq!(CpuMask::from_status("Cpus_allowed_list:\t\n"), None);
-        assert_eq!(CpuMask::from_status("Name:\tgst\n"), None);
+        assert_eq!(CpuMask::from_status("Name:\tcautes\n"), None);
     }
 
     #[test]
@@ -200,7 +200,7 @@ mod tests {
         let program = dir.path().join("opendcdiag");
         fs::write(&program, "#!/bin/sh\n").expect("write");
         fs::set_permissions(&program, fs::Permissions::from_mode(0o755)).expect("chmod");
-        fs::write(dir.path().join("gst-ramtest"), "not executable").expect("write");
+        fs::write(dir.path().join("cautes-ramtest"), "not executable").expect("write");
         fs::create_dir(dir.path().join("mlucas-avx2")).expect("mkdir");
         let inventory = Inventory::probe(dir.path());
         assert!(inventory.has(Engine::OpenDcDiag));
@@ -208,7 +208,7 @@ mod tests {
         assert!(!inventory.has(Engine::Mlucas(MlucasBuild::Avx2)));
         assert_eq!(
             inventory.path(Engine::Ramtest),
-            dir.path().join("gst-ramtest")
+            dir.path().join("cautes-ramtest")
         );
     }
 }

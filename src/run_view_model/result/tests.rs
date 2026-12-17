@@ -127,7 +127,7 @@ fn a_step_row_names_its_parameters_and_its_engine() {
     // ui.md 2183 to 2204: Core by Core with the defaults on A, which runs the AVX2 build.
     let (frame, _) = frames(Machine::Desktop, Kind::CoreByCore);
     let rows = parameters_rows(&frame, CELSIUS);
-    let mlucas = "Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches)";
+    let mlucas = "Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches)";
     assert_eq!(rows.len(), 3);
     assert_eq!(rows[0].0, "Core by Core");
     assert!(
@@ -167,7 +167,7 @@ fn the_memory_row_names_its_threads_and_patterns_and_the_stop_in_force() {
     assert!(
         rows[0]
             .1
-            .contains(" threads, 8 of 8 pattern tests. Run by GST memory engine "),
+            .contains(" threads, 8 of 8 pattern tests. Run by Cautes memory engine "),
         "{}",
         rows[0].1
     );
@@ -228,7 +228,7 @@ fn the_hardware_as_the_run_started() {
     let version = crate::config::VERSION;
     // A's processor is an x86-64 one: OpenDCDiag is named whatever the build's architecture.
     let versions = format!(
-        "GST {version} · Mlucas 21.0.2 (development snapshot 9a4faa9, with GST’s patches) · OpenDCDiag (snapshot bb5eb89) · GST memory engine {version}"
+        "Cautes {version} · Mlucas 21.0.2 (development snapshot e89657d, with Cautes’s patches) · OpenDCDiag (snapshot 2fb0a49) · Cautes memory engine {version}"
     );
     let (desktop, _) = frames(Machine::Desktop, Kind::AllCores);
     assert_eq!(
@@ -655,7 +655,7 @@ fn a_laptop_held_by_its_power_limits() {
         )
     );
     assert_eq!(card.rows[2].value, "Not measured. The limit is 45 W");
-    assert!(!card.rows[2].placeholder);
+    assert!(card.rows[2].placeholder);
     let (frame, cards) = frames(Machine::OlderLaptop, Kind::Cooling);
     let package = line(&frame, "Package id 0", "Processor");
     let mut snapshot = cooling_snapshot(power(Limit::Power), &[(package.clone(), 77_000)], 120);

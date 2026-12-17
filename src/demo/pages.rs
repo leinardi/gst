@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The demo's pages on the window: the view selected, the result page of a seeded run and the
-//! dialog opened over them, as a reviewer opens them, for `gst demo --view`, `--result` and
+//! dialog opened over them, as a reviewer opens them, for `cautes demo --view`, `--result` and
 //! `--dialog` and for the capture's shots of M6a, M6b and M7 (docs/architecture.md, "The demo
 //! mode").
 

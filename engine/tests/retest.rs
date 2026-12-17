@@ -40,7 +40,7 @@ fn capture(name: &str) -> Snapshot {
     Snapshot::read(&Recording::load(&dir).unwrap().into_root())
 }
 
-const HERE: &str = "f5e080e750e84340a7a22bb193c6a586";
+const HERE: &str = "7420b0a3b5b449c19f13bf8456861fd6";
 const ELSEWHERE: &str = "0b1c2d3e4f5a46b7889900aabbccddee";
 
 fn core(core: u32) -> CoreRef {
@@ -73,8 +73,8 @@ fn the_machine_id_is_app_specific_by_systemd_s_scheme() {
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("machine-id");
     std::fs::write(&path, "0123456789abcdef0123456789abcdef\n").unwrap();
-    // HMAC-SHA256 keyed with the machine ID over "com.leinardi.gst", its first 16 bytes marked as
-    // a version 4 UUID (Python's hmac gives f5e080e750e8d34027a22bb193c6a586…).
+    // HMAC-SHA256 keyed with the machine ID over "com.leinardi.Cautes", its first 16 bytes marked as
+    // a version 4 UUID (Python's hmac gives 7420b0a3b5b479c11f13bf8456861fd6…).
     assert_eq!(retest::machine_id(&path).as_deref(), Some(HERE));
     assert!(!HERE.contains("0123456789abcdef"));
     for wrong in ["", "0123", "0123456789abcdef0123456789abcdeg"] {
@@ -306,7 +306,7 @@ fn the_cores_to_skip_are_every_other_core_of_the_machine_at_the_start() {
     let grown_mask = CpuMask::new(grown.topology.cpus.iter().map(|cpu| cpu.id).collect());
     let skip = retest::skip_for(&targets, &grown.topology, &grown_mask).unwrap();
     assert!(skip.contains(&core(900)));
-    // A target GST may not use, or that is gone, is refused.
+    // A target Cautes may not use, or that is gone, is refused.
     let without = CpuMask::new(
         desktop
             .topology

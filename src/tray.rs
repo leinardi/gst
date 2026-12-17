@@ -40,7 +40,7 @@ use crate::{
 /// A click in the tray, or a report about its host.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TrayAction {
-    /// "Show GST" / "Hide GST", or a click on the icon where the host sends one.
+    /// "Show Cautes" / "Hide Cautes", or a click on the icon where the host sends one.
     ToggleWindow,
     /// "Stop Test".
     Stop,
@@ -95,7 +95,7 @@ impl ModelSlot {
 
 /// A running tray, to update and shut down.
 #[derive(Clone)]
-pub(crate) struct TrayHandle(ksni::Handle<GstTray>);
+pub(crate) struct TrayHandle(ksni::Handle<CautesTray>);
 
 impl fmt::Debug for TrayHandle {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -120,13 +120,13 @@ impl TrayHandle {
 
 /// The tray item served by `ksni`.
 #[derive(Debug)]
-pub(crate) struct GstTray {
+pub(crate) struct CautesTray {
     generation: TrayGeneration,
     model: ModelSlot,
     actions: async_channel::Sender<TrayMessage>,
 }
 
-impl GstTray {
+impl CautesTray {
     /// The tray item of the start `generation`, showing `model` and sending its clicks to
     /// `actions`.
     pub(crate) const fn new(
@@ -171,7 +171,7 @@ impl GstTray {
     }
 }
 
-impl ksni::Tray for GstTray {
+impl ksni::Tray for CautesTray {
     fn id(&self) -> String {
         config::APP_ID.to_owned()
     }
@@ -229,17 +229,17 @@ fn literal_label(text: &str) -> String {
 }
 
 /// A menu item that sends `action`.
-fn action_item(label: String, action: TrayAction) -> MenuItem<GstTray> {
+fn action_item(label: String, action: TrayAction) -> MenuItem<CautesTray> {
     StandardItem {
         label,
-        activate: Box::new(move |tray: &mut GstTray| tray.send(action)),
+        activate: Box::new(move |tray: &mut CautesTray| tray.send(action)),
         ..Default::default()
     }
     .into()
 }
 
 /// A line that cannot be clicked.
-fn disabled_item(label: String) -> MenuItem<GstTray> {
+fn disabled_item(label: String) -> MenuItem<CautesTray> {
     StandardItem {
         label,
         enabled: false,
@@ -249,7 +249,7 @@ fn disabled_item(label: String) -> MenuItem<GstTray> {
 }
 
 /// The menu of ui.md, "Tray icon and menu", in four sections.
-fn menu(model: &TrayModel) -> Vec<MenuItem<GstTray>> {
+fn menu(model: &TrayModel) -> Vec<MenuItem<CautesTray>> {
     let mut items = vec![
         action_item(words::toggle(model.window_shown), TrayAction::ToggleWindow),
         MenuItem::Separator,

@@ -29,10 +29,12 @@ mod imp {
     use crate::words::interrupted::Card;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/interrupted-card.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/interrupted-card.ui")]
     pub struct InterruptedCard {
         #[template_child]
         pub layout: TemplateChild<gtk::Box>,
+        #[template_child]
+        pub badge: TemplateChild<gtk::Image>,
         #[template_child]
         pub text: TemplateChild<gtk::Label>,
         #[template_child]
@@ -80,9 +82,18 @@ impl InterruptedCard {
         button.set_tooltip_text(tooltip);
     }
 
-    /// Shows `card`.
+    /// Shows `card`: its badge is the verdict's, Failed's when the run had already found an
+    /// error (rule 47), Interrupted's otherwise.
     pub(crate) fn set_card(&self, card: Card) {
         let imp = self.imp();
+        let (icon, class, other) = if card.failed {
+            ("cautes-state-failed-symbolic", "failed", "interrupted")
+        } else {
+            ("cautes-state-interrupted-symbolic", "interrupted", "failed")
+        };
+        imp.badge.set_icon_name(Some(icon));
+        imp.badge.remove_css_class(other);
+        imp.badge.add_css_class(class);
         imp.text.set_label(&card.text);
         imp.card.replace(Some(card));
         self.lay_out();

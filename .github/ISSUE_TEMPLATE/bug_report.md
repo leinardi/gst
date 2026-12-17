@@ -9,13 +9,13 @@ assignees: []
 
 * [ ] I have checked that there are no duplicate active or recent issues (bugs, questions, or
       feature requests) describing this problem.
-* [ ] I am using the latest released version of GST (or have tested on the main/default branch).
-* [ ] This is a problem of GST itself, not a failure GST found on my machine (a test that fails
-      because of unstable settings is GST working as intended).
+* [ ] I am using the latest released version of Cautes (or have tested on the main/default branch).
+* [ ] This is a problem of Cautes itself, not a failure Cautes found on my machine (a test that fails
+      because of unstable settings is Cautes working as intended).
 
 ## Step 2: Describe your environment
 
-* GST version (About dialog, or `flatpak info com.leinardi.gst`): `?`
+* Cautes version (About dialog, or `flatpak info com.leinardi.Cautes`): `?`
 * Installed from Flathub stable, Flathub beta, or built from source: `?`
 * Distribution name and version (e.g. Fedora 43, Ubuntu 26.04): `?`
 * Desktop environment and session type (e.g. GNOME 51 on Wayland, KDE Plasma 6 on X11): `?`
@@ -51,17 +51,17 @@ assignees: []
 
 ### Support report
 
-<!-- Attach a support report: in GST, open the main menu and choose "Save a Support Report…"
+<!-- Attach a support report: in Cautes, open the main menu and choose "Save Support Report…"
      (About › Troubleshooting shows its summary), or run
-     flatpak run com.leinardi.gst report
-     which saves it in ~/.var/app/com.leinardi.gst/data and prints its path. It holds no
+     flatpak run com.leinardi.Cautes report
+     which saves it in ~/.var/app/com.leinardi.Cautes/data and prints its path. It holds no
      serial number, host name or name you gave, and every file is checked for them before it
      is saved. -->
 
 ### Log output
 
-<!-- Start GST from a terminal with debug logging and paste the output here:
-     RUST_LOG=debug flatpak run com.leinardi.gst -->
+<!-- Start Cautes from a terminal with debug logging and paste the output here:
+     RUST_LOG=debug flatpak run com.leinardi.Cautes -->
 
 ```text
 <paste logs or error messages here>

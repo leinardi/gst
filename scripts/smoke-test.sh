@@ -24,20 +24,19 @@
 # the system installation, or is installed from Flathub into the temporary one when it is absent.
 # Everything temporary is removed on exit.
 #
-# With --beta VERSION it tests what Flathub's beta branch publishes instead
-# (docs/internal/release.md, "The first beta"): com.leinardi.gst//beta installed from the
-# flathub-beta remote into the same fresh installation, its flatpak info required to show origin
-# flathub-beta, branch beta, this machine's architecture and VERSION, and then that exact ref
-# launched and quit as above.
+# With --stable VERSION it tests what Flathub publishes instead, the publication checkpoint of a
+# release (docs/internal/release.md, "The submission of 1.0.0"): com.leinardi.Cautes//stable
+# installed from the public flathub remote into the same fresh installation, its flatpak info
+# required to show origin flathub, branch stable, this machine's architecture and VERSION, and then
+# that exact ref launched and quit as above.
 #
-# Usage: scripts/smoke-test.sh <bundle.flatpak> | --beta VERSION
+# Usage: scripts/smoke-test.sh <bundle.flatpak> | --stable VERSION
 
 set -euo pipefail
 
-APP_ID=com.leinardi.gst.Devel
-BETA_APP_ID=com.leinardi.gst
+APP_ID=com.leinardi.Cautes.Devel
+STABLE_APP_ID=com.leinardi.Cautes
 FLATHUB_REPO_FILE=https://dl.flathub.org/repo/flathub.flatpakrepo
-FLATHUB_BETA_REPO_FILE=https://dl.flathub.org/beta-repo/flathub-beta.flatpakrepo
 RUNTIME=org.gnome.Platform//51
 # How long the window gets to map, in seconds.
 MAP_TIMEOUT=60
@@ -50,19 +49,19 @@ die() {
 }
 
 usage() {
-	echo "Usage: scripts/smoke-test.sh <bundle.flatpak> | --beta VERSION" >&2
+	echo "Usage: scripts/smoke-test.sh <bundle.flatpak> | --stable VERSION" >&2
 	exit 2
 }
 
 args=("$@")
 bundle=
 version=
-if [[ $# -eq 2 && $1 == --beta ]]; then
+if [[ $# -eq 2 && $1 == --stable ]]; then
 	version=$2
 	[[ $version =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] ||
 		die "the version must be X.Y.Z (got '$version')"
-	APP_ID=$BETA_APP_ID
-	ref=$APP_ID//beta
+	APP_ID=$STABLE_APP_ID
+	ref=$APP_ID//stable
 elif [[ $# -eq 1 && $1 != -* ]]; then
 	bundle=$(realpath "$1")
 	[[ -f $bundle ]] || die "$bundle does not exist"
@@ -117,8 +116,7 @@ if [[ -n $bundle ]]; then
 	flatpak install --user --noninteractive --bundle "$bundle"
 else
 	flatpak remote-add --user --if-not-exists flathub "$FLATHUB_REPO_FILE"
-	flatpak remote-add --user --if-not-exists flathub-beta "$FLATHUB_BETA_REPO_FILE"
-	flatpak install --user --noninteractive flathub-beta "$ref"
+	flatpak install --user --noninteractive flathub "$ref"
 	# flatpak info's labels are translated: read them in C.
 	info=$(LC_ALL=C flatpak info --user "$ref")
 	echo "$info"
@@ -127,15 +125,15 @@ else
 			name == key { value = $0; sub(/^[^:]*: */, "", value); print value; exit }' <<<"$info"
 	}
 	arch=$(flatpak --default-arch)
-	for want in "Origin=flathub-beta" "Branch=beta" "Arch=$arch" "Version=$version"; do
+	for want in "Origin=flathub" "Branch=stable" "Arch=$arch" "Version=$version"; do
 		got=$(field "${want%%=*}")
 		[[ $got == "${want#*=}" ]] ||
 			die "flatpak info shows ${want%%=*} '$got', want '${want#*=}'"
 	done
-	echo "smoke-test: $ref $version from flathub-beta, $arch"
+	echo "smoke-test: $ref $version from flathub, $arch"
 fi
 
-socket=gst-smoke-$$
+socket=cautes-smoke-$$
 weston_log=$work/weston.log
 app_log=$work/app.log
 weston --no-config --backend=headless --renderer=pixman --socket="$socket" >"$weston_log" 2>&1 &
@@ -160,7 +158,7 @@ done
 [[ -S $runtime_dir/$socket ]] || { cat "$weston_log" >&2; die "weston did not create its socket"; }
 
 WAYLAND_DISPLAY=$socket flatpak run --user --die-with-parent --no-documents-portal \
-	--env=RUST_LOG=gst=debug --nosocket=x11 --nosocket=fallback-x11 "$ref" >"$app_log" 2>&1 &
+	--env=RUST_LOG=cautes=debug --nosocket=x11 --nosocket=fallback-x11 "$ref" >"$app_log" 2>&1 &
 app_pid=$!
 
 mapped=false

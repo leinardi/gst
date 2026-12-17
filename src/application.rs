@@ -59,7 +59,7 @@ use crate::{
 const UNRELEASED_VERSION: &str = "0.0.0";
 
 /// The issue tracker, About's "Support Questions" too (ui.md, "Support report").
-const ISSUES: &str = "https://github.com/leinardi/gst/issues";
+const ISSUES: &str = "https://github.com/leinardi/cautes/issues";
 
 /// The demo mode, when the application runs in it.
 #[derive(Debug)]
@@ -137,7 +137,7 @@ mod imp {
         pub(super) run: crate::run::StressRun,
         /// Held from a run's start until its session returned.
         pub(super) run_hold: RefCell<Option<gio::ApplicationHoldGuard>>,
-        /// Held while the window is hidden with no run, so GST stays in the tray.
+        /// Held while the window is hidden with no run, so Cautes stays in the tray.
         pub(super) background_hold: RefCell<Option<gio::ApplicationHoldGuard>>,
         /// Whether, and when, the application quits.
         pub(super) quit_intent: std::cell::Cell<super::QuitIntent>,
@@ -145,9 +145,9 @@ mod imp {
         pub(super) closer: RefCell<crate::background::Attempts>,
         /// The Background portal's request of the current close attempt.
         pub(super) asking: RefCell<super::background::Asking>,
-        /// Whether GST runs in a Flatpak sandbox, read once at start.
+        /// Whether Cautes runs in a Flatpak sandbox, read once at start.
         pub(super) sandboxed: std::cell::Cell<bool>,
-        /// Whether a tray shows GST's icon.
+        /// Whether a tray shows Cautes's icon.
         pub(super) tray_available: std::cell::Cell<bool>,
         /// The tray, from `startup` on, outside the demo.
         pub(super) tray: RefCell<crate::tray::TrayLifecycle<crate::tray::TrayHandle>>,
@@ -746,7 +746,7 @@ impl Application {
         // the debugging information is the summary at the top of a support report's README,
         // read off the main thread.
         dialog.set_support_url(ISSUES);
-        dialog.set_debug_info_filename("gst-debug-info.txt");
+        dialog.set_debug_info_filename("cautes-debug-info.txt");
         let libexec = self.paths().libexec.clone();
         glib::spawn_future_local(clone!(
             #[weak]

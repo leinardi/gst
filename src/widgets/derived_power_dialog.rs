@@ -105,7 +105,7 @@ mod imp {
     use crate::{conditions::Conditions, window::Window};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/derived-power-dialog.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/derived-power-dialog.ui")]
     pub struct DerivedPowerDialog {
         #[template_child]
         pub(super) current: TemplateChild<adw::ComboRow>,
@@ -292,7 +292,7 @@ impl DerivedPowerDialog {
                 }
             }
         }
-        let now = pair.map_or_else(words::no_value_dash, |pair| {
+        let now = pair.map_or_else(words::no_value_now, |pair| {
             model::now(values.as_ref(), &pair)
         });
         imp.now.set_subtitle(&now);

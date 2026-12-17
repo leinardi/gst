@@ -1,5 +1,5 @@
 project(
-    'gst',
+    'cautes',
     'rust',
     # Set by the release workflow (scripts/release-bump.sh) together with Cargo.toml's, 0.0.0
     # until the first release; the version meta-test keeps the two equal.
@@ -12,7 +12,7 @@ i18n = import('i18n')
 gnome = import('gnome')
 fs = import('fs')
 
-base_id = 'com.leinardi.gst'
+base_id = 'com.leinardi.Cautes'
 
 # Presence/version checks only: cargo links the libraries itself. Keep these in sync with the gtk
 # and adw features in Cargo.toml and the runtime-version of the Flatpak manifests (build-aux/).

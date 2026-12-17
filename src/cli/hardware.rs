@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! `gst hardware`: the Hardware view's text, as "Copy as Text" copies it
+//! `cautes hardware`: the Hardware view's text, as "Copy as Text" copies it
 //! (`hardware_view_model::text`), without the serial numbers unless `--serial-numbers`;
 //! `--json` gives the machine's snapshot, which holds no private value.
 
@@ -33,7 +33,7 @@ use crate::{
 /// The format of the JSON.
 const FORMAT: u32 = 1;
 
-/// The options of `gst hardware`.
+/// The options of `cautes hardware`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 struct Options {
     serials: Serials,
@@ -55,7 +55,7 @@ fn parse(args: &[String]) -> Result<Options, String> {
     Ok(options)
 }
 
-/// Runs `gst hardware` with `args`; its exit status.
+/// Runs `cautes hardware` with `args`; its exit status.
 pub(crate) fn run(args: &[String]) -> u8 {
     let options = match parse(args) {
         Ok(options) => options,

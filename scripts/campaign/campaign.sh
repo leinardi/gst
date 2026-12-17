@@ -19,7 +19,7 @@
 
 # The fault-injection campaign of spike 5 through the supervisor (make campaign): the spike's
 # trials (control, SIMD register, memory and general-purpose register flips) on each Mlucas build
-# of this processor, each trial one `gst harness trial` of the installed Devel Flatpak judged
+# of this processor, each trial one `cautes harness trial` of the installed Devel Flatpak judged
 # twice, by the supervisor and by the reference classifier (engine-harness.sh, classify.py).
 # Prints the totals by build and mode, to compare with spike 5's, and fails when any trial's two
 # judgements disagree or a trial could not be judged.
@@ -44,7 +44,7 @@ if [[ ${CAMPAIGN_INNER:-0} != 1 ]]; then
 	mkdir -p "$out"
 	exec env CAMPAIGN_INNER=1 CAMPAIGN_OUT="$out" "$here/../private-flatpak.sh" "$1" "$0" "${@:2}"
 fi
-export GST_HARNESS="flatpak run --user --die-with-parent --no-documents-portal --command=gst com.leinardi.gst.Devel"
+export CAUTES_HARNESS="flatpak run --user --die-with-parent --no-documents-portal --command=cautes com.leinardi.Cautes.Devel"
 out=$CAMPAIGN_OUT
 cpus=${CPUS:-0-11}
 scale=1

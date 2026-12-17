@@ -559,15 +559,10 @@ pub(crate) fn memory_short(count: u64, pattern: Pattern) -> String {
     )
 }
 
-/// The short text of an error the kernel counted: "Kernel: machine check".
-pub(crate) fn kernel_short(kind: KernelKind) -> String {
-    let kind = match kind {
-        KernelKind::MemoryCorrected => gettextrs::gettext("memory error, corrected"),
-        KernelKind::MemoryNotCorrected => gettextrs::gettext("memory error, not corrected"),
-        KernelKind::MachineCheck => gettextrs::gettext("machine check"),
-        KernelKind::Deferred => gettextrs::gettext("deferred error"),
-    };
-    gettext_f("Kernel: {kind}", &[("kind", &kind)])
+/// The short text of an error the kernel counted `count` times: "Kernel: 1 machine check"
+/// (rule 34).
+pub(crate) fn kernel_short(count: u64, kind: KernelKind) -> String {
+    gettext_f("Kernel: {kind}", &[("kind", &kernel_count(count, kind))])
 }
 
 /// The histogram's heading.
@@ -897,8 +892,8 @@ mod tests {
             "Memory: 1 error in “Moving inversions”"
         );
         assert_eq!(
-            kernel_short(KernelKind::MachineCheck),
-            "Kernel: machine check"
+            kernel_short(1, KernelKind::MachineCheck),
+            "Kernel: 1 machine check"
         );
     }
 

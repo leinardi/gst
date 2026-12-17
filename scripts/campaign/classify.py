@@ -18,7 +18,7 @@
 
 """The reference classifier of the fault-injection campaign (docs/architecture.md, "The harness").
 
-Reads what `gst harness trial` printed and judges the trial from its raw evidence alone, the
+Reads what `cautes harness trial` printed and judges the trial from its raw evidence alone, the
 report lines with the time each was read and the guard's terminal outcome, by an explicit rule
 written apart from the supervisor's code, which it never imports or mirrors:
 

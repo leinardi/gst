@@ -16,18 +16,18 @@
 use super::*;
 use crate::tray_model::TrayIcon;
 
-fn tray(model: TrayModel) -> (GstTray, async_channel::Receiver<TrayMessage>) {
+fn tray(model: TrayModel) -> (CautesTray, async_channel::Receiver<TrayMessage>) {
     let mut lifecycle = TrayLifecycle::<()>::default();
     let generation = lifecycle.enable().expect("the tray is off");
     let slot = ModelSlot::default();
     slot.publish(model);
     let (sender, receiver) = async_channel::unbounded();
-    (GstTray::new(generation, slot, sender), receiver)
+    (CautesTray::new(generation, slot, sender), receiver)
 }
 
 /// Each item's label (an empty one for a separator), a disabled one in brackets, the submenu's
 /// labels indented.
-fn labels(items: &[MenuItem<GstTray>]) -> Vec<String> {
+fn labels(items: &[MenuItem<CautesTray>]) -> Vec<String> {
     let mut shown = Vec::new();
     for item in items {
         match item {
@@ -65,7 +65,7 @@ fn a_live_run_offers_stop() {
     assert_eq!(
         labels(&ksni::Tray::menu(&tray)),
         [
-            "Hide GST",
+            "Hide Cautes",
             "",
             "[All Cores: 20 min of 1 h, no errors]",
             "[Hottest: Tctl 52.3 °C]",
@@ -79,7 +79,7 @@ fn a_live_run_offers_stop() {
         ksni::Tray::icon_name(&tray),
         format!("{}-tray-running-symbolic", config::APP_ID)
     );
-    assert_eq!(ksni::Tray::tool_tip(&tray).title, "GST");
+    assert_eq!(ksni::Tray::tool_tip(&tray).title, "Cautes");
 }
 
 #[test]
@@ -103,7 +103,7 @@ fn no_run_offers_the_starts_and_no_temperature_without_a_sensor() {
     assert_eq!(
         labels(&ksni::Tray::menu(&tray)),
         [
-            "Show GST",
+            "Show Cautes",
             "",
             "[No test running]",
             "",
@@ -180,5 +180,5 @@ fn the_tray_reads_the_latest_model() {
         window_shown: false,
         ..running()
     });
-    assert_eq!(labels(&ksni::Tray::menu(&tray))[0], "Show GST");
+    assert_eq!(labels(&ksni::Tray::menu(&tray))[0], "Show Cautes");
 }

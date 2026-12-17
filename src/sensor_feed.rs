@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! The live values of the machine's sensors for the Sensors view and the pinned graphs (ui.md
-//! rule 38): the statistics of every sensor since GST started or since the last reset, the last
+//! rule 38): the statistics of every sensor since Cautes started or since the last reset, the last
 //! five minutes of every sensor, sample by sample, its last hour in spans of [`SPAN`] samples,
 //! and the derived power of the active pair. No GTK: the conditions' forwarding thread feeds it
 //! once a tick, and the main thread reads it.
@@ -108,7 +108,7 @@ impl Spans {
 /// Since when the statistics run, on the sampler's clock.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum Since {
-    /// Since the first sample: "since GST started".
+    /// Since the first sample: "since Cautes started".
     Started(Duration),
     /// Since "Reset Minimum, Average and Maximum".
     Reset(Duration),
@@ -132,7 +132,7 @@ pub(crate) struct SensorFeed {
     derived: Option<DerivedSeries>,
     /// The spans of every sensor whose identity names one channel.
     spans: BTreeMap<SensorId, Spans>,
-    /// How many samples came since the feed started: the seconds GST has recorded.
+    /// How many samples came since the feed started: the seconds Cautes has recorded.
     pushed: u64,
 }
 
@@ -231,7 +231,7 @@ impl SensorFeed {
             .map_or(Duration::ZERO, |sample| sample.at.saturating_sub(start))
     }
 
-    /// How long the feed has recorded, a second a sample: since GST started, or since the demo
+    /// How long the feed has recorded, a second a sample: since Cautes started, or since the demo
     /// machine changed.
     pub(crate) const fn recorded(&self) -> Duration {
         Duration::from_secs(self.pushed)

@@ -14,7 +14,7 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Version 1 of the sequence file: TOML, one file per sequence of the user's own in
-//! `$XDG_CONFIG_HOME/gst/sequences/` (architecture.md, "Persistence", has the schema).
+//! `$XDG_CONFIG_HOME/cautes/sequences/` (architecture.md, "Persistence", has the schema).
 //!
 //! A file is read with a size cap; an unknown key is rejected with its path, and so is a key that
 //! does not apply to the step's test. A step stores only what differs from its test's defaults.
@@ -63,11 +63,11 @@ pub enum ReadError {
     /// It has no `format` number.
     #[error("the file has no format number")]
     NoFormat,
-    /// It was written by a newer GST.
-    #[error("the file has format {0}, newer than this version of GST reads")]
+    /// It was written by a newer Cautes.
+    #[error("the file has format {0}, newer than this version of Cautes reads")]
     Future(i64),
-    /// Its format number is not one GST ever wrote.
-    #[error("the file has format {0}, which no version of GST writes")]
+    /// Its format number is not one Cautes ever wrote.
+    #[error("the file has format {0}, which no version of Cautes writes")]
     UnknownFormat(i64),
     /// A key is unknown, has the wrong type or does not apply.
     #[error("{path}: {message}")]

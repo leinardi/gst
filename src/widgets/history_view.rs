@@ -44,7 +44,7 @@ mod imp {
     use crate::{application::Application, history_model::Sort};
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/history-view.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/history-view.ui")]
     pub struct HistoryView {
         #[template_child]
         pub(super) pages: TemplateChild<gtk::Stack>,

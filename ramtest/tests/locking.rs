@@ -15,7 +15,7 @@
 
 #![cfg(test)]
 
-//! What `gst-ramtest` reports of its locked memory and huge pages against what the kernel says
+//! What `cautes-ramtest` reports of its locked memory and huge pages against what the kernel says
 //! of the process meanwhile: `VmLck` of `/proc/<pid>/status` and `AnonHugePages` of
 //! `smaps_rollup`.
 

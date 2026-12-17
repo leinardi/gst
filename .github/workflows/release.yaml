@@ -17,7 +17,7 @@ name: Release
 #           diffed against the Flathub branch and built from a clean directory on both
 #           architectures.
 #
-# Dispatched on the trunk, rust-rewrite (main from M8), for a release (`make release`), or on any
+# Dispatched on the trunk, main, for a release (`make release`), or on any
 # branch for a dry run (`make release-dry-run`).
 on:
   workflow_dispatch:
@@ -58,8 +58,8 @@ jobs:
           DRY_RUN: ${{ inputs.dry_run }}
         run: |
           set -euo pipefail
-          if [ "$DRY_RUN" != "true" ] && [ "$REF" != "refs/heads/rust-rewrite" ]; then
-            echo "A release is cut from rust-rewrite, got $REF; only a dry run may run elsewhere. Nothing was changed." >&2
+          if [ "$DRY_RUN" != "true" ] && [ "$REF" != "refs/heads/main" ]; then
+            echo "A release is cut from main, got $REF; only a dry run may run elsewhere. Nothing was changed." >&2
             exit 1
           fi
 
@@ -87,10 +87,8 @@ jobs:
       dry_run: ${{ inputs.dry_run }}
       version_command: make -s release-version
       bump_command: make release-bump VERSION="$RELEASE_VERSION"
-      allowed_files: Cargo.toml Cargo.lock meson.build data/com.leinardi.gst.metainfo.xml.in.in
+      allowed_files: Cargo.toml Cargo.lock meson.build data/com.leinardi.Cautes.metainfo.xml.in.in
       ci_workflow: ci.yaml
-      # The trunk is not the default branch (master keeps the legacy 0.7.x until M8).
-      base_branch: rust-rewrite
 
   gate:
     needs: bump

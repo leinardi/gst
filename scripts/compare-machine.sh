@@ -18,7 +18,7 @@
 #
 # The host-against-Flatpak comparison of the machine readers (M1 acceptance). A triple is three
 # snapshots read one after the other: on the host with `capture --snapshot`, in the sandbox of
-# the installed Devel Flatpak with `gst harness machine`, and on the host again; `capture
+# the installed Devel Flatpak with `cautes harness machine`, and on the host again; `capture
 # --compare` tells what they mean (machine::compare). A difference in a stable field fails at
 # once; any other outcome than equal is retried with a new triple, up to three. A suspect (a live
 # field the sandbox alone reads differently) found again in another triple is a difference; one
@@ -35,7 +35,7 @@
 
 set -euo pipefail
 
-APP_ID=${GST_APP_ID:-com.leinardi.gst.Devel}
+APP_ID=${CAUTES_APP_ID:-com.leinardi.Cautes.Devel}
 TRIPLES=3
 
 die() {

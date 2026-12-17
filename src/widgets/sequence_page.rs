@@ -50,7 +50,7 @@ mod imp {
     use crate::sequence_model::Editor;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/sequence-page.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/sequence-page.ui")]
     pub struct SequencePage {
         #[template_child]
         pub start: TemplateChild<gtk::Button>,

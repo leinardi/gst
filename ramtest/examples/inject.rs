@@ -13,7 +13,7 @@
 // You should have received a copy of the GNU General Public License
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-//! The fault injector: runs `gst-ramtest` one pattern at a time and flips bits of its memory from
+//! The fault injector: runs `cautes-ramtest` one pattern at a time and flips bits of its memory from
 //! outside through `/proc/<pid>/mem`, then matches the errors it reports to the flips.
 //!
 //! `--mode transient` stops the worker every quarter second, flips one bit of one random word and
@@ -22,7 +22,7 @@
 //! `--mode stuck` forces one bit of one word every 10 ms until the worker reports it. The flip
 //! times, words and bits come from `--seed` alone, so two workers get the same schedule.
 //!
-//! `cargo run --release -p ramtest --example inject -- --worker target/release/gst-ramtest
+//! `cargo run --release -p ramtest --example inject -- --worker target/release/cautes-ramtest
 //! --mode transient --tests block-sequential,walking-bits`
 
 use std::fs::{self, File, OpenOptions};
@@ -68,7 +68,7 @@ struct Args {
 
 fn parse() -> Result<Args, String> {
     let mut args = Args {
-        worker: "target/release/gst-ramtest".to_owned(),
+        worker: "target/release/cautes-ramtest".to_owned(),
         mode: Mode::Transient,
         tests: Vec::new(),
         size_mib: "2048".to_owned(),

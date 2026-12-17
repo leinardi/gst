@@ -35,7 +35,7 @@ mod imp {
     use crate::run_view_model::cards::MemoryCard as Card;
 
     #[derive(Debug, Default, gtk::CompositeTemplate)]
-    #[template(resource = "/com/leinardi/gst/ui/memory-card.ui")]
+    #[template(resource = "/com/leinardi/Cautes/ui/memory-card.ui")]
     pub struct MemoryCard {
         #[template_child]
         pub card: TemplateChild<gtk::Box>,

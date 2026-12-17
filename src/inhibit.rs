@@ -310,7 +310,7 @@ impl Host {
                     "/org/freedesktop/login1",
                     Some("org.freedesktop.login1.Manager"),
                     "Inhibit",
-                    &("sleep:idle", "GST", reason, "block"),
+                    &("sleep:idle", "Cautes", reason, "block"),
                 )
                 .await
                 .and_then(|reply| reply.body().deserialize::<zbus::zvariant::OwnedFd>())
@@ -324,7 +324,7 @@ impl Host {
                 "/org/freedesktop/ScreenSaver",
                 Some("org.freedesktop.ScreenSaver"),
                 "Inhibit",
-                &("GST", reason),
+                &("Cautes", reason),
             )
             .await
             .and_then(|reply| reply.body().deserialize::<u32>())

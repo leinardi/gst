@@ -1,0 +1,21 @@
+/* Cautes brand colours, the reds of the app icon (data/icons/com.leinardi.Cautes.svg, GNOME red 4)
+ * on the light scheme, and GNOME red 1 on slate, where red 4 is too dark to read.
+ * Checked with: docstool contrast #c01c28 --slate #f66151 */
+
+:root > * {
+  --md-primary-fg-color: #c01c28;
+  --md-primary-fg-color--light: #c01c28;
+  --md-primary-fg-color--dark: #c01c28;
+  --md-accent-fg-color: #c01c28;
+  --md-typeset-a-color: #c01c28;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-primary-fg-color: #f66151;
+  --md-primary-fg-color--light: #f66151;
+  --md-primary-fg-color--dark: #f66151;
+  --md-primary-bg-color: #0b0c0f;
+  --md-accent-fg-color: #f66151;
+  --md-accent-bg-color: #0b0c0f;
+  --md-typeset-a-color: #f66151;
+}

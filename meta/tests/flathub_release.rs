@@ -14,17 +14,19 @@
 // along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 //! Drives scripts/flathub-release.sh against local stand-ins: a bare repository for
-//! flathub/com.leinardi.gst holding the legacy Python tree (submodule included), an upstream
-//! repository with release tags, release assets served through file:// (each a flathub-payload.tar
-//! written as the Flathub check writes it) and a fake gh that keeps its pull requests in a
-//! directory. The pull request branch carries exactly the payload, flathub.json and the README;
-//! its pull request is opened once and then updated; master is never pushed; beta is created once,
-//! at the tested head of the test-build pull request and only then; a 0.x merge into master is
-//! refused; and a payload that is incomplete, leads outside itself or holds anything but the files
-//! its manifest refers to is refused before anything is extracted, cloned or pushed.
+//! flathub/com.leinardi.Cautes whose master holds an earlier release (the repository exists once
+//! the first submission is merged), an upstream repository with release tags, release assets
+//! served through file:// (each a flathub-payload.tar written as the Flathub check writes it) and a
+//! fake gh that keeps its pull requests in a directory. The update branch carries exactly the
+//! payload, flathub.json and the README; its pull request is opened once and then updated; master
+//! is never pushed; `pr` refuses while build-aux/flathub/first-submission is committed, before
+//! anything is cloned, pushed or asked of gh; a pull request is merged only once its test build
+//! passed, on confirmation; and a payload that is incomplete, leads outside itself or holds
+//! anything but the files its manifest refers to is refused before anything is extracted, cloned
+//! or pushed.
 //!
 //! Adapted from GX52's `meta/tests/flathub_release.rs` at 3ff21b7 (same author and licence), for a
-//! payload instead of two assets and a beta created at a tested commit.
+//! payload instead of two assets.
 
 use std::fs;
 use std::os::unix::fs::PermissionsExt;
@@ -41,23 +43,26 @@ const FILES: [&str; 3] = [
     "build-aux/flathub/README.md",
     "build-aux/flathub/permissions.md",
 ];
-const MANIFEST: &str = "com.leinardi.gst.json";
-const PR: &str = "https://github.com/flathub/com.leinardi.gst/pull";
+const MANIFEST: &str = "com.leinardi.Cautes.json";
+const PR: &str = "https://github.com/flathub/com.leinardi.Cautes/pull";
+/// The release on the Flathub repository's master before the one under test.
+const PREVIOUS: &str = "v1.0.0";
+/// An engine module file of the previous release that the next one no longer has.
+const RETIRED: &str = "modules/retired.json";
 
-/// The legacy Python manifest: no gst module vendoring cargo-sources.json.
-const LEGACY_MANIFEST: &str = r#"{"id": "com.leinardi.gst", "modules": ["shared-modules/glu/glu-9.json", "python3-requirements.json"]}"#;
+/// Committed while the Flathub repository does not exist yet: `pr` refuses while it is there.
+const FIRST_SUBMISSION: &str = "build-aux/flathub/first-submission";
 
-/// A gh that knows `pr list`, `pr create`, `pr edit`, `pr close`, `pr checks`, `pr view` and
-/// `pr merge`: each call is a line of `GH_STATE/log` (`action|url|head|base|title`), an open pull
-/// request is `GH_STATE/open/N` (holding `head base`), its body `GH_STATE/body-N`, its checks
+/// A gh that knows `pr list`, `pr create`, `pr edit`, `pr checks`, `pr view` and `pr merge`: each
+/// call is a line of `GH_STATE/log` (`action|url|head|base|title`), an open pull request is
+/// `GH_STATE/open/N` (holding `head base`), its body `GH_STATE/body-N`, its checks
 /// `GH_STATE/checks-N` (`bucket name` lines), its comments `GH_STATE/comments-N` and its head commit
-/// `GH_STATE/head-N` (default a fixed one; `GH_STATE/head-N-next` replaces it after one read).
-/// `pr merge` logs the commit it is pinned to
-/// (`--match-head-commit`) as `head`; `pr close` fails while `GH_STATE/close-fails` exists.
+/// `GH_STATE/head-N` (default a fixed one). `pr merge` logs the commit it is pinned to
+/// (`--match-head-commit`) as `head`.
 const FAKE_GH: &str = r#"#!/usr/bin/env bash
 set -euo pipefail
 state="${GH_STATE:?}"
-mkdir -p "$state/open" "$state/closed" "$state/merged"
+mkdir -p "$state/open" "$state/merged"
 action="$1 $2"
 shift 2
 url="" head="" base="" title="" body="" json=""
@@ -81,7 +86,7 @@ while (($#)); do
 	shift 2
 done
 echo "$action|$url|$head|$base|$title" >>"$state/log"
-prefix=https://github.com/flathub/com.leinardi.gst/pull
+prefix=https://github.com/flathub/com.leinardi.Cautes/pull
 number="${url##*/}"
 case "$action" in
 "pr list")
@@ -103,18 +108,10 @@ case "$action" in
 	echo "$prefix/$number"
 	;;
 "pr edit") printf '%s' "$body" >"$state/body-$number" ;;
-"pr close")
-	[[ ! -f "$state/close-fails" ]] || exit 1
-	mv "$state/open/$number" "$state/closed/"
-	;;
 "pr checks") cat "$state/checks-$number" 2>/dev/null || true ;;
 "pr view")
 	if [[ "$json" == headRefOid ]]; then
 		cat "$state/head-$number" 2>/dev/null || echo 0123456789abcdef0123456789abcdef01234567
-		# A push after this read: the next one sees head-N-next.
-		if [[ -f "$state/head-$number-next" ]]; then
-			mv "$state/head-$number-next" "$state/head-$number"
-		fi
 	else
 		cat "$state/comments-$number" 2>/dev/null || true
 	fi
@@ -138,8 +135,8 @@ impl Payload {
     /// cargo-sources.json.
     fn of(tag: &str, commit: &str) -> Self {
         let manifest = format!(
-            r#"{{"id": "com.leinardi.gst", "modules": ["modules/eigen.json", {{"name": "gst", "sources": [
-                {{"type": "git", "url": "https://github.com/leinardi/gst.git", "tag": "{tag}",
+            r#"{{"id": "com.leinardi.Cautes", "modules": ["modules/eigen.json", {{"name": "cautes", "sources": [
+                {{"type": "git", "url": "https://github.com/leinardi/cautes.git", "tag": "{tag}",
                   "commit": "{commit}", "disable-submodules": true}},
                 "cargo-sources.json"]}}]}}"#
         );
@@ -255,61 +252,55 @@ fn entries(root: &Path, dir: &Path, out: &mut Vec<String>) {
 const RELEASE_TREE: [&str; 6] = [
     "README.md",
     "cargo-sources.json",
-    "com.leinardi.gst.json",
+    "com.leinardi.Cautes.json",
     "flathub.json",
     "modules/eigen.json",
     "patches/eigen/fix.patch",
 ];
 
 struct Setup {
-    /// The gst checkout the script runs from.
-    gst: Scratch,
+    /// The cautes checkout the script runs from.
+    cautes: Scratch,
     upstream: Scratch,
-    /// The working repository behind the bare Flathub remote, holding its legacy tree.
-    legacy: Scratch,
+    /// The working repository behind the bare Flathub remote, holding the release before.
+    flathub: Scratch,
     /// Holds `flathub.git`, the clones directory and the release assets.
     outside: tempfile::TempDir,
 }
 
 impl Setup {
     fn new() -> Self {
-        let gst = Scratch::new();
-        gst.copy_script(SCRIPT);
-        gst.write(REFS, &repo::read(REFS));
+        // Without build-aux/flathub/first-submission: the Flathub repository exists.
+        let cautes = Scratch::new();
+        cautes.copy_script(SCRIPT);
+        cautes.write(REFS, &repo::read(REFS));
         for file in FILES {
-            gst.write(file, &repo::read(file));
+            cautes.write(file, &repo::read(file));
         }
 
-        let legacy = Scratch::new();
-        legacy.git(&["switch", "--quiet", "--create", "master"]);
-        legacy.write("README.md", "Flathub packaging of GST.\n");
-        legacy.write(MANIFEST, LEGACY_MANIFEST);
-        legacy.write("python3-requirements.json", "{}\n");
-        legacy.write(
-            ".gitmodules",
-            "[submodule \"shared-modules\"]\n\tpath = shared-modules\n\turl = https://github.com/flathub/shared-modules.git\n",
-        );
-        legacy.git(&[
-            "update-index",
-            "--add",
-            "--cacheinfo",
-            "160000,0123456789abcdef0123456789abcdef01234567,shared-modules",
-        ]);
-        // An unpopulated submodule: its directory is there, empty, as in a clone without
-        // --recurse-submodules.
-        fs::create_dir_all(legacy.join("shared-modules"))
-            .unwrap_or_else(|error| panic!("shared-modules: {error}"));
-        legacy.commit("Update to 0.7.7");
+        // The tree the previous release's merged pull request left: its payload, an engine module
+        // this release no longer has, flathub.json and an older README.
+        let flathub = Scratch::new();
+        flathub.git(&["switch", "--quiet", "--create", "master"]);
+        for (name, content) in
+            &Payload::of(PREVIOUS, "0123456789abcdef0123456789abcdef01234567").files
+        {
+            flathub.write(name, content);
+        }
+        flathub.write(RETIRED, r#"{"name": "retired", "sources": []}"#);
+        flathub.write("flathub.json", &repo::read(FILES[0]));
+        flathub.write("README.md", "Flathub packaging of Cautes, as it was.\n");
+        flathub.commit(&format!("Update to {PREVIOUS}"));
 
         let outside = tempfile::tempdir().unwrap_or_else(|error| panic!("temporary dir: {error}"));
         let setup = Self {
-            gst,
+            cautes,
             upstream: Scratch::new(),
-            legacy,
+            flathub,
             outside,
         };
         setup
-            .legacy
+            .flathub
             .git(&["clone", "--quiet", "--bare", ".", &setup.remote()]);
         let gh = setup.outside.path().join("gh");
         fs::write(&gh, FAKE_GH).unwrap_or_else(|error| panic!("write the fake gh: {error}"));
@@ -370,7 +361,7 @@ impl Setup {
             ("POLL_SECONDS", "1"),
         ];
         env.extend_from_slice(extra);
-        self.gst.run(SCRIPT, args, &env)
+        self.cautes.run(SCRIPT, args, &env)
     }
 
     fn succeeds(&self, args: &[&str]) -> String {
@@ -398,7 +389,7 @@ impl Setup {
         let remote = self.remote();
         let mut all = vec!["--git-dir", remote.as_str()];
         all.extend_from_slice(args);
-        self.legacy.git_stdout(&all)
+        self.flathub.git_stdout(&all)
     }
 
     fn branches(&self) -> Vec<String> {
@@ -450,36 +441,30 @@ impl Setup {
             .unwrap_or_default()
     }
 
-    /// Opens the test build of `version` and returns the head commit it printed for flathub-beta.
-    fn test_build(&self, version: &str) -> String {
-        let output = self.succeeds(&["pr", version, "master"]);
-        let hint = format!("make flathub-beta VERSION={version} TESTED=");
-        let tested = output
-            .lines()
-            .find_map(|line| line.trim().strip_prefix(hint.as_str()))
-            .unwrap_or_else(|| panic!("no flathub-beta hint:\n{output}"))
-            .to_owned();
-        assert_eq!(
-            tested,
-            self.tip(&format!("gst/v{version}-master")),
-            "the hint's commit"
-        );
-        tested
+    /// Commits the first-submission marker into the cautes checkout, as the repository has it.
+    fn mark_first_submission(&self) {
+        self.cautes
+            .write(FIRST_SUBMISSION, &repo::read(FIRST_SUBMISSION));
     }
 }
 
 #[test]
-fn the_migration_branch_carries_exactly_the_payload() {
+fn an_update_branch_carries_exactly_the_payload() {
     let setup = Setup::new();
-    setup.release("v0.99.0");
+    setup.release("v1.0.1");
     let master = setup.tip("master");
-    let output = setup.succeeds(&["pr", "0.99.0", "master"]);
+    assert!(
+        setup.files("master").contains(&RETIRED.to_owned()),
+        "the previous release's tree"
+    );
+    let output = setup.succeeds(&["pr", "1.0.1", "master"]);
 
-    let branch = "gst/v0.99.0-master";
+    let branch = "cautes/v1.0.1-master";
     assert_eq!(setup.branches(), [branch, "master"], "pushed branches");
+    // Everything goes: the retired module file and the older README too.
     assert_eq!(setup.files(branch), RELEASE_TREE, "the branch's tree");
     assert_eq!(setup.tip("master"), master, "master was pushed");
-    let payload = setup.outside("payloads/v0.99.0");
+    let payload = setup.outside("payloads/v1.0.1");
     for file in RELEASE_TREE
         .iter()
         .filter(|file| !matches!(**file, "README.md" | "flathub.json"))
@@ -500,7 +485,7 @@ fn the_migration_branch_carries_exactly_the_payload() {
         master,
         "the branch is one commit on master"
     );
-    let title = "Migrate to the Rust rewrite (v0.99.0): test build for the beta branch";
+    let title = "Update to v1.0.1";
     assert_eq!(
         setup.gh_calls(),
         [format!("pr create||{branch}|master|{title}")],
@@ -512,19 +497,21 @@ fn the_migration_branch_carries_exactly_the_payload() {
     );
     let body = setup.body(1);
     assert!(
-        body.starts_with("Release: https://github.com/leinardi/gst/releases/tag/v0.99.0\n"),
+        body.starts_with("Release: https://github.com/leinardi/cautes/releases/tag/v1.0.1\n"),
         "the body does not link the GitHub release:\n{body}"
     );
-    assert!(body.contains("not to be merged into master"), "{body}");
+    assert!(
+        body.contains("the release's flathub-payload.tar"),
+        "the body does not say where the files come from:\n{body}"
+    );
     assert!(
         body.contains(repo::read(FILES[2]).trim_end()),
         "the body lacks the permissions:\n{body}"
     );
-    assert!(body.contains("removes the files only it used"), "{body}");
 
     // A second run rebuilds the same branch, still one commit on master, and updates the same
     // pull request.
-    let again = setup.succeeds(&["pr", "0.99.0", "master"]);
+    let again = setup.succeeds(&["pr", "1.0.1", "master"]);
     assert_eq!(
         setup.remote_git(&["rev-list", "--count", &format!("master..{branch}")]),
         "1",
@@ -541,105 +528,93 @@ fn the_migration_branch_carries_exactly_the_payload() {
 }
 
 #[test]
-fn beta_is_created_once_at_the_tested_head() {
+fn a_base_that_has_the_release_or_does_not_exist_gets_no_pull_request() {
     let setup = Setup::new();
-    setup.release("v0.99.0");
-    let master = setup.tip("master");
-    let unknown = "fedcba9876543210fedcba9876543210fedcba98";
-    setup.refused(&["beta", "0.99.0", unknown], "run 'pr 0.99.0 master' first");
-    setup.refused(&["beta", "0.99.0", "abc123"], "full 40-hex SHA");
-    setup.refused(&["pr", "0.99.0", "beta"], "has no beta branch yet");
+    setup.release("v1.0.1");
+    // The Flathub repository has master only.
+    setup.refused(
+        &["pr", "1.0.1", "beta"],
+        "flathub/com.leinardi.Cautes has no beta branch",
+    );
+    assert_eq!(setup.branches(), ["master"], "a refused run pushed");
+    assert!(setup.gh_calls().is_empty(), "a refused run called gh");
 
-    let tested = setup.test_build("0.99.0");
-    // Built on another commit than the tested one, then not built yet, then failed.
-    setup.state("checks-1", "pass flathub/permissions\npass flathub/build\n");
-    setup.refused(&["beta", "0.99.0", &tested], "it moved");
-    setup.state("head-1", &tested);
-    setup.state(
-        "checks-1",
-        "pass flathub/permissions\npending flathub/build\n",
-    );
-    setup.refused(&["beta", "0.99.0", &tested], "has not passed");
-    setup.state("checks-1", "pass flathub/permissions\nfail flathub/build\n");
-    setup.refused(&["beta", "0.99.0", &tested], "fail flathub/build");
-    setup.state("checks-1", "pass flathub/permissions\npass flathub/build\n");
-    // A push between the read of the head and the read of its checks.
-    setup.state("head-1-next", unknown);
-    setup.refused(&["beta", "0.99.0", &tested], "while its checks were read");
-    // A head that is not the branch's tip either.
-    setup.state("head-1", unknown);
-    setup.refused(&["beta", "0.99.0", unknown], "is at");
-    setup.state("head-1", &tested);
-    assert!(
-        !setup.branches().contains(&"beta".to_owned()),
-        "beta created early"
-    );
-
-    // The push goes through, the close fails: the retry only closes.
-    setup.state("close-fails", "");
-    let run = setup.run(&["beta", "0.99.0", &tested]);
-    assert!(!run.success, "the close failed, but:\n{}", run.text);
-    assert_eq!(setup.tip("beta"), tested, "beta is not the tested commit");
-    fs::remove_file(setup.outside("gh-state/close-fails"))
-        .unwrap_or_else(|error| panic!("{error}"));
-    let closed = setup.succeeds(&["beta", "0.99.0", &tested]);
-    assert!(closed.contains("beta is already at"), "{closed}");
-    assert!(
-        closed.contains(&format!("Closed the test-build pull request: {PR}/1")),
-        "{closed}"
-    );
-    assert_eq!(
-        setup.open_pull_requests(),
-        0,
-        "the test build is still open"
-    );
-    assert_eq!(setup.tip("master"), master, "master was pushed");
-    assert_eq!(
-        setup.files("master"),
-        [
-            ".gitmodules",
-            "README.md",
-            MANIFEST,
-            "python3-requirements.json",
-            "shared-modules"
-        ]
-    );
-
-    // beta elsewhere stops; beta is never moved by this command.
-    setup.refused(&["beta", "0.99.0", unknown], "already has a beta branch");
-    assert_eq!(setup.tip("beta"), tested);
-
-    // Nothing changes for the release beta already has; the next one is an update.
-    let same = setup.succeeds(&["pr", "0.99.0", "beta"]);
+    // The pull request is merged and its branch deleted: master has the release now, so a re-run
+    // changes nothing, and the next release is an update of it.
+    setup.succeeds(&["pr", "1.0.1", "master"]);
+    let merged = setup.tip("cautes/v1.0.1-master");
+    setup.remote_git(&["update-ref", "refs/heads/master", &merged]);
+    setup.remote_git(&["update-ref", "-d", "refs/heads/cautes/v1.0.1-master"]);
+    let calls = setup.gh_calls().len();
+    let same = setup.succeeds(&["pr", "1.0.1", "master"]);
     assert!(same.contains("Nothing to change"), "{same}");
-    assert!(!setup.branches().contains(&"gst/v0.99.0-beta".to_owned()));
-    setup.release("v0.99.1");
-    setup.succeeds(&["pr", "0.99.1", "beta"]);
+    assert_eq!(setup.branches(), ["master"], "a branch for no change");
+    assert_eq!(
+        setup.gh_calls().len(),
+        calls,
+        "a pull request for no change"
+    );
+
+    setup.release("v1.0.2");
+    setup.succeeds(&["pr", "1.0.2", "master"]);
     assert_eq!(
         setup.gh_calls().last().map(String::as_str),
-        Some("pr create||gst/v0.99.1-beta|beta|Update to v0.99.1"),
+        Some("pr create||cautes/v1.0.2-master|master|Update to v1.0.2"),
     );
-    assert_eq!(setup.files("gst/v0.99.1-beta"), RELEASE_TREE);
-    assert_eq!(setup.tip("beta"), tested, "beta was pushed by pr");
+    assert_eq!(setup.files("cautes/v1.0.2-master"), RELEASE_TREE);
+    assert_eq!(setup.tip("master"), merged, "master was pushed by pr");
+}
+
+/// While the first-submission marker is committed the Flathub repository does not exist: `pr`
+/// refuses, for 1.0.0 and for a 1.0.1 made while Flathub reviews the submission, before anything
+/// is cloned, pushed or asked of gh. Without the marker the same run goes through.
+#[test]
+fn pr_refuses_while_the_first_submission_is_committed() {
+    for version in ["1.0.0", "1.0.1"] {
+        let setup = Setup::new();
+        setup.release(&format!("v{version}"));
+        setup.mark_first_submission();
+        setup.refused(
+            &["pr", version, "master"],
+            "build-aux/flathub/first-submission is committed",
+        );
+        assert!(
+            !Path::new(&setup.outside("clones")).exists(),
+            "{version}: the clone was made"
+        );
+        assert_eq!(setup.branches(), ["master"], "{version}: pushed");
+        assert!(
+            !Path::new(&setup.outside("gh-state/log")).exists(),
+            "{version}: called gh"
+        );
+
+        fs::remove_file(setup.cautes.join(FIRST_SUBMISSION))
+            .unwrap_or_else(|error| panic!("{FIRST_SUBMISSION}: {error}"));
+        setup.succeeds(&["pr", version, "master"]);
+        assert_eq!(
+            setup.gh_calls(),
+            [format!(
+                "pr create||cautes/v{version}-master|master|Update to v{version}"
+            )],
+            "{version}: without the marker"
+        );
+    }
 }
 
 #[test]
 fn a_built_pull_request_is_merged_on_confirmation_only() {
     let setup = Setup::new();
-    setup.release("v0.99.0");
-    setup.refused(&["merge", "beta"], "no open gst/* pull request into beta");
-    let tested = setup.test_build("0.99.0");
-    setup.state("checks-1", "pass flathub/permissions\npass flathub/build\n");
-    setup.refused(&["merge", "master"], "a 0.x release into master");
-    setup.state("head-1", &tested);
-    setup.succeeds(&["beta", "0.99.0", &tested]);
-    setup.release("v0.99.1");
-    setup.succeeds(&["pr", "0.99.1", "beta"]);
+    setup.release("v1.0.1");
+    setup.refused(
+        &["merge", "master"],
+        "no open cautes/* pull request into master",
+    );
+    setup.succeeds(&["pr", "1.0.1", "master"]);
 
     let refused_with = |checks: &str, reason: &str| {
-        setup.state("checks-2", checks);
+        setup.state("checks-1", checks);
         let run = setup.run_with(
-            &["merge", "beta"],
+            &["merge", "master"],
             &[("WAIT_SECONDS", "2"), ("ASSUME_YES", "1")],
         );
         assert!(!run.success, "{checks:?}: merged:\n{}", run.text);
@@ -681,12 +656,12 @@ fn a_built_pull_request_is_merged_on_confirmation_only() {
         "gh pr merge ran"
     );
 
-    setup.state("checks-2", "pass flathub/permissions\npass flathub/build\n");
+    setup.state("checks-1", "pass flathub/permissions\npass flathub/build\n");
     setup.state(
-        "comments-2",
-        "Test build succeeded. Install it from the testing repository:\nflatpak install --user https://dl.flathub.org/build-repo/12345/com.leinardi.gst.flatpakref\n",
+        "comments-1",
+        "Test build succeeded. Install it from the testing repository:\nflatpak install --user https://dl.flathub.org/build-repo/12345/com.leinardi.Cautes.flatpakref\n",
     );
-    let declined = setup.run(&["merge", "beta"]);
+    let declined = setup.run(&["merge", "master"]);
     assert!(
         !declined.success,
         "merged without a confirmation:\n{}",
@@ -694,18 +669,18 @@ fn a_built_pull_request_is_merged_on_confirmation_only() {
     );
     assert!(
         declined.text.contains(
-            "flatpak install --user https://dl.flathub.org/build-repo/12345/com.leinardi.gst.flatpakref"
+            "flatpak install --user https://dl.flathub.org/build-repo/12345/com.leinardi.Cautes.flatpakref"
         ),
         "no test build install command:\n{}",
         declined.text
     );
     assert_eq!(setup.open_pull_requests(), 1, "declined, but merged");
 
-    let merged = setup.run_with(&["merge", "beta"], &[("ASSUME_YES", "1")]);
+    let merged = setup.run_with(&["merge", "master"], &[("ASSUME_YES", "1")]);
     assert!(merged.success, "{}", merged.text);
     assert_eq!(
         setup.gh_calls().last().map(String::as_str),
-        Some(format!("pr merge|{PR}/2|0123456789abcdef0123456789abcdef01234567||").as_str()),
+        Some(format!("pr merge|{PR}/1|0123456789abcdef0123456789abcdef01234567||").as_str()),
         "the merge is not pinned to the built commit"
     );
     assert_eq!(setup.open_pull_requests(), 0);
@@ -715,8 +690,8 @@ fn a_built_pull_request_is_merged_on_confirmation_only() {
 /// before any push and before any gh call.
 fn spoiled(case: &str, change: &dyn Fn(&mut Payload), reason: &str) {
     let setup = Setup::new();
-    setup.release_with("v0.99.0", change);
-    let run = setup.run(&["pr", "0.99.0", "master"]);
+    setup.release_with("v1.0.1", change);
+    let run = setup.run(&["pr", "1.0.1", "master"]);
     assert!(!run.success, "{case}: accepted:\n{}", run.text);
     assert!(
         run.text.contains(reason),
@@ -857,54 +832,58 @@ fn an_archive_with_more_than_the_manifest_refers_to_is_refused() {
     spoiled(
         "another commit",
         &|payload| {
-            let other = Payload::of("v0.99.0", "0123456789abcdef0123456789abcdef01234567");
+            let other = Payload::of("v1.0.1", "0123456789abcdef0123456789abcdef01234567");
             let (_, manifest) = other.files[0].clone();
             payload.set(MANIFEST, &manifest);
         },
-        "does not name v0.99.0 at",
+        "does not name v1.0.1 at",
     );
 }
 
 #[test]
 fn bad_inputs_are_refused() {
     let setup = Setup::new();
-    setup.release("v0.99.0");
-    setup.refused(&["pr", "0.99", "master"], "must be X.Y.Z");
-    setup.refused(&["pr", "v0.99.0", "master"], "must be X.Y.Z");
-    setup.refused(&["pr", "0.99.0", "stable"], "must be beta or master");
-    setup.refused(&["pr", "0.98.0", "master"], "does not exist");
+    setup.release("v1.0.1");
+    setup.refused(&["pr", "1.0", "master"], "must be X.Y.Z");
+    setup.refused(&["pr", "v1.0.1", "master"], "must be X.Y.Z");
+    setup.refused(&["pr", "1.0.1", "stable"], "must be beta or master");
+    setup.refused(&["pr", "1.0.9", "master"], "does not exist");
     setup.refused(&["publish"], "usage");
-    setup.refused(&["beta", "0.99.0"], "usage");
+    // No beta command any more: Flathub's beta is not created by this script.
+    setup.refused(
+        &["beta", "1.0.1", "0123456789abcdef0123456789abcdef01234567"],
+        "usage",
+    );
     assert_eq!(setup.branches(), ["master"], "a refused run pushed");
     assert!(setup.gh_calls().is_empty(), "a refused run called gh");
 
-    setup.succeeds(&["pr", "0.99.0", "master"]);
-    let clone = setup.outside("clones/com.leinardi.gst");
+    setup.succeeds(&["pr", "1.0.1", "master"]);
+    let clone = setup.outside("clones/com.leinardi.Cautes");
     fs::write(format!("{clone}/stray"), "").unwrap_or_else(|error| panic!("{error}"));
-    setup.refused(&["pr", "0.99.0", "master"], "has uncommitted changes");
+    setup.refused(&["pr", "1.0.1", "master"], "has uncommitted changes");
 }
 
 #[test]
 fn a_clone_of_the_same_repository_under_another_url_is_switched() {
     let setup = Setup::new();
-    setup.release("v0.99.0");
-    setup.succeeds(&["pr", "0.99.0", "master"]);
-    let clone = setup.outside("clones/com.leinardi.gst");
-    let ssh = "git@github.com:flathub/com.leinardi.gst.git";
+    setup.release("v1.0.1");
+    setup.succeeds(&["pr", "1.0.1", "master"]);
+    let clone = setup.outside("clones/com.leinardi.Cautes");
+    let ssh = "git@github.com:flathub/com.leinardi.Cautes.git";
     let in_clone = |args: &[&str]| {
         let mut all = vec!["-C", clone.as_str()];
         all.extend_from_slice(args);
-        setup.legacy.git_stdout(&all)
+        setup.flathub.git_stdout(&all)
     };
     // An HTTPS clone, run with the SSH URL; the SSH URL resolves to the local stand-in, offline.
     in_clone(&[
         "remote",
         "set-url",
         "origin",
-        "https://github.com/flathub/com.leinardi.gst.git",
+        "https://github.com/flathub/com.leinardi.Cautes.git",
     ]);
     in_clone(&["config", &format!("url.{}.insteadOf", setup.remote()), ssh]);
-    let run = setup.run_with(&["pr", "0.99.0", "master"], &[("FLATHUB_URL", ssh)]);
+    let run = setup.run_with(&["pr", "1.0.1", "master"], &[("FLATHUB_URL", ssh)]);
     assert!(run.success, "{}", run.text);
     assert!(
         run.text.contains(&format!("origin is now {ssh}")),
@@ -920,7 +899,7 @@ fn a_clone_of_the_same_repository_under_another_url_is_switched() {
         "origin",
         "https://github.com/someone/else.git",
     ]);
-    let run = setup.run_with(&["pr", "0.99.0", "master"], &[("FLATHUB_URL", ssh)]);
+    let run = setup.run_with(&["pr", "1.0.1", "master"], &[("FLATHUB_URL", ssh)]);
     assert!(
         !run.success,
         "repointed a clone of another repository:\n{}",

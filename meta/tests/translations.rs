@@ -18,7 +18,7 @@
 //! `po/meson.build`, extracts every string they pass to a gettext function.
 //!
 //! A file with translatable strings that is not listed is never extracted, so its strings are never
-//! translated; a listed file that does not exist breaks the `gst-pot` target. The `.pot` is
+//! translated; a listed file that does not exist breaks the `cautes-pot` target. The `.pot` is
 //! extracted from Rust as C (Meson's `glib` preset), and C keeps the indentation after a `\`
 //! line continuation that Rust drops, so such a string's msgid never matches the text the app looks
 //! up. The continuation rule covers every Rust source under `src/`, listed or not, so a file that
@@ -236,7 +236,7 @@ const GLIB_PRESET: [&str; 6] = [
 ];
 
 /// The catalogue xgettext extracts from `files` under `root` with `keywords`, the language chosen
-/// by extension as for the `gst-pot` target.
+/// by extension as for the `cautes-pot` target.
 fn extract(root: &Path, files: &[String], keywords: &[String]) -> String {
     let output =
         tempfile::tempdir().unwrap_or_else(|error| panic!("a temporary directory: {error}"));

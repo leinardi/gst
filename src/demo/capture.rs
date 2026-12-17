@@ -16,7 +16,7 @@
 // The driver and save_png are taken over from GX52's src/screenshots/capture.rs (same author and
 // licence) at 3ff21b7.
 
-//! The capture of the demo (`gst demo --capture <dir>`): the GTK side of the [`Driver`]. It takes
+//! The capture of the demo (`cautes demo --capture <dir>`): the GTK side of the [`Driver`]. It takes
 //! the shots of the [manifest](manifest::MANIFEST) in order: sets each up through the review
 //! controls' actions, polls its readiness by named conditions, which always include the machine
 //! and the state the shot names, waits for frames and saves the window as
@@ -792,7 +792,7 @@ pub(crate) fn start(app: &Application, window: &Window, capture: &Capture) {
             return;
         }
     };
-    // The store listing shows GST as it is installed from Flathub: no Devel stripes.
+    // The store listing shows Cautes as it is installed from Flathub: no Devel stripes.
     if capture.set == ShotSet::Store {
         window.remove_css_class("devel");
     }

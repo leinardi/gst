@@ -6,7 +6,7 @@ name: Release gate
 # the engine self-test included and strict, on x86_64 and aarch64 natively, on the runners and
 # container of ci.yaml's flatpak job; then flatpak-builder-lint on the manifest and on the exported
 # repository. Nothing is published unless it passes. Each architecture's bundle is uploaded, and
-# the bundles job merges them into one artifact, `gst-bundles`.
+# the bundles job merges them into one artifact, `cautes-bundles`.
 #
 # Called by release-publish.yaml on the merge of a bump pull request (the merged commit), and by
 # release.yaml's dry run with the bump's patch, applied to the dispatched commit, so a dry run gates
@@ -80,14 +80,14 @@ jobs:
       # pull request branch) may not hold yet: there they name the dispatched commit, so its own
       # screenshots are mirrored. A run on the trunk builds the metainfo as Flathub will.
       - name: Point the screenshots at the commit off the trunk
-        if: github.ref != 'refs/heads/rust-rewrite'
+        if: github.ref != 'refs/heads/main'
         env:
-          METAINFO: data/com.leinardi.gst.metainfo.xml.in.in
-          TRUNK_URL: https://raw.githubusercontent.com/leinardi/gst/rust-rewrite/
+          METAINFO: data/com.leinardi.Cautes.metainfo.xml.in.in
+          TRUNK_URL: https://raw.githubusercontent.com/leinardi/cautes/main/
         run: |
           set -euo pipefail
           grep -qF "$TRUNK_URL" "$METAINFO"
-          sed -i "s|$TRUNK_URL|https://raw.githubusercontent.com/leinardi/gst/$GITHUB_SHA/|g" "$METAINFO"
+          sed -i "s|$TRUNK_URL|https://raw.githubusercontent.com/leinardi/cautes/$GITHUB_SHA/|g" "$METAINFO"
           if grep -qF "$TRUNK_URL" "$METAINFO"; then
             echo "A screenshot URL still names the trunk." >&2
             exit 1
@@ -102,15 +102,15 @@ jobs:
       - name: Write the gate manifest
         run: |
           set -euo pipefail
-          jq '.modules |= map(if type == "object" and .name == "gst"
+          jq '.modules |= map(if type == "object" and .name == "cautes"
                 then . + {"run-tests": true, "config-opts": ((."config-opts" // []) + ["-Dengine_selftest=true"])}
                 else . end)
-              | ."build-options"."test-args" = ((."build-options"."test-args" // []) + ["--env=GST_ENGINE_SELFTEST_STRICT=1"])' \
-            build-aux/com.leinardi.gst.json >build-aux/com.leinardi.gst.gate.json
-          jq -e '([.modules[] | select(type == "object" and .name == "gst" and ."run-tests" == true
+              | ."build-options"."test-args" = ((."build-options"."test-args" // []) + ["--env=CAUTES_ENGINE_SELFTEST_STRICT=1"])' \
+            build-aux/com.leinardi.Cautes.json >build-aux/com.leinardi.Cautes.gate.json
+          jq -e '([.modules[] | select(type == "object" and .name == "cautes" and ."run-tests" == true
                     and (."config-opts" | index("-Dengine_selftest=true")))] | length == 1)
-                 and (."build-options"."test-args" | index("--env=GST_ENGINE_SELFTEST_STRICT=1"))' \
-            build-aux/com.leinardi.gst.gate.json >/dev/null
+                 and (."build-options"."test-args" | index("--env=CAUTES_ENGINE_SELFTEST_STRICT=1"))' \
+            build-aux/com.leinardi.Cautes.gate.json >/dev/null
 
       # No cache: a module restored from the cache is not built again, so its tests would not run
       # and the self-test check below would fail on a re-run. The build directories are kept for
@@ -118,9 +118,9 @@ jobs:
       - name: Build the stable Flatpak and run meson test
         uses: flatpak/flatpak-github-actions/flatpak-builder@79327416609af08178ad73b352877e51450790b3 # v6.8
         with:
-          manifest-path: build-aux/com.leinardi.gst.gate.json
+          manifest-path: build-aux/com.leinardi.Cautes.gate.json
           arch: ${{ matrix.arch }}
-          bundle: gst-${{ matrix.arch }}.flatpak
+          bundle: cautes-${{ matrix.arch }}.flatpak
           run-tests: true
           repo-dir: repo
           # As Flathub's builds do, so the repository lint sees mirrored screenshots.
@@ -130,17 +130,17 @@ jobs:
           keep-build-dirs: true
 
       # meson test passing is not enough: without engine_selftest it would pass with no self-test
-      # at all. Its log must hold exactly one gst:engine-selftest (meson names a test by its
+      # at all. Its log must hold exactly one cautes:engine-selftest (meson names a test by its
       # project), passed.
       - name: Check that the engine self-test ran and passed
         run: |
           set -euo pipefail
-          mapfile -t logs < <(find .flatpak-builder/build -path '.flatpak-builder/build/gst-*/*/meson-logs/testlog.json' -print)
+          mapfile -t logs < <(find .flatpak-builder/build -path '.flatpak-builder/build/cautes-*/*/meson-logs/testlog.json' -print)
           if [ "${#logs[@]}" -ne 1 ]; then
-            printf 'Expected one meson test log of the gst module, found %d: %s\n' "${#logs[@]}" "${logs[*]:-none}" >&2
+            printf 'Expected one meson test log of the cautes module, found %d: %s\n' "${#logs[@]}" "${logs[*]:-none}" >&2
             exit 1
           fi
-          jq -s -e '[.[] | select(.name == "gst:engine-selftest")] | length == 1 and .[0].result == "OK"' \
+          jq -s -e '[.[] | select(.name == "cautes:engine-selftest")] | length == 1 and .[0].result == "OK"' \
             "${logs[0]}" >/dev/null || {
             echo "The engine self-test did not run, or did not pass:" >&2
             jq -s -c '.[] | {name, result}' "${logs[0]}" >&2
@@ -151,14 +151,14 @@ jobs:
       - name: Lint the manifest and the repository
         run: |
           set -euo pipefail
-          flatpak-builder-lint manifest build-aux/com.leinardi.gst.json
+          flatpak-builder-lint manifest build-aux/com.leinardi.Cautes.json
           flatpak-builder-lint repo repo
 
       - name: Upload the bundle
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gst-bundle-${{ matrix.arch }}
-          path: gst-${{ matrix.arch }}.flatpak
+          name: cautes-bundle-${{ matrix.arch }}
+          path: cautes-${{ matrix.arch }}.flatpak
           if-no-files-found: error
           retention-days: 7
 
@@ -174,6 +174,6 @@ jobs:
       - name: Merge the bundles
         uses: actions/upload-artifact/merge@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: gst-bundles
-          pattern: gst-bundle-*
+          name: cautes-bundles
+          pattern: cautes-bundle-*
           retention-days: 7
